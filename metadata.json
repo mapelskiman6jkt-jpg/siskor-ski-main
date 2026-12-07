@@ -1,0 +1,6 @@
+{
+  "name": "Siskor SKI — Penilaian Infografis & Dokumen Kelas",
+  "description": "Aplikasi pembaca dokumen MS Word, tautan Google Drive/Canva, PDF, gambar, dan ZIP untuk menilai tugas infografis SKI sesuai batas waktu WIB serta menghasilkan dokumen penilaian Word per kelas dengan rumus rata-rata nilai raport.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
