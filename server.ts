@@ -8,9 +8,9 @@ import JSZip from 'jszip';
 import {
   ClassAssessment,
   ClassRoster,
-  ExportFormatwExportFormat,
+  ExportFormat,
   ExportVersion,
-  TeTemplateSchemamplateSchema,
+  TemplateSchema,
   UploadedFileReport,
 } from './shared/types.ts';
 import {

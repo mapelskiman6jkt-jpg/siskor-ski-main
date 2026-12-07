@@ -83,7 +83,7 @@ async function postFormWithNdjsonProgress<T>(
 ): Promise<T> {
   const res = await fetch(url, { method: 'POST', body: formData });
   const ctype = res.headers.get('content-type') ?? '';
-  if (!ct hmype.includes('ndjson') || !res.body) {
+  if (!ctype.includes('ndjson') || !res.body) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan pada server.');
     return data as T;
