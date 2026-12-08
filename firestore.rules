@@ -1,0 +1,99 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // SISKOR-SKI — Firestore Security Rules (Tahap 2B: Multi-Workspace)
+    // Project  : siskor-ski
+    // Database : (default) (asia-southeast2, Spark plan)
+    //
+    // Arsitektur Keamanan Multi-Workspace:
+    // - Default-deny ketat untuk seluruh operasi client SDK (read & write).
+    // - Seluruh data operasional dikelompokkan terisolasi di bawah /workspaces/{uid}.
+    // - Akses baca/tulis langsung dari Firebase Web SDK ditolak sepenuhnya (if false;).
+    // - Backend tepercaya (Node.js/Express) menggunakan Firebase Admin SDK setelah
+    //   memverifikasi Firebase ID Token (verifyIdToken) dan mengekstrak decoded.uid.
+    // - Menolak seluruh upaya manipulasi UID dari body/query/parameter klien.
+    // - Nilai, batas waktu WIB, status verifikasi, log audit, dan kunci idempotensi
+    //   hanya dikelola secara otoritatif oleh server.
+    // =========================================================================
+
+    // Global catch-all default deny untuk seluruh path
+    match /{document=**} {
+      allow read: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Struktur Ruang Kerja Multi-User Terisolasi: /workspaces/{uid}
+    match /workspaces/{uid} {
+      allow read: if false;
+      allow create, update, delete: if false;
+
+      // 1. rosters/{classId} — Metadata daftar siswa & format tabel per kelas
+      match /rosters/{classId} {
+        allow read: if false;
+        allow create, update, delete: if false;
+
+        // 2. rosters/{classId}/students/{studentKey} — Entri data siswa individual
+        match /students/{studentKey} {
+          allow read: if false;
+          allow create, update, delete: if false;
+        }
+      }
+
+      // 3. assessments/{classId} — Metadata penilaian kelas
+      match /assessments/{classId} {
+        allow read: if false;
+        allow create, update, delete: if false;
+
+        // 4. assessments/{classId}/students/{studentKey} — Rekap nilai siswa otoritatif server
+        match /students/{studentKey} {
+          allow read: if false;
+          allow create, update, delete: if false;
+
+          // 5. assessments/{classId}/students/{studentKey}/submissions/{submissionId}
+          match /submissions/{submissionId} {
+            allow read: if false;
+            allow create, update, delete: if false;
+
+            // 6. timestampCandidates/{candidateId} — Riwayat bukti timestamp append-only
+            match /timestampCandidates/{candidateId} {
+              allow read: if false;
+              allow create, update, delete: if false;
+            }
+          }
+        }
+
+        // 7. verificationAuditLogs/{logId} — Log audit append-only verifikasi waktu & nilai
+        match /verificationAuditLogs/{logId} {
+          allow read: if false;
+          allow create, update, delete: if false;
+        }
+
+        // 8. idempotencyKeys/{keyHash} — Kunci idempotensi mutasi server
+        match /idempotencyKeys/{keyHash} {
+          allow read: if false;
+          allow create, update, delete: if false;
+        }
+      }
+
+      // 9. uploadReports/{reportId} — Riwayat file yang diunggah per workspace
+      match /uploadReports/{reportId} {
+        allow read: if false;
+        allow create, update, delete: if false;
+      }
+
+      // 10. unmatchedSubmissions/{submissionId} — Karya tugas yang belum terhubung ke siswa
+      match /unmatchedSubmissions/{submissionId} {
+        allow read: if false;
+        allow create, update, delete: if false;
+      }
+
+      // 11. rubrics/{rubricId} — Rubrik penilaian dinamis guru per workspace
+      match /rubrics/{rubricId} {
+        allow read: if false;
+        allow create, update, delete: if false;
+      }
+    }
+  }
+}
