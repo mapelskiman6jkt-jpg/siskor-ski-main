@@ -1,17 +1,30 @@
-import { useState } from 'react';
-import { Download, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Download, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
   ClassAssessment,
   ClassRoster,
   ExportFormat,
   ExportVersion,
+  ManualSubmissionTimestampPatch,
   SubmissionItem,
   TemplateSchema,
   UploadedFileReport,
 } from '../shared/types.ts';
+import type { RubricDefinition } from '../shared/rubricTypes.ts';
 import { KetentuanPanel } from './components/KetentuanPanel.tsx';
 import { ThreeColumnUploadSection } from './components/ThreeColumnUploadSection.tsx';
 import { ClassGradebookView } from './components/ClassGradebookView.tsx';
+import { RubricManagerModal } from './components/RubricManagerModal.tsx';
+import { RubricSelectorPanel } from './components/RubricSelectorPanel.tsx';
+import { ensureAnonymousAuth, subscribeAuthState } from './lib/firebaseClient.ts';
+import {
+  apiDownloadBlob,
+  ApiError,
+  apiGetJson,
+  apiPostFormData,
+  apiPostFormDataNdjson,
+  apiPostJson,
+} from './lib/apiClient.ts';
 
 function triggerBlobDownload(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -76,63 +89,13 @@ function mergePreservedPreviews(
   return merged;
 }
 
-async function postFormWithNdjsonProgress<T>(
-  url: string,
-  formData: FormData,
-  onProgress?: (p: { done: number; total: number; message: string }) => void
-): Promise<T> {
-  const res = await fetch(url, { method: 'POST', body: formData });
-  const ctype = res.headers.get('content-type') ?? '';
-  if (!ctype.includes('ndjson') || !res.body) {
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan pada server.');
-    return data as T;
-  }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let finalResult: T | null = null;
-
-  while (true) {
-    const { value, done } = await reader.read();
-    if (value) buffer += decoder.decode(value, { stream: true });
-    let newlineIdx = buffer.indexOf('\n');
-    while (newlineIdx !== -1) {
-      const line = buffer.slice(0, newlineIdx).trim();
-      buffer = buffer.slice(newlineIdx + 1);
-      if (line) {
-        const msg = JSON.parse(line);
-        if (msg.type === 'progress') {
-          onProgress?.({
-            done: Number(msg.done ?? 0),
-            total: Number(msg.total ?? 0),
-            message: String(msg.message ?? 'Memproses...'),
-          });
-        } else if (msg.type === 'error') {
-          throw new Error(msg.error || 'Gagal memproses dokumen.');
-        } else if (msg.type === 'result') {
-          finalResult = msg.data as T;
-        }
-      }
-      newlineIdx = buffer.indexOf('\n');
-    }
-    if (done) break;
-  }
-
-  if (buffer.trim()) {
-    const msg = JSON.parse(buffer.trim());
-    if (msg.type === 'error') throw new Error(msg.error || 'Gagal memproses dokumen.');
-    if (msg.type === 'result') finalResult = msg.data as T;
-  }
-
-  if (!finalResult) {
-    throw new Error('Server selesai tanpa mengembalikan hasil penilaian.');
-  }
-  return finalResult;
-}
-
 export default function App() {
+  // Authentication & Workspace Bootstrap State
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+
+  // Operational Application State
   const [rosters, setRosters] = useState<ClassRoster[]>([]);
   const [templateMeta, setTemplateMeta] = useState<TemplateSchema | null>(null);
   const [rosterReports, setRosterReports] = useState<UploadedFileReport[]>([]);
@@ -163,6 +126,110 @@ export default function App() {
   const [activeClass, setActiveClass] = useState<string>('');
   const [unmatchedSubmissions, setUnmatchedSubmissions] = useState<SubmissionItem[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isRubricModalOpen, setIsRubricModalOpen] = useState(false);
+
+  const [rubrics, setRubrics] = useState<RubricDefinition[]>([]);
+  const [loadingRubrics, setLoadingRubrics] = useState(false);
+  const [rubricLoadError, setRubricLoadError] = useState<string | null>(null);
+  const [selectedRubricId, setSelectedRubricId] = useState<string>('');
+
+  const fetchAvailableRubrics = useCallback(async () => {
+    setLoadingRubrics(true);
+    setRubricLoadError(null);
+    try {
+      const list = await apiGetJson<RubricDefinition[]>('/api/rubrics');
+      const normalized = Array.isArray(list) ? list : [];
+      setRubrics(normalized);
+      setSelectedRubricId((prev) =>
+        prev && !normalized.some((r) => r.rubricId === prev) ? '' : prev
+      );
+    } catch (err: any) {
+      setRubricLoadError(err?.message || 'Gagal memuat daftar rubrik kustom.');
+    } finally {
+      setLoadingRubrics(false);
+    }
+  }, []);
+
+  // -------------------------------------------------------------------------
+  // 1. Initial Authentication & Workspace Bootstrap
+  // -------------------------------------------------------------------------
+
+  const loadWorkspaceBootstrap = useCallback(async () => {
+    setBootstrapError(null);
+    setIsBootstrapping(true);
+    try {
+      await ensureAnonymousAuth();
+      const data = await apiGetJson<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        assessments: Record<string, ClassAssessment>;
+        uploadReports: UploadedFileReport[];
+        unmatchedSubmissions: SubmissionItem[];
+      }>('/api/workspace/bootstrap');
+
+      setRosters(data.rosters || []);
+      setTemplateMeta(data.templateMeta || null);
+      setAssessments(data.assessments || {});
+
+      const reports = data.uploadReports || [];
+      setRosterReports(reports.filter((r) => r.role === 'roster_template'));
+      setAssignmentReports(
+        reports.filter((r) => r.role === 'assignment' || r.role === 'supplemental')
+      );
+      setAsasReports(reports.filter((r) => r.role === 'asas'));
+      setUnmatchedSubmissions(data.unmatchedSubmissions || []);
+
+      const assessKeys = Object.keys(data.assessments || {});
+      if (assessKeys.length > 0) {
+        setActiveClass((prev) => (prev && data.assessments[prev] ? prev : assessKeys[0]));
+      } else if (data.rosters && data.rosters.length > 0) {
+        setActiveClass((prev) => prev || data.rosters[0].className);
+      }
+
+      void fetchAvailableRubrics();
+    } catch (err: any) {
+      setBootstrapError(
+        err?.message || 'Gagal memuat ruang kerja. Periksa koneksi internet Anda.'
+      );
+    } finally {
+      setIsBootstrapping(false);
+    }
+  }, [fetchAvailableRubrics]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const unsubscribe = subscribeAuthState((user) => {
+      if (!isMounted) return;
+      if (user) {
+        setIsAuthReady(true);
+      }
+    });
+
+    ensureAnonymousAuth()
+      .then(() => {
+        if (isMounted) {
+          setIsAuthReady(true);
+          loadWorkspaceBootstrap();
+        }
+      })
+      .catch((err) => {
+        if (isMounted) {
+          setBootstrapError(
+            err instanceof Error ? err.message : 'Gagal menghubungkan sesi anonim Firebase.'
+          );
+          setIsBootstrapping(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [loadWorkspaceBootstrap]);
+
+  // -------------------------------------------------------------------------
+  // 2. Upload Roster Files (Persisted via Backend Workspace)
+  // -------------------------------------------------------------------------
 
   const handleUploadRosterFiles = async (files: File[]) => {
     setErrorMessage(null);
@@ -173,14 +240,11 @@ export default function App() {
         formData.append('files', f);
       }
 
-      const res = await fetch('/api/rosters/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Gagal memproses file daftar nama & format tabel.');
-      }
+      const data = await apiPostFormData<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        reports: UploadedFileReport[];
+      }>('/api/rosters/upload', formData);
 
       const newRosters = (data.rosters ?? []) as ClassRoster[];
       const newTemplate = (data.templateMeta ?? null) as TemplateSchema | null;
@@ -237,8 +301,8 @@ export default function App() {
         });
         setActiveClass((prev) => prev || newRosters[0].className);
       }
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal membaca file daftar nama.');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal membaca file daftar nama siswa.');
     } finally {
       setIsUploadingRoster(false);
     }
@@ -253,11 +317,19 @@ export default function App() {
     setQueuedAssignmentFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // -------------------------------------------------------------------------
+  // 3. Grade Assignments (Streaming NDJSON with ID Token)
+  // -------------------------------------------------------------------------
+
   const handleStartGrading = async () => {
     if (queuedAssignmentFiles.length === 0) return;
     setErrorMessage(null);
     setIsGrading(true);
-    setGradingProgress({ done: 0, total: queuedAssignmentFiles.length, message: 'Mengunggah dokumen...' });
+    setGradingProgress({
+      done: 0,
+      total: queuedAssignmentFiles.length,
+      message: 'Mengunggah dokumen...',
+    });
     try {
       const formData = new FormData();
       for (const f of queuedAssignmentFiles) {
@@ -272,8 +344,11 @@ export default function App() {
         );
       }
       formData.append('isSupplemental', 'false');
+      if (selectedRubricId) {
+        formData.append('rubricId', selectedRubricId);
+      }
 
-      const data = await postFormWithNdjsonProgress<{
+      const data = await apiPostFormDataNdjson<{
         assessments: Record<string, ClassAssessment>;
         fileReports: UploadedFileReport[];
         unmatchedSubmissions: SubmissionItem[];
@@ -290,14 +365,20 @@ export default function App() {
 
       const keys = Object.keys(nextAssessments);
       if (keys.length > 0) {
-        const currentActiveGradedCount = activeClass && nextAssessments[activeClass]
-          ? nextAssessments[activeClass].students.filter(s => s.atsScore !== null || s.submissions?.length > 0).length
-          : 0;
+        const currentActiveGradedCount =
+          activeClass && nextAssessments[activeClass]
+            ? nextAssessments[activeClass].students.filter(
+                (s) => s.atsScore !== null || s.submissions?.length > 0
+              ).length
+            : 0;
         if (currentActiveGradedCount === 0) {
           let bestClass = keys[0];
           let maxGraded = -1;
           for (const k of keys) {
-            const count = nextAssessments[k]?.students?.filter(s => s.atsScore !== null || s.submissions?.length > 0).length ?? 0;
+            const count =
+              nextAssessments[k]?.students?.filter(
+                (s) => s.atsScore !== null || s.submissions?.length > 0
+              ).length ?? 0;
             if (count > maxGraded) {
               maxGraded = count;
               bestClass = k;
@@ -308,8 +389,14 @@ export default function App() {
           setActiveClass(keys[0]);
         }
       }
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Kesalahan saat menilai dokumen tugas.');
+    } catch (err: any) {
+      if (err?.status === 429) {
+        setErrorMessage(
+          'Batas frekuensi permintaan atau proses penilaian sedang berjalan. Harap tunggu sebentar.'
+        );
+      } else {
+        setErrorMessage(err?.message || 'Kesalahan saat menilai dokumen tugas.');
+      }
     } finally {
       setIsGrading(false);
       setGradingProgress(null);
@@ -324,6 +411,10 @@ export default function App() {
   const handleRemoveQueuedAsasFile = (index: number) => {
     setQueuedAsasFiles((prev) => prev.filter((_, i) => i !== index));
   };
+
+  // -------------------------------------------------------------------------
+  // 4. Upload ASAS Files (Streaming NDJSON with ID Token)
+  // -------------------------------------------------------------------------
 
   const handleStartAsasUpload = async () => {
     if (queuedAsasFiles.length === 0) return;
@@ -344,7 +435,7 @@ export default function App() {
         );
       }
 
-      const data = await postFormWithNdjsonProgress<{
+      const data = await apiPostFormDataNdjson<{
         assessments: Record<string, ClassAssessment>;
         fileReports: UploadedFileReport[];
       }>('/api/asas/upload?stream=1', formData, setAsasProgress);
@@ -358,14 +449,16 @@ export default function App() {
 
       const keys = Object.keys(nextAssessments);
       if (keys.length > 0) {
-        const currentActiveAsasCount = activeClass && nextAssessments[activeClass]
-          ? nextAssessments[activeClass].students.filter(s => s.asasScore !== null).length
-          : 0;
+        const currentActiveAsasCount =
+          activeClass && nextAssessments[activeClass]
+            ? nextAssessments[activeClass].students.filter((s) => s.asasScore !== null).length
+            : 0;
         if (currentActiveAsasCount === 0) {
           let bestClass = keys[0];
           let maxAsas = -1;
           for (const k of keys) {
-            const count = nextAssessments[k]?.students?.filter(s => s.asasScore !== null).length ?? 0;
+            const count =
+              nextAssessments[k]?.students?.filter((s) => s.asasScore !== null).length ?? 0;
             if (count > maxAsas) {
               maxAsas = count;
               bestClass = k;
@@ -376,13 +469,21 @@ export default function App() {
           setActiveClass(keys[0]);
         }
       }
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Kesalahan saat membaca Nilai ASAS.');
+    } catch (err: any) {
+      if (err?.status === 429) {
+        setErrorMessage('Operasi pemrosesan file sedang berlangsung. Harap tunggu.');
+      } else {
+        setErrorMessage(err?.message || 'Kesalahan saat membaca Nilai ASAS.');
+      }
     } finally {
       setIsProcessingAsas(false);
       setAsasProgress(null);
     }
   };
+
+  // -------------------------------------------------------------------------
+  // 5. Supplemental Assignments
+  // -------------------------------------------------------------------------
 
   const handleAddSupplementalFiles = async (className: string, files: File[]) => {
     if (files.length === 0) return;
@@ -401,106 +502,110 @@ export default function App() {
       );
       formData.append('isSupplemental', 'true');
       formData.append('targetClassName', className);
+      if (selectedRubricId) {
+        formData.append('rubricId', selectedRubricId);
+      }
 
-      const data = await postFormWithNdjsonProgress<{
+      const data = await apiPostFormDataNdjson<{
         assessments: Record<string, ClassAssessment>;
         fileReports: UploadedFileReport[];
         unmatchedSubmissions: SubmissionItem[];
       }>('/api/assignments/grade?stream=1', formData);
 
       setAssessments(mergePreservedPreviews(assessments, data.assessments ?? {}));
-      setAssignmentReports((prev) => [...prev, ...((data.fileReports ?? []) as UploadedFileReport[])]);
+      setAssignmentReports((prev) => [
+        ...prev,
+        ...((data.fileReports ?? []) as UploadedFileReport[]),
+      ]);
       setUnmatchedSubmissions((prev) => [
         ...prev,
         ...((data.unmatchedSubmissions ?? []) as SubmissionItem[]),
       ]);
       setActiveClass(className);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Gagal memproses dokumen tugas menyusul.'
-      );
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal memproses dokumen tugas menyusul.');
     } finally {
       setIsAddingSupplemental(false);
     }
   };
 
+  // -------------------------------------------------------------------------
+  // 6. Recalculate Student with Optimistic Concurrency & Audit Trail
+  // -------------------------------------------------------------------------
+
   const handleRecalculateStudent = async (
     className: string,
     studentName: string,
-    updatedSubmissions: SubmissionItem[],
-    updatedAsasScore: number | null
+    submissionUpdates: ManualSubmissionTimestampPatch[],
+    updatedAsasScore: number | null,
+    verificationReason?: string
   ) => {
-    const targetAssessment = assessments[className];
-    if (!targetAssessment) return;
+    try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      const expectedVersion = assessments[className]?.version;
 
-    const patched: ClassAssessment = {
-      ...targetAssessment,
-      students: targetAssessment.students.map((st) =>
-        st.name === studentName
-          ? { ...st, submissions: updatedSubmissions, asasScore: updatedAsasScore }
-          : st
-      ),
-    };
+      const data = await apiPostJson<ClassAssessment>('/api/assessments/recalculate', {
+        className,
+        studentName,
+        submissionUpdates,
+        updatedAsasScore,
+        ...(verificationReason ? { verificationReason } : {}),
+        ...(typeof expectedVersion === 'number' ? { expectedVersion } : {}),
+        idempotencyKey,
+      });
 
-    const res = await fetch('/api/assessments/recalculate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ assessment: patched }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErrorMessage(data.error || 'Gagal menghitung ulang batas waktu WIB.');
-      return;
+      setAssessments((prev) => ({
+        ...prev,
+        [className]: data,
+      }));
+    } catch (err: any) {
+      if (err?.status === 409) {
+        setErrorMessage(
+          'Konflik versi: Data penilaian telah diperbarui di sesi lain. Muat ulang untuk melihat data terbaru.'
+        );
+        loadWorkspaceBootstrap();
+      } else {
+        setErrorMessage(err?.message || 'Gagal menghitung ulang batas waktu WIB.');
+      }
     }
-
-    setAssessments((prev) => ({
-      ...prev,
-      [className]: data as ClassAssessment,
-    }));
   };
+
+  // -------------------------------------------------------------------------
+  // 7. Assign Unmatched Submissions (Directly Scoped to Workspace)
+  // -------------------------------------------------------------------------
 
   const handleAssignUnmatched = async (
     submissionId: string,
     targetClass: string,
     targetStudentName: string
   ) => {
-    const sub = unmatchedSubmissions.find((u) => u.id === submissionId);
-    const clsAssessment = assessments[targetClass];
-    if (!sub || !clsAssessment) return;
+    try {
+      const updatedClassAssessment = await apiPostJson<ClassAssessment>(
+        '/api/assessments/unmatched/assign',
+        {
+          submissionId,
+          targetClass,
+          targetStudentName,
+        }
+      );
 
-    const updatedSub: SubmissionItem = {
-      ...sub,
-      className: targetClass,
-      matchedStudentName: targetStudentName,
-    };
-
-    const patched: ClassAssessment = {
-      ...clsAssessment,
-      students: clsAssessment.students.map((st) =>
-        st.name === targetStudentName
-          ? { ...st, submissions: [...st.submissions, updatedSub], isSupplementalUpdated: true }
-          : st
-      ),
-    };
-
-    const res = await fetch('/api/assessments/recalculate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ assessment: patched }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErrorMessage(data.error || 'Gagal memasukkan nilai ke siswa terpilih.');
-      return;
+      setAssessments((prev) => ({
+        ...prev,
+        [targetClass]: updatedClassAssessment,
+      }));
+      setUnmatchedSubmissions((prev) => prev.filter((u) => u.id !== submissionId));
+      setActiveClass(targetClass);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal memasukkan nilai ke siswa terpilih.');
     }
-
-    setAssessments((prev) => ({
-      ...prev,
-      [targetClass]: data as ClassAssessment,
-    }));
-    setUnmatchedSubmissions((prev) => prev.filter((u) => u.id !== submissionId));
-    setActiveClass(targetClass);
   };
+
+  // -------------------------------------------------------------------------
+  // 8. Authoritative Exports (DOCX, XLSX, PDF, ZIP)
+  // -------------------------------------------------------------------------
 
   const handleExportClassFile = async (
     assessment: ClassAssessment,
@@ -508,64 +613,50 @@ export default function App() {
     format: ExportFormat
   ) => {
     setErrorMessage(null);
-    const leanAssessment = stripHeavyPreviewsForTransfer({ [assessment.className]: assessment })[
-      assessment.className
-    ];
-    const res = await fetch('/api/export/file', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ assessment: leanAssessment, version, format }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      setErrorMessage(err.error || 'Gagal mengunduh file penilaian.');
-      return;
+    try {
+      const blob = await apiDownloadBlob('/api/export/file', {
+        classId: assessment.className,
+        version,
+        format,
+      });
+      const safeCls = assessment.className.replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const suffix = version === 'siswa' ? 'Versi_Siswa' : 'Versi_Guru';
+      triggerBlobDownload(blob, `Penilaian_SKI_Kelas_${safeCls}_${suffix}.${format}`);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal mengunduh file penilaian.');
     }
-    const blob = await res.blob();
-    const safeCls = assessment.className.replace(/[^a-zA-Z0-9_-]+/g, '_');
-    const suffix = version === 'siswa' ? 'Versi_Siswa' : 'Versi_Guru';
-    triggerBlobDownload(blob, `Penilaian_SKI_Kelas_${safeCls}_${suffix}.${format}`);
   };
 
   const handleExportClassZip = async (assessment: ClassAssessment) => {
     setErrorMessage(null);
-    const leanAssessment = stripHeavyPreviewsForTransfer({ [assessment.className]: assessment })[
-      assessment.className
-    ];
-    const res = await fetch('/api/export/all-zip', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ assessments: [leanAssessment], version: 'both', format: 'all' }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      setErrorMessage(err.error || 'Gagal membuat ZIP kelas.');
-      return;
+    try {
+      const blob = await apiDownloadBlob('/api/export/all-zip', {
+        className: assessment.className,
+        classId: assessment.className,
+        assessments: [{ className: assessment.className }],
+        version: 'both',
+        format: 'all',
+      });
+      const safeCls = assessment.className.replace(/[^a-zA-Z0-9_-]+/g, '_');
+      triggerBlobDownload(blob, `Penilaian_SKI_Kelas_${safeCls}.zip`);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal membuat ZIP kelas.');
     }
-    const blob = await res.blob();
-    const safeCls = assessment.className.replace(/[^a-zA-Z0-9_-]+/g, '_');
-    triggerBlobDownload(blob, `Penilaian_SKI_Kelas_${safeCls}.zip`);
   };
 
   const handleExportAllZip = async () => {
-    const list = Object.values(stripHeavyPreviewsForTransfer(assessments));
+    const list = Object.values(assessments);
     if (list.length === 0) return;
     setErrorMessage(null);
     setIsExportingZip(true);
     try {
-      const res = await fetch('/api/export/all-zip', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assessments: list, version: 'both', format: 'all' }),
+      const blob = await apiDownloadBlob('/api/export/all-zip', {
+        version: 'both',
+        format: 'all',
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Gagal mengunduh seluruh dokumen penilaian.');
-      }
-      const blob = await res.blob();
       triggerBlobDownload(blob, 'Penilaian_SKI_Semua_Kelas.zip');
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal membuat arsip ZIP.');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal membuat arsip ZIP.');
     } finally {
       setIsExportingZip(false);
     }
@@ -573,17 +664,69 @@ export default function App() {
 
   const assessmentCount = Object.keys(assessments).length;
 
+  // Initial Full-Screen Bootstrap Loading State
+  if (isBootstrapping && !isAuthReady) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col justify-center items-center px-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-8 max-w-md w-full shadow-sm text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center mx-auto">
+            <Loader2 className="w-6 h-6 animate-spin" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-slate-900">
+              Menghubungkan Ruang Kerja Pribadi...
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Mempersiapkan sesi mandiri dan memuat data penilaian Anda secara aman tanpa perlu login.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Bootstrap Failure State with Retry mechanism
+  if (bootstrapError && Object.keys(assessments).length === 0 && rosters.length === 0) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col justify-center items-center px-4">
+        <div className="bg-white border border-rose-200 rounded-2xl p-8 max-w-md w-full shadow-sm text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-slate-900">Gagal Memuat Ruang Kerja</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">{bootstrapError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadWorkspaceBootstrap()}
+            className="w-full py-2.5 px-4 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Coba Hubungkan Kembali
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col">
-      {/* Strict 3-Zone Top Bar Contract */}
+      {/* Strict 3-Zone Top Bar Contract with Workspace Health Pill */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-[1360px] mx-auto px-6 py-3.5 flex items-center justify-between gap-8">
-          <a
-            href="#input-dokumen"
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
-          >
-            Siskor SKI
-          </a>
+        <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-8">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+            <a
+              href="#input-dokumen"
+              className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap"
+            >
+              Siskor SKI
+            </a>
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+              <ShieldCheck className="w-3 h-3 text-emerald-600" />
+              Ruang Kerja Terisolasi
+            </span>
+          </div>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
             <a
@@ -604,37 +747,63 @@ export default function App() {
             >
               Hasil Penilaian
             </a>
+            <button
+              type="button"
+              onClick={() => setIsRubricModalOpen(true)}
+              className="text-emerald-700 hover:text-emerald-900 font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Kelola Rubrik
+            </button>
           </nav>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsRubricModalOpen(true)}
+              className="md:hidden px-3 py-2 min-h-[38px] text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg whitespace-nowrap cursor-pointer"
+            >
+              Rubrik
+            </button>
             <button
               type="button"
               disabled={assessmentCount === 0 || isExportingZip}
               onClick={() => void handleExportAllZip()}
-              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 sm:px-4 py-2 min-h-[38px] text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isExportingZip ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Download className="w-3.5 h-3.5" />
               )}
-              Unduh Semua Kelas ({assessmentCount || 0}) .zip
+              <span className="sm:hidden">Unduh ({assessmentCount || 0})</span>
+              <span className="hidden sm:inline">Unduh Semua Kelas ({assessmentCount || 0}) .zip</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-7 space-y-6">
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5 sm:space-y-6">
         <div className="space-y-1.5">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 text-balance">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 text-balance">
             Penilaian Tugas Infografis, ASAS &amp; Dokumen Kelas SKI
           </h1>
-          <p className="text-sm text-slate-600 max-w-3xl">
-            Proses multi-kelas sekaligus (5 hingga puluhan kelas) dengan cepat untuk data siswa, tugas infografis (Google Drive, Canva, PDF, gambar, ZIP), dan Nilai ASAS, lalu unduh per kelas satu per satu atau seluruh kelas sekaligus dalam satu arsip ZIP.
+          <p className="text-xs sm:text-sm text-slate-600 max-w-3xl">
+            Proses multi-kelas sekaligus untuk data siswa, tugas infografis (Google Drive, Canva, PDF, gambar, ZIP), dan Nilai ASAS. Data otomatis tersimpan aman di ruang kerja mandiri Anda.
           </p>
         </div>
 
         <KetentuanPanel />
+
+        <RubricSelectorPanel
+          rubrics={rubrics}
+          loading={loadingRubrics}
+          error={rubricLoadError}
+          selectedRubricId={selectedRubricId}
+          onSelectRubric={setSelectedRubricId}
+          onOpenManager={() => setIsRubricModalOpen(true)}
+          onRefresh={() => void fetchAvailableRubrics()}
+          disabled={isGrading || isAddingSupplemental}
+        />
 
         <ThreeColumnUploadSection
           rosters={rosters}
@@ -672,6 +841,14 @@ export default function App() {
           onRecalculateStudent={handleRecalculateStudent}
           unmatchedSubmissions={unmatchedSubmissions}
           onAssignUnmatched={handleAssignUnmatched}
+        />
+
+        <RubricManagerModal
+          isOpen={isRubricModalOpen}
+          onClose={() => setIsRubricModalOpen(false)}
+          onRubricsChanged={() => {
+            void fetchAvailableRubrics();
+          }}
         />
       </main>
     </div>

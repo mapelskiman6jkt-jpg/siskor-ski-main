@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { parseWibTimestamp } from './deadlineEngine.ts';
 
 export interface FetchedLinkContent {
-  status: 'verified' | 'restricted' | 'broken';
+  status: 'verified' | 'restricted' | 'broken' | 'unverified';
   accessStatus?: 'verified' | 'locked_private' | 'not_found_404' | 'broken_empty';
   note: string;
   contentType: 'image' | 'pdf' | 'gdrive' | 'canva' | 'url';
@@ -17,7 +17,9 @@ export interface FetchedLinkContent {
   nestedFiles?: Array<{ name: string; buffer: Buffer; mimeType: string; date?: Date }>;
   finalUrl: string;
   lastModifiedWIB?: string | null;
+  lastModifiedRaw?: string | null;
   createdTimeWIB?: string | null;
+  createdTimeRaw?: string | null;
   gdriveFileId?: string;
   isFolder?: boolean;
   needsUrlContextFallback?: boolean;
@@ -91,7 +93,16 @@ export async function validateSafeExternalUrl(rawUrl: string): Promise<URL> {
     return parsed;
   }
 
-  const records = await dns.lookup(host, { all: true });
+  let records: Array<{ address: string }>;
+  try {
+    records = await dns.lookup(host, { all: true });
+  } catch (err: any) {
+    const netErr = new Error(
+      `Gagal mencari host tautan di DNS/jaringan (${err?.code ?? err?.message ?? 'DNS error'}).`
+    ) as Error & { isNetworkError?: boolean };
+    netErr.isNetworkError = true;
+    throw netErr;
+  }
   if (!records.length || records.some((r) => isPrivateIp(r.address))) {
     throw new Error('Host tautan mengarah ke alamat jaringan privat.');
   }
@@ -353,9 +364,10 @@ async function fetchGoogleDriveViaApi(
       };
     }
 
-    const createdTs = data.createdTime ? parseWibTimestamp(new Date(data.createdTime)) : null;
-    const modifiedTs = data.modifiedTime ? parseWibTimestamp(new Date(data.modifiedTime)) : null;
-    const effectiveTs = createdTs || modifiedTs;
+    const createdRaw = data.createdTime ?? null;
+    const modifiedRaw = data.modifiedTime ?? null;
+    const createdTs = createdRaw ? parseWibTimestamp(new Date(createdRaw)) : null;
+    const modifiedTs = modifiedRaw ? parseWibTimestamp(new Date(modifiedRaw)) : null;
 
     // Folder listing
     if (data.mimeType === 'application/vnd.google-apps.folder' || isFolder) {
@@ -376,8 +388,10 @@ async function fetchGoogleDriveViaApi(
               contentType: 'gdrive',
               gdriveFileId: id,
               isFolder: true,
-              lastModifiedWIB: effectiveTs,
+              lastModifiedWIB: modifiedTs,
+              lastModifiedRaw: modifiedRaw,
               createdTimeWIB: createdTs,
+              createdTimeRaw: createdRaw,
               finalUrl: `https://drive.google.com/drive/folders/${id}`,
             },
           };
@@ -386,6 +400,15 @@ async function fetchGoogleDriveViaApi(
         const primaryFile =
           files.find((f) => f.mimeType?.startsWith('image/') || f.mimeType === 'application/pdf') ||
           files[0];
+
+        const childCreatedRaw: string | null = primaryFile.createdTime ?? createdRaw;
+        const childModifiedRaw: string | null = primaryFile.modifiedTime ?? modifiedRaw;
+        const childCreatedTs = childCreatedRaw
+          ? parseWibTimestamp(new Date(childCreatedRaw))
+          : createdTs;
+        const childModifiedTs = childModifiedRaw
+          ? parseWibTimestamp(new Date(childModifiedRaw))
+          : modifiedTs;
 
         let childBuffer: Buffer | undefined;
         let childMime = primaryFile.mimeType;
@@ -407,8 +430,10 @@ async function fetchGoogleDriveViaApi(
                 title: primaryFile.name,
                 gdriveFileId: id,
                 isFolder: true,
-                lastModifiedWIB: effectiveTs,
-                createdTimeWIB: createdTs,
+                lastModifiedWIB: childModifiedTs,
+                lastModifiedRaw: childModifiedRaw,
+                createdTimeWIB: childCreatedTs,
+                createdTimeRaw: childCreatedRaw,
                 finalUrl: `https://drive.google.com/drive/folders/${id}`,
               },
             };
@@ -449,8 +474,10 @@ async function fetchGoogleDriveViaApi(
             title: primaryFile.name,
             gdriveFileId: id,
             isFolder: true,
-            lastModifiedWIB: effectiveTs,
-            createdTimeWIB: createdTs,
+            lastModifiedWIB: childModifiedTs,
+            lastModifiedRaw: childModifiedRaw,
+            createdTimeWIB: childCreatedTs,
+            createdTimeRaw: childCreatedRaw,
             finalUrl: `https://drive.google.com/drive/folders/${id}`,
           },
         };
@@ -474,8 +501,10 @@ async function fetchGoogleDriveViaApi(
             extractedText: txt,
             title: data.name,
             gdriveFileId: id,
-            lastModifiedWIB: effectiveTs,
+            lastModifiedWIB: modifiedTs,
+            lastModifiedRaw: modifiedRaw,
             createdTimeWIB: createdTs,
+            createdTimeRaw: createdRaw,
             finalUrl: `https://docs.google.com/document/d/${id}/view`,
           },
         };
@@ -502,8 +531,10 @@ async function fetchGoogleDriveViaApi(
               buffer: buf,
               title: data.name,
               gdriveFileId: id,
-              lastModifiedWIB: effectiveTs,
+              lastModifiedWIB: modifiedTs,
+              lastModifiedRaw: modifiedRaw,
               createdTimeWIB: createdTs,
+              createdTimeRaw: createdRaw,
               finalUrl: `https://drive.google.com/file/d/${id}/view`,
             },
           };
@@ -511,7 +542,7 @@ async function fetchGoogleDriveViaApi(
       }
     } catch {}
 
-    // Return metadata info with timestamps if binary download not available
+    // Return metadata info with separated timestamps if binary download not available
     return {
       handled: true,
       result: {
@@ -521,8 +552,10 @@ async function fetchGoogleDriveViaApi(
         contentType: 'gdrive',
         title: data.name,
         gdriveFileId: id,
-        lastModifiedWIB: effectiveTs,
+        lastModifiedWIB: modifiedTs,
+        lastModifiedRaw: modifiedRaw,
         createdTimeWIB: createdTs,
+        createdTimeRaw: createdRaw,
         finalUrl: `https://drive.google.com/file/d/${id}/view`,
         needsUrlContextFallback: true,
       },
@@ -559,7 +592,15 @@ async function unpackZipBuffer(buffer: Buffer): Promise<Array<{ name: string; bu
 export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedLinkContent> {
   try {
     await validateSafeExternalUrl(rawUrl);
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.isNetworkError) {
+      return {
+        status: 'unverified',
+        note: err instanceof Error ? err.message : 'Kendala jaringan/DNS saat membuka tautan.',
+        contentType: 'url',
+        finalUrl: rawUrl,
+      };
+    }
     return {
       status: 'broken',
       accessStatus: 'broken_empty',
@@ -590,8 +631,9 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
       }
       const exportUrl = `https://docs.google.com/${gDoc.kind}/d/${gDoc.id}/export?format=pdf`;
       const { response, buffer, finalUrl } = await safeFetch(exportUrl);
-      const headerLastMod = response.headers.get('last-modified')
-        ? parseWibTimestamp(new Date(response.headers.get('last-modified')!))
+      const rawHeaderLastMod = response.headers.get('last-modified');
+      const headerLastMod = rawHeaderLastMod
+        ? parseWibTimestamp(new Date(rawHeaderLastMod))
         : null;
       const mime = detectMagicMime(buffer, response.headers.get('content-type') ?? '');
       if (mime === 'application/pdf') {
@@ -604,7 +646,9 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
           buffer,
           gdriveFileId: gDoc.id,
           createdTimeWIB: gdocMeta?.createdTimeWIB,
+          createdTimeRaw: gdocMeta?.createdTimeRaw,
           lastModifiedWIB: gdocMeta?.lastModifiedWIB ?? headerLastMod,
+          lastModifiedRaw: gdocMeta?.lastModifiedRaw ?? rawHeaderLastMod,
           finalUrl,
         };
       }
@@ -616,7 +660,9 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
           contentType: 'gdrive',
           gdriveFileId: gDoc.id,
           createdTimeWIB: gdocMeta?.createdTimeWIB,
+          createdTimeRaw: gdocMeta?.createdTimeRaw,
           lastModifiedWIB: gdocMeta?.lastModifiedWIB ?? headerLastMod,
+          lastModifiedRaw: gdocMeta?.lastModifiedRaw ?? rawHeaderLastMod,
           finalUrl,
         };
       }
@@ -661,8 +707,9 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
           finalUrl,
         };
       }
-      const dlHeaderLastMod = response.headers.get('last-modified')
-        ? parseWibTimestamp(new Date(response.headers.get('last-modified')!))
+      const rawDlHeaderLastMod = response.headers.get('last-modified');
+      const dlHeaderLastMod = rawDlHeaderLastMod
+        ? parseWibTimestamp(new Date(rawDlHeaderLastMod))
         : null;
       const mime = detectMagicMime(buffer, response.headers.get('content-type') ?? '');
 
@@ -676,7 +723,9 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
           buffer,
           gdriveFileId,
           createdTimeWIB: apiMetadataResult?.createdTimeWIB,
+          createdTimeRaw: apiMetadataResult?.createdTimeRaw,
           lastModifiedWIB: apiMetadataResult?.lastModifiedWIB ?? dlHeaderLastMod,
+          lastModifiedRaw: apiMetadataResult?.lastModifiedRaw ?? rawDlHeaderLastMod,
           finalUrl,
         };
       }
@@ -695,7 +744,9 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
           nestedFiles,
           gdriveFileId,
           createdTimeWIB: apiMetadataResult?.createdTimeWIB,
-          lastModifiedWIB: apiMetadataResult?.lastModifiedWIB,
+          createdTimeRaw: apiMetadataResult?.createdTimeRaw,
+          lastModifiedWIB: apiMetadataResult?.lastModifiedWIB ?? dlHeaderLastMod,
+          lastModifiedRaw: apiMetadataResult?.lastModifiedRaw ?? rawDlHeaderLastMod,
           finalUrl,
         };
       }
@@ -831,6 +882,14 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
         finalUrl,
       };
     }
+    if (response.status === 429 || response.status >= 500) {
+      return {
+        status: 'unverified',
+        note: `Gangguan sementara server tautan (HTTP ${response.status}); perlu pemeriksaan ulang.`,
+        contentType: isCanva ? 'canva' : isGdrive ? 'gdrive' : 'url',
+        finalUrl,
+      };
+    }
     if (response.status >= 400) {
       return {
         status: 'broken',
@@ -848,12 +907,14 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
     if (mime.startsWith('image/') || mime === 'application/pdf') {
       return {
         status: 'verified',
+        accessStatus: 'verified',
         note: `Berhasil mengunduh konten langsung (${mime}).`,
         contentType: isCanva ? 'canva' : mime === 'application/pdf' ? 'pdf' : 'image',
         mimeType: mime,
         buffer,
         finalUrl,
         lastModifiedWIB,
+        lastModifiedRaw: rawLastMod,
       };
     }
 
@@ -861,6 +922,7 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
       const nestedFiles = await unpackZipBuffer(buffer);
       return {
         status: nestedFiles.length > 0 ? 'verified' : 'broken',
+        accessStatus: nestedFiles.length > 0 ? 'verified' : 'broken_empty',
         note:
           nestedFiles.length > 0
             ? `Berhasil membuka file ZIP eksternal (${nestedFiles.length} file karya).`
@@ -870,6 +932,7 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
         nestedFiles,
         finalUrl,
         lastModifiedWIB,
+        lastModifiedRaw: rawLastMod,
       };
     }
 
@@ -916,7 +979,10 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
       /enable javascript|you need to enable javascript|cloudflare|just a moment/i.test(
         meta.plainText
       );
-    const hasUsableContent = true; // Always treat successful public HTTP 200 links as verified for grading
+    const extractedContentText =
+      isGenericShell && !previewImageBuffer
+        ? [meta.title, meta.description].filter(Boolean).join('\n')
+        : [meta.title, meta.description, meta.plainText].filter(Boolean).join('\n');
 
     return {
       status: 'verified',
@@ -926,18 +992,20 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
         : `Berhasil membaca halaman ${isCanva ? 'Canva' : 'tautan'} (${meta.title || rawUrl}).`,
       contentType: isCanva ? 'canva' : isGdrive ? 'gdrive' : 'url',
       title: meta.title,
-      extractedText: [meta.title, meta.description, meta.plainText].filter(Boolean).join('\n'),
+      extractedText: extractedContentText,
       previewImageBuffer,
       previewImageMimeType,
       finalUrl,
       lastModifiedWIB,
+      lastModifiedRaw: rawLastMod,
       needsUrlContextFallback: !previewImageBuffer,
     };
   } catch (err) {
     return {
-      status: 'broken',
-      accessStatus: 'broken_empty',
-      note: `Gagal membuka tautan: ${err instanceof Error ? err.message : 'Timeout/Error jaringan'}`,
+      status: 'unverified',
+      note: `Kendala jaringan/timeout saat membuka tautan: ${
+        err instanceof Error ? err.message : 'Timeout/Error jaringan'
+      }`,
       contentType: isCanva ? 'canva' : isGdrive ? 'gdrive' : 'url',
       finalUrl: rawUrl,
     };

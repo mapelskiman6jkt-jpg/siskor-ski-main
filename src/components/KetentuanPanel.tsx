@@ -59,14 +59,24 @@ export function KetentuanPanel() {
           <div className="space-y-1.5">
             <h3 className="text-sm font-semibold text-slate-900">Aturan Mengikat Batas Waktu (WIB) &amp; Nilai Nol</h3>
             <ul className="space-y-1 list-disc pl-4">
-              <li>Ketiga infografis ≤ 10 Sep 2026 23.00 WIB: ketiganya dinilai (kewajiban 30 Nov gugur).</li>
-              <li>Minimal 1 infografis ≤ 10 Sep 2026 dan lainnya ≤ 30 Nov 2026 23.00 WIB: ketiganya dinilai.</li>
-              <li>Ketiganya &gt; 10 Sep namun ≤ 30 Nov 2026 23.00 WIB: hanya Infografis 2 &amp; 3 dinilai; Infografis 1 dikosongkan.</li>
-              <li>Melewati 30 Nov 2026 23.00 WIB: dikosongkan (bukan nol) beserta keterangannya.</li>
               <li>
-                Entri tanpa link pengumpulan, tanpa waktu pengumpulan yang dapat dibaca, tautan terkunci (403), file
-                terhapus (404), link rusak, atau tautan duplikat antar siswa diberi{' '}
-                <strong className="text-slate-800">nilai 0</strong> beserta alasan spesifiknya.
+                Minimal 1 infografis memiliki bukti waktu pengumpulan sah (<code>VERIFIED_SUBMISSION_TIME</code>) ≤ 10
+                Sep 2026 23.00 WIB dan lainnya ≤ 30 Nov 2026 23.00 WIB: ketiganya dinilai penuh.
+              </li>
+              <li>
+                Keterlambatan yang terbukti (Infografis 1 &gt; 10 Sep tanpa pengecualian sah, atau Infografis 2/3 &gt;
+                30 Nov 2026 23.00 WIB): memperoleh <strong className="text-slate-800">nilai 0</strong> beserta bukti
+                waktunya.
+              </li>
+              <li>
+                Tanggal tanpa jam, waktu kosong/bertentangan, atau hanya waktu pembuatan/modifikasi dokumen berstatus{' '}
+                <strong className="text-slate-800">PERLU VERIFIKASI</strong> (nilai dikosongkan sementara hingga
+                diverifikasi guru).
+              </li>
+              <li>
+                Entri tanpa link pengumpulan, tautan terkunci (403), file terhapus (404), link rusak, atau tautan
+                duplikat antar siswa diberi <strong className="text-slate-800">nilai 0</strong> beserta alasan
+                spesifiknya.
               </li>
             </ul>
           </div>

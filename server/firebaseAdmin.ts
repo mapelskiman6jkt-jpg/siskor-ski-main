@@ -1,0 +1,107 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { type App, applicationDefault, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { type Auth, getAuth } from 'firebase-admin/auth';
+import { type Firestore, getFirestore } from 'firebase-admin/firestore';
+
+const DEFAULT_PROJECT_ID = 'siskor-ski';
+const DEFAULT_DATABASE_ID = '(default)';
+
+interface AppletFirebaseConfig {
+  projectId?: string;
+  firestoreDatabaseId?: string;
+}
+
+function readAppletFirebaseConfig(): AppletFirebaseConfig {
+  const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+  if (!fs.existsSync(configPath)) {
+    return {};
+  }
+  try {
+    const raw = fs.readFileSync(configPath, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as AppletFirebaseConfig;
+    }
+    return {};
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Invalid JSON';
+    throw new Error(`Gagal membaca firebase-applet-config.json: ${message}`);
+  }
+}
+
+function resolveTargetConfig(): { projectId: string; databaseId: string } {
+  const fileConfig = readAppletFirebaseConfig();
+  const envProjectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const projectId = envProjectId || fileConfig.projectId?.trim() || DEFAULT_PROJECT_ID;
+  const databaseId = fileConfig.firestoreDatabaseId?.trim() || DEFAULT_DATABASE_ID;
+
+  if (projectId !== DEFAULT_PROJECT_ID) {
+    throw new Error(
+      `Konfigurasi projectId Firebase tidak sesuai target (${projectId} !== ${DEFAULT_PROJECT_ID}).`
+    );
+  }
+
+  return { projectId, databaseId };
+}
+
+let cachedApp: App | null = null;
+let cachedAuth: Auth | null = null;
+let cachedDb: Firestore | null = null;
+
+export function getFirebaseAdminApp(): App {
+  if (cachedApp) {
+    return cachedApp;
+  }
+
+  try {
+    const { projectId } = resolveTargetConfig();
+    if (getApps().length > 0) {
+      const existing = getApp();
+      const existingProjectId = existing.options.projectId;
+      if (existingProjectId && existingProjectId !== projectId) {
+        throw new Error(
+          `Firebase Admin sudah terinisialisasi dengan projectId berbeda (${existingProjectId}).`
+        );
+      }
+      cachedApp = existing;
+      return cachedApp;
+    }
+
+    cachedApp = initializeApp({
+      credential: applicationDefault(),
+      projectId,
+    });
+    return cachedApp;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Unknown initialization error';
+    throw new Error(`Gagal menginisialisasi Firebase Admin SDK: ${detail}`);
+  }
+}
+
+export function getAdminAuth(): Auth {
+  if (cachedAuth) {
+    return cachedAuth;
+  }
+  cachedAuth = getAuth(getFirebaseAdminApp());
+  return cachedAuth;
+}
+
+export function getAdminFirestore(): Firestore {
+  if (cachedDb) {
+    return cachedDb;
+  }
+  const { databaseId } = resolveTargetConfig();
+  const app = getFirebaseAdminApp();
+  cachedDb = getFirestore(app, databaseId);
+  try {
+    cachedDb.settings({ ignoreUndefinedProperties: true });
+  } catch (_e) {
+    // ignore if already initialized with settings
+  }
+  return cachedDb;
+}
+
+export function getFirebaseTargetInfo(): { projectId: string; databaseId: string } {
+  return resolveTargetConfig();
+}

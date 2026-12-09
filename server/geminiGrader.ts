@@ -1,8 +1,8 @@
-import { GoogleGenAI, Type, GenerateContentResponse, ThinkingLevel } from '@google/genai';
-import { ClassRoster } from '../shared/types.ts';
+import { GoogleGenAI, Type, GenerateContentResponse } from '@google/genai';
+import { AiStatus, ClassRoster } from '../shared/types.ts';
 import { ExtractedAssignmentUnit } from './parsers.ts';
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 let cachedAiClient: GoogleGenAI | null = null;
 let cachedApiKey: string | undefined;
@@ -37,7 +37,14 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
       lastError = err;
       const msg = String(err?.message ?? err ?? '');
       const status = err?.status ?? err?.code;
-      if (status === 400 || status === 403 || msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED')) {
+      if (
+        status === 400 ||
+        status === 403 ||
+        status === 404 ||
+        msg.includes('API_KEY_INVALID') ||
+        msg.includes('PERMISSION_DENIED') ||
+        msg.includes('NOT_FOUND')
+      ) {
         throw err;
       }
       if (attempt < maxAttempts) {
@@ -49,6 +56,7 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
 }
 
 export interface InfographicGradeResult {
+  aiStatus: AiStatus;
   isReadableWork: boolean;
   workType?: 'infographic' | 'document';
   originalityScore: number | null;
@@ -61,10 +69,143 @@ export interface InfographicGradeResult {
   unreadableReason?: string;
 }
 
-function clampScore(val: unknown): number {
-  const num = Math.round(Number(val));
-  if (!Number.isFinite(num)) return 85;
-  return Math.min(95, Math.max(80, num));
+export function parseStrictRubricScore(
+  val: unknown,
+  minScore = 80,
+  maxScore = 95,
+  requireInteger = true
+): number | null {
+  if (typeof val !== 'number') return null;
+  if (!Number.isFinite(val)) return null;
+  if (requireInteger && !Number.isInteger(val)) return null;
+  if (val < minScore || val > maxScore) return null;
+  return val;
+}
+
+export function parseInfographicAiResponseText(
+  rawText: string | undefined | null
+): InfographicGradeResult {
+  const trimmed = typeof rawText === 'string' ? rawText.trim() : '';
+  if (!trimmed) {
+    return {
+      aiStatus: 'invalid_response',
+      isReadableWork: false,
+      originalityScore: null,
+      themeRelevanceScore: null,
+      feedback: 'Respons AI kosong sehingga hasil penilaian tidak dapat diverifikasi.',
+      unreadableReason: 'Respons AI kosong (invalid_response).',
+    };
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    const candidate: unknown = JSON.parse(trimmed);
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      return {
+        aiStatus: 'invalid_response',
+        isReadableWork: false,
+        originalityScore: null,
+        themeRelevanceScore: null,
+        feedback: 'Struktur respons JSON AI tidak berbentuk objek yang valid.',
+        unreadableReason: 'Struktur JSON respons AI tidak valid (invalid_response).',
+      };
+    }
+    parsed = candidate as Record<string, unknown>;
+  } catch {
+    return {
+      aiStatus: 'invalid_response',
+      isReadableWork: false,
+      originalityScore: null,
+      themeRelevanceScore: null,
+      feedback: 'Respons AI bukan JSON yang valid sehingga perlu pemeriksaan guru.',
+      unreadableReason: 'Format JSON respons AI rusak (invalid_response).',
+    };
+  }
+
+  if (typeof parsed.isReadableWork !== 'boolean') {
+    return {
+      aiStatus: 'invalid_response',
+      isReadableWork: false,
+      originalityScore: null,
+      themeRelevanceScore: null,
+      feedback: 'Respons AI tidak menyertakan status keterbacaan karya yang valid.',
+      unreadableReason: 'Field isReadableWork pada respons AI tidak valid (invalid_response).',
+    };
+  }
+
+  const observed =
+    typeof parsed.observedVisualElements === 'string'
+      ? parsed.observedVisualElements.trim()
+      : '';
+  const feedbackText =
+    typeof parsed.feedback === 'string' ? parsed.feedback.trim() : '';
+  const unreadableReasonText =
+    typeof parsed.unreadableReason === 'string' ? parsed.unreadableReason.trim() : '';
+  const wType =
+    parsed.workType === 'document'
+      ? 'document'
+      : parsed.workType === 'infographic'
+      ? 'infographic'
+      : undefined;
+
+  if (!parsed.isReadableWork || observed.length < 15) {
+    return {
+      aiStatus: 'unreadable',
+      isReadableWork: false,
+      workType: wType,
+      originalityScore: null,
+      themeRelevanceScore: null,
+      observedVisualElements: observed || undefined,
+      feedback: feedbackText || 'Karya tidak dapat dibaca atau bukan tugas yang valid.',
+      unreadableReason:
+        unreadableReasonText || feedbackText || 'Elemen materi SKI pada karya tidak terbaca.',
+    };
+  }
+
+  const orig = parseStrictRubricScore(parsed.originalityScore, 80, 95, true);
+  const theme = parseStrictRubricScore(parsed.themeRelevanceScore, 80, 95, true);
+
+  if (orig === null || theme === null) {
+    return {
+      aiStatus: 'invalid_response',
+      isReadableWork: false,
+      workType: wType,
+      originalityScore: null,
+      themeRelevanceScore: null,
+      observedVisualElements: observed,
+      feedback:
+        feedbackText ||
+        'Skor dari AI kosong atau berada di luar rentang rubrik (80–95) sehingga perlu pemeriksaan guru.',
+      unreadableReason:
+        'Skor AI tidak memenuhi validasi tipe angka bulat rentang 80–95 (invalid_response).',
+    };
+  }
+
+  const infNum =
+    parsed.detectedInfographicNumber === 1 ||
+    parsed.detectedInfographicNumber === 2 ||
+    parsed.detectedInfographicNumber === 3
+      ? parsed.detectedInfographicNumber
+      : undefined;
+
+  return {
+    aiStatus: 'graded',
+    isReadableWork: true,
+    workType: wType ?? 'infographic',
+    originalityScore: orig,
+    themeRelevanceScore: theme,
+    detectedStudentName:
+      typeof parsed.detectedStudentName === 'string' && parsed.detectedStudentName.trim()
+        ? parsed.detectedStudentName.trim()
+        : undefined,
+    detectedClassName:
+      typeof parsed.detectedClassName === 'string' && parsed.detectedClassName.trim()
+        ? parsed.detectedClassName.trim()
+        : undefined,
+    detectedInfographicNumber: infNum,
+    observedVisualElements: observed,
+    feedback: feedbackText || 'Karya tugas SKI telah diperiksa dan dinilai.',
+  };
 }
 
 export async function inspectUrlWithUrlContext(url: string): Promise<string> {
@@ -94,6 +235,7 @@ export async function gradeInfographicSubmission(params: {
   const cleanText = (params.extractedText ?? '').trim();
   if (!params.mediaBuffer && cleanText.length < 80) {
     return {
+      aiStatus: 'unreadable',
       isReadableWork: false,
       originalityScore: null,
       themeRelevanceScore: null,
@@ -102,13 +244,15 @@ export async function gradeInfographicSubmission(params: {
     };
   }
 
-  const ai = getAiClient();
-  const criteriaBlock =
-    params.extraCriteriaNotes && params.extraCriteriaNotes.length > 0
-      ? `\nKriteria tambahan dari dokumen penilaian sebelumnya:\n- ${params.extraCriteriaNotes.join('\n- ')}`
-      : '';
+  let response: GenerateContentResponse;
+  try {
+    const ai = getAiClient();
+    const criteriaBlock =
+      params.extraCriteriaNotes && params.extraCriteriaNotes.length > 0
+        ? `\nKriteria tambahan dari dokumen penilaian sebelumnya:\n- ${params.extraCriteriaNotes.join('\n- ')}`
+        : '';
 
-  const systemInstruction = `Anda adalah penilai objektif mata pelajaran Sejarah Kebudayaan Islam (SKI) yang memeriksa karya tugas siswa secara cermat (baik berupa karya visual/infografis maupun dokumen teks/PDF/Google Docs).
+    const systemInstruction = `Anda adalah penilai objektif mata pelajaran Sejarah Kebudayaan Islam (SKI) yang memeriksa karya tugas siswa secara cermat (baik berupa karya visual/infografis maupun dokumen teks/PDF/Google Docs).
 
 ATURAN PENILAIAN MUTLAK:
 1. DILARANG KERAS mengarang atau menebak nilai. Anda HANYA boleh memberi nilai jika benar-benar melihat gambar/PDF infografis atau membaca isi materi SKI yang nyata pada karya. Jika karya tidak terbaca, kosong, halaman login/error, atau sama sekali bukan tugas SKI, set isReadableWork = false dan JANGAN memberi nilai.
@@ -120,7 +264,7 @@ ATURAN PENILAIAN MUTLAK:
 5. DILARANG memberikan nilai seragam kepada semua siswa. Gunakan variasi rentang 80–95 secara objektif sesuai kualitas karya nyata.
 6. Pada field "feedback", tuliskan 1–2 kalimat deskripsi bahasa Indonesia yang menjelaskan secara spesifik seberapa orisinal karya ini (gaya penyajian/visual/tata letak) dan seberapa tinggi tingkat kesesuaiannya dengan tema materi SKI berdasarkan fakta nyata pada karya.${criteriaBlock}`;
 
-  const promptText = `Siswa: ${params.studentName}
+    const promptText = `Siswa: ${params.studentName}
 Kelas: ${params.className}
 Tugas: Tugas/Infografis ${params.infographicIndex} (Mata Pelajaran SKI)
 Sumber: ${params.sourceDescription}
@@ -128,109 +272,94 @@ ${cleanText ? `\nTeks/Metadata yang terbaca dari karya:\n${cleanText.slice(0, 80
 
 Periksa karya yang dilampirkan secara nyata, tentukan workType ('infographic' atau 'document'), catat elemen visual dan materi SKI yang terlihat di "observedVisualElements", berikan nilai Orisinalitas (80–95) dan Kesesuaian Tema (80–95), serta tuliskan kalimat deskripsi pada field "feedback".`;
 
-  const parts: any[] = [];
-  if (params.mediaBuffer && params.mediaMimeType) {
-    parts.push({
-      inlineData: {
-        mimeType: params.mediaMimeType,
-        data: params.mediaBuffer.toString('base64'),
-      },
-    });
-  }
-  parts.push({ text: promptText });
-
-  const response: GenerateContentResponse = await withRetry(() =>
-    ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: { parts },
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            isReadableWork: {
-              type: Type.BOOLEAN,
-              description: 'True hanya jika karya infografis atau dokumen tugas nyata terlihat/terbaca jelas.',
-            },
-            workType: {
-              type: Type.STRING,
-              description: 'Jenis karya: "infographic" (gambar/poster visual) atau "document" (dokumen teks/makalah/PDF/Docs).',
-            },
-            observedVisualElements: {
-              type: Type.STRING,
-              description: 'Rincian konkret judul, desain/tata letak, dan topik materi SKI yang nyata terlihat.',
-            },
-            originalityScore: {
-              type: Type.INTEGER,
-              description: 'Nilai Orisinalitas & Kreativitas 80 sampai 95 (hanya jika isReadableWork true).',
-            },
-            themeRelevanceScore: {
-              type: Type.INTEGER,
-              description: 'Nilai Kesesuaian dengan Tema/Materi SKI 80 sampai 95 (hanya jika isReadableWork true).',
-            },
-            detectedStudentName: {
-              type: Type.STRING,
-              description: 'Nama siswa yang terlihat di dalam karya jika tercantum.',
-            },
-            detectedClassName: {
-              type: Type.STRING,
-              description: 'Kelas yang terlihat di dalam karya jika tercantum.',
-            },
-            detectedInfographicNumber: {
-              type: Type.INTEGER,
-              description: 'Nomor tugas/infografis (1, 2, atau 3) jika terlihat di dalam karya.',
-            },
-            feedback: {
-              type: Type.STRING,
-              description: 'Umpan balik objektif dalam bahasa Indonesia mendeskripsikan orisinalitas dan kesesuaian tema.',
-            },
-            unreadableReason: {
-              type: Type.STRING,
-              description: 'Alasan jika karya tidak terbaca atau tidak valid.',
-            },
-          },
-          required: ['isReadableWork', 'observedVisualElements', 'feedback'],
+    const parts: any[] = [];
+    if (params.mediaBuffer && params.mediaMimeType) {
+      parts.push({
+        inlineData: {
+          mimeType: params.mediaMimeType,
+          data: params.mediaBuffer.toString('base64'),
         },
-      },
-    })
-  );
+      });
+    }
+    parts.push({ text: promptText });
 
-  const rawText = (response.text ?? '{}').trim();
-  const parsed = JSON.parse(rawText);
-  const observed = String(parsed.observedVisualElements ?? '').trim();
-
-  if (!parsed.isReadableWork || observed.length < 15) {
+    response = await withRetry(() =>
+      ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: { parts },
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              isReadableWork: {
+                type: Type.BOOLEAN,
+                description: 'True hanya jika karya infografis atau dokumen tugas nyata terlihat/terbaca jelas.',
+              },
+              workType: {
+                type: Type.STRING,
+                description: 'Jenis karya: "infographic" (gambar/poster visual) atau "document" (dokumen teks/makalah/PDF/Docs).',
+              },
+              observedVisualElements: {
+                type: Type.STRING,
+                description: 'Rincian konkret judul, desain/tata letak, dan topik materi SKI yang nyata terlihat.',
+              },
+              originalityScore: {
+                type: Type.INTEGER,
+                nullable: true,
+                description: 'Nilai Orisinalitas & Kreativitas 80 sampai 95 (hanya jika isReadableWork true; selain itu null).',
+              },
+              themeRelevanceScore: {
+                type: Type.INTEGER,
+                nullable: true,
+                description: 'Nilai Kesesuaian dengan Tema/Materi SKI 80 sampai 95 (hanya jika isReadableWork true; selain itu null).',
+              },
+              detectedStudentName: {
+                type: Type.STRING,
+                description: 'Nama siswa yang terlihat di dalam karya jika tercantum.',
+              },
+              detectedClassName: {
+                type: Type.STRING,
+                description: 'Kelas yang terlihat di dalam karya jika tercantum.',
+              },
+              detectedInfographicNumber: {
+                type: Type.INTEGER,
+                description: 'Nomor tugas/infografis (1, 2, atau 3) jika terlihat di dalam karya.',
+              },
+              feedback: {
+                type: Type.STRING,
+                description: 'Umpan balik objektif dalam bahasa Indonesia mendeskripsikan orisinalitas dan kesesuaian tema.',
+              },
+              unreadableReason: {
+                type: Type.STRING,
+                description: 'Alasan jika karya tidak terbaca atau tidak valid.',
+              },
+            },
+            required: [
+              'isReadableWork',
+              'observedVisualElements',
+              'originalityScore',
+              'themeRelevanceScore',
+              'feedback',
+            ],
+          },
+        },
+      })
+    );
+  } catch (err) {
     return {
+      aiStatus: 'api_error',
       isReadableWork: false,
       originalityScore: null,
       themeRelevanceScore: null,
-      observedVisualElements: observed,
-      feedback: parsed.feedback || 'Karya tidak dapat dibaca atau bukan tugas yang valid.',
-      unreadableReason: parsed.unreadableReason || parsed.feedback || 'Elemen materi SKI tidak terbaca.',
+      feedback: 'Terjadi kegagalan teknis API AI saat menilai karya; perlu pemeriksaan guru.',
+      unreadableReason:
+        err instanceof Error ? `API AI error: ${err.message}` : 'Kegagalan teknis API AI.',
     };
   }
 
-  const infNum =
-    parsed.detectedInfographicNumber === 1 ||
-    parsed.detectedInfographicNumber === 2 ||
-    parsed.detectedInfographicNumber === 3
-      ? parsed.detectedInfographicNumber
-      : undefined;
-
-  const wType = parsed.workType === 'document' ? 'document' : 'infographic';
-
-  return {
-    isReadableWork: true,
-    workType: wType,
-    originalityScore: clampScore(parsed.originalityScore),
-    themeRelevanceScore: clampScore(parsed.themeRelevanceScore),
-    detectedStudentName: parsed.detectedStudentName,
-    detectedClassName: parsed.detectedClassName,
-    detectedInfographicNumber: infNum,
-    observedVisualElements: observed,
-    feedback: parsed.feedback || 'Karya tugas SKI telah diperiksa dan dinilai.',
-  };
+  return parseInfographicAiResponseText(response.text);
 }
 
 export async function resolveAmbiguousDocxMappings(
@@ -414,7 +543,22 @@ ${params.rawText ? `\nTeks Dokumen:\n${params.rawText.slice(0, 24000)}` : ''}`,
     })
   );
 
-  const parsed = JSON.parse((response.text ?? '{}').trim());
+  const rawAsasText = typeof response.text === 'string' ? response.text.trim() : '';
+  if (!rawAsasText) {
+    throw new Error('Respons AI kosong saat mengekstrak dokumen PDF/Nilai ASAS.');
+  }
+
+  let parsed: any;
+  try {
+    parsed = JSON.parse(rawAsasText);
+  } catch {
+    throw new Error('Respons JSON AI tidak valid saat mengekstrak dokumen PDF/Nilai ASAS.');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Struktur JSON respons AI untuk dokumen PDF/Nilai ASAS tidak valid.');
+  }
+
   const kind =
     parsed.documentKind === 'asas_score_sheet' ? 'asas_score_sheet' : 'infographic_submission';
 
@@ -423,12 +567,22 @@ ${params.rawText ? `\nTeks Dokumen:\n${params.rawText.slice(0, 24000)}` : ''}`,
     classNameHint: parsed.classNameHint ? String(parsed.classNameHint) : undefined,
     asasScores: Array.isArray(parsed.asasScores)
       ? parsed.asasScores
-          .map((item: any) => ({
-            studentName: String(item.studentName ?? '').trim(),
-            className: item.className ? String(item.className).trim() : undefined,
-            asasScore: Math.round(Number(item.asasScore) * 100) / 100,
-          }))
-          .filter((x: any) => x.studentName && Number.isFinite(x.asasScore) && x.asasScore >= 0 && x.asasScore <= 100)
+          .map((item: any) => {
+            const rawScore = item?.asasScore;
+            const validScore =
+              typeof rawScore === 'number' &&
+              Number.isFinite(rawScore) &&
+              rawScore >= 0 &&
+              rawScore <= 100
+                ? Math.round(rawScore * 100) / 100
+                : NaN;
+            return {
+              studentName: String(item?.studentName ?? '').trim(),
+              className: item?.className ? String(item.className).trim() : undefined,
+              asasScore: validScore,
+            };
+          })
+          .filter((x: any) => x.studentName && Number.isFinite(x.asasScore))
       : [],
   };
 }

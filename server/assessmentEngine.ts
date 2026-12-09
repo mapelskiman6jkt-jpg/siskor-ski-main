@@ -5,17 +5,20 @@ import {
   StudentGradeRow,
   SubmissionItem,
   TemplateSchema,
+  TimestampCandidate,
   UploadedFileReport,
 } from '../shared/types.ts';
 import {
   computeAtsFromInfographics,
   computeMainRaportAverage,
   evaluateStudentDeadlineRules,
-  extractTimestampFromText,
+  extractAllTimestampDetailsFromText,
   formatNowWIB,
   formatTimestampWIB,
   INF23_DEADLINE_MS,
-  parseWibTimestamp,
+  parseTimestampDetailed,
+  ResolvedTimestampEvidence,
+  resolveSubmissionTimestampEvidence,
 } from './deadlineEngine.ts';
 import {
   gradeInfographicSubmission,
@@ -41,6 +44,69 @@ function toDataUrl(buf: Buffer, mime: string): string | undefined {
   if (!mime.startsWith('image/')) return undefined;
   if (buf.length > 200 * 1024) return undefined;
   return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+function collectUnitCandidates(
+  unit: ExtractedAssignmentUnit,
+  fetched?: Awaited<ReturnType<typeof fetchExternalLinkCached>>
+): TimestampCandidate[] {
+  const candidates: TimestampCandidate[] = [...(unit.timestampCandidates ?? [])];
+  if (candidates.length === 0 && unit.timestampWIB) {
+    const parsed = parseTimestampDetailed(unit.timestampWIB);
+    candidates.push({
+      source: unit.timestampSource === 'file_metadata' ? 'file_metadata' : 'document_text',
+      classification:
+        unit.timestampSource === 'file_metadata'
+          ? 'DOCUMENT_MODIFIED_TIME'
+          : parsed.hasTime
+          ? 'VERIFIED_SUBMISSION_TIME'
+          : 'UNKNOWN_OR_AMBIGUOUS_TIME',
+      rawValue: parsed.originalRaw ?? unit.timestampWIB,
+      normalizedWib: parsed.hasTime ? parsed.normalizedWib : null,
+      timezone: parsed.originalTimezone,
+      hasTime: parsed.hasTime,
+    });
+  }
+  if (fetched?.createdTimeWIB) {
+    const raw = fetched.createdTimeRaw ?? fetched.createdTimeWIB;
+    const parsed = parseTimestampDetailed(raw);
+    candidates.push({
+      source: 'gdrive_api_createdTime',
+      classification: 'DOCUMENT_CREATED_TIME',
+      rawValue: raw,
+      normalizedWib: parsed.hasTime ? parsed.normalizedWib : fetched.createdTimeWIB,
+      timezone: parsed.originalTimezone ?? 'UTC',
+      hasTime: true,
+    });
+  }
+  if (fetched?.lastModifiedWIB) {
+    const raw = fetched.lastModifiedRaw ?? fetched.lastModifiedWIB;
+    const parsed = parseTimestampDetailed(raw);
+    candidates.push({
+      source: fetched.gdriveFileId ? 'gdrive_api_modifiedTime' : 'http_last_modified',
+      classification: 'DOCUMENT_MODIFIED_TIME',
+      rawValue: raw,
+      normalizedWib: parsed.hasTime ? parsed.normalizedWib : fetched.lastModifiedWIB,
+      timezone: parsed.originalTimezone ?? 'UTC',
+      hasTime: true,
+    });
+  }
+  return candidates;
+}
+
+function timestampFieldsFromResolved(resolved: ResolvedTimestampEvidence) {
+  return {
+    submissionTimestampWIB: resolved.submissionTimestampWIB,
+    timestampDisplayWIB: resolved.timestampDisplayWIB,
+    timestampSource: resolved.timestampSource,
+    timestampClassification: resolved.timestampClassification,
+    timestampConfidence: resolved.timestampConfidence,
+    timestampOriginalRaw: resolved.timestampOriginalRaw,
+    timestampOriginalTimezone: resolved.timestampOriginalTimezone,
+    timestampEvidence: resolved.timestampEvidence,
+    timestampStatusReason: resolved.timestampStatusReason,
+    timestampCandidates: resolved.timestampCandidates,
+  };
 }
 
 export interface BatchProgressInfo {
@@ -86,14 +152,29 @@ export async function processAndGradeAssignments(params: {
       params.rosters,
       classFromName
     );
-    const tsFromName = extractTimestampFromText(cand.fileName);
+    const nameDetails = extractAllTimestampDetailsFromText(cand.fileName);
+    const candTimestamps: TimestampCandidate[] = nameDetails
+      .filter((d) => Boolean(d.originalRaw))
+      .map((d) => ({
+        source: 'text_filename',
+        classification: d.hasTime ? 'DECLARED_SUBMISSION_TIME' : 'UNKNOWN_OR_AMBIGUOUS_TIME',
+        rawValue: d.originalRaw ?? '',
+        normalizedWib: d.hasTime ? d.normalizedWib : null,
+        timezone: d.originalTimezone,
+        hasTime: d.hasTime,
+      }));
+    if (cand.zipMetaCandidate) {
+      candTimestamps.push(cand.zipMetaCandidate);
+    }
+    const firstTimed = candTimestamps.find((c) => c.hasTime && c.normalizedWib);
     units.push({
       sourceFileName: cand.fileName,
       studentNameHint: matched?.studentName ?? baseName.replace(/[_-]+/g, ' '),
       classNameHint: matched?.className ?? classFromName ?? params.targetClassName ?? 'Kelas Umum',
       infographicIndexHint: inferInfographicNumber(cand.fileName),
-      timestampWIB: tsFromName,
-      timestampSource: tsFromName ? 'document_text' : 'missing',
+      timestampWIB: firstTimed?.normalizedWib ?? null,
+      timestampSource: nameDetails.length > 0 ? 'document_text' : cand.zipMetaCandidate ? 'file_metadata' : 'missing',
+      timestampCandidates: candTimestamps,
       kind: 'buffer',
       buffer: cand.buffer,
       mimeType: cand.mimeType,
@@ -115,10 +196,25 @@ export async function processAndGradeAssignments(params: {
         }
         if (item.infographicIndex) target.infographicIndexHint = item.infographicIndex;
         if (item.timestampText && !target.timestampWIB) {
-          const parsedTs = parseWibTimestamp(item.timestampText);
-          if (parsedTs) {
-            target.timestampWIB = parsedTs;
-            target.timestampSource = 'document_text';
+          const parsedDetail = parseTimestampDetailed(item.timestampText);
+          if (parsedDetail.originalRaw) {
+            target.timestampCandidates = [
+              ...(target.timestampCandidates ?? []),
+              {
+                source: 'document_text (ekstraksi DOCX)',
+                classification: parsedDetail.hasTime
+                  ? 'DECLARED_SUBMISSION_TIME'
+                  : 'UNKNOWN_OR_AMBIGUOUS_TIME',
+                rawValue: parsedDetail.originalRaw,
+                normalizedWib: parsedDetail.hasTime ? parsedDetail.normalizedWib : null,
+                timezone: parsedDetail.originalTimezone,
+                hasTime: parsedDetail.hasTime,
+              },
+            ];
+            if (parsedDetail.hasTime && parsedDetail.normalizedWib) {
+              target.timestampWIB = parsedDetail.normalizedWib;
+              target.timestampSource = 'document_text';
+            }
           }
         }
       }
@@ -148,7 +244,19 @@ export async function processAndGradeAssignments(params: {
 
   await runWithConcurrency(units, 12, async (unit) => {
     if (unit.kind === 'url' && unit.url) {
-      const fetched = await fetchExternalLinkCached(unit.url, linkCache);
+      let fetched: Awaited<ReturnType<typeof fetchExternalLinkCached>>;
+      try {
+        fetched = await fetchExternalLinkCached(unit.url, linkCache);
+      } catch (err) {
+        fetched = {
+          status: 'unverified',
+          note: `Kendala jaringan saat membuka tautan: ${
+            err instanceof Error ? err.message : 'Kesalahan jaringan'
+          }`,
+          contentType: 'url',
+          finalUrl: unit.url,
+        };
+      }
       urlFetchedDone++;
       if (urlFetchedDone % 5 === 0 || urlFetchedDone === urlUnitsTotal) {
         params.onProgress?.({
@@ -159,6 +267,7 @@ export async function processAndGradeAssignments(params: {
         });
       }
       if (fetched.status === 'verified' && fetched.nestedFiles && fetched.nestedFiles.length > 0) {
+        const parentCandidates = collectUnitCandidates(unit, fetched);
         for (const nf of fetched.nestedFiles) {
           const nfClass = extractClassFromText(nf.name, knownClasses) ?? unit.classNameHint;
           const nfInf = inferInfographicNumber(nf.name) ?? unit.infographicIndexHint;
@@ -167,6 +276,20 @@ export async function processAndGradeAssignments(params: {
             params.rosters,
             nfClass
           );
+          const nfCandidates = [...parentCandidates];
+          if (nf.date && nf.date.getFullYear() >= 2020) {
+            const parsedNfDate = parseTimestampDetailed(nf.date);
+            if (parsedNfDate.hasTime && parsedNfDate.normalizedWib) {
+              nfCandidates.push({
+                source: 'zip_entry_date',
+                classification: 'DOCUMENT_MODIFIED_TIME',
+                rawValue: parsedNfDate.originalRaw ?? nf.date.toISOString(),
+                normalizedWib: parsedNfDate.normalizedWib,
+                timezone: parsedNfDate.originalTimezone ?? 'UTC',
+                hasTime: true,
+              });
+            }
+          }
           expandedUnits.push({
             sourceFileName: `${unit.sourceFileName} → ${nf.name}`,
             studentNameHint: nfMatch?.studentName ?? unit.studentNameHint,
@@ -174,6 +297,7 @@ export async function processAndGradeAssignments(params: {
             infographicIndexHint: nfInf,
             timestampWIB: unit.timestampWIB,
             timestampSource: unit.timestampSource,
+            timestampCandidates: nfCandidates,
             kind: 'buffer',
             buffer: nf.buffer,
             mimeType: nf.mimeType,
@@ -233,7 +357,10 @@ export async function processAndGradeAssignments(params: {
     expandedUnits,
     10,
     async (unit): Promise<SubmissionItem> => {
+      let progressReported = false;
       const reportProgress = () => {
+        if (progressReported) return;
+        progressReported = true;
         gradedDone++;
         if (gradedDone % 4 === 0 || gradedDone === totalToGrade) {
           params.onProgress?.({
@@ -245,79 +372,33 @@ export async function processAndGradeAssignments(params: {
         }
       };
 
-      const effectiveClassHint =
-        params.targetClassName && unit.classNameHint === 'Kelas Umum'
-          ? params.targetClassName
-          : unit.classNameHint;
-
-      const rosterMatch = matchStudentInRoster(
-        unit.studentNameHint,
-        params.rosters,
-        effectiveClassHint
-      );
-
-      let resolvedClass = rosterMatch?.className ?? effectiveClassHint ?? 'Kelas Umum';
-      if (params.targetClassName && !rosterMatch) {
-        resolvedClass = params.targetClassName;
-      }
-
-      const studentDisplay = rosterMatch?.studentName ?? unit.studentNameHint;
+      let rosterMatch: { className: string; studentName: string } | null = null;
+      let resolvedClass = unit.classNameHint || params.targetClassName || 'Kelas Umum';
       const infIndex: 1 | 2 | 3 = unit.infographicIndexHint ?? 1;
 
-      if (unit.kind === 'no_link') {
-        reportProgress();
-        const reason = 'Tidak ada link pengumpulan pada dokumen tugas.';
-        return {
-          id: crypto.randomUUID(),
-          sourceFileName: unit.sourceFileName,
-          studentNameRaw: unit.studentNameHint,
-          matchedStudentName: rosterMatch?.studentName ?? null,
-          className: resolvedClass,
-          infographicIndex: infIndex,
-          submissionTimestampWIB: unit.timestampWIB,
-          timestampDisplayWIB: unit.timestampWIB
-            ? formatTimestampWIB(unit.timestampWIB)
-            : 'Tidak tercantum',
-          timestampSource: unit.timestampSource,
-          contentType: 'no_link',
-          accessibilityStatus: 'broken',
-          accessStatus: 'no_link',
-          accessibilityNote: reason,
-          originalityScore: 0,
-          themeRelevanceScore: 0,
-          eligibilityStatus: 'zero_no_link_or_timestamp',
-          zeroReason: reason,
-          deadlineNote: reason,
-          aiFeedback: reason,
-        };
-      }
+      try {
+        const effectiveClassHint =
+          params.targetClassName && unit.classNameHint === 'Kelas Umum'
+            ? params.targetClassName
+            : unit.classNameHint;
 
-      if (unit.kind === 'url' && unit.url) {
-        const canonicalKey = getCanonicalLinkKey(unit.url);
-        const dupStudents = studentsByCanonicalUrl.get(canonicalKey);
-        const studentKey = studentDisplay.trim().toLowerCase();
-        const isDuplicate = Boolean(dupStudents && dupStudents.size > 1);
-        const otherStudents = dupStudents
-          ? Array.from(dupStudents).filter((s) => s !== studentKey)
-          : [];
+        rosterMatch = matchStudentInRoster(
+          unit.studentNameHint,
+          params.rosters,
+          effectiveClassHint
+        );
 
-        const fetched = unit.preFetched ?? (await fetchExternalLinkCached(unit.url, linkCache));
-        const effectiveTimestampWIB =
-          unit.timestampWIB ?? fetched.createdTimeWIB ?? fetched.lastModifiedWIB ?? null;
-        const effectiveTimestampSource: SubmissionItem['timestampSource'] = unit.timestampWIB
-          ? unit.timestampSource
-          : fetched.createdTimeWIB
-          ? 'gdrive_api'
-          : fetched.lastModifiedWIB
-          ? 'file_metadata'
-          : 'missing';
+        resolvedClass = rosterMatch?.className ?? effectiveClassHint ?? 'Kelas Umum';
+        if (params.targetClassName && !rosterMatch) {
+          resolvedClass = params.targetClassName;
+        }
 
-        // Duplicate / plagiarized link -> Score 0
-        if (isDuplicate) {
+        const studentDisplay = rosterMatch?.studentName ?? unit.studentNameHint;
+
+        if (unit.kind === 'no_link') {
           reportProgress();
-          const dupMsg = `Link duplikat dengan siswa lain${
-            otherStudents.length > 0 ? ` (${otherStudents.slice(0, 3).join(', ')})` : ''
-          }`;
+          const resolvedTs = resolveSubmissionTimestampEvidence(collectUnitCandidates(unit));
+          const reason = 'Tidak ada link pengumpulan pada dokumen tugas.';
           return {
             id: crypto.randomUUID(),
             sourceFileName: unit.sourceFileName,
@@ -325,118 +406,391 @@ export async function processAndGradeAssignments(params: {
             matchedStudentName: rosterMatch?.studentName ?? null,
             className: resolvedClass,
             infographicIndex: infIndex,
-            submissionTimestampWIB: effectiveTimestampWIB,
-            timestampDisplayWIB: effectiveTimestampWIB
-              ? formatTimestampWIB(effectiveTimestampWIB)
-              : 'Tidak tercantum',
-            timestampSource: effectiveTimestampSource,
-            contentType: fetched.contentType,
-            sourceUrl: unit.url,
-            cleanCanonicalUrl: canonicalKey,
-            gdriveFileId: fetched.gdriveFileId,
-            isDuplicateLink: true,
-            duplicateWithStudent: otherStudents.slice(0, 3).join(', '),
-            accessibilityStatus: fetched.status,
-            accessStatus: fetched.accessStatus,
-            accessibilityNote: dupMsg,
+            ...timestampFieldsFromResolved(resolvedTs),
+            contentType: 'no_link',
+            accessibilityStatus: 'broken',
+            accessStatus: 'no_link',
+            accessibilityNote: reason,
             originalityScore: 0,
             themeRelevanceScore: 0,
             eligibilityStatus: 'zero_no_link_or_timestamp',
-            zeroReason: dupMsg,
-            deadlineNote: dupMsg,
-            aiFeedback: dupMsg,
+            zeroReason: reason,
+            deadlineNote: reason,
+            aiFeedback: reason,
           };
         }
 
-        // Restricted (403), Deleted (404), or Broken Link -> Score 0 with specific reason
-        if (fetched.status !== 'verified') {
+        if (unit.kind === 'url' && unit.url) {
+          const canonicalKey = getCanonicalLinkKey(unit.url);
+          const dupStudents = studentsByCanonicalUrl.get(canonicalKey);
+          const studentKey = studentDisplay.trim().toLowerCase();
+          const isDuplicate = Boolean(dupStudents && dupStudents.size > 1);
+          const otherStudents = dupStudents
+            ? Array.from(dupStudents).filter((s) => s !== studentKey)
+            : [];
+
+          const fetched = unit.preFetched ?? (await fetchExternalLinkCached(unit.url, linkCache));
+          const resolvedTs = resolveSubmissionTimestampEvidence(
+            collectUnitCandidates(unit, fetched)
+          );
+
+          // Duplicate / plagiarized link -> Score 0
+          if (isDuplicate) {
+            reportProgress();
+            const dupMsg = `Link duplikat dengan siswa lain${
+              otherStudents.length > 0 ? ` (${otherStudents.slice(0, 3).join(', ')})` : ''
+            }`;
+            return {
+              id: crypto.randomUUID(),
+              sourceFileName: unit.sourceFileName,
+              studentNameRaw: unit.studentNameHint,
+              matchedStudentName: rosterMatch?.studentName ?? null,
+              className: resolvedClass,
+              infographicIndex: infIndex,
+              ...timestampFieldsFromResolved(resolvedTs),
+              contentType: fetched.contentType,
+              sourceUrl: unit.url,
+              cleanCanonicalUrl: canonicalKey,
+              gdriveFileId: fetched.gdriveFileId,
+              isDuplicateLink: true,
+              duplicateWithStudent: otherStudents.slice(0, 3).join(', '),
+              accessibilityStatus: fetched.status,
+              accessStatus: fetched.accessStatus,
+              accessibilityNote: dupMsg,
+              originalityScore: 0,
+              themeRelevanceScore: 0,
+              eligibilityStatus: 'zero_no_link_or_timestamp',
+              zeroReason: dupMsg,
+              deadlineNote: dupMsg,
+              aiFeedback: dupMsg,
+            };
+          }
+
+          // Technical fetch/network/5xx error -> empty_not_verified & null (NEVER score 0)
+          if (fetched.status === 'unverified') {
+            reportProgress();
+            return {
+              id: crypto.randomUUID(),
+              sourceFileName: unit.sourceFileName,
+              studentNameRaw: unit.studentNameHint,
+              matchedStudentName: rosterMatch?.studentName ?? null,
+              className: resolvedClass,
+              infographicIndex: infIndex,
+              ...timestampFieldsFromResolved(resolvedTs),
+              contentType: fetched.contentType,
+              sourceUrl: unit.url,
+              cleanCanonicalUrl: canonicalKey,
+              gdriveFileId: fetched.gdriveFileId,
+              accessibilityStatus: 'unverified',
+              accessibilityNote: fetched.note,
+              aiStatus: 'api_error',
+              originalityScore: null,
+              themeRelevanceScore: null,
+              rawAiOriginalityScore: null,
+              rawAiThemeRelevanceScore: null,
+              eligibilityStatus: 'empty_not_verified',
+              verificationNote: fetched.note,
+              deadlineNote: 'Perlu pemeriksaan: terjadi kendala jaringan/server saat membuka tautan.',
+              aiFeedback: fetched.note,
+            };
+          }
+
+          // Restricted (403), Deleted (404), or Broken Link -> Score 0 with specific reason
+          if (fetched.status !== 'verified') {
+            reportProgress();
+            return {
+              id: crypto.randomUUID(),
+              sourceFileName: unit.sourceFileName,
+              studentNameRaw: unit.studentNameHint,
+              matchedStudentName: rosterMatch?.studentName ?? null,
+              className: resolvedClass,
+              infographicIndex: infIndex,
+              ...timestampFieldsFromResolved(resolvedTs),
+              contentType: fetched.contentType,
+              sourceUrl: unit.url,
+              cleanCanonicalUrl: canonicalKey,
+              gdriveFileId: fetched.gdriveFileId,
+              accessibilityStatus: fetched.status,
+              accessStatus: fetched.accessStatus,
+              accessibilityNote: fetched.note,
+              originalityScore: 0,
+              themeRelevanceScore: 0,
+              eligibilityStatus: 'zero_no_link_or_timestamp',
+              zeroReason: fetched.note,
+              deadlineNote: fetched.note,
+              aiFeedback: fetched.note,
+            };
+          }
+
+          // Official Decision #1: Only VERIFIED_SUBMISSION_TIME past 30 Nov 2026 23:00 WIB gets fast-skip score 0
+          const tsMs = resolvedTs.submissionTimestampWIB
+            ? new Date(resolvedTs.submissionTimestampWIB).getTime()
+            : NaN;
+          if (
+            resolvedTs.timestampClassification === 'VERIFIED_SUBMISSION_TIME' &&
+            Number.isFinite(tsMs) &&
+            tsMs > INF23_DEADLINE_MS
+          ) {
+            reportProgress();
+            const lateReason = `Terlambat: dikumpulkan ${formatTimestampWIB(
+              resolvedTs.submissionTimestampWIB
+            )}, melewati batas akhir 30 Nov 2026 23.00 WIB.`;
+            return {
+              id: crypto.randomUUID(),
+              sourceFileName: unit.sourceFileName,
+              studentNameRaw: unit.studentNameHint,
+              matchedStudentName: rosterMatch?.studentName ?? null,
+              className: resolvedClass,
+              infographicIndex: infIndex,
+              ...timestampFieldsFromResolved(resolvedTs),
+              contentType: fetched.contentType,
+              sourceUrl: unit.url,
+              cleanCanonicalUrl: canonicalKey,
+              gdriveFileId: fetched.gdriveFileId,
+              accessibilityStatus: 'verified',
+              accessStatus: 'verified',
+              accessibilityNote: fetched.note,
+              originalityScore: 0,
+              themeRelevanceScore: 0,
+              eligibilityStatus: 'zero_deadline_late',
+              zeroReason: lateReason,
+              deadlineNote: `${lateReason} [Bukti waktu: ${resolvedTs.timestampEvidence}]`,
+              aiFeedback: lateReason,
+            };
+          }
+
+          let extraUrlText = fetched.extractedText ?? '';
+          const mediaBuf = fetched.buffer ?? fetched.previewImageBuffer;
+          const mediaMime = fetched.mimeType ?? fetched.previewImageMimeType;
+          let urlContextError: string | null = null;
+
+          if (!mediaBuf && fetched.needsUrlContextFallback) {
+            try {
+              const ctxSummary = await inspectUrlWithUrlContext(unit.url);
+              if (ctxSummary) {
+                extraUrlText = `${extraUrlText}\n\nRingkasan URL Context:\n${ctxSummary}`.trim();
+              } else {
+                urlContextError =
+                  'Respons URL Context dari AI kosong sehingga isi tautan tidak dapat diverifikasi.';
+              }
+            } catch (err) {
+              urlContextError =
+                err instanceof Error
+                  ? `Gagal memeriksa isi tautan via AI URL Context: ${err.message}`
+                  : 'Gagal memeriksa isi tautan via AI URL Context.';
+            }
+          }
+
+          if (!mediaBuf && extraUrlText.trim().length < 80 && urlContextError) {
+            reportProgress();
+            return {
+              id: crypto.randomUUID(),
+              sourceFileName: unit.sourceFileName,
+              studentNameRaw: unit.studentNameHint,
+              matchedStudentName: rosterMatch?.studentName ?? null,
+              className: resolvedClass,
+              infographicIndex: infIndex,
+              ...timestampFieldsFromResolved(resolvedTs),
+              contentType: fetched.contentType,
+              sourceUrl: unit.url,
+              cleanCanonicalUrl: canonicalKey,
+              gdriveFileId: fetched.gdriveFileId,
+              accessibilityStatus: 'unverified',
+              accessStatus: fetched.accessStatus,
+              accessibilityNote: urlContextError,
+              aiStatus: 'api_error',
+              originalityScore: null,
+              themeRelevanceScore: null,
+              rawAiOriginalityScore: null,
+              rawAiThemeRelevanceScore: null,
+              eligibilityStatus: 'empty_not_verified',
+              verificationNote: urlContextError,
+              deadlineNote: 'Perlu pemeriksaan: gagal memeriksa isi tautan melalui API AI.',
+              aiFeedback: urlContextError,
+            };
+          }
+
+          let grade;
+          try {
+            grade = await gradeInfographicSubmission({
+              studentName: studentDisplay,
+              className: resolvedClass,
+              infographicIndex: infIndex,
+              sourceDescription: `Tautan eksternal (${unit.url}) dari file ${unit.sourceFileName}`,
+              mediaBuffer: mediaBuf,
+              mediaMimeType: mediaMime,
+              extractedText: extraUrlText,
+              extraCriteriaNotes: params.templateMeta?.extraCriteriaNotes,
+            });
+          } catch (err) {
+            grade = {
+              aiStatus: 'api_error' as const,
+              isReadableWork: false,
+              originalityScore: null,
+              themeRelevanceScore: null,
+              feedback: 'Terjadi gangguan API AI saat menilai tautan; perlu pemeriksaan guru.',
+              unreadableReason:
+                err instanceof Error ? `API AI error: ${err.message}` : 'Kegagalan API AI.',
+            };
+          }
+
+          const finalMatch =
+            !rosterMatch && grade.detectedStudentName
+              ? matchStudentInRoster(
+                  grade.detectedStudentName,
+                  params.rosters,
+                  grade.detectedClassName ?? resolvedClass
+                )
+              : rosterMatch;
+
+          const finalInfIndex = grade.detectedInfographicNumber ?? infIndex;
           reportProgress();
+
+          if (
+            grade.aiStatus !== 'graded' ||
+            !grade.isReadableWork ||
+            typeof grade.originalityScore !== 'number' ||
+            typeof grade.themeRelevanceScore !== 'number'
+          ) {
+            const effectiveAiStatus = grade.aiStatus === 'graded' ? 'invalid_response' : grade.aiStatus;
+            const note =
+              grade.unreadableReason ||
+              grade.feedback ||
+              (effectiveAiStatus === 'unreadable'
+                ? 'Karya pada tautan tidak terbaca atau kosong.'
+                : effectiveAiStatus === 'invalid_response'
+                ? 'Respons AI tidak valid sehingga perlu pemeriksaan guru.'
+                : 'Terjadi kegagalan teknis API AI sehingga perlu pemeriksaan guru.');
+
+            return {
+              id: crypto.randomUUID(),
+              sourceFileName: unit.sourceFileName,
+              studentNameRaw: unit.studentNameHint,
+              matchedStudentName: finalMatch?.studentName ?? null,
+              className: finalMatch?.className ?? resolvedClass,
+              infographicIndex: finalInfIndex,
+              ...timestampFieldsFromResolved(resolvedTs),
+              contentType: fetched.contentType,
+              workType: grade.workType,
+              sourceUrl: unit.url,
+              cleanCanonicalUrl: canonicalKey,
+              gdriveFileId: fetched.gdriveFileId,
+              accessibilityStatus: 'unverified',
+              accessStatus:
+                effectiveAiStatus === 'unreadable' ? 'broken_empty' : fetched.accessStatus,
+              accessibilityNote: note,
+              aiStatus: effectiveAiStatus,
+              originalityScore: null,
+              themeRelevanceScore: null,
+              rawAiOriginalityScore: null,
+              rawAiThemeRelevanceScore: null,
+              eligibilityStatus: 'empty_not_verified',
+              verificationNote: note,
+              deadlineNote:
+                effectiveAiStatus === 'unreadable'
+                  ? 'Perlu pemeriksaan: karya pada tautan tidak terbaca.'
+                  : effectiveAiStatus === 'invalid_response'
+                  ? 'Perlu pemeriksaan: respons AI tidak valid.'
+                  : 'Perlu pemeriksaan: kegagalan teknis API AI.',
+              aiFeedback: grade.feedback || note,
+              observedVisualElements: grade.observedVisualElements,
+            };
+          }
+
           return {
             id: crypto.randomUUID(),
             sourceFileName: unit.sourceFileName,
             studentNameRaw: unit.studentNameHint,
-            matchedStudentName: rosterMatch?.studentName ?? null,
-            className: resolvedClass,
-            infographicIndex: infIndex,
-            submissionTimestampWIB: effectiveTimestampWIB,
-            timestampDisplayWIB: effectiveTimestampWIB
-              ? formatTimestampWIB(effectiveTimestampWIB)
-              : 'Tidak tercantum',
-            timestampSource: effectiveTimestampSource,
+            matchedStudentName: finalMatch?.studentName ?? null,
+            className: finalMatch?.className ?? resolvedClass,
+            infographicIndex: finalInfIndex,
+            ...timestampFieldsFromResolved(resolvedTs),
             contentType: fetched.contentType,
-            sourceUrl: unit.url,
-            cleanCanonicalUrl: canonicalKey,
-            gdriveFileId: fetched.gdriveFileId,
-            accessibilityStatus: fetched.status,
-            accessStatus: fetched.accessStatus,
-            accessibilityNote: fetched.note,
-            originalityScore: 0,
-            themeRelevanceScore: 0,
-            eligibilityStatus: 'zero_no_link_or_timestamp',
-            zeroReason: fetched.note,
-            deadlineNote: fetched.note,
-            aiFeedback: fetched.note,
-          };
-        }
-
-        // Binding Rule: Past final deadline 30 November 2026 23:00 WIB -> Fast skip Gemini (always empty)
-        const tsMs = effectiveTimestampWIB ? new Date(effectiveTimestampWIB).getTime() : NaN;
-        if (Number.isFinite(tsMs) && tsMs > INF23_DEADLINE_MS) {
-          reportProgress();
-          const lateNote = `Dikosongkan: melewati batas akhir 30 Nov 2026 23.00 WIB (${formatTimestampWIB(
-            effectiveTimestampWIB
-          )}).`;
-          return {
-            id: crypto.randomUUID(),
-            sourceFileName: unit.sourceFileName,
-            studentNameRaw: unit.studentNameHint,
-            matchedStudentName: rosterMatch?.studentName ?? null,
-            className: resolvedClass,
-            infographicIndex: infIndex,
-            submissionTimestampWIB: effectiveTimestampWIB,
-            timestampDisplayWIB: formatTimestampWIB(effectiveTimestampWIB),
-            timestampSource: effectiveTimestampSource,
-            contentType: fetched.contentType,
+            workType: grade.workType ?? 'infographic',
             sourceUrl: unit.url,
             cleanCanonicalUrl: canonicalKey,
             gdriveFileId: fetched.gdriveFileId,
             accessibilityStatus: 'verified',
             accessStatus: 'verified',
             accessibilityNote: fetched.note,
-            originalityScore: null,
-            themeRelevanceScore: null,
-            eligibilityStatus: 'empty_deadline_missed',
-            zeroReason: lateNote,
-            deadlineNote: lateNote,
-            aiFeedback: lateNote,
+            aiStatus: 'graded',
+            originalityScore: grade.originalityScore,
+            themeRelevanceScore: grade.themeRelevanceScore,
+            rawAiOriginalityScore: grade.originalityScore,
+            rawAiThemeRelevanceScore: grade.themeRelevanceScore,
+            eligibilityStatus: 'graded',
+            deadlineNote: 'Karya valid dan siap dievaluasi.',
+            aiFeedback: grade.feedback,
+            observedVisualElements: grade.observedVisualElements,
+            visualPreviewDataUrl: mediaBuf && mediaMime ? toDataUrl(mediaBuf, mediaMime) : undefined,
           };
         }
 
-        let extraUrlText = fetched.extractedText ?? '';
-        const mediaBuf = fetched.buffer ?? fetched.previewImageBuffer;
-        const mediaMime = fetched.mimeType ?? fetched.previewImageMimeType;
+        // Direct file buffer (image/pdf/docx_embedded)
+        const bufContentType: SubmissionItem['contentType'] =
+          unit.mimeType === 'application/pdf'
+            ? 'pdf'
+            : unit.sourceFileName.includes('[')
+            ? 'docx_embedded'
+            : 'image';
 
-        if (!mediaBuf && fetched.needsUrlContextFallback) {
-          try {
-            const ctxSummary = await inspectUrlWithUrlContext(unit.url);
-            if (ctxSummary) {
-              extraUrlText = `${extraUrlText}\n\nRingkasan URL Context:\n${ctxSummary}`.trim();
-            }
-          } catch {
-            // Keep existing extractedText
-          }
+        const resolvedTs = resolveSubmissionTimestampEvidence(collectUnitCandidates(unit));
+        const bufTsMs = resolvedTs.submissionTimestampWIB
+          ? new Date(resolvedTs.submissionTimestampWIB).getTime()
+          : NaN;
+        if (
+          resolvedTs.timestampClassification === 'VERIFIED_SUBMISSION_TIME' &&
+          Number.isFinite(bufTsMs) &&
+          bufTsMs > INF23_DEADLINE_MS
+        ) {
+          reportProgress();
+          const lateReason = `Terlambat: dikumpulkan ${formatTimestampWIB(
+            resolvedTs.submissionTimestampWIB
+          )}, melewati batas akhir 30 Nov 2026 23.00 WIB.`;
+          return {
+            id: crypto.randomUUID(),
+            sourceFileName: unit.sourceFileName,
+            studentNameRaw: unit.studentNameHint,
+            matchedStudentName: rosterMatch?.studentName ?? null,
+            className: resolvedClass,
+            infographicIndex: infIndex,
+            ...timestampFieldsFromResolved(resolvedTs),
+            contentType: bufContentType,
+            accessibilityStatus: 'verified',
+            accessStatus: 'verified',
+            accessibilityNote: 'File terbaca; melewati batas waktu 30 November 2026 23.00 WIB.',
+            originalityScore: 0,
+            themeRelevanceScore: 0,
+            eligibilityStatus: 'zero_deadline_late',
+            zeroReason: lateReason,
+            deadlineNote: `${lateReason} [Bukti waktu: ${resolvedTs.timestampEvidence}]`,
+            aiFeedback: lateReason,
+          };
         }
 
-        const grade = await gradeInfographicSubmission({
-          studentName: studentDisplay,
-          className: resolvedClass,
-          infographicIndex: infIndex,
-          sourceDescription: `Tautan eksternal (${unit.url}) dari file ${unit.sourceFileName}`,
-          mediaBuffer: mediaBuf,
-          mediaMimeType: mediaMime,
-          extractedText: extraUrlText,
-          extraCriteriaNotes: params.templateMeta?.extraCriteriaNotes,
-        });
+        let grade;
+        try {
+          grade = await gradeInfographicSubmission({
+            studentName: studentDisplay,
+            className: resolvedClass,
+            infographicIndex: infIndex,
+            sourceDescription: `Lampiran langsung (${unit.sourceFileName})`,
+            mediaBuffer: unit.buffer,
+            mediaMimeType: unit.mimeType,
+            extractedText: unit.contextText,
+            extraCriteriaNotes: params.templateMeta?.extraCriteriaNotes,
+          });
+        } catch (err) {
+          grade = {
+            aiStatus: 'api_error' as const,
+            isReadableWork: false,
+            originalityScore: null,
+            themeRelevanceScore: null,
+            feedback: 'Terjadi gangguan API AI saat menilai lampiran; perlu pemeriksaan guru.',
+            unreadableReason:
+              err instanceof Error ? `API AI error: ${err.message}` : 'Kegagalan API AI.',
+          };
+        }
 
         const finalMatch =
           !rosterMatch && grade.detectedStudentName
@@ -450,8 +804,22 @@ export async function processAndGradeAssignments(params: {
         const finalInfIndex = grade.detectedInfographicNumber ?? infIndex;
         reportProgress();
 
-        if (!grade.isReadableWork) {
-          const reason = grade.unreadableReason || 'Karya pada tautan tidak terbaca atau kosong.';
+        if (
+          grade.aiStatus !== 'graded' ||
+          !grade.isReadableWork ||
+          typeof grade.originalityScore !== 'number' ||
+          typeof grade.themeRelevanceScore !== 'number'
+        ) {
+          const effectiveAiStatus = grade.aiStatus === 'graded' ? 'invalid_response' : grade.aiStatus;
+          const note =
+            grade.unreadableReason ||
+            grade.feedback ||
+            (effectiveAiStatus === 'unreadable'
+              ? 'Karya tidak terbaca atau kosong.'
+              : effectiveAiStatus === 'invalid_response'
+              ? 'Respons AI tidak valid sehingga perlu pemeriksaan guru.'
+              : 'Terjadi kegagalan teknis API AI sehingga perlu pemeriksaan guru.');
+
           return {
             id: crypto.randomUUID(),
             sourceFileName: unit.sourceFileName,
@@ -459,25 +827,26 @@ export async function processAndGradeAssignments(params: {
             matchedStudentName: finalMatch?.studentName ?? null,
             className: finalMatch?.className ?? resolvedClass,
             infographicIndex: finalInfIndex,
-            submissionTimestampWIB: effectiveTimestampWIB,
-            timestampDisplayWIB: effectiveTimestampWIB
-              ? formatTimestampWIB(effectiveTimestampWIB)
-              : 'Tidak tercantum',
-            timestampSource: effectiveTimestampSource,
-            contentType: fetched.contentType,
+            ...timestampFieldsFromResolved(resolvedTs),
+            contentType: bufContentType,
             workType: grade.workType,
-            sourceUrl: unit.url,
-            cleanCanonicalUrl: canonicalKey,
-            gdriveFileId: fetched.gdriveFileId,
             accessibilityStatus: 'unverified',
-            accessStatus: 'broken_empty',
-            accessibilityNote: reason,
-            originalityScore: 0,
-            themeRelevanceScore: 0,
-            eligibilityStatus: 'zero_no_link_or_timestamp',
-            zeroReason: reason,
-            deadlineNote: reason,
-            aiFeedback: grade.feedback,
+            accessStatus: effectiveAiStatus === 'unreadable' ? 'broken_empty' : 'verified',
+            accessibilityNote: note,
+            aiStatus: effectiveAiStatus,
+            originalityScore: null,
+            themeRelevanceScore: null,
+            rawAiOriginalityScore: null,
+            rawAiThemeRelevanceScore: null,
+            eligibilityStatus: 'empty_not_verified',
+            verificationNote: note,
+            deadlineNote:
+              effectiveAiStatus === 'unreadable'
+                ? 'Perlu pemeriksaan: karya tidak terbaca.'
+                : effectiveAiStatus === 'invalid_response'
+                ? 'Perlu pemeriksaan: respons AI tidak valid.'
+                : 'Perlu pemeriksaan: kegagalan teknis API AI.',
+            aiFeedback: grade.feedback || note,
             observedVisualElements: grade.observedVisualElements,
           };
         }
@@ -489,38 +858,31 @@ export async function processAndGradeAssignments(params: {
           matchedStudentName: finalMatch?.studentName ?? null,
           className: finalMatch?.className ?? resolvedClass,
           infographicIndex: finalInfIndex,
-          submissionTimestampWIB: effectiveTimestampWIB,
-          timestampDisplayWIB: effectiveTimestampWIB
-            ? formatTimestampWIB(effectiveTimestampWIB)
-            : 'Tidak tercantum',
-          timestampSource: effectiveTimestampSource,
-          contentType: fetched.contentType,
-          workType: grade.workType ?? 'infographic',
-          sourceUrl: unit.url,
-          cleanCanonicalUrl: canonicalKey,
-          gdriveFileId: fetched.gdriveFileId,
+          ...timestampFieldsFromResolved(resolvedTs),
+          contentType: bufContentType,
+          workType: grade.workType ?? (unit.mimeType === 'application/pdf' ? 'document' : 'infographic'),
           accessibilityStatus: 'verified',
           accessStatus: 'verified',
-          accessibilityNote: fetched.note,
+          accessibilityNote: 'File karya berhasil diperiksa langsung.',
+          aiStatus: 'graded',
           originalityScore: grade.originalityScore,
           themeRelevanceScore: grade.themeRelevanceScore,
           rawAiOriginalityScore: grade.originalityScore,
           rawAiThemeRelevanceScore: grade.themeRelevanceScore,
           eligibilityStatus: 'graded',
-          deadlineNote: 'Karya valid dan siap dievaluasi.',
+          deadlineNote: 'Karya valid dan telah dinilai.',
           aiFeedback: grade.feedback,
           observedVisualElements: grade.observedVisualElements,
-          visualPreviewDataUrl: mediaBuf && mediaMime ? toDataUrl(mediaBuf, mediaMime) : undefined,
+          visualPreviewDataUrl:
+            unit.buffer && unit.mimeType ? toDataUrl(unit.buffer, unit.mimeType) : undefined,
         };
-      }
-
-      // Direct file buffer (image/pdf/docx_embedded)
-      const bufTsMs = unit.timestampWIB ? new Date(unit.timestampWIB).getTime() : NaN;
-      if (Number.isFinite(bufTsMs) && bufTsMs > INF23_DEADLINE_MS) {
+      } catch (err) {
         reportProgress();
-        const lateNote = `Dikosongkan: melewati batas akhir 30 Nov 2026 23.00 WIB (${formatTimestampWIB(
-          unit.timestampWIB
-        )}).`;
+        const errMsg =
+          err instanceof Error
+            ? `Kegagalan pemrosesan item siswa: ${err.message}`
+            : 'Kegagalan teknis pemrosesan item siswa.';
+        const resolvedTs = resolveSubmissionTimestampEvidence(collectUnitCandidates(unit));
         return {
           id: crypto.randomUUID(),
           sourceFileName: unit.sourceFileName,
@@ -528,117 +890,29 @@ export async function processAndGradeAssignments(params: {
           matchedStudentName: rosterMatch?.studentName ?? null,
           className: resolvedClass,
           infographicIndex: infIndex,
-          submissionTimestampWIB: unit.timestampWIB,
-          timestampDisplayWIB: formatTimestampWIB(unit.timestampWIB),
-          timestampSource: unit.timestampSource,
+          ...timestampFieldsFromResolved(resolvedTs),
           contentType:
-            unit.mimeType === 'application/pdf'
+            unit.kind === 'url'
+              ? 'url'
+              : unit.mimeType === 'application/pdf'
               ? 'pdf'
               : unit.sourceFileName.includes('[')
               ? 'docx_embedded'
               : 'image',
-          accessibilityStatus: 'verified',
-          accessStatus: 'verified',
-          accessibilityNote: 'File terbaca; melewati batas waktu 30 November 2026 23.00 WIB.',
+          sourceUrl: unit.url,
+          accessibilityStatus: 'unverified',
+          accessibilityNote: errMsg,
+          aiStatus: 'api_error',
           originalityScore: null,
           themeRelevanceScore: null,
-          eligibilityStatus: 'empty_deadline_missed',
-          zeroReason: lateNote,
-          deadlineNote: lateNote,
-          aiFeedback: lateNote,
+          rawAiOriginalityScore: null,
+          rawAiThemeRelevanceScore: null,
+          eligibilityStatus: 'empty_not_verified',
+          verificationNote: errMsg,
+          deadlineNote: 'Perlu pemeriksaan: terjadi error teknis pada item siswa ini.',
+          aiFeedback: errMsg,
         };
       }
-
-      const grade = await gradeInfographicSubmission({
-        studentName: studentDisplay,
-        className: resolvedClass,
-        infographicIndex: infIndex,
-        sourceDescription: `Lampiran langsung (${unit.sourceFileName})`,
-        mediaBuffer: unit.buffer,
-        mediaMimeType: unit.mimeType,
-        extractedText: unit.contextText,
-        extraCriteriaNotes: params.templateMeta?.extraCriteriaNotes,
-      });
-
-      const finalMatch =
-        !rosterMatch && grade.detectedStudentName
-          ? matchStudentInRoster(
-              grade.detectedStudentName,
-              params.rosters,
-              grade.detectedClassName ?? resolvedClass
-            )
-          : rosterMatch;
-
-      const finalInfIndex = grade.detectedInfographicNumber ?? infIndex;
-      reportProgress();
-
-      if (!grade.isReadableWork) {
-        const reason = grade.unreadableReason || 'Karya tidak terbaca atau kosong.';
-        return {
-          id: crypto.randomUUID(),
-          sourceFileName: unit.sourceFileName,
-          studentNameRaw: unit.studentNameHint,
-          matchedStudentName: finalMatch?.studentName ?? null,
-          className: finalMatch?.className ?? resolvedClass,
-          infographicIndex: finalInfIndex,
-          submissionTimestampWIB: unit.timestampWIB,
-          timestampDisplayWIB: unit.timestampWIB
-            ? formatTimestampWIB(unit.timestampWIB)
-            : 'Tidak tercantum',
-          timestampSource: unit.timestampSource,
-          contentType:
-            unit.mimeType === 'application/pdf'
-              ? 'pdf'
-              : unit.sourceFileName.includes('[')
-              ? 'docx_embedded'
-              : 'image',
-          workType: grade.workType,
-          accessibilityStatus: 'unverified',
-          accessStatus: 'broken_empty',
-          accessibilityNote: reason,
-          originalityScore: 0,
-          themeRelevanceScore: 0,
-          eligibilityStatus: 'zero_no_link_or_timestamp',
-          zeroReason: reason,
-          deadlineNote: reason,
-          aiFeedback: grade.feedback,
-          observedVisualElements: grade.observedVisualElements,
-        };
-      }
-
-      return {
-        id: crypto.randomUUID(),
-        sourceFileName: unit.sourceFileName,
-        studentNameRaw: unit.studentNameHint,
-        matchedStudentName: finalMatch?.studentName ?? null,
-        className: finalMatch?.className ?? resolvedClass,
-        infographicIndex: finalInfIndex,
-        submissionTimestampWIB: unit.timestampWIB,
-        timestampDisplayWIB: unit.timestampWIB
-          ? formatTimestampWIB(unit.timestampWIB)
-          : 'Tidak tercantum',
-        timestampSource: unit.timestampSource,
-        contentType:
-          unit.mimeType === 'application/pdf'
-            ? 'pdf'
-            : unit.sourceFileName.includes('[')
-            ? 'docx_embedded'
-            : 'image',
-        workType: grade.workType ?? (unit.mimeType === 'application/pdf' ? 'document' : 'infographic'),
-        accessibilityStatus: 'verified',
-        accessStatus: 'verified',
-        accessibilityNote: 'File karya berhasil diperiksa langsung.',
-        originalityScore: grade.originalityScore,
-        themeRelevanceScore: grade.themeRelevanceScore,
-        rawAiOriginalityScore: grade.originalityScore,
-        rawAiThemeRelevanceScore: grade.themeRelevanceScore,
-        eligibilityStatus: 'graded',
-        deadlineNote: 'Karya valid dan telah dinilai.',
-        aiFeedback: grade.feedback,
-        observedVisualElements: grade.observedVisualElements,
-        visualPreviewDataUrl:
-          unit.buffer && unit.mimeType ? toDataUrl(unit.buffer, unit.mimeType) : undefined,
-      };
     }
   );
 
@@ -799,39 +1073,6 @@ export async function processAndGradeAssignments(params: {
   }
 
   const nowWib = formatNowWIB();
-  const fileReports: UploadedFileReport[] = params.files.map((f, idx) => {
-    const parseInfo = fileParseReports[idx];
-    const matchingGraded = gradedItems.filter((g) => g.sourceFileName.startsWith(f.originalname));
-    const verifiedCount = matchingGraded.filter((g) => g.accessibilityStatus === 'verified').length;
-    const zeroMissingCount = matchingGraded.filter(
-      (g) => g.contentType === 'no_link' || g.submissionTimestampWIB === null
-    ).length;
-
-    const summaryText = parseInfo
-      ? `${parseInfo.summary} · ${verifiedCount} terverifikasi${
-          zeroMissingCount > 0 ? `, ${zeroMissingCount} nilai 0 (tanpa link/waktu)` : ''
-        }`
-      : 'Dokumen tugas diproses';
-
-    return {
-      id: crypto.randomUUID(),
-      fileName: f.originalname,
-      fileSize: f.buffer.length,
-      fileType: f.originalname.includes('.')
-        ? f.originalname.split('.').pop()?.toUpperCase() || 'FILE'
-        : 'FILE',
-      role: params.isSupplemental ? 'supplemental' : 'assignment',
-      status: parseInfo?.ok
-        ? verifiedCount === matchingGraded.length && matchingGraded.length > 0
-          ? 'success'
-          : 'partial'
-        : 'error',
-      summary: summaryText,
-      details: parseInfo?.details ?? [],
-      submissionsDetected: matchingGraded.length,
-      uploadedAtWIB: nowWib,
-    };
-  });
 
   params.onProgress?.({
     phase: 'finalizing',
@@ -840,15 +1081,18 @@ export async function processAndGradeAssignments(params: {
     message: `Menghitung batas waktu WIB & rata-rata ${Object.keys(assessments).length} kelas...`,
   });
 
+  const evaluatedSubmissionsById = new Map<string, SubmissionItem>();
   for (const [clsName, clsAssessment] of Object.entries(assessments)) {
     clsAssessment.updatedAtWIB = nowWib;
     clsAssessment.templateMeta = params.templateMeta ?? clsAssessment.templateMeta;
     clsAssessment.homeroomTeacher =
       clsAssessment.homeroomTeacher ?? params.templateMeta?.homeroomTeacher;
-    clsAssessment.sourceDocs.push(...fileReports);
 
     clsAssessment.students = clsAssessment.students.map((st): StudentGradeRow => {
       const evalResult = evaluateStudentDeadlineRules(st.submissions, st.asasScore);
+      for (const s of evalResult.updatedSubmissions) {
+        evaluatedSubmissionsById.set(s.id, s);
+      }
       const isUpdated = Boolean(
         params.isSupplemental && updatedStudentKeys.has(`${clsName}::${st.name}`)
       );
@@ -872,9 +1116,56 @@ export async function processAndGradeAssignments(params: {
         workTypeSummary: evalResult.workTypeSummary,
         latestUploadDateWIB: evalResult.latestUploadDateWIB,
         zeroReasonSummary: evalResult.zeroReasonSummary,
+        verificationNoteSummary: evalResult.verificationNoteSummary,
         isSupplementalUpdated: isUpdated,
       };
     });
+  }
+
+  const fileReports: UploadedFileReport[] = params.files.map((f, idx) => {
+    const parseInfo = fileParseReports[idx];
+    const matchingGraded = gradedItems
+      .filter((g) => g.sourceFileName.startsWith(f.originalname))
+      .map((g) => evaluatedSubmissionsById.get(g.id) ?? g);
+    const verifiedCount = matchingGraded.filter((g) => g.eligibilityStatus === 'graded').length;
+    const needReviewCount = matchingGraded.filter(
+      (g) => g.eligibilityStatus === 'empty_not_verified'
+    ).length;
+    const zeroMissingCount = matchingGraded.filter(
+      (g) =>
+        g.eligibilityStatus === 'zero_no_link_or_timestamp' ||
+        g.eligibilityStatus === 'zero_deadline_late'
+    ).length;
+
+    const summaryParts = [
+      parseInfo ? `${parseInfo.summary} · ${verifiedCount} dinilai` : 'Dokumen tugas diproses',
+    ];
+    if (needReviewCount > 0) summaryParts.push(`${needReviewCount} perlu pemeriksaan`);
+    if (zeroMissingCount > 0) summaryParts.push(`${zeroMissingCount} nilai 0`);
+    const summaryText = summaryParts.join(', ');
+
+    return {
+      id: crypto.randomUUID(),
+      fileName: f.originalname,
+      fileSize: f.buffer.length,
+      fileType: f.originalname.includes('.')
+        ? f.originalname.split('.').pop()?.toUpperCase() || 'FILE'
+        : 'FILE',
+      role: params.isSupplemental ? 'supplemental' : 'assignment',
+      status: parseInfo?.ok
+        ? verifiedCount === matchingGraded.length && matchingGraded.length > 0
+          ? 'success'
+          : 'partial'
+        : 'error',
+      summary: summaryText,
+      details: parseInfo?.details ?? [],
+      submissionsDetected: matchingGraded.length,
+      uploadedAtWIB: nowWib,
+    };
+  });
+
+  for (const clsAssessment of Object.values(assessments)) {
+    clsAssessment.sourceDocs.push(...fileReports);
   }
 
   return {
@@ -910,6 +1201,7 @@ export async function processAsasFiles(params: {
 
   const allAsasEntries: ExtractedAsasScoreEntry[] = [...asasEntries];
   const handledFiles = new Set<string>();
+  const asasExtractErrors = new Map<string, string>();
 
   if (unstructuredCandidates.length > 0) {
     let asasDone = 0;
@@ -922,42 +1214,49 @@ export async function processAsasFiles(params: {
     });
 
     await runWithConcurrency(unstructuredCandidates, 8, async (cand) => {
-      const result = await inspectPdfOrAsasDocument({
-        fileName: cand.fileName,
-        buffer: cand.buffer,
-        mimeType: cand.mimeType,
-        rawText: cand.rawText,
-        rosters: params.rosters,
-        forceAsasHint: true,
-      });
+      try {
+        const result = await inspectPdfOrAsasDocument({
+          fileName: cand.fileName,
+          buffer: cand.buffer,
+          mimeType: cand.mimeType,
+          rawText: cand.rawText,
+          rosters: params.rosters,
+          forceAsasHint: true,
+        });
 
-      asasDone++;
-      params.onProgress?.({
-        phase: 'extracting',
-        done: asasDone,
-        total: asasTotal,
-        message: `Mengekstrak dokumen Nilai ASAS (${asasDone}/${asasTotal})...`,
-      });
+        if (result.asasScores.length > 0) {
+          handledFiles.add(cand.fileName);
+          const docClassHint =
+            result.classNameHint ?? extractClassFromText(cand.fileName, knownClasses) ?? 'Kelas Umum';
 
-      if (result.asasScores.length > 0) {
-        handledFiles.add(cand.fileName);
-        const docClassHint =
-          result.classNameHint ?? extractClassFromText(cand.fileName, knownClasses) ?? 'Kelas Umum';
-
-        for (const row of result.asasScores) {
-          const matched = matchStudentInRoster(
-            row.studentName,
-            params.rosters,
-            row.className ?? docClassHint
-          );
-          allAsasEntries.push({
-            sourceFileName: cand.fileName,
-            studentNameRaw: row.studentName,
-            matchedStudentName: matched?.studentName ?? null,
-            className: matched?.className ?? row.className ?? docClassHint,
-            score: row.asasScore,
-          });
+          for (const row of result.asasScores) {
+            const matched = matchStudentInRoster(
+              row.studentName,
+              params.rosters,
+              row.className ?? docClassHint
+            );
+            allAsasEntries.push({
+              sourceFileName: cand.fileName,
+              studentNameRaw: row.studentName,
+              matchedStudentName: matched?.studentName ?? null,
+              className: matched?.className ?? row.className ?? docClassHint,
+              score: row.asasScore,
+            });
+          }
         }
+      } catch (err) {
+        asasExtractErrors.set(
+          cand.fileName,
+          err instanceof Error ? err.message : 'Gagal mengekstrak dokumen ASAS via AI.'
+        );
+      } finally {
+        asasDone++;
+        params.onProgress?.({
+          phase: 'extracting',
+          done: asasDone,
+          total: asasTotal,
+          message: `Mengekstrak dokumen Nilai ASAS (${asasDone}/${asasTotal})...`,
+        });
       }
     });
   }
@@ -1083,6 +1382,7 @@ export async function processAsasFiles(params: {
       Array.from(handledFiles).some(
         (hf) => hf === f.originalname || hf.startsWith(`${f.originalname} → `)
       );
+    const extractError = asasExtractErrors.get(f.originalname);
 
     return {
       id: crypto.randomUUID(),
@@ -1092,12 +1392,15 @@ export async function processAsasFiles(params: {
         ? f.originalname.split('.').pop()?.toUpperCase() || 'FILE'
         : 'FILE',
       role: 'asas',
-      status: hasResults ? 'success' : parseInfo?.ok ? 'partial' : 'error',
-      summary:
-        matchedEntries.length > 0
-          ? `Berhasil membaca ${matchedEntries.length} nilai ASAS`
-          : parseInfo?.summary || 'Tidak ada nilai ASAS yang cocok dengan daftar siswa',
-      details: parseInfo?.details ?? [],
+      status: extractError ? 'error' : hasResults ? 'success' : parseInfo?.ok ? 'partial' : 'error',
+      summary: extractError
+        ? `Gagal ekstrak AI: ${extractError}`
+        : matchedEntries.length > 0
+        ? `Berhasil membaca ${matchedEntries.length} nilai ASAS`
+        : parseInfo?.summary || 'Tidak ada nilai ASAS yang cocok dengan daftar siswa',
+      details: extractError
+        ? [...(parseInfo?.details ?? []), extractError]
+        : parseInfo?.details ?? [],
       submissionsDetected: matchedEntries.length,
       uploadedAtWIB: nowWib,
     };

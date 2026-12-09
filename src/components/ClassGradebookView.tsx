@@ -12,6 +12,7 @@ import {
   ClassAssessment,
   ExportFormat,
   ExportVersion,
+  ManualSubmissionTimestampPatch,
   StudentGradeRow,
   SubmissionItem,
 } from '../../shared/types.ts';
@@ -34,8 +35,9 @@ interface ClassGradebookViewProps {
   onRecalculateStudent: (
     className: string,
     studentName: string,
-    updatedSubmissions: SubmissionItem[],
-    updatedAsasScore: number | null
+    submissionUpdates: ManualSubmissionTimestampPatch[],
+    updatedAsasScore: number | null,
+    verificationReason?: string
   ) => Promise<void>;
   unmatchedSubmissions: SubmissionItem[];
   onAssignUnmatched: (submissionId: string, targetClass: string, targetStudentName: string) => Promise<void>;
@@ -68,7 +70,7 @@ function fallbackDescriptionFromScores(st: StudentGradeRow): string {
       parts.push(
         st.zeroReasonSummary
           ? `Tugas ${s.idx}: Nilai 0 — ${st.zeroReasonSummary}`
-          : `Tugas ${s.idx}: Nilai 0 — Link tidak valid, duplikat, terkunci, atau tanpa link pengumpulan.`
+          : `Tugas ${s.idx}: Nilai 0 — Link tidak valid, duplikat, terkunci, tanpa link, atau melewati batas waktu.`
       );
     } else if (typeof s.orig === 'number' && typeof s.theme === 'number') {
       const oTxt =
@@ -108,9 +110,13 @@ export function ClassGradebookView({
   const supplementalInputRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStudent, setSelectedStudent] = useState<StudentGradeRow | null>(null);
+  const [selectedStudentName, setSelectedStudentName] = useState<string | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [assignMap, setAssignMap] = useState<Record<string, { cls: string; student: string }>>({});
+
+  const selectedStudent = selectedStudentName
+    ? current?.students.find((s) => s.name === selectedStudentName) ?? null
+    : null;
 
   if (!current) {
     return (
@@ -143,6 +149,9 @@ export function ClassGradebookView({
 
   const gradedCount = current.students.filter((s) => s.raportAverage !== null).length;
   const homeroom = current.homeroomTeacher ?? current.templateMeta?.homeroomTeacher;
+  const activeClassRubricSub = current.students
+    .flatMap((s) => s.submissions || [])
+    .find((sub) => sub.rubricId || sub.rubricSnapshot);
 
   const handleExport = async (version: ExportVersion, format: ExportFormat) => {
     const key = `${version}-${format}`;
@@ -158,7 +167,7 @@ export function ClassGradebookView({
     <section id="hasil-penilaian" className="space-y-4">
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {/* Top Class Tabs + Actions Bar */}
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
             {classNames.length > 6 && (
               <select
@@ -180,7 +189,7 @@ export function ClassGradebookView({
                   key={cls}
                   type="button"
                   onClick={() => onSelectClass(cls)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     cls === current.className
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
@@ -192,15 +201,15 @@ export function ClassGradebookView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-initial">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama siswa..."
-                className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-teal-600 w-40"
+                className="pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-teal-600 w-full sm:w-44"
               />
             </div>
 
@@ -221,7 +230,7 @@ export function ClassGradebookView({
               type="button"
               disabled={isAddingSupplemental}
               onClick={() => supplementalInputRef.current?.click()}
-              className="px-3 py-2 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-2 min-h-[38px] text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isAddingSupplemental ? (
                 <>
@@ -239,7 +248,7 @@ export function ClassGradebookView({
         </div>
 
         {/* Dedicated F4 Landscape Download Strip for Versi Siswa & Versi Guru */}
-        <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
             <span className="font-semibold text-slate-900">Kelas {current.className}</span>
             {homeroom && (
@@ -254,6 +263,19 @@ export function ClassGradebookView({
             <span>{gradedCount} bernilai</span>
             <span aria-hidden="true">·</span>
             <span className="text-slate-500">Kertas F4 Landscape</span>
+            {activeClassRubricSub && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-emerald-800">
+                  Rubrik Kustom:{' '}
+                  {activeClassRubricSub.rubricSnapshot?.title || activeClassRubricSub.rubricId} (v
+                  {activeClassRubricSub.rubricVersion ??
+                    activeClassRubricSub.rubricSnapshot?.version ??
+                    1}
+                  )
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
@@ -540,9 +562,17 @@ export function ClassGradebookView({
                       )}
                     </td>
 
-                    <td className="px-3 py-2 text-center text-[11px] text-slate-600 tabular-nums border-r border-slate-100">
+                    <td className="px-3 py-2 text-center text-[11px] tabular-nums border-r border-slate-100">
                       {st.latestUploadDateWIB ? (
-                        st.latestUploadDateWIB
+                        <span
+                          className={
+                            st.latestUploadDateWIB.includes('Perlu Verifikasi')
+                              ? 'text-amber-800 font-medium'
+                              : 'text-slate-600'
+                          }
+                        >
+                          {st.latestUploadDateWIB}
+                        </span>
                       ) : (
                         <span className="text-slate-300">—</span>
                       )}
@@ -563,15 +593,56 @@ export function ClassGradebookView({
                       </td>
                     ))}
 
-                    <td className="px-3 py-2 text-[11px] leading-snug text-slate-700 border-r border-slate-100 min-w-[260px] max-w-[340px]">
+                    <td className="px-3 py-2 text-[11px] leading-snug text-slate-700 border-r border-slate-100 min-w-[260px] max-w-[360px]">
                       {st.zeroReasonSummary && (
                         <div className="text-rose-700 font-medium mb-0.5">
                           {st.zeroReasonSummary}
                         </div>
                       )}
+                      {st.verificationNoteSummary && (
+                        <div className="text-amber-800 font-medium mb-0.5">
+                          {st.verificationNoteSummary}
+                        </div>
+                      )}
+                      {st.submissions
+                        .filter(
+                          (sub) =>
+                            sub.rubricId ||
+                            (Array.isArray(sub.criterionScores) && sub.criterionScores.length > 0)
+                        )
+                        .map((sub) => (
+                          <div
+                            key={`crit-${sub.id}`}
+                            className="mb-1.5 rounded border border-emerald-200 bg-emerald-50/50 p-1.5 text-[10px] space-y-0.5"
+                          >
+                            <div className="font-semibold text-emerald-900 tabular-nums">
+                              {sub.rubricSnapshot?.title || sub.rubricId} (v
+                              {sub.rubricVersion ?? sub.rubricSnapshot?.version ?? 1}) · Skor Akhir:{' '}
+                              {sub.finalScore ?? sub.weightedTotal ?? '—'}
+                            </div>
+                            {Array.isArray(sub.criterionScores) &&
+                              sub.criterionScores.map((cs, cIdx) => (
+                                <div
+                                  key={`${sub.id}-cs-${cIdx}`}
+                                  className="text-slate-700 tabular-nums"
+                                >
+                                  • {cs.criterionName}:{' '}
+                                  {cs.gradable && cs.score !== null ? (
+                                    <strong>
+                                      {cs.score}/{cs.scaleMax} (+{cs.weightedScore})
+                                    </strong>
+                                  ) : (
+                                    <span className="text-amber-800 font-medium">
+                                      Tidak dapat dinilai (+0)
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                          </div>
+                        ))}
                       {descText ? (
                         <span>{descText}</span>
-                      ) : !st.zeroReasonSummary ? (
+                      ) : !st.zeroReasonSummary && !st.verificationNoteSummary ? (
                         <span className="text-slate-300">—</span>
                       ) : null}
                     </td>
@@ -615,7 +686,7 @@ export function ClassGradebookView({
                     <td className="px-3 py-2.5 text-center">
                       <button
                         type="button"
-                        onClick={() => setSelectedStudent(st)}
+                        onClick={() => setSelectedStudentName(st.name)}
                         className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-900 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -709,9 +780,14 @@ export function ClassGradebookView({
                     <p className="font-medium text-slate-900">
                       {sub.studentNameRaw || 'Tanpa Nama'} · Infografis {sub.infographicIndex}
                     </p>
-                    <p className="text-slate-500">
+                    <p className="text-slate-500 tabular-nums">
                       {sub.sourceFileName} · Orisinalitas: {sub.originalityScore ?? '—'} / Kesesuaian:{' '}
                       {sub.themeRelevanceScore ?? '—'}
+                      {sub.rubricId
+                        ? ` · Rubrik ${sub.rubricSnapshot?.title || sub.rubricId}: ${
+                            sub.finalScore ?? sub.weightedTotal ?? '—'
+                          }`
+                        : ''}
                     </p>
                   </div>
 
@@ -728,7 +804,7 @@ export function ClassGradebookView({
                           },
                         }));
                       }}
-                      className="px-2.5 py-1.5 border border-slate-300 rounded-md bg-white text-slate-800"
+                      className="px-2.5 py-1.5 min-h-[36px] border border-slate-300 rounded-md bg-white text-slate-800"
                     >
                       {classNames.map((c) => (
                         <option key={c} value={c}>
@@ -745,7 +821,7 @@ export function ClassGradebookView({
                           [sub.id]: { ...sel, student: e.target.value },
                         }))
                       }
-                      className="px-2.5 py-1.5 border border-slate-300 rounded-md bg-white text-slate-800 max-w-[200px]"
+                      className="px-2.5 py-1.5 min-h-[36px] border border-slate-300 rounded-md bg-white text-slate-800 max-w-[200px]"
                     >
                       {clsStudents.map((st) => (
                         <option key={st.name} value={st.name}>
@@ -758,7 +834,7 @@ export function ClassGradebookView({
                       type="button"
                       disabled={!sel.cls || !sel.student}
                       onClick={() => void onAssignUnmatched(sub.id, sel.cls, sel.student)}
-                      className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer"
+                      className="px-3 py-1.5 min-h-[36px] text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer"
                     >
                       Masukkan Nilai
                     </button>
@@ -774,9 +850,15 @@ export function ClassGradebookView({
         <StudentDetailDrawer
           student={selectedStudent}
           className={current.className}
-          onClose={() => setSelectedStudent(null)}
-          onSaveStudentUpdates={(studentName, updatedSubs, updatedAsas) =>
-            onRecalculateStudent(current.className, studentName, updatedSubs, updatedAsas)
+          onClose={() => setSelectedStudentName(null)}
+          onSaveStudentUpdates={(studentName, submissionUpdates, updatedAsas, verificationReason) =>
+            onRecalculateStudent(
+              current.className,
+              studentName,
+              submissionUpdates,
+              updatedAsas,
+              verificationReason
+            )
           }
         />
       )}

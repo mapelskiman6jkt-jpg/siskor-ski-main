@@ -1,5 +1,10 @@
 import { ClassAssessment, ExportVersion, StudentGradeRow } from '../shared/types.ts';
-import { computeAtsFromInfographics, computeMainRaportAverage } from './deadlineEngine.ts';
+import {
+  computeAtsFromInfographics,
+  computeMainRaportAverage,
+  formatTimestampWIB,
+  inferEffectiveTimestampClassification,
+} from './deadlineEngine.ts';
 
 export type LeafColumnKind =
   | 'no'
@@ -153,17 +158,26 @@ function fallbackDescriptionFromScores(st: StudentGradeRow): string {
     }
   }
 
-  const combined = baseParts.join(' | ');
+  let result = baseParts.join(' | ');
   if (
     st.zeroReasonSummary &&
     st.zeroReasonSummary.trim().length > 0 &&
-    !combined.toLowerCase().includes(st.zeroReasonSummary.trim().toLowerCase().slice(0, 18))
+    !result.toLowerCase().includes(st.zeroReasonSummary.trim().toLowerCase().slice(0, 18))
   ) {
-    return combined
-      ? `${combined} | Ket. Kosong/Nol: ${st.zeroReasonSummary.trim()}`
+    result = result
+      ? `${result} | Ket. Kosong/Nol: ${st.zeroReasonSummary.trim()}`
       : `Ket. Kosong/Nol: ${st.zeroReasonSummary.trim()}`;
   }
-  return combined;
+  if (
+    st.verificationNoteSummary &&
+    st.verificationNoteSummary.trim().length > 0 &&
+    !result.toLowerCase().includes(st.verificationNoteSummary.trim().toLowerCase().slice(0, 18))
+  ) {
+    result = result
+      ? `${result} | Ket. Perlu Pemeriksaan: ${st.verificationNoteSummary.trim()}`
+      : `Ket. Perlu Pemeriksaan: ${st.verificationNoteSummary.trim()}`;
+  }
+  return result;
 }
 
 export function buildAssessmentExportModel(
@@ -334,11 +348,21 @@ export function buildAssessmentExportModel(
           : 'Infografis'
         : '';
 
+    const verifiedSub = st.submissions.find(
+      (s) =>
+        inferEffectiveTimestampClassification(s) === 'VERIFIED_SUBMISSION_TIME' &&
+        Boolean(s.submissionTimestampWIB)
+    );
+    const hasUnverifiedSlot = st.submissions.some(
+      (s) => s.eligibilityStatus === 'empty_not_verified'
+    );
     const tglUpload =
       st.latestUploadDateWIB ||
-      st.submissions.find((s) => s.timestampDisplayWIB && !s.timestampDisplayWIB.startsWith('Tidak'))
-        ?.timestampDisplayWIB ||
-      '';
+      (verifiedSub
+        ? formatTimestampWIB(verifiedSub.submissionTimestampWIB)
+        : hasUnverifiedSlot
+        ? 'Perlu Verifikasi'
+        : '');
 
     return {
       no: st.no || idx + 1,
@@ -385,8 +409,8 @@ export function buildAssessmentExportModel(
   const notes = [
     'Ketentuan Penilaian & Rumus:',
     '1. Setiap tugas yang valid (Infografis maupun Dokumen) dinilai pada rentang 80–95 untuk komponen Orisinalitas dan Kesesuaian Tema/Materi SKI.',
-    '2. Aturan batas waktu mengikat (WIB): Infografis 1 maks. 10 September 2026 23.00 WIB, Infografis 2 & 3 maks. 30 November 2026 23.00 WIB (saling terkait: minimal 1 infografis <= 10 Sep meloloskan lainnya <= 30 Nov; jika semuanya lewat 10 Sep namun <= 30 Nov hanya Infografis 2 & 3 dinilai; melewati 30 Nov dikosongkan).',
-    '3. Entri tanpa link pengumpulan, tanpa waktu pengumpulan yang dapat dibaca, tautan terkunci/private (403), file terhapus (404), link rusak, atau tautan duplikat antar siswa diberi nilai 0 beserta alasannya.',
+    '2. Aturan batas waktu mengikat (WIB): Infografis 1 maks. 10 September 2026 23.00 WIB, Infografis 2 & 3 maks. 30 November 2026 23.00 WIB (pengecualian Infografis 1 berlaku jika minimal 1 karya memiliki bukti waktu pengumpulan sah <= 10 Sep 2026 23.00 WIB; keterlambatan yang terbukti memperoleh nilai 0).',
+    '3. Entri tanpa link pengumpulan, tautan terkunci/private (403), file terhapus (404), link rusak, atau tautan duplikat antar siswa diberi nilai 0 beserta alasannya. Waktu yang tidak tersedia, tanpa jam, hanya berupa waktu buat/modifikasi, atau saling bertentangan berstatus PERLU VERIFIKASI (nilai dikosongkan sementara).',
     '4. Kolom Nilai Rata2 (Infografis) sebelum LKS menghitung rata-rata seluruh komponen infografis 1–3 yang dinilai dan langsung mengisi kolom Nilai ATS; kolom LKS dibiarkan kosong.',
     ...(includeRaport
       ? [

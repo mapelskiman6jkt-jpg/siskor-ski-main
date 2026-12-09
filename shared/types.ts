@@ -1,3 +1,5 @@
+import type { CriterionScoreResult, RubricDefinition } from './rubricTypes.ts';
+
 export type FileProcessStatus = 'success' | 'partial' | 'error';
 
 export type ExportVersion = 'guru' | 'siswa';
@@ -42,13 +44,33 @@ export interface ClassRoster {
   templateMeta?: TemplateSchema;
 }
 
+export type AiStatus = 'graded' | 'unreadable' | 'invalid_response' | 'api_error';
 export type AccessibilityStatus = 'verified' | 'restricted' | 'broken' | 'unverified';
 export type EligibilityStatus =
   | 'graded'
   | 'zero_no_link_or_timestamp'
+  | 'zero_deadline_late'
   | 'empty_deadline_missed'
   | 'empty_not_verified'
   | 'empty_missing';
+
+export type TimestampClassification =
+  | 'VERIFIED_SUBMISSION_TIME'
+  | 'DOCUMENT_CREATED_TIME'
+  | 'DOCUMENT_MODIFIED_TIME'
+  | 'ACCESS_TIME'
+  | 'DECLARED_SUBMISSION_TIME'
+  | 'UNKNOWN_OR_AMBIGUOUS_TIME';
+
+export interface TimestampCandidate {
+  source: string;
+  classification: TimestampClassification;
+  rawValue: string;
+  normalizedWib: string | null;
+  timezone?: string | null;
+  hasTime: boolean;
+  note?: string;
+}
 
 export interface SubmissionItem {
   id: string;
@@ -60,6 +82,13 @@ export interface SubmissionItem {
   submissionTimestampWIB: string | null;
   timestampDisplayWIB: string;
   timestampSource: 'document_text' | 'file_metadata' | 'gdrive_api' | 'manual' | 'missing';
+  timestampClassification?: TimestampClassification;
+  timestampConfidence?: 'high' | 'medium' | 'low' | 'conflict' | 'missing';
+  timestampOriginalRaw?: string | null;
+  timestampOriginalTimezone?: string | null;
+  timestampEvidence?: string;
+  timestampStatusReason?: string;
+  timestampCandidates?: TimestampCandidate[];
   contentType: 'image' | 'pdf' | 'gdrive' | 'canva' | 'url' | 'docx_embedded' | 'text' | 'no_link';
   workType?: 'infographic' | 'document';
   sourceUrl?: string;
@@ -70,6 +99,7 @@ export interface SubmissionItem {
   accessibilityStatus: AccessibilityStatus;
   accessStatus?: 'verified' | 'locked_private' | 'not_found_404' | 'broken_empty' | 'no_link';
   accessibilityNote: string;
+  aiStatus?: AiStatus;
   originalityScore: number | null;
   themeRelevanceScore: number | null;
   rawAiOriginalityScore?: number | null;
@@ -77,9 +107,25 @@ export interface SubmissionItem {
   eligibilityStatus: EligibilityStatus;
   deadlineNote: string;
   zeroReason?: string;
+  verificationNote?: string;
   aiFeedback: string;
   observedVisualElements?: string;
   visualPreviewDataUrl?: string;
+  submissionId?: string;
+  actorUid?: string;
+  rubricId?: string;
+  rubricVersion?: number;
+  rubricSnapshot?: RubricDefinition;
+  criterionScores?: CriterionScoreResult[];
+  reasoning?: string;
+  evidence?: string;
+  weightedTotal?: number;
+  finalScore?: number | null;
+  gradedAt?: string;
+  similarityScore?: number;
+  similarityMatchWith?: string | null;
+  similarityDetails?: string;
+  isDesignPlagiarism?: boolean;
 }
 
 export interface StudentGradeRow {
@@ -112,6 +158,13 @@ export interface StudentGradeRow {
   workTypeSummary?: 'Infografis' | 'Dokumen' | 'Campuran' | 'Tidak Ada';
   latestUploadDateWIB?: string;
   zeroReasonSummary?: string;
+  verificationNoteSummary?: string;
+}
+
+export interface ManualSubmissionTimestampPatch {
+  submissionId: string;
+  action: 'set_manual' | 'confirm_existing' | 'clear_timestamp';
+  submissionTimestampWIB?: string | null;
 }
 
 export interface ClassAssessment {
@@ -121,4 +174,5 @@ export interface ClassAssessment {
   templateMeta?: TemplateSchema;
   updatedAtWIB: string;
   sourceDocs: UploadedFileReport[];
+  version?: number;
 }

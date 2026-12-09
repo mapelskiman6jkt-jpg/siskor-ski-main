@@ -1,8 +1,14 @@
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { XMLParser } from 'fast-xml-parser';
-import { ClassRoster, StudentEntry, TemplateSchema } from '../shared/types.ts';
-import { extractTimestampFromText, parseWibTimestamp } from './deadlineEngine.ts';
+import { ClassRoster, StudentEntry, TemplateSchema, TimestampCandidate } from '../shared/types.ts';
+import {
+  extractAllTimestampDetailsFromText,
+  extractTimestampFromText,
+  ParsedTimestampDetail,
+  parseTimestampDetailed,
+  parseWibTimestamp,
+} from './deadlineEngine.ts';
 
 export interface ParsedDocxBlock {
   kind: 'paragraph' | 'table_row';
@@ -18,11 +24,15 @@ export interface ParsedDocxBlock {
     cellIndex?: number;
   }>;
   detectedTimestampWIB: string | null;
+  detectedTimestampDetails?: ParsedTimestampDetail[];
 }
 
 export interface ParsedDocxContent {
   fileName: string;
   createdTimestampWIB: string | null;
+  createdTimestampRaw?: string | null;
+  modifiedTimestampWIB?: string | null;
+  modifiedTimestampRaw?: string | null;
   blocks: ParsedDocxBlock[];
   tables: Array<{ rows: string[][]; classHint?: string }>;
   allLinks: string[];
@@ -36,11 +46,29 @@ export interface ExtractedAssignmentUnit {
   infographicIndexHint: 1 | 2 | 3 | null;
   timestampWIB: string | null;
   timestampSource: 'document_text' | 'file_metadata' | 'missing';
+  timestampCandidates?: TimestampCandidate[];
   kind: 'url' | 'buffer' | 'no_link';
   url?: string;
   buffer?: Buffer;
   mimeType?: string;
   contextText: string;
+}
+
+function detailsToTimestampCandidates(
+  details: ParsedTimestampDetail[],
+  source: string,
+  validClassification: 'VERIFIED_SUBMISSION_TIME' | 'DECLARED_SUBMISSION_TIME'
+): TimestampCandidate[] {
+  return details
+    .filter((d) => Boolean(d.originalRaw))
+    .map((d) => ({
+      source,
+      classification: d.hasTime ? validClassification : 'UNKNOWN_OR_AMBIGUOUS_TIME',
+      rawValue: d.originalRaw ?? '',
+      normalizedWib: d.hasTime ? d.normalizedWib : null,
+      timezone: d.originalTimezone,
+      hasTime: d.hasTime,
+    }));
 }
 
 export interface ExtractedAsasScoreEntry {
@@ -306,12 +334,21 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
   }
 
   let createdTimestampWIB: string | null = null;
+  let createdTimestampRaw: string | null = null;
+  let modifiedTimestampWIB: string | null = null;
+  let modifiedTimestampRaw: string | null = null;
   const coreFile = zip.file('docProps/core.xml');
   if (coreFile) {
     const coreXml = await coreFile.async('text');
-    const m = coreXml.match(/<dcterms:(?:created|modified)[^>]*>([^<]+)<\/dcterms:/i);
-    if (m) {
-      createdTimestampWIB = parseWibTimestamp(m[1]);
+    const createdMatch = coreXml.match(/<dcterms:created[^>]*>([^<]+)<\/dcterms:created>/i);
+    if (createdMatch) {
+      createdTimestampRaw = createdMatch[1].trim();
+      createdTimestampWIB = parseWibTimestamp(createdTimestampRaw);
+    }
+    const modifiedMatch = coreXml.match(/<dcterms:modified[^>]*>([^<]+)<\/dcterms:modified>/i);
+    if (modifiedMatch) {
+      modifiedTimestampRaw = modifiedMatch[1].trim();
+      modifiedTimestampWIB = parseWibTimestamp(modifiedTimestampRaw);
     }
   }
 
@@ -368,12 +405,14 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
           }
         }
         if (text || out.links.length > 0 || out.images.length > 0) {
+          const textDetails = extractAllTimestampDetailsFromText(text);
           blocks.push({
             kind: 'paragraph',
             text,
             links: out.links,
             embeddedImages: out.images,
-            detectedTimestampWIB: extractTimestampFromText(text),
+            detectedTimestampWIB: textDetails.find((d) => d.hasTime)?.normalizedWib ?? null,
+            detectedTimestampDetails: textDetails,
           });
           if (text) rawLines.push(text);
         }
@@ -418,6 +457,11 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
           tblRows.push(rowCells);
           const rowText = rowCells.filter(Boolean).join(' | ');
           if (rowText || rowLinks.length > 0 || rowImages.length > 0) {
+            const nonUrlRowText = rowCells
+              .map((c) => c.replace(/https?:\/\/\S+/gi, ''))
+              .filter(Boolean)
+              .join(' | ');
+            const rowDetails = extractAllTimestampDetailsFromText(nonUrlRowText);
             blocks.push({
               kind: 'table_row',
               tableId: currentTableId,
@@ -425,7 +469,8 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
               cells: rowCells,
               links: rowLinks,
               embeddedImages: rowImages,
-              detectedTimestampWIB: extractTimestampFromText(rowText),
+              detectedTimestampWIB: rowDetails.find((d) => d.hasTime)?.normalizedWib ?? null,
+              detectedTimestampDetails: rowDetails,
             });
             if (rowText) rawLines.push(rowText);
           }
@@ -441,6 +486,9 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
   return {
     fileName,
     createdTimestampWIB,
+    createdTimestampRaw,
+    modifiedTimestampWIB,
+    modifiedTimestampRaw,
     blocks,
     tables,
     allLinks: Array.from(allLinks),
@@ -1551,23 +1599,51 @@ export function extractAssignmentUnitsFromSpreadsheet(
       const studentName = matched?.studentName ?? rawName;
       const className = matched?.className ?? rowClassHint;
 
-      let rowTs: string | null = null;
-      let rowTsSource: ExtractedAssignmentUnit['timestampSource'] = 'missing';
-      if (timestampCol !== -1 && row[timestampCol]) {
-        const parsedTs = parseWibTimestamp(String(row[timestampCol]));
-        if (parsedTs) {
-          rowTs = parsedTs;
-          rowTsSource = 'document_text';
+      const rowTsCandidates: TimestampCandidate[] = [];
+      if (timestampCol !== -1 && row[timestampCol] !== undefined && String(row[timestampCol]).trim()) {
+        const colRaw = String(row[timestampCol]).trim();
+        const details = extractAllTimestampDetailsFromText(colRaw);
+        if (details.length > 0) {
+          rowTsCandidates.push(
+            ...detailsToTimestampCandidates(details, 'document_text (kolom waktu)', 'VERIFIED_SUBMISSION_TIME')
+          );
+        } else {
+          const single = parseTimestampDetailed(colRaw);
+          if (single.originalRaw) {
+            rowTsCandidates.push({
+              source: 'document_text (kolom waktu)',
+              classification: single.hasTime ? 'VERIFIED_SUBMISSION_TIME' : 'UNKNOWN_OR_AMBIGUOUS_TIME',
+              rawValue: single.originalRaw,
+              normalizedWib: single.hasTime ? single.normalizedWib : null,
+              timezone: single.originalTimezone,
+              hasTime: single.hasTime,
+            });
+          }
         }
       }
-      if (!rowTs) {
-        const fullRowText = row.filter(Boolean).join(' ');
-        const extractedTs = extractTimestampFromText(fullRowText);
-        if (extractedTs) {
-          rowTs = extractedTs;
-          rowTsSource = 'document_text';
+
+      const otherRowText = row
+        .filter((_, cIdx) => cIdx !== nameCol && cIdx !== timestampCol)
+        .map((c) => String(c ?? '').replace(/https?:\/\/\S+/gi, ''))
+        .filter(Boolean)
+        .join(' ');
+      if (otherRowText.trim()) {
+        const otherDetails = extractAllTimestampDetailsFromText(otherRowText);
+        for (const d of detailsToTimestampCandidates(
+          otherDetails,
+          'document_text (baris spreadsheet)',
+          'VERIFIED_SUBMISSION_TIME'
+        )) {
+          if (!rowTsCandidates.some((existing) => existing.rawValue === d.rawValue)) {
+            rowTsCandidates.push(d);
+          }
         }
       }
+
+      const firstTimed = rowTsCandidates.find((c) => c.hasTime && c.normalizedWib);
+      const rowTs: string | null = firstTimed?.normalizedWib ?? null;
+      const rowTsSource: ExtractedAssignmentUnit['timestampSource'] =
+        rowTsCandidates.length > 0 ? 'document_text' : 'missing';
 
       if (taskCols.length > 0) {
         for (const tCol of taskCols) {
@@ -1584,6 +1660,7 @@ export function extractAssignmentUnitsFromSpreadsheet(
               infographicIndexHint: tCol.infIdx,
               timestampWIB: rowTs,
               timestampSource: rowTsSource,
+              timestampCandidates: rowTsCandidates,
               kind: 'url',
               url: targetUrl,
               contextText: `Baris ${r + 1}: ${rawName} - Infografis ${tCol.infIdx} (${cellVal})`,
@@ -1597,6 +1674,7 @@ export function extractAssignmentUnitsFromSpreadsheet(
               infographicIndexHint: tCol.infIdx,
               timestampWIB: rowTs,
               timestampSource: rowTsSource,
+              timestampCandidates: rowTsCandidates,
               kind: 'no_link',
               contextText: `Baris ${r + 1}: ${rawName} - Infografis ${tCol.infIdx} (kolom kosong/tanpa tautan)`,
             });
@@ -1620,6 +1698,7 @@ export function extractAssignmentUnitsFromSpreadsheet(
               infographicIndexHint: 1,
               timestampWIB: rowTs,
               timestampSource: rowTsSource,
+              timestampCandidates: rowTsCandidates,
               kind: 'url',
               url: targetUrl,
               contextText: `Baris ${r + 1}: ${rawName} (${cellVal})`,
@@ -1636,6 +1715,7 @@ export function extractAssignmentUnitsFromSpreadsheet(
             infographicIndexHint: 1,
             timestampWIB: rowTs,
             timestampSource: rowTsSource,
+            timestampCandidates: rowTsCandidates,
             kind: 'no_link',
             contextText: `Baris ${r + 1}: ${rawName} (baris tanpa tautan)`,
           });
@@ -1716,6 +1796,7 @@ export async function unpackAssignmentFiles(
     fileName: string;
     buffer: Buffer;
     mimeType: string;
+    zipMetaCandidate?: TimestampCandidate;
   }>;
   docxSummaries: ParsedDocxContent[];
   fileParseReports: Array<{ fileName: string; ok: boolean; summary: string; details: string[] }>;
@@ -1725,6 +1806,7 @@ export async function unpackAssignmentFiles(
     fileName: string;
     buffer: Buffer;
     mimeType: string;
+    zipMetaCandidate?: TimestampCandidate;
   }> = [];
   const docxSummaries: ParsedDocxContent[] = [];
   const fileParseReports: Array<{ fileName: string; ok: boolean; summary: string; details: string[] }> = [];
@@ -1740,12 +1822,20 @@ export async function unpackAssignmentFiles(
     const displayFileName = parentFileName ? `${parentFileName} → ${name}` : name;
     const classFromName = extractClassFromText(name, knownClasses);
     const infFromName = inferInfographicNumber(name);
-    const metaTimestamp =
-      entryDate &&
-      entryDate.getFullYear() >= 2026 &&
-      entryDate.getTime() <= new Date('2026-12-03T23:59:59+07:00').getTime()
-        ? parseWibTimestamp(entryDate)
-        : null;
+    const metaDetail =
+      entryDate && entryDate.getFullYear() >= 2020 ? parseTimestampDetailed(entryDate) : null;
+    const metaTimestamp = metaDetail?.hasTime ? metaDetail.normalizedWib : null;
+    const zipMetaCandidate: TimestampCandidate | undefined =
+      metaDetail && metaDetail.hasTime && metaDetail.normalizedWib
+        ? {
+            source: 'zip_entry_date',
+            classification: 'DOCUMENT_MODIFIED_TIME',
+            rawValue: metaDetail.originalRaw ?? entryDate!.toISOString(),
+            normalizedWib: metaDetail.normalizedWib,
+            timezone: metaDetail.originalTimezone ?? 'UTC',
+            hasTime: true,
+          }
+        : undefined;
 
     if (sniffed.kind === 'docx') {
       const parsed = await parseDocxDetailed(buf, displayFileName);
@@ -1765,11 +1855,38 @@ export async function unpackAssignmentFiles(
       const isMultiStudentDoc =
         parsed.tables.some((t) => t.rows.length > 3) || matchedStudentsInDoc.size > 1;
 
+      const buildSingleDocCoreCandidates = (): TimestampCandidate[] => {
+        if (isMultiStudentDoc) return [];
+        const list: TimestampCandidate[] = [];
+        if (parsed.createdTimestampWIB) {
+          list.push({
+            source: 'docx_core_created',
+            classification: 'DOCUMENT_CREATED_TIME',
+            rawValue: parsed.createdTimestampRaw ?? parsed.createdTimestampWIB,
+            normalizedWib: parsed.createdTimestampWIB,
+            timezone: 'UTC',
+            hasTime: true,
+          });
+        }
+        if (parsed.modifiedTimestampWIB) {
+          list.push({
+            source: 'docx_core_modified',
+            classification: 'DOCUMENT_MODIFIED_TIME',
+            rawValue: parsed.modifiedTimestampRaw ?? parsed.modifiedTimestampWIB,
+            normalizedWib: parsed.modifiedTimestampWIB,
+            timezone: 'UTC',
+            hasTime: true,
+          });
+        }
+        return list;
+      };
+
       let unitsInDoc = 0;
       let noLinkUnitsInDoc = 0;
       let currentStudentContext = '';
       let currentClassContext = docClassHint ?? '';
       let currentTimestampContext: string | null = null;
+      let currentTimestampCandidates: TimestampCandidate[] = [];
       let activeTableId: number | undefined;
       const tableInfColMap = new Map<number, 1 | 2 | 3>();
       let tableTsColIdx: number | null = null;
@@ -1843,18 +1960,55 @@ export async function unpackAssignmentFiles(
           } else if (rawStudentNameInRow) {
             currentStudentContext = rawStudentNameInRow;
           }
-          // In table rows, use ONLY the row's own timestamp (or single-student doc metadata if not multi-student)
-          const cellTs =
-            tableTsColIdx !== null && block.cells && block.cells[tableTsColIdx]
-              ? parseWibTimestamp(block.cells[tableTsColIdx])
-              : null;
+
+          const rowCandidates: TimestampCandidate[] = [];
+          let cellTs: string | null = null;
+          if (tableTsColIdx !== null && block.cells && block.cells[tableTsColIdx]) {
+            const cellRaw = block.cells[tableTsColIdx].trim();
+            const cellDetails = extractAllTimestampDetailsFromText(cellRaw);
+            const parsedDetails =
+              cellDetails.length > 0
+                ? cellDetails
+                : cellRaw
+                ? [parseTimestampDetailed(cellRaw)]
+                : [];
+            rowCandidates.push(
+              ...detailsToTimestampCandidates(
+                parsedDetails,
+                'document_text (kolom waktu DOCX)',
+                'VERIFIED_SUBMISSION_TIME'
+              )
+            );
+            cellTs = parsedDetails.find((d) => d.hasTime)?.normalizedWib ?? null;
+          }
+
+          if (block.detectedTimestampDetails && block.detectedTimestampDetails.length > 0) {
+            for (const c of detailsToTimestampCandidates(
+              block.detectedTimestampDetails,
+              'document_text (baris DOCX)',
+              'VERIFIED_SUBMISSION_TIME'
+            )) {
+              if (!rowCandidates.some((e) => e.rawValue === c.rawValue)) {
+                rowCandidates.push(c);
+              }
+            }
+          }
+
+          for (const coreCand of buildSingleDocCoreCandidates()) {
+            rowCandidates.push(coreCand);
+          }
+          if (!isMultiStudentDoc && zipMetaCandidate) {
+            rowCandidates.push(zipMetaCandidate);
+          }
+
           const effectiveRowTs = cellTs ?? blockTs;
           const rowEffectiveTs = effectiveRowTs ?? (!isMultiStudentDoc ? parsed.createdTimestampWIB : null);
-          const rowTsSource: ExtractedAssignmentUnit['timestampSource'] = effectiveRowTs
-            ? 'document_text'
-            : !isMultiStudentDoc && parsed.createdTimestampWIB
-            ? 'file_metadata'
-            : 'missing';
+          const rowTsSource: ExtractedAssignmentUnit['timestampSource'] =
+            effectiveRowTs || rowCandidates.some((c) => c.source.startsWith('document_text'))
+              ? 'document_text'
+              : rowCandidates.length > 0
+              ? 'file_metadata'
+              : 'missing';
 
           if (block.links.length === 0 && block.embeddedImages.length === 0) {
             if (rowStudentMatch || currentStudentContext) {
@@ -1866,6 +2020,7 @@ export async function unpackAssignmentFiles(
                 infographicIndexHint: infIdx,
                 timestampWIB: rowEffectiveTs,
                 timestampSource: rowTsSource,
+                timestampCandidates: rowCandidates,
                 kind: 'no_link',
                 contextText: block.text,
               });
@@ -1903,6 +2058,7 @@ export async function unpackAssignmentFiles(
               infographicIndexHint: infIdx,
               timestampWIB: rowEffectiveTs,
               timestampSource: rowTsSource,
+              timestampCandidates: rowCandidates,
               kind: 'url',
               url: link.url,
               contextText: `${block.text} (${link.label})`,
@@ -1931,6 +2087,7 @@ export async function unpackAssignmentFiles(
               infographicIndexHint: infIdx,
               timestampWIB: rowEffectiveTs,
               timestampSource: rowTsSource,
+              timestampCandidates: rowCandidates,
               kind: 'buffer',
               buffer: img.buffer,
               mimeType: img.mimeType,
@@ -1945,22 +2102,37 @@ export async function unpackAssignmentFiles(
         if (rowStudentMatch) {
           if (rowStudentMatch.studentName !== currentStudentContext) {
             currentTimestampContext = null;
+            currentTimestampCandidates = [];
           }
           currentStudentContext = rowStudentMatch.studentName;
           currentClassContext = rowStudentMatch.className;
         }
+        const blockParaCandidates = detailsToTimestampCandidates(
+          block.detectedTimestampDetails ?? [],
+          'document_text (paragraf DOCX)',
+          'VERIFIED_SUBMISSION_TIME'
+        );
+        if (blockParaCandidates.length > 0) {
+          currentTimestampCandidates = blockParaCandidates;
+        }
         if (blockTs) {
           currentTimestampContext = blockTs;
         }
+
+        const paraCandidates: TimestampCandidate[] = [
+          ...(blockParaCandidates.length > 0 ? blockParaCandidates : currentTimestampCandidates),
+          ...buildSingleDocCoreCandidates(),
+          ...(!isMultiStudentDoc && zipMetaCandidate ? [zipMetaCandidate] : []),
+        ];
 
         const paraTs =
           blockTs ??
           currentTimestampContext ??
           (!isMultiStudentDoc ? parsed.createdTimestampWIB : null);
         const paraTsSource: ExtractedAssignmentUnit['timestampSource'] =
-          blockTs || currentTimestampContext
+          blockTs || currentTimestampContext || blockParaCandidates.length > 0 || currentTimestampCandidates.length > 0
             ? 'document_text'
-            : !isMultiStudentDoc && parsed.createdTimestampWIB
+            : paraCandidates.length > 0
             ? 'file_metadata'
             : 'missing';
 
@@ -1978,6 +2150,7 @@ export async function unpackAssignmentFiles(
               infographicIndexHint: inferInfographicNumber(block.text) ?? infFromName ?? 1,
               timestampWIB: paraTs,
               timestampSource: paraTsSource,
+              timestampCandidates: paraCandidates,
               kind: 'no_link',
               contextText: block.text,
             });
@@ -2002,6 +2175,7 @@ export async function unpackAssignmentFiles(
             infographicIndexHint: infIdx,
             timestampWIB: paraTs,
             timestampSource: paraTsSource,
+            timestampCandidates: paraCandidates,
             kind: 'url',
             url: link.url,
             contextText: `${block.text} (${link.label})`,
@@ -2024,6 +2198,7 @@ export async function unpackAssignmentFiles(
             infographicIndexHint: infIdx,
             timestampWIB: paraTs,
             timestampSource: paraTsSource,
+            timestampCandidates: paraCandidates,
             kind: 'buffer',
             buffer: img.buffer,
             mimeType: img.mimeType,
@@ -2057,6 +2232,13 @@ export async function unpackAssignmentFiles(
         rosters,
         targetClassName
       );
+      if (zipMetaCandidate && parsedSpreadsheet.units.length <= 1) {
+        for (const u of parsedSpreadsheet.units) {
+          if (!u.timestampCandidates || u.timestampCandidates.length === 0) {
+            u.timestampCandidates = [zipMetaCandidate];
+          }
+        }
+      }
       units.push(...parsedSpreadsheet.units);
       fileParseReports.push({
         fileName: displayFileName,
@@ -2074,6 +2256,16 @@ export async function unpackAssignmentFiles(
       // If PDF has multiple extracted URLs, it is a task list document with hyperlinks!
       if (pdfExtracted.urls.length > 0) {
         let pdfUnitsCount = 0;
+        const pdfTextNoUrls = pdfExtracted.rawText.replace(/https?:\/\/\S+/gi, '');
+        const pdfCandidatesTs: TimestampCandidate[] = [
+          ...detailsToTimestampCandidates(
+            extractAllTimestampDetailsFromText(pdfTextNoUrls),
+            'document_text (PDF)',
+            'DECLARED_SUBMISSION_TIME'
+          ),
+          ...(zipMetaCandidate ? [zipMetaCandidate] : []),
+        ];
+        const pdfTs = pdfCandidatesTs.find((c) => c.hasTime)?.normalizedWib ?? metaTimestamp;
         for (const u of pdfExtracted.urls) {
           const infIdx = inferInfographicNumber(u) ?? infFromName ?? 1;
           const matched = matchStudentInRoster(pdfExtracted.rawText, rosters, docClassHint);
@@ -2082,8 +2274,13 @@ export async function unpackAssignmentFiles(
             studentNameHint: matched?.studentName ?? name.replace(/\.pdf$/i, ''),
             classNameHint: matched?.className ?? docClassHint ?? 'Kelas Umum',
             infographicIndexHint: infIdx,
-            timestampWIB: extractTimestampFromText(pdfExtracted.rawText) ?? metaTimestamp,
-            timestampSource: metaTimestamp ? 'file_metadata' : 'missing',
+            timestampWIB: pdfTs,
+            timestampSource: pdfCandidatesTs.some((c) => c.source.startsWith('document_text'))
+              ? 'document_text'
+              : zipMetaCandidate
+              ? 'file_metadata'
+              : 'missing',
+            timestampCandidates: pdfCandidatesTs,
             kind: 'url',
             url: u,
             contextText: `PDF Hyperlink: ${u}`,
@@ -2102,6 +2299,7 @@ export async function unpackAssignmentFiles(
           fileName: displayFileName,
           buffer: buf,
           mimeType: 'application/pdf',
+          zipMetaCandidate,
         });
         fileParseReports.push({
           fileName: displayFileName,
@@ -2113,7 +2311,12 @@ export async function unpackAssignmentFiles(
     } else if (sniffed.kind === 'image') {
       const baseName = name.split('/').pop()?.replace(/\.[^.]+$/, '') ?? name;
       const matched = matchStudentInRoster(baseName.replace(/[_-]+/g, ' '), rosters, classFromName);
-      const tsFromName = extractTimestampFromText(name);
+      const nameDetails = extractAllTimestampDetailsFromText(name);
+      const imgCandidates: TimestampCandidate[] = [
+        ...detailsToTimestampCandidates(nameDetails, 'text_filename', 'DECLARED_SUBMISSION_TIME'),
+        ...(zipMetaCandidate ? [zipMetaCandidate] : []),
+      ];
+      const tsFromName = nameDetails.find((d) => d.hasTime)?.normalizedWib ?? null;
 
       units.push({
         sourceFileName: displayFileName,
@@ -2121,7 +2324,8 @@ export async function unpackAssignmentFiles(
         classNameHint: matched?.className ?? classFromName ?? targetClassName ?? 'Kelas Umum',
         infographicIndexHint: infFromName,
         timestampWIB: tsFromName ?? metaTimestamp,
-        timestampSource: tsFromName ? 'document_text' : metaTimestamp ? 'file_metadata' : 'missing',
+        timestampSource: nameDetails.length > 0 ? 'document_text' : zipMetaCandidate ? 'file_metadata' : 'missing',
+        timestampCandidates: imgCandidates,
         kind: 'buffer',
         buffer: buf,
         mimeType: sniffed.mimeType,
@@ -2141,7 +2345,13 @@ export async function unpackAssignmentFiles(
     } else if (sniffed.kind === 'txt') {
       const text = buf.toString('utf8');
       const urls = extractUrlsFromText(text);
-      const ts = extractTimestampFromText(text);
+      const textNoUrls = text.replace(/https?:\/\/\S+/gi, '');
+      const txtDetails = extractAllTimestampDetailsFromText(textNoUrls);
+      const txtCandidates: TimestampCandidate[] = [
+        ...detailsToTimestampCandidates(txtDetails, 'document_text (TXT)', 'DECLARED_SUBMISSION_TIME'),
+        ...(zipMetaCandidate ? [zipMetaCandidate] : []),
+      ];
+      const ts = txtDetails.find((d) => d.hasTime)?.normalizedWib ?? metaTimestamp;
       for (const u of urls) {
         units.push({
           sourceFileName: displayFileName,
@@ -2149,7 +2359,8 @@ export async function unpackAssignmentFiles(
           classNameHint: classFromName ?? targetClassName ?? 'Kelas Umum',
           infographicIndexHint: infFromName,
           timestampWIB: ts,
-          timestampSource: ts ? 'document_text' : 'missing',
+          timestampSource: txtDetails.length > 0 ? 'document_text' : zipMetaCandidate ? 'file_metadata' : 'missing',
+          timestampCandidates: txtCandidates,
           kind: 'url',
           url: u,
           contextText: text.slice(0, 500),
