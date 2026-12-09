@@ -1,0 +1,311 @@
+{
+  "entities": {
+    "WorkspaceMeta": {
+      "title": "WorkspaceMeta",
+      "description": "Metadata ruang kerja anonim pengguna terisolasi per Anonymous UID (server-managed; klien tidak memiliki hak tulis langsung).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "createdAtWIB": { "type": "string", "maxLength": 64 },
+        "updatedAtWIB": { "type": "string", "maxLength": 64 },
+        "active": { "type": "boolean" },
+        "totalClasses": { "type": "integer" },
+        "lastAccessedAtWIB": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "createdAtWIB", "updatedAtWIB", "active"]
+    },
+    "ClassRosterMeta": {
+      "title": "ClassRosterMeta",
+      "description": "Header daftar nama kelas dan metadata format tabel kelas dalam workspace terisolasi.",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string", "maxLength": 64 },
+        "className": { "type": "string", "maxLength": 64 },
+        "homeroomTeacher": { "type": "string", "maxLength": 150 },
+        "templateMetaJson": { "type": "string", "maxLength": 20000 },
+        "studentCount": { "type": "integer" },
+        "updatedAtWIB": { "type": "string", "maxLength": 64 },
+        "updatedByUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["classId", "className", "studentCount", "updatedAtWIB", "updatedByUid"]
+    },
+    "RosterStudent": {
+      "title": "RosterStudent",
+      "description": "Entri data siswa individual dalam subkoleksi daftar kelas.",
+      "type": "object",
+      "properties": {
+        "studentKey": { "type": "string", "maxLength": 128 },
+        "no": { "type": "integer" },
+        "name": { "type": "string", "maxLength": 150 },
+        "nis": { "type": "string", "maxLength": 64 },
+        "initialAsasScore": { "type": "number" }
+      },
+      "required": ["studentKey", "no", "name"]
+    },
+    "ClassAssessmentMeta": {
+      "title": "ClassAssessmentMeta",
+      "description": "Metadata penilaian kelas otoritatif tanpa array siswa dan tanpa base64 preview.",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string", "maxLength": 64 },
+        "className": { "type": "string", "maxLength": 64 },
+        "homeroomTeacher": { "type": "string", "maxLength": 150 },
+        "templateMetaJson": { "type": "string", "maxLength": 20000 },
+        "updatedAtWIB": { "type": "string", "maxLength": 64 },
+        "lastUpdatedByUid": { "type": "string", "maxLength": 128 },
+        "version": { "type": "integer" }
+      },
+      "required": ["classId", "className", "updatedAtWIB", "lastUpdatedByUid", "version"]
+    },
+    "StudentAssessmentRow": {
+      "title": "StudentAssessmentRow",
+      "description": "Rekapitulasi nilai dan status batas waktu siswa yang dihitung otoritatif oleh server (klien dilarang menulis langsung).",
+      "type": "object",
+      "properties": {
+        "studentKey": { "type": "string", "maxLength": 128 },
+        "no": { "type": "integer" },
+        "name": { "type": "string", "maxLength": 150 },
+        "nis": { "type": "string", "maxLength": 64 },
+        "inf1Orig": { "type": "number" },
+        "inf1Theme": { "type": "number" },
+        "inf2Orig": { "type": "number" },
+        "inf2Theme": { "type": "number" },
+        "inf3Orig": { "type": "number" },
+        "inf3Theme": { "type": "number" },
+        "inf1Score": { "type": "number" },
+        "inf2Score": { "type": "number" },
+        "inf3Score": { "type": "number" },
+        "atsScore": { "type": "number" },
+        "asasScore": { "type": "number" },
+        "asasSourceFile": { "type": "string", "maxLength": 255 },
+        "raportAverage": { "type": "number" },
+        "infographicDescription": { "type": "string", "maxLength": 4000 },
+        "deadlineSummary": { "type": "string", "maxLength": 1000 },
+        "primaryLink": { "type": "string", "maxLength": 1000 },
+        "workTypeSummary": { "type": "string", "enum": ["Infografis", "Dokumen", "Campuran", "Tidak Ada"] },
+        "latestUploadDateWIB": { "type": "string", "maxLength": 120 },
+        "zeroReasonSummary": { "type": "string", "maxLength": 1000 },
+        "verificationNoteSummary": { "type": "string", "maxLength": 1000 },
+        "version": { "type": "integer" },
+        "updatedAtWIB": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["studentKey", "no", "name", "deadlineSummary", "version", "updatedAtWIB"]
+    },
+    "SubmissionRecord": {
+      "title": "SubmissionRecord",
+      "description": "Dokumen rekaman pengumpulan tugas infografis (dilarang menyimpan visualPreviewDataUrl base64; akses langsung klien ditolak).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sourceFileName": { "type": "string", "maxLength": 255 },
+        "studentNameRaw": { "type": "string", "maxLength": 150 },
+        "matchedStudentName": { "type": "string", "maxLength": 150 },
+        "className": { "type": "string", "maxLength": 64 },
+        "infographicIndex": { "type": "integer" },
+        "submissionTimestampWIB": { "type": "string", "maxLength": 64 },
+        "timestampDisplayWIB": { "type": "string", "maxLength": 128 },
+        "timestampSource": { "type": "string", "enum": ["document_text", "file_metadata", "gdrive_api", "manual", "missing"] },
+        "timestampClassification": { "type": "string", "enum": ["VERIFIED_SUBMISSION_TIME", "DOCUMENT_CREATED_TIME", "DOCUMENT_MODIFIED_TIME", "ACCESS_TIME", "DECLARED_SUBMISSION_TIME", "UNKNOWN_OR_AMBIGUOUS_TIME"] },
+        "timestampConfidence": { "type": "string", "enum": ["high", "medium", "low", "conflict", "missing"] },
+        "timestampOriginalRaw": { "type": "string", "maxLength": 255 },
+        "timestampOriginalTimezone": { "type": "string", "maxLength": 64 },
+        "timestampEvidence": { "type": "string", "maxLength": 500 },
+        "timestampStatusReason": { "type": "string", "maxLength": 1000 },
+        "contentType": { "type": "string", "enum": ["image", "pdf", "gdrive", "canva", "url", "docx_embedded", "text", "no_link"] },
+        "workType": { "type": "string", "enum": ["infographic", "document"] },
+        "sourceUrl": { "type": "string", "maxLength": 1000 },
+        "cleanCanonicalUrl": { "type": "string", "maxLength": 1000 },
+        "gdriveFileId": { "type": "string", "maxLength": 255 },
+        "isDuplicateLink": { "type": "boolean" },
+        "duplicateWithStudent": { "type": "string", "maxLength": 150 },
+        "accessibilityStatus": { "type": "string", "enum": ["verified", "restricted", "broken", "unverified"] },
+        "accessStatus": { "type": "string", "enum": ["verified", "locked_private", "not_found_404", "broken_empty", "no_link"] },
+        "accessibilityNote": { "type": "string", "maxLength": 1000 },
+        "aiStatus": { "type": "string", "enum": ["graded", "unreadable", "invalid_response", "api_error"] },
+        "originalityScore": { "type": "number" },
+        "themeRelevanceScore": { "type": "number" },
+        "rawAiOriginalityScore": { "type": "number" },
+        "rawAiThemeRelevanceScore": { "type": "number" },
+        "eligibilityStatus": { "type": "string", "enum": ["graded", "zero_no_link_or_timestamp", "zero_deadline_late", "empty_deadline_missed", "empty_not_verified", "empty_missing"] },
+        "deadlineNote": { "type": "string", "maxLength": 1000 },
+        "zeroReason": { "type": "string", "maxLength": 1000 },
+        "verificationNote": { "type": "string", "maxLength": 1000 },
+        "aiFeedback": { "type": "string", "maxLength": 2000 },
+        "observedVisualElements": { "type": "string", "maxLength": 2000 },
+        "lastVerifiedByUid": { "type": "string", "maxLength": 128 },
+        "lastVerifiedAtWIB": { "type": "string", "maxLength": 64 },
+        "lastVerificationReason": { "type": "string", "maxLength": 500 },
+        "version": { "type": "integer" }
+      },
+      "required": ["id", "sourceFileName", "className", "infographicIndex", "timestampDisplayWIB", "timestampSource", "contentType", "accessibilityStatus", "eligibilityStatus", "version"]
+    },
+    "TimestampCandidateRecord": {
+      "title": "TimestampCandidateRecord",
+      "description": "Riwayat bukti waktu append-only tersimpan dalam subkoleksi tiap pengumpulan tugas.",
+      "type": "object",
+      "properties": {
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "source": { "type": "string", "maxLength": 64 },
+        "classification": { "type": "string", "enum": ["VERIFIED_SUBMISSION_TIME", "DOCUMENT_CREATED_TIME", "DOCUMENT_MODIFIED_TIME", "ACCESS_TIME", "DECLARED_SUBMISSION_TIME", "UNKNOWN_OR_AMBIGUOUS_TIME"] },
+        "rawValue": { "type": "string", "maxLength": 255 },
+        "normalizedWib": { "type": "string", "maxLength": 64 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "hasTime": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 500 },
+        "verifiedByUid": { "type": "string", "maxLength": 128 },
+        "verifiedAtWIB": { "type": "string", "maxLength": 64 },
+        "verificationReason": { "type": "string", "maxLength": 500 },
+        "createdAtWIB": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["candidateId", "source", "classification", "rawValue", "hasTime", "createdAtWIB"]
+    },
+    "VerificationAuditLog": {
+      "title": "VerificationAuditLog",
+      "description": "Log audit append-only untuk verifikasi manual waktu WIB, update nilai ASAS, atau penugasan karya tugas (updates/deletes dilarang).",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 64 },
+        "studentKey": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "actionType": { "type": "string", "enum": ["timestamp_verification", "asas_score_update", "unmatched_assignment", "recalculate"] },
+        "submissionId": { "type": "string", "maxLength": 128 },
+        "infographicIndex": { "type": "integer" },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "previousValueJson": { "type": "string", "maxLength": 4000 },
+        "newValueJson": { "type": "string", "maxLength": 4000 },
+        "verifiedByUid": { "type": "string", "maxLength": 128 },
+        "verifiedAtWIB": { "type": "string", "maxLength": 64 },
+        "reason": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["logId", "classId", "studentKey", "studentName", "actionType", "idempotencyKey", "previousValueJson", "newValueJson", "verifiedByUid", "verifiedAtWIB", "reason"]
+    },
+    "IdempotencyKeyRecord": {
+      "title": "IdempotencyKeyRecord",
+      "description": "Kunci idempotensi server pencegah mutasi atau recalculation ganda per workspace.",
+      "type": "object",
+      "properties": {
+        "keyHash": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "payloadHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["completed"] },
+        "responseSnapshotJson": { "type": "string", "maxLength": 16000 },
+        "createdAtWIB": { "type": "string", "maxLength": 64 },
+        "expiresAtMs": { "type": "integer" }
+      },
+      "required": ["keyHash", "actorUid", "payloadHash", "status", "createdAtWIB", "expiresAtMs"]
+    },
+    "UploadReportRecord": {
+      "title": "UploadReportRecord",
+      "description": "Laporan riwayat pembacaan file data siswa, dokumen tugas, atau file nilai ASAS per workspace.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "fileSize": { "type": "integer" },
+        "fileType": { "type": "string", "maxLength": 64 },
+        "role": { "type": "string", "enum": ["roster_template", "assignment", "supplemental", "asas"] },
+        "status": { "type": "string", "enum": ["success", "partial", "error"] },
+        "summary": { "type": "string", "maxLength": 500 },
+        "detailsJson": { "type": "string", "maxLength": 4000 },
+        "classesDetectedJson": { "type": "string", "maxLength": 2000 },
+        "studentsDetected": { "type": "integer" },
+        "submissionsDetected": { "type": "integer" },
+        "uploadedAtWIB": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["reportId", "fileName", "fileSize", "fileType", "role", "status", "summary", "uploadedAtWIB"]
+    },
+    "UnmatchedSubmissionRecord": {
+      "title": "UnmatchedSubmissionRecord",
+      "description": "Karya tugas siswa yang belum cocok secara otomatis ke daftar siswa dalam workspace.",
+      "type": "object",
+      "properties": {
+        "submissionId": { "type": "string", "maxLength": 128 },
+        "sourceFileName": { "type": "string", "maxLength": 255 },
+        "studentNameRaw": { "type": "string", "maxLength": 150 },
+        "className": { "type": "string", "maxLength": 64 },
+        "infographicIndex": { "type": "integer" },
+        "originalityScore": { "type": "number" },
+        "themeRelevanceScore": { "type": "number" },
+        "sourceUrl": { "type": "string", "maxLength": 1000 },
+        "contentType": { "type": "string", "enum": ["image", "pdf", "gdrive", "canva", "url", "docx_embedded", "text", "no_link"] },
+        "workType": { "type": "string", "enum": ["infographic", "document"] },
+        "status": { "type": "string", "enum": ["pending", "assigned", "dismissed"] },
+        "assignedToStudentName": { "type": "string", "maxLength": 150 },
+        "assignedToClassId": { "type": "string", "maxLength": 64 },
+        "createdAtWIB": { "type": "string", "maxLength": 64 },
+        "assignedAtWIB": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["submissionId", "sourceFileName", "studentNameRaw", "className", "infographicIndex", "contentType", "status", "createdAtWIB"]
+    },
+    "DynamicRubricRecord": {
+      "title": "DynamicRubricRecord",
+      "description": "Definisi rubrik penilaian dinamis yang dapat dikustomisasi atau dibuat guru per workspace.",
+      "type": "object",
+      "properties": {
+        "rubricId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "targetWorkType": { "type": "string", "enum": ["infographic", "document", "all"] },
+        "criteriaJson": { "type": "string", "maxLength": 10000 },
+        "minScore": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "isDefault": { "type": "boolean" },
+        "createdAtWIB": { "type": "string", "maxLength": 64 },
+        "updatedAtWIB": { "type": "string", "maxLength": 64 },
+        "version": { "type": "integer" }
+      },
+      "required": ["rubricId", "title", "targetWorkType", "criteriaJson", "minScore", "maxScore", "isDefault", "createdAtWIB", "version"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{uid}": {
+      "schema": { "$ref": "#/entities/WorkspaceMeta" },
+      "description": "Dokumen metadata ruang kerja pengguna terisolasi per Anonymous UID. Klien dilarang membaca atau menulis langsung."
+    },
+    "/workspaces/{uid}/rosters/{classId}": {
+      "schema": { "$ref": "#/entities/ClassRosterMeta" },
+      "description": "Header daftar nama kelas dan format tabel kelas dalam ruang kerja pengguna."
+    },
+    "/workspaces/{uid}/rosters/{classId}/students/{studentKey}": {
+      "schema": { "$ref": "#/entities/RosterStudent" },
+      "description": "Entri siswa per kelas dalam ruang kerja pengguna."
+    },
+    "/workspaces/{uid}/assessments/{classId}": {
+      "schema": { "$ref": "#/entities/ClassAssessmentMeta" },
+      "description": "Metadata penilaian kelas dalam ruang kerja pengguna."
+    },
+    "/workspaces/{uid}/assessments/{classId}/students/{studentKey}": {
+      "schema": { "$ref": "#/entities/StudentAssessmentRow" },
+      "description": "Rekap nilai siswa otoritatif server dalam ruang kerja pengguna. Klien dilarang menulis langsung."
+    },
+    "/workspaces/{uid}/assessments/{classId}/students/{studentKey}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/SubmissionRecord" },
+      "description": "Rekaman pengumpulan tugas tanpa base64 preview gambar. Klien dilarang menulis langsung."
+    },
+    "/workspaces/{uid}/assessments/{classId}/students/{studentKey}/submissions/{submissionId}/timestampCandidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/TimestampCandidateRecord" },
+      "description": "Subkoleksi append-only bukti kandidat timestamp per submission."
+    },
+    "/workspaces/{uid}/assessments/{classId}/verificationAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/VerificationAuditLog" },
+      "description": "Log audit append-only untuk verifikasi waktu manual dan nilai ASAS."
+    },
+    "/workspaces/{uid}/assessments/{classId}/idempotencyKeys/{keyHash}": {
+      "schema": { "$ref": "#/entities/IdempotencyKeyRecord" },
+      "description": "Kunci idempotensi server pencegah mutasi berulang."
+    },
+    "/workspaces/{uid}/uploadReports/{reportId}": {
+      "schema": { "$ref": "#/entities/UploadReportRecord" },
+      "description": "Riwayat file yang diunggah dan laporan parsing per workspace."
+    },
+    "/workspaces/{uid}/unmatchedSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/UnmatchedSubmissionRecord" },
+      "description": "Karya tugas yang belum terhubung otomatis ke siswa dalam workspace."
+    },
+    "/workspaces/{uid}/rubrics/{rubricId}": {
+      "schema": { "$ref": "#/entities/DynamicRubricRecord" },
+      "description": "Definisi rubrik penilaian dinamis yang dapat dikustomisasi guru per workspace."
+    }
+  }
+}
