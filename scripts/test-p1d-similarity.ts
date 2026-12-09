@@ -8,6 +8,11 @@ import {
 } from '../server/designSimilarityEngine.ts';
 
 async function runP1DSimilarityTestSuite() {
+  // GUARD (tahap 0): skrip ini menulis & menghapus koleksi workspaces.
+  // Hanya jalan jika SISKOR_ALLOW_LIVE_TEST=1. Pengecekan project ID belum ada.
+  if (process.env.SISKOR_ALLOW_LIVE_TEST !== '1') {
+    throw new Error('Dibatalkan: set SISKOR_ALLOW_LIVE_TEST=1 untuk menjalankan tes ini.');
+  }
   console.log('================================================================');
   console.log('🚀 MEMULAI P1-D COMPREHENSIVE DESIGN SIMILARITY TEST SUITE');
   console.log('================================================================\n');
