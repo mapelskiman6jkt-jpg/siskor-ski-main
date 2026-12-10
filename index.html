@@ -490,8 +490,9 @@
   </div>
 
 <script>
-  const DB_KEY = "siskor_ski_allinapp_v35";
+  const DB_KEY = "siskor_ski_allinapp_v36";
   const PREV_DB_KEYS = [
+    "siskor_ski_allinapp_v35",
     "siskor_ski_allinapp_v34",
     "siskor_ski_allinapp_v33",
     "siskor_ski_allinapp_v32",
@@ -1110,21 +1111,21 @@
     };
   }
 
-  async function queryDriveBridgeTripleLayer(bridgeUrl, targetUrl) {
+  async function queryDriveBridgeFast(bridgeUrl, targetUrl) {
     const cleanBridge = String(bridgeUrl || "").trim();
     if (!cleanBridge) return { ok: false, bridgeNetworkError: true, error: "URL Drive Bridge kosong." };
     if (cleanBridge.endsWith("/dev")) return { ok: false, bridgeNetworkError: true, error: "Gunakan URL deployment publik berakhiran /exec (bukan /dev)." };
     if (cleanBridge.includes("script.googleusercontent.com")) {
-      return { ok: false, bridgeNetworkError: true, error: "Gunakan URL asli berakhiran /exec dari menu Kelola Deployment (bukan URL echo hasil redirect)." };
+      return { ok: false, bridgeNetworkError: true, error: "Gunakan URL asli berakhiran /exec dari menu Kelola Deployment." };
     }
 
-    const TIMEOUT_MS = 60000;
+    const TIMEOUT_MS = 18000;
     const sep = cleanBridge.includes("?") ? "&" : "?";
 
     try {
       const ctrlGet = new AbortController();
       const tGet = setTimeout(() => ctrlGet.abort(), TIMEOUT_MS);
-      const resGet = await fetch(`${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}`, {
+      const resGet = await fetch(`${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&lite=1`, {
         method: "GET",
         redirect: "follow",
         signal: ctrlGet.signal
@@ -1136,23 +1137,6 @@
       }
       if (txtGet && /accounts\.google\.com|ServiceLogin/i.test(txtGet)) {
         return { ok: false, bridgeNetworkError: true, error: "Akses Web App Apps Script masih terkunci login Google (ubah 'Yang memiliki akses' menjadi 'Siapa saja / Anyone')." };
-      }
-    } catch (_) {}
-
-    try {
-      const ctrlPost = new AbortController();
-      const tPost = setTimeout(() => ctrlPost.abort(), TIMEOUT_MS);
-      const resPost = await fetch(cleanBridge, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ url: targetUrl }),
-        redirect: "follow",
-        signal: ctrlPost.signal
-      });
-      clearTimeout(tPost);
-      const txtPost = await resPost.text();
-      if (txtPost && txtPost.trim().startsWith("{")) {
-        return normalizeBridgeJson(JSON.parse(txtPost));
       }
     } catch (_) {}
 
@@ -1170,9 +1154,9 @@
         resolve(normalizeBridgeJson(payload));
       };
 
-      const timer = setTimeout(() => finish({ ok: false, bridgeNetworkError: true, error: "Timeout menghubungi Drive Bridge (lebih dari 60 detik)." }), TIMEOUT_MS);
+      const timer = setTimeout(() => finish({ ok: false, bridgeNetworkError: true, error: "Drive Bridge tidak merespons dalam 18 detik (cek script Apps Script / akses folder Drive)." }), TIMEOUT_MS);
       window[cbName] = (res) => finish(res || { ok: false, bridgeNetworkError: true, error: "Respons kosong dari Bridge" });
-      script.src = `${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&callback=${encodeURIComponent(cbName)}`;
+      script.src = `${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&lite=1&callback=${encodeURIComponent(cbName)}`;
       script.onerror = () => finish({ ok: false, bridgeNetworkError: true, error: "Gagal terhubung ke Apps Script. Pastikan URL berakhiran /exec dan akses disetel 'Siapa saja (Anyone)'." });
       document.body.appendChild(script);
     });
@@ -1190,7 +1174,7 @@
     }
     btn.disabled = true;
     btn.textContent = "⏳ Menguji...";
-    const res = await queryDriveBridgeTripleLayer(url, "PING");
+    const res = await queryDriveBridgeFast(url, "PING");
     btn.disabled = false;
     btn.textContent = "🧪 Tes Koneksi Bridge";
     box.classList.remove("hidden");
@@ -1222,27 +1206,28 @@
     if (!driveOnly.length) return { infoText: collectedInfo.join("; "), files: [], hasBridgeError: false };
     if (!bridgeUrl) throw new Error("Drive Bridge belum dipasang. Klik 'Pasang Drive Bridge' di kanan atas.");
 
-    for (const u of driveOnly) {
-      const resJson = await queryDriveBridgeTripleLayer(bridgeUrl, u);
+    for (const u of driveOnly.slice(0, 2)) {
+      const resJson = await queryDriveBridgeFast(bridgeUrl, u);
       if (resJson && resJson.bridgeNetworkError) throw new Error(resJson.error);
       if (resJson && resJson.ok) {
-        if (resJson.infoText) collectedInfo.push(resJson.infoText);
+        if (resJson.infoText) collectedInfo.push(String(resJson.infoText).slice(0, 1800));
         else if (resJson.fileName) {
-          collectedInfo.push(`File: ${resJson.fileName} | Dibuat: ${resJson.createdTime || "-"} | Diubah: ${resJson.lastUpdated || "-"} ${resJson.textContent ? `\nIsi: ${resJson.textContent}` : ""}`);
+          collectedInfo.push(`File: ${resJson.fileName} | Dibuat: ${resJson.createdTime || "-"} | Diubah: ${resJson.lastUpdated || "-"} ${resJson.textContent ? `\nIsi: ${String(resJson.textContent).slice(0, 900)}` : ""}`);
         }
         (resJson.files || []).forEach(f => {
-          if (collectedBlobs.length < 3 && f.base64 && f.mime) {
+          const b64 = f.base64 || "";
+          if (collectedBlobs.length < 1 && b64 && f.mime && b64.length < 2200000) {
             collectedBlobs.push({
               name: f.name || "file",
               mime: f.mime,
-              base64: f.base64
+              base64: b64
             });
           }
         });
       } else {
         const errMsg = resJson?.error || "Folder terkunci / private / tidak ditemukan";
         if (/parameter url kosong/i.test(errMsg)) hasBridgeError = true;
-        collectedInfo.push(`Link Drive: ${u} (Status akses folder: ${errMsg})`);
+        collectedInfo.push(`Link Drive: ${u} (Status: ${errMsg})`);
       }
     }
     return { infoText: collectedInfo.join("\n---\n"), files: collectedBlobs, hasBridgeError };
@@ -2308,7 +2293,7 @@ ${table.rubric || "Evaluasi setiap unsur berdasarkan kualitas nyata karya dalam 
 
 DAFTAR KELOMPOK TUGAS, BATAS WAKTU & UNSUR YANG HARUS DIISI PENUH:
 ${groupSpecsLines.join("\n")}
-${fileObj.text ? `\nISI TAUTAN / DATA DOKUMEN:\n${fileObj.text}` : ""}
+${fileObj.text ? `\nISI TAUTAN / DATA DOKUMEN:\n${String(fileObj.text).slice(0, 2500)}` : ""}
 
 PEDOMAN PENILAIAN OBJEKTIF (WAJIB DIPATUHI):
 1. CEK BATAS WAKTU PENGUMPULAN MASING-MASING KELOMPOK TUGAS:
@@ -2323,7 +2308,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
 {"results": ${JSON.stringify(templateObj)}, "catatan": "Alasan objektif per kelompok & unsur (sebutkan isi file, waktu upload vs deadline, atau alasan jika 0)"}`;
 
         const parts = [{ text: prompt }];
-        if (fileObj.base64 && fileObj.mime) {
+        if (fileObj.base64 && fileObj.mime && fileObj.base64.length < 2200000) {
           parts.push({ inline_data: { mime_type: fileObj.mime, data: fileObj.base64 } });
         }
         driveBlobs.forEach(db => {
