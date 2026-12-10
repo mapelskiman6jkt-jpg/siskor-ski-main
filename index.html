@@ -8,7 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      --bg-page: #eef2f7;
+      --bg-page: #f4f6fb;
       --bg-card: #ffffff;
       --text-main: #0f172a;
       --text-muted: #64748b;
@@ -26,17 +26,17 @@
       color: var(--text-main);
       font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .app-shell {
+    .page-wrap {
       width: 100%;
       max-width: 1360px;
       margin: 0 auto;
     }
-    .card-box {
+    .panel-card {
       background-color: var(--bg-card);
       border: 1px solid var(--border-soft);
     }
-    .num-input {
-      width: 62px;
+    .score-cell-input {
+      width: 60px;
       text-align: center;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
@@ -44,19 +44,19 @@
       font-size: 12px;
       font-weight: 600;
       color: #0f172a;
-      background: #ffffff;
+      background-color: #ffffff;
     }
-    .num-input:focus {
+    .score-cell-input:focus {
       outline: 2px solid #2563eb;
       border-color: #2563eb;
     }
   </style>
 </head>
 <body class="p-3 md:p-5">
-  <div class="app-shell space-y-4">
+  <div class="page-wrap space-y-4">
 
-    <!-- Top Bar -->
-    <header class="card-box rounded-2xl p-4 shadow-sm space-y-3">
+    <!-- Header & Komponen Opsional -->
+    <header class="panel-card rounded-2xl p-4 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center shadow">
@@ -76,11 +76,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          <button type="button" onclick="openApiKeyModal()" id="apiKeyStatusBtn"
+          <button type="button" onclick="openConfigModal('apiKey')" id="apiKeyBtn"
             class="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800">
             ✅ API Key Aktif
           </button>
-          <button type="button" onclick="openDriveBridgeModal()" id="bridgeStatusBtn"
+          <button type="button" onclick="openConfigModal('driveBridge')" id="driveBridgeBtn"
             class="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800">
             ✅ Drive Bridge Aktif
           </button>
@@ -88,13 +88,10 @@
             class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">
             + Tambah Penilaian
           </button>
-          <button type="button" onclick="addNewClassPrompt()"
+          <button type="button" onclick="createNewClass()"
             class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white">
             + Kelas Baru
           </button>
-          <select id="activeClassSelect" onchange="switchClass(this.value)"
-            class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs font-semibold">
-          </select>
           <button type="button" onclick="toggleLightMode()"
             class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700">
             ☀️
@@ -102,30 +99,29 @@
         </div>
       </div>
 
-      <!-- Komponen Opsional -->
       <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span class="text-[var(--text-muted)]">
           Komponen Opsional Tabel (centang untuk menampilkan): <strong>ATS = Rata2 Tugas</strong> aktif otomatis mengisi rata-rata tugas ke ATS.
         </span>
         <div class="flex flex-wrap items-center gap-3 font-medium">
           <label class="inline-flex items-center gap-1 cursor-pointer">
-            <input type="checkbox" id="opt_lks" checked onchange="toggleOptional('lks', this.checked)" />
+            <input type="checkbox" id="opt_lks" checked onchange="toggleOption('lks', this.checked)" />
             <span>LKS / Buku Paket</span>
           </label>
           <label class="inline-flex items-center gap-1 cursor-pointer">
-            <input type="checkbox" id="opt_resume" checked onchange="toggleOptional('resume', this.checked)" />
+            <input type="checkbox" id="opt_resume" checked onchange="toggleOption('resume', this.checked)" />
             <span>Resume</span>
           </label>
           <label class="inline-flex items-center gap-1 cursor-pointer">
-            <input type="checkbox" id="opt_ats" checked onchange="toggleOptional('ats', this.checked)" />
+            <input type="checkbox" id="opt_ats" checked onchange="toggleOption('ats', this.checked)" />
             <span>ATS</span>
           </label>
           <label class="inline-flex items-center gap-1 cursor-pointer">
-            <input type="checkbox" id="opt_ats_from_tasks" checked onchange="toggleOptional('atsFromTasks', this.checked)" />
+            <input type="checkbox" id="opt_ats_from_tasks" checked onchange="toggleOption('atsFromTasks', this.checked)" />
             <span>ATS = Rata2 Tugas</span>
           </label>
           <label class="inline-flex items-center gap-1 cursor-pointer">
-            <input type="checkbox" id="opt_asas" checked onchange="toggleOptional('asas', this.checked)" />
+            <input type="checkbox" id="opt_asas" checked onchange="toggleOption('asas', this.checked)" />
             <span>ASAS</span>
           </label>
         </div>
@@ -135,14 +131,14 @@
     <!-- 4 Panel Utama -->
     <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
       <!-- 1. Data Siswa & Wali -->
-      <div class="card-box rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+      <div class="panel-card rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
         <div>
           <div class="flex items-center justify-between mb-1">
             <h2 class="text-sm font-bold">1. Data Siswa &amp; Wali</h2>
             <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">Opsional</span>
           </div>
           <p class="text-xs text-[var(--text-muted)]">
-            Impor dari Excel, CSV, atau teks daftar nama siswa untuk kelas yang sedang dipilih.
+            Impor dari Word, Excel, PDF, ZIP, atau langsung unggah file/link di panel 2.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -154,24 +150,20 @@
             class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold">
             Teks
           </button>
-          <button type="button" onclick="promptAddStudent()"
-            class="px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold">
-            + Siswa
-          </button>
         </div>
       </div>
 
       <!-- 2. Dokumen Tugas -->
-      <div class="card-box rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+      <div class="panel-card rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
         <div>
           <div class="flex items-center justify-between gap-2 mb-1">
             <h2 class="text-sm font-bold">2. Dokumen Tugas</h2>
-            <select id="taskGroupSelect" onchange="handleTaskGroupChange(this.value)"
+            <select id="taskGroupSelect" onchange="handleTaskGroupSelect(this.value)"
               class="text-xs border border-slate-300 rounded px-2 py-0.5 bg-white text-slate-800 max-w-[165px]">
             </select>
           </div>
           <p class="text-xs text-[var(--text-muted)]">
-            Masukkan tautan Google Drive / Canva / link tugas atau unggah berkas tugas siswa ke antrean.
+            Baca otomatis isi dokumen per siswa, link Drive/Canva, maupun rekap per kelas.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -179,7 +171,7 @@
             📤 Unggah Dokumen Tugas
             <input type="file" id="taskFilesInput" multiple class="hidden" onchange="handleTaskFilesUpload(event)" />
           </label>
-          <button type="button" onclick="openLinkQueueModal()"
+          <button type="button" onclick="openAddLinkModal()"
             class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold">
             + Link
           </button>
@@ -187,52 +179,52 @@
       </div>
 
       <!-- 3. Nilai Opsional -->
-      <div class="card-box rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+      <div class="panel-card rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
         <div>
           <div class="flex items-center justify-between mb-1">
             <h2 class="text-sm font-bold">3. Nilai Opsional</h2>
             <span class="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">Luwes</span>
           </div>
           <p class="text-xs text-[var(--text-muted)]">
-            Impor ASAS, LKS, Resume, atau ATS bila dipakai (mengabaikan baris rekap &amp; toleran ejaan nama).
+            Impor ASAS, LKS, Resume, atau ATS bila dipakai.
           </p>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="triggerOptionalScoreImport('asas')"
+          <button type="button" onclick="triggerScoreImport('asas')"
             class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">
             ASAS
           </button>
-          <button type="button" onclick="triggerOptionalScoreImport('lks')"
+          <button type="button" onclick="triggerScoreImport('lks')"
             class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
             LKS
           </button>
-          <button type="button" onclick="triggerOptionalScoreImport('resume')"
+          <button type="button" onclick="triggerScoreImport('resume')"
             class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
             Resume
           </button>
-          <button type="button" onclick="triggerOptionalScoreImport('ats')"
+          <button type="button" onclick="triggerScoreImport('ats')"
             class="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold">
             ATS
           </button>
-          <input type="file" id="optionalScoreInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleOptionalScoreFile(event)" />
+          <input type="file" id="scoreImportInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleScoreFileChange(event)" />
         </div>
       </div>
 
       <!-- 4. Penilaian Rubrik AI -->
-      <div class="card-box rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+      <div class="panel-card rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
         <div>
           <div class="flex items-center justify-between gap-2 mb-1">
             <h2 class="text-sm font-bold">4. Penilaian Rubrik AI</h2>
-            <span id="quotaCountdownBadge" class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+            <span id="quotaStatusBadge" class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
               Siap
             </span>
           </div>
-          <p id="aiStatusText" class="text-xs text-[var(--text-muted)]">
+          <p class="text-xs text-[var(--text-muted)]">
             Otomatis menunggu 62 detik jika kuota per menit penuh hingga semua selesai.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="runAiQueue(false)" id="runAiBtn"
+          <button type="button" onclick="runAiQueue(false)"
             class="px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold">
             ✨ Nilai Antrean AI
           </button>
@@ -244,54 +236,75 @@
       </div>
     </section>
 
-    <!-- Baris Status Antrean -->
-    <div class="card-box rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div id="queueSummaryText" class="font-medium text-slate-700">
+    <!-- Baris Antrean -->
+    <div class="panel-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div id="queueBarText" class="font-medium text-slate-700">
         0 tugas siap dinilai di antrean AI.
       </div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="runAiQueue(false)"
-          class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-          Jalankan Sekarang →
-        </button>
-      </div>
+      <button type="button" onclick="runAiQueue(false)"
+        class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+        Jalankan Sekarang →
+      </button>
     </div>
 
-    <!-- Daftar Tabel Multi-Kelas -->
-    <section id="classesContainer" class="space-y-5"></section>
+    <!-- Tabel Utama -->
+    <section class="panel-card rounded-2xl p-4 md:p-5 shadow-sm space-y-4">
+      <div class="text-center space-y-0.5">
+        <h2 class="text-base md:text-lg font-bold tracking-wide">DAFTAR NAMA DAN NILAI MURID</h2>
+        <div class="text-xs font-semibold text-slate-700">MADRASAH ALIYAH NEGERI 6 JAKARTA</div>
+        <div class="text-xs font-semibold text-slate-600">TAHUN AJARAN 2026/2027</div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs font-semibold">
+        <div id="headerClassInfo">Kelas: : X2</div>
+        <div class="flex items-center gap-3">
+          <span id="headerWaliInfo">Wali Kelas: : Mr. B</span>
+          <button type="button" onclick="exportCurrentExcel('guru')"
+            class="px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px]">
+            📥 Excel Guru
+          </button>
+          <button type="button" onclick="exportCurrentExcel('siswa')"
+            class="px-2.5 py-1 rounded bg-sky-600 text-white text-[11px]">
+            🎓 Excel Siswa
+          </button>
+        </div>
+      </div>
+
+      <div id="mainTableWrapper" class="overflow-x-auto"></div>
+    </section>
+
   </div>
 
   <!-- Modal Detail Siswa -->
-  <div id="studentDetailModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+  <div id="detailModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white text-slate-900 rounded-2xl max-w-2xl w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-3 border-b pb-3">
+      <div class="flex items-start justify-between border-b pb-3">
         <div>
-          <h3 id="detailStudentName" class="text-base font-bold">Nama Siswa</h3>
-          <p id="detailStudentClass" class="text-xs text-slate-500">Kelas</p>
+          <h3 id="modalStudentName" class="text-base font-bold">Nama Siswa</h3>
+          <p id="modalStudentMeta" class="text-xs text-slate-500">Kelas</p>
         </div>
-        <button type="button" onclick="closeStudentDetailModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+        <button type="button" onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
       </div>
       <div class="space-y-1">
         <div class="text-xs font-semibold text-slate-600">Riwayat File / Link Tugas:</div>
-        <div id="detailStudentHistory" class="text-xs bg-slate-50 border rounded-xl p-3 space-y-1 break-all"></div>
+        <div id="modalStudentHistory" class="text-xs bg-slate-50 border rounded-xl p-3 space-y-1 break-all"></div>
       </div>
       <div class="space-y-1">
-        <label for="detailStudentNote" class="text-xs font-semibold text-slate-600">Catatan / Alasan Penilaian Objektif:</label>
-        <textarea id="detailStudentNote" rows="6"
-          class="w-full text-xs border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        <label for="modalStudentNote" class="text-xs font-semibold text-slate-600">Catatan / Alasan Penilaian Objektif:</label>
+        <textarea id="modalStudentNote" rows="6" class="w-full text-xs border border-slate-300 rounded-xl p-3"></textarea>
       </div>
       <div class="flex items-center justify-between pt-2 border-t">
-        <button type="button" onclick="deleteCurrentDetailStudent()"
-          class="px-3 py-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold">
+        <button type="button" onclick="deleteDetailRow()"
+          class="px-3 py-2 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">
           Hapus Baris Ini
         </button>
         <div class="flex gap-2">
-          <button type="button" onclick="saveCurrentDetailNote()"
-            class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
-            Simpan Catatan
+          <button type="button" onclick="saveDetailNote()"
+            class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">
+            Simpan
           </button>
-          <button type="button" onclick="closeStudentDetailModal()"
-            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
+          <button type="button" onclick="closeDetailModal()"
+            class="px-4 py-2 rounded-lg bg-slate-800 text-white text-xs font-semibold">
             Tutup
           </button>
         </div>
@@ -300,94 +313,85 @@
   </div>
 
   <!-- Modal Tambah Penilaian -->
-  <div id="addAssessmentModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+  <div id="assessmentModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white text-slate-900 rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b pb-2">
         <h3 class="text-base font-bold">➕ Tambah Penilaian Baru</h3>
-        <button type="button" onclick="closeAddAssessmentModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+        <button type="button" onclick="closeAssessmentModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
       </div>
       <div class="space-y-3 text-xs">
         <div>
           <label class="font-semibold block mb-1">Nama Kelompok Tugas</label>
-          <input id="newAssessmentTitle" type="text" placeholder="Contoh: Infografis 4 / Tugas Resume Bab 1"
+          <input id="assessTitleInput" type="text" placeholder="Contoh: Infografis 4 / Tugas Resume Bab 1"
             class="w-full border border-slate-300 rounded-lg px-3 py-2" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="font-semibold block mb-1">Batas Waktu (Opsional)</label>
-            <input id="newAssessmentDeadline" type="text" placeholder="Contoh: 12 Sep – 30 Nov 2026, 23.00 WIB"
+            <label class="font-semibold block mb-1">Batas Waktu</label>
+            <input id="assessDeadlineInput" type="text" placeholder="Contoh: 12 Sep – 30 Nov 2026, 23.00 WIB"
               class="w-full border border-slate-300 rounded-lg px-3 py-2" />
           </div>
           <div>
-            <label class="font-semibold block mb-1">Masukkan ke Tabel Aktif?</label>
-            <select id="newAssessmentMergeMode" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
-              <option value="merge">Ya — Gabungkan ke tabel kelas yang sudah ada</option>
-              <option value="separate">Tidak — Buat kelompok terpisah</option>
+            <label class="font-semibold block mb-1">Gabungkan ke Tabel Aktif?</label>
+            <select id="assessMergeInput" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+              <option value="merge">Ya — Gabungkan ke tabel yang sudah ada</option>
+              <option value="separate">Tidak — Kelompok terpisah</option>
             </select>
           </div>
         </div>
         <div>
           <label class="font-semibold block mb-1">Prompt / Kriteria Penilaian</label>
-          <textarea id="newAssessmentPrompt" rows="3" placeholder="Nilai orisinalitas, kreativitas, dan kesesuaian materi SKI (0-100)."
+          <textarea id="assessPromptInput" rows="3" placeholder="Nilai orisinalitas, kreativitas, dan kesesuaian materi SKI (0-100)."
             class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t">
-        <button type="button" onclick="closeAddAssessmentModal()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Batal</button>
-        <button type="button" onclick="saveNewAssessment()" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Simpan Penilaian</button>
+        <button type="button" onclick="closeAssessmentModal()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Batal</button>
+        <button type="button" onclick="saveAssessment()" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Simpan Penilaian</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal API Key & Drive Bridge -->
-  <div id="configModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+  <!-- Modal Konfigurasi -->
+  <div id="cfgModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white text-slate-900 rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b pb-2">
-        <h3 id="configModalTitle" class="text-base font-bold">Konfigurasi</h3>
-        <button type="button" onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+        <h3 id="cfgTitle" class="text-base font-bold">Pengaturan</h3>
+        <button type="button" onclick="closeCfgModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
       </div>
       <div class="space-y-2 text-xs">
-        <label id="configModalLabel" class="font-semibold block">Nilai Konfigurasi</label>
-        <input id="configModalInput" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-        <p id="configModalHint" class="text-[11px] text-slate-500"></p>
+        <label id="cfgLabel" class="font-semibold block">Nilai</label>
+        <input id="cfgInput" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        <p id="cfgHint" class="text-[11px] text-slate-500"></p>
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t">
-        <button type="button" onclick="closeConfigModal()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Batal</button>
-        <button type="button" onclick="saveConfigModal()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">Simpan</button>
+        <button type="button" onclick="closeCfgModal()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Batal</button>
+        <button type="button" onclick="saveCfgModal()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">Simpan</button>
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "SISKOR_SKI_FULL_STATE_V5";
-    let pendingOptionalCategory = "asas";
-    let activeDetailRef = { classId: null, studentIndex: null };
-    let configMode = null;
-    let isRunningQueue = false;
-    let stopQueueRequested = false;
+    const STORAGE_KEY = "SISKOR_SKI_V32_STATE";
+    let pendingCategory = "asas";
+    let cfgKeyType = null;
+    let detailIndex = null;
+    let isQueueRunning = false;
 
-    const INITIAL_CLASSES = [
-      { id: "x-1", name: "X-1", waliKelas: "-", students: [] },
-      { id: "x-2", name: "X-2", waliKelas: "Mr. B", students: [] },
-      { id: "x-3", name: "X-3", waliKelas: "-", students: [] },
-      { id: "x-4", name: "X-4", waliKelas: "Mr. D", students: [] },
-      { id: "x-5", name: "X-5", waliKelas: "-", students: [] }
-    ];
-
-    const DEFAULT_TASK_GROUPS = [
-      { id: "infografis_1", title: "Infografis 1", deadline: "Juli – 10 September 2026, pukul 23.00 WIB", criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"], prompt: "Nilai orisinalitas, kreativitas, dan kesesuaian dengan tema SKI (0-100) sesuai batas waktu." },
-      { id: "infografis_2", title: "Infografis 2", deadline: "12 September – 30 November 2026, pukul 23.00 WIB", criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"], prompt: "Nilai orisinalitas, kreativitas, dan kesesuaian dengan tema SKI (0-100) sesuai batas waktu." },
-      { id: "infografis_3", title: "Infografis 3", deadline: "12 September – 30 November 2026, pukul 23.00 WIB", criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"], prompt: "Nilai orisinalitas, kreativitas, dan kesesuaian dengan tema SKI (0-100) sesuai batas waktu." }
+    const DEFAULT_GROUPS = [
+      { id: "infografis_1", title: "Infografis 1", deadline: "Deadline: Juli – 10 September 2026, pukul 23.00 WIB", criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"], prompt: "Nilai orisinalitas, kreativitas, dan kesesuaian dengan tema SKI (0-100)." },
+      { id: "infografis_2", title: "Infografis 2", deadline: "Deadline: 12 September – 30 November 2026, pukul 23.00 WIB", criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"], prompt: "Nilai orisinalitas, kreativitas, dan kesesuaian dengan tema SKI (0-100)." },
+      { id: "infografis_3", title: "Infografis 3", deadline: "Deadline: 12 September – 30 November 2026, pukul 23.00 WIB", criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"], prompt: "Nilai orisinalitas, kreativitas, dan kesesuaian dengan tema SKI (0-100)." }
     ];
 
     function createDefaultState() {
       return {
-        activeClassId: "x-4",
-        selectedTaskGroupId: "all",
+        className: "X2",
+        waliKelas: "Mr. B",
+        selectedGroupId: "all",
         lightMode: false,
         apiKey: "",
         driveBridgeUrl: "",
-        collapsedClasses: {},
         options: {
           lks: true,
           resume: true,
@@ -395,9 +399,9 @@
           atsFromTasks: true,
           asas: true
         },
-        taskGroups: DEFAULT_TASK_GROUPS.map(g => ({ ...g, criteria: [...g.criteria] })),
+        taskGroups: DEFAULT_GROUPS.map(g => ({ ...g, criteria: [...g.criteria] })),
         queue: [],
-        classes: INITIAL_CLASSES.map(c => ({ ...c, students: [] }))
+        students: []
       };
     }
 
@@ -407,21 +411,13 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return createDefaultState();
-        const parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.classes) || !parsed.classes.length) {
-          return createDefaultState();
-        }
-        parsed.options = Object.assign(
-          { lks: true, resume: true, ats: true, atsFromTasks: true, asas: true },
-          parsed.options || {}
-        );
-        parsed.taskGroups = Array.isArray(parsed.taskGroups) && parsed.taskGroups.length
-          ? parsed.taskGroups
-          : DEFAULT_TASK_GROUPS.map(g => ({ ...g, criteria: [...g.criteria] }));
-        parsed.queue = Array.isArray(parsed.queue) ? parsed.queue : [];
-        parsed.collapsedClasses = parsed.collapsedClasses || {};
-        return parsed;
-      } catch (e) {
+        const p = JSON.parse(raw);
+        p.options = Object.assign({ lks: true, resume: true, ats: true, atsFromTasks: true, asas: true }, p.options || {});
+        p.taskGroups = Array.isArray(p.taskGroups) && p.taskGroups.length ? p.taskGroups : DEFAULT_GROUPS.map(g => ({ ...g, criteria: [...g.criteria] }));
+        p.queue = Array.isArray(p.queue) ? p.queue : [];
+        p.students = Array.isArray(p.students) ? p.students : [];
+        return p;
+      } catch (_) {
         return createDefaultState();
       }
     }
@@ -430,12 +426,16 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        console.error("Gagal menyimpan state:", e);
+        console.error("Gagal menyimpan data:", e);
       }
     }
 
     function getActiveClass() {
-      return state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
+      return {
+        name: state.className || "X2",
+        waliKelas: state.waliKelas || "-",
+        students: state.students
+      };
     }
 
     // =========================================================================
@@ -592,10 +592,8 @@
 
     async function importScoresFile(file, categoryKey) {
       const cls = getActiveClass();
-      if (!cls) return;
-
-      if (!Array.isArray(cls.students) || cls.students.length === 0) {
-        alert("Daftar siswa pada kelas aktif masih kosong. Impor atau tambah siswa terlebih dahulu.");
+      if (!cls || !Array.isArray(cls.students) || cls.students.length === 0) {
+        alert("Daftar siswa masih kosong. Impor atau isi daftar siswa terlebih dahulu.");
         return;
       }
 
@@ -671,7 +669,7 @@
     }
 
     // =========================================================================
-    // PARSER JSON TAHAN RESPONS TERPOTONG & GEMINI CALL
+    // PARSER JSON TAHAN RESPONS TERPOTONG & PENILAIAN AI
     // =========================================================================
     function repairAndParseJson(rawText) {
       let cleaned = String(rawText || "")
@@ -734,7 +732,7 @@
     async function callGeminiFallback(promptText, jsonMode = true) {
       const apiKey = (state.apiKey || "").trim();
       if (!apiKey) {
-        throw new Error("API Key belum diatur. Klik tombol API Key di kanan atas.");
+        throw new Error("API Key belum diatur.");
       }
       const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
       let lastError = null;
@@ -786,11 +784,8 @@
       throw lastError || new Error("Gagal memanggil Gemini API.");
     }
 
-    // =========================================================================
-    // ANTREAN PENILAIAN AI
-    // =========================================================================
     async function runAiQueue(resetExisting = false) {
-      if (isRunningQueue) return;
+      if (isQueueRunning) return;
       if (resetExisting) {
         state.queue.forEach(item => {
           item.status = "pending";
@@ -798,42 +793,35 @@
         });
       }
 
-      const itemsToProcess = state.queue.filter(q => q.status === "pending" || q.status === "error");
-      if (!itemsToProcess.length) {
-        alert("Tidak ada item tugas baru/gagal di antrean AI.");
+      const items = state.queue.filter(q => q.status === "pending" || q.status === "error");
+      if (!items.length) {
+        alert("Tidak ada item baru/gagal di antrean AI.");
         renderAll();
         return;
       }
 
-      isRunningQueue = true;
-      stopQueueRequested = false;
-
-      for (let i = 0; i < itemsToProcess.length; i++) {
-        if (stopQueueRequested) break;
-        const item = itemsToProcess[i];
-        document.getElementById("quotaCountdownBadge").textContent = `Menilai ${i + 1}/${itemsToProcess.length}`;
-
-        const cls = state.classes.find(c => c.id === item.classId) || getActiveClass();
-        const student = matchStudentByName(item.studentName || item.label, cls?.students || []);
+      isQueueRunning = true;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        document.getElementById("quotaStatusBadge").textContent = `Menilai ${i + 1}/${items.length}`;
+        const student = matchStudentByName(item.studentName || item.label, state.students);
 
         try {
           const group = state.taskGroups.find(g => g.id === item.groupId) || state.taskGroups[0];
           const prompt = [
-            `Nilai tugas siswa atas nama "${student ? student.name : item.label}" pada kelompok "${group.title}" (Deadline: ${group.deadline}).`,
+            `Nilai tugas siswa "${student ? student.name : item.label}" pada "${group.title}" (${group.deadline}).`,
             `Kriteria: ${group.criteria.join(", ")}. Instruksi: ${group.prompt}`,
-            `Sumber/Link/File: ${item.source || item.label}`,
-            `Kembalikan JSON valid dengan struktur: {"scores": {"Orisinalitas": 88, "Kreativitas": 90, "Kesesuaian dengan tema": 92}, "note": "ringkasan penilaian singkat objektif"}`
+            `Sumber: ${item.source || item.label}`,
+            `Kembalikan JSON valid: {"scores": {"Orisinalitas": 88, "Kreativitas": 90, "Kesesuaian dengan tema": 92}, "note": "catatan objektif singkat"}`
           ].join("\n");
 
           const result = await callGeminiFallback(prompt, true);
           if (student) {
             if (!student.scores) student.scores = {};
             student.scores[group.id] = result.scores || {};
-            if (result.note) {
-              student.note = `[${group.title}] ${result.note}`;
-            }
+            if (result.note) student.note = `[${group.title}] ${result.note}`;
             if (!student.history) student.history = [];
-            student.history.push(`${item.label} — Status: dinilai`);
+            student.history.push(`${item.label} — dinilai`);
           }
           item.status = "done";
           item.error = null;
@@ -846,288 +834,219 @@
           if (student) {
             student.note = `[Gagal Teknis - Belum Dinilai] ${msg}`;
             if (!student.history) student.history = [];
-            student.history.push(`${item.label} — Status: error (${msg})`);
+            student.history.push(`${item.label} — error (${msg})`);
           }
           saveAllData();
           renderAll();
 
           if (msg.toLowerCase().includes("429") || msg.toLowerCase().includes("quota")) {
             for (let sec = 62; sec > 0; sec--) {
-              document.getElementById("quotaCountdownBadge").textContent = `⏳ Tunggu kuota ${sec} dtk...`;
+              document.getElementById("quotaStatusBadge").textContent = `Tunggu kuota ${sec} dtk...`;
               await new Promise(r => setTimeout(r, 1000));
             }
           }
         }
       }
 
-      isRunningQueue = false;
-      document.getElementById("quotaCountdownBadge").textContent = "Selesai";
+      isQueueRunning = false;
+      document.getElementById("quotaStatusBadge").textContent = "Selesai";
       renderAll();
     }
 
     // =========================================================================
-    // KALKULASI NILAI, MULTI-KELAS & EKSPOR EXCEL
+    // PERHITUNGAN, TABEL & EKSPOR EXCEL
     // =========================================================================
     function getGroupAverage(student, groupId) {
       const s = student?.scores?.[groupId];
       if (!s || typeof s !== "object") return null;
-      const vals = Object.values(s)
-        .map(v => Number(v))
-        .filter(n => Number.isFinite(n));
-      if (!vals.length) return null;
-      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-      return Number(avg.toFixed(2));
+      const nums = Object.values(s).map(v => Number(v)).filter(n => Number.isFinite(n));
+      if (!nums.length) return null;
+      return Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2));
     }
 
-    function getStudentTaskAverage(student) {
-      const avgs = state.taskGroups
-        .map(g => getGroupAverage(student, g.id))
-        .filter(v => v !== null);
+    function getTaskAverage(student) {
+      const avgs = state.taskGroups.map(g => getGroupAverage(student, g.id)).filter(v => v !== null);
       if (!avgs.length) return null;
-      const sum = avgs.reduce((a, b) => a + b, 0);
-      return Number((sum / avgs.length).toFixed(2));
+      return Number((avgs.reduce((a, b) => a + b, 0) / avgs.length).toFixed(2));
     }
 
-    function computeStudentFinal(student) {
-      const taskAvg = getStudentTaskAverage(student);
-      const lksVal = state.options.lks ? parseNumericScore(student.lks) : null;
-      const resumeVal = state.options.resume ? parseNumericScore(student.resume) : null;
-      const atsVal = state.options.ats
+    function computeScores(student) {
+      const taskAvg = getTaskAverage(student);
+      const lks = state.options.lks ? parseNumericScore(student.lks) : null;
+      const resume = state.options.resume ? parseNumericScore(student.resume) : null;
+      const ats = state.options.ats
         ? (state.options.atsFromTasks && taskAvg !== null ? taskAvg : parseNumericScore(student.ats))
         : null;
-      const asasVal = state.options.asas ? parseNumericScore(student.asas) : null;
+      const asas = state.options.asas ? parseNumericScore(student.asas) : null;
 
-      const components = [];
-      if (taskAvg !== null) components.push(taskAvg);
-      if (lksVal !== null) components.push(lksVal);
-      if (resumeVal !== null) components.push(resumeVal);
-      if (atsVal !== null) components.push(atsVal);
-      if (asasVal !== null) components.push(asasVal);
+      const vals = [];
+      if (taskAvg !== null) vals.push(taskAvg);
+      if (lks !== null) vals.push(lks);
+      if (resume !== null) vals.push(resume);
+      if (ats !== null) vals.push(ats);
+      if (asas !== null) vals.push(asas);
 
-      const jumlah = components.length ? Number(components.reduce((a, b) => a + b, 0).toFixed(2)) : null;
-      const rata2 = components.length ? Number((jumlah / components.length).toFixed(2)) : null;
-
-      return { taskAvg, lksVal, resumeVal, atsVal, asasVal, jumlah, rata2 };
+      const jumlah = vals.length ? Number(vals.reduce((a, b) => a + b, 0).toFixed(2)) : null;
+      const rata2 = vals.length ? Number((jumlah / vals.length).toFixed(2)) : null;
+      return { taskAvg, lks, resume, ats, asas, jumlah, rata2 };
     }
 
-    function renderClasses() {
-      const container = document.getElementById("classesContainer");
-      const activeCls = getActiveClass();
-      const targetClasses = activeCls ? [activeCls, ...state.classes.filter(c => c.id !== activeCls.id)] : state.classes;
-
-      container.innerHTML = targetClasses.map(cls => {
-        const isCollapsed = Boolean(state.collapsedClasses[cls.id]);
-        return `
-          <div class="card-box rounded-2xl p-4 md:p-5 shadow-sm space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-              <div>
-                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  DAFTAR NAMA DAN NILAI MURID • MADRASAH ALIYAH NEGERI 6 JAKARTA • TA 2026/2027
-                </div>
-                <div class="text-sm font-bold mt-0.5">
-                  Kelas: ${escapeHtml(cls.name)} <span class="mx-2 text-slate-300">|</span> Wali Kelas: ${escapeHtml(cls.waliKelas || "-")}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="exportClassExcel('${cls.id}', 'guru')"
-                  class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
-                  📥 Excel Guru (.xlsx)
-                </button>
-                <button type="button" onclick="exportClassExcel('${cls.id}', 'siswa')"
-                  class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">
-                  🎓 Excel Siswa (.xlsx)
-                </button>
-                <button type="button" onclick="toggleCollapseClass('${cls.id}')"
-                  class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">
-                  ${isCollapsed ? "Buka Tabel" : "Ciutkan"}
-                </button>
-              </div>
-            </div>
-
-            ${isCollapsed ? "" : renderClassTableHtml(cls)}
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderClassTableHtml(cls) {
-      if (!Array.isArray(cls.students) || cls.students.length === 0) {
-        return `<div class="py-6 text-center text-xs text-slate-400">Belum ada data siswa pada kelas ${escapeHtml(cls.name)}.</div>`;
-      }
-
-      const groupHeaders = state.taskGroups.map(g => `
-        <th colspan="${g.criteria.length}" class="py-2 px-2 text-center border-b border-r">
+    function renderTable() {
+      const wrap = document.getElementById("mainTableWrapper");
+      const groupTop = state.taskGroups.map(g => `
+        <th colspan="${g.criteria.length}" class="py-2 px-2 text-center border-b border-r bg-slate-50">
           <div class="font-bold text-slate-800">${escapeHtml(g.title)}</div>
           <div class="text-[10px] font-normal text-slate-500">${escapeHtml(g.deadline || "")}</div>
         </th>
       `).join("");
 
-      const subCriteriaHeaders = state.taskGroups.map(g =>
-        g.criteria.map(c => `<th class="py-1.5 px-1.5 text-center text-[11px] border-b border-r">${escapeHtml(c)}</th>`).join("")
+      const groupSub = state.taskGroups.map(g =>
+        g.criteria.map(c => `<th class="py-1.5 px-1.5 text-center text-[11px] border-b border-r bg-slate-100/70">${escapeHtml(c)}</th>`).join("")
       ).join("");
 
-      const optionalHeaders = [
-        state.options.lks ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r">Nilai LKS / Buku Paket</th>` : "",
-        state.options.resume ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r">Nilai Resume</th>` : "",
-        state.options.ats ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r">Nilai ATS</th>` : "",
-        state.options.asas ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r">Nilai ASAS</th>` : ""
+      const optTh = [
+        state.options.lks ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">Nilai LKS / Buku Paket</th>` : "",
+        state.options.resume ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">Nilai Resume</th>` : "",
+        state.options.ats ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">Nilai ATS</th>` : "",
+        state.options.asas ? `<th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">Nilai ASAS</th>` : ""
       ].join("");
 
-      const bodyRows = cls.students.map((st, idx) => {
-        const calc = computeStudentFinal(st);
-        const critCells = state.taskGroups.map(g =>
-          g.criteria.map(c => {
-            const val = st.scores?.[g.id]?.[c] ?? "";
-            return `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="num-input" value="${val}" onchange="updateCriteriaScore('${cls.id}', ${idx}, '${g.id}', '${escapeJsAttr(c)}', this.value)" /></td>`;
+      const rowsHtml = state.students.length
+        ? state.students.map((st, idx) => {
+            const c = computeScores(st);
+            const critTd = state.taskGroups.map(g =>
+              g.criteria.map(crit => {
+                const v = st.scores?.[g.id]?.[crit] ?? "";
+                return `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="score-cell-input" value="${v}" onchange="setCrit(${idx}, '${g.id}', '${escapeJsAttr(crit)}', this.value)" /></td>`;
+              }).join("")
+            ).join("");
+
+            const optTd = [
+              state.options.lks ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="score-cell-input" value="${st.lks ?? ""}" onchange="setOpt(${idx}, 'lks', this.value)" /></td>` : "",
+              state.options.resume ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="score-cell-input" value="${st.resume ?? ""}" onchange="setOpt(${idx}, 'resume', this.value)" /></td>` : "",
+              state.options.ats ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="score-cell-input" value="${c.ats ?? ""}" ${state.options.atsFromTasks && c.taskAvg !== null ? "readonly" : ""} onchange="setOpt(${idx}, 'ats', this.value)" /></td>` : "",
+              state.options.asas ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="score-cell-input" value="${st.asas ?? ""}" onchange="setOpt(${idx}, 'asas', this.value)" /></td>` : ""
+            ].join("");
+
+            return `
+              <tr class="border-b hover:bg-slate-50/70">
+                <td class="py-2 px-2 text-center text-slate-500 border-r">${idx + 1}</td>
+                <td class="py-2 px-2.5 font-semibold border-r">
+                  <button type="button" onclick="openDetail(${idx})" class="text-left hover:text-blue-600 underline decoration-dotted">
+                    ${escapeHtml(st.name)}
+                  </button>
+                </td>
+                ${critTd}
+                <td class="py-2 px-2 text-center font-semibold border-r">${c.taskAvg !== null ? c.taskAvg : "-"}</td>
+                ${optTd}
+                <td class="py-2 px-2 text-center font-bold border-r">${c.jumlah !== null ? c.jumlah : "-"}</td>
+                <td class="py-2 px-2 text-center font-bold text-blue-700 border-r">${c.rata2 !== null ? c.rata2 : "-"}</td>
+                <td class="py-2 px-2 max-w-[240px] truncate" title="${escapeHtml(st.note || "-")}">${escapeHtml(st.note || "-")}</td>
+              </tr>
+            `;
           }).join("")
-        ).join("");
+        : `<tr><td colspan="20" class="py-8 text-center text-slate-400">Belum ada data siswa. Gunakan panel 1 (Impor Daftar / Teks) atau panel 2.</td></tr>`;
 
-        const optCells = [
-          state.options.lks ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="num-input" value="${st.lks ?? ""}" onchange="updateStudentOptional('${cls.id}', ${idx}, 'lks', this.value)" /></td>` : "",
-          state.options.resume ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="num-input" value="${st.resume ?? ""}" onchange="updateStudentOptional('${cls.id}', ${idx}, 'resume', this.value)" /></td>` : "",
-          state.options.ats ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="num-input" value="${calc.atsVal ?? ""}" ${state.options.atsFromTasks && calc.taskAvg !== null ? "readonly" : ""} onchange="updateStudentOptional('${cls.id}', ${idx}, 'ats', this.value)" /></td>` : "",
-          state.options.asas ? `<td class="p-1 text-center border-r"><input type="number" min="0" max="100" step="any" class="num-input" value="${st.asas ?? ""}" onchange="updateStudentOptional('${cls.id}', ${idx}, 'asas', this.value)" /></td>` : ""
-        ].join("");
-
-        return `
-          <tr class="border-b hover:bg-slate-50/70">
-            <td class="py-2 px-2 text-center text-xs text-slate-500 border-r">${idx + 1}</td>
-            <td class="py-2 px-2.5 text-xs font-semibold border-r">
-              <button type="button" onclick="openStudentDetailModal('${cls.id}', ${idx})" class="text-left hover:text-blue-600 underline decoration-dotted">
-                ${escapeHtml(st.name)}
-              </button>
-            </td>
-            ${critCells}
-            <td class="py-2 px-2 text-center text-xs font-semibold border-r">${calc.taskAvg !== null ? calc.taskAvg : "-"}</td>
-            ${optCells}
-            <td class="py-2 px-2 text-center text-xs font-bold border-r">${calc.jumlah !== null ? calc.jumlah : "-"}</td>
-            <td class="py-2 px-2 text-center text-xs font-bold text-blue-700 border-r">${calc.rata2 !== null ? calc.rata2 : "-"}</td>
-            <td class="py-2 px-2 text-xs max-w-[240px] truncate" title="${escapeHtml(st.note || "-")}">${escapeHtml(st.note || "-")}</td>
-          </tr>
-        `;
-      }).join("");
-
-      return `
-        <div class="overflow-x-auto">
-          <table class="w-full border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 text-slate-700">
-                <th rowspan="2" class="py-2 px-2 text-center border-b border-r">No</th>
-                <th rowspan="2" class="py-2 px-2.5 text-left border-b border-r">Nama</th>
-                ${groupHeaders}
-                <th rowspan="2" class="py-2 px-2 text-center border-b border-r">Rata2 Nilai Tugas</th>
-                ${optionalHeaders}
-                <th rowspan="2" class="py-2 px-2 text-center border-b border-r">Jumlah</th>
-                <th rowspan="2" class="py-2 px-2 text-center border-b border-r">Rata2</th>
-                <th rowspan="2" class="py-2 px-2 text-left border-b">Keterangan / Alasan Penilaian</th>
-              </tr>
-              <tr class="bg-slate-100/70 text-slate-600">
-                ${subCriteriaHeaders}
-              </tr>
-            </thead>
-            <tbody>${bodyRows}</tbody>
-          </table>
-        </div>
+      wrap.innerHTML = `
+        <table class="w-full border-collapse text-xs">
+          <thead>
+            <tr>
+              <th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">No</th>
+              <th rowspan="2" class="py-2 px-2.5 text-left border-b border-r bg-slate-50">Nama</th>
+              ${groupTop}
+              <th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">Rata2 Nilai Tugas</th>
+              ${optTh}
+              <th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">Jumlah</th>
+              <th rowspan="2" class="py-2 px-2 text-center border-b border-r bg-slate-50">Rata2</th>
+              <th rowspan="2" class="py-2 px-2 text-left border-b bg-slate-50">Keterangan / Alasan Penilaian</th>
+            </tr>
+            <tr>${groupSub}</tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
       `;
     }
 
-    function updateCriteriaScore(classId, studentIndex, groupId, criterion, rawVal) {
-      const cls = state.classes.find(c => c.id === classId);
-      const st = cls?.students?.[studentIndex];
+    function setCrit(idx, groupId, crit, val) {
+      const st = state.students[idx];
       if (!st) return;
       if (!st.scores) st.scores = {};
       if (!st.scores[groupId]) st.scores[groupId] = {};
-      const num = parseNumericScore(rawVal);
-      st.scores[groupId][criterion] = num;
+      st.scores[groupId][crit] = parseNumericScore(val);
       saveAllData();
-      renderClasses();
+      renderTable();
     }
 
-    function updateStudentOptional(classId, studentIndex, fieldKey, rawVal) {
-      const cls = state.classes.find(c => c.id === classId);
-      const st = cls?.students?.[studentIndex];
+    function setOpt(idx, key, val) {
+      const st = state.students[idx];
       if (!st) return;
-      const num = parseNumericScore(rawVal);
-      st[fieldKey] = num;
+      const num = parseNumericScore(val);
+      st[key] = num;
       if (!st.extraScores) st.extraScores = {};
-      st.extraScores[fieldKey] = num;
+      st.extraScores[key] = num;
       saveAllData();
-      renderClasses();
+      renderTable();
     }
 
-    function exportClassExcel(classId, mode) {
-      const cls = state.classes.find(c => c.id === classId) || getActiveClass();
-      if (!cls) return;
-
-      const rows = cls.students.map((st, idx) => {
-        const calc = computeStudentFinal(st);
-        const obj = {
-          No: idx + 1,
-          Nama: st.name
-        };
+    function exportCurrentExcel(mode) {
+      const rows = state.students.map((st, idx) => {
+        const c = computeScores(st);
+        const obj = { No: idx + 1, Nama: st.name };
         state.taskGroups.forEach(g => {
-          g.criteria.forEach(c => {
-            obj[`${g.title} - ${c}`] = st.scores?.[g.id]?.[c] ?? "";
+          g.criteria.forEach(crit => {
+            obj[`${g.title} - ${crit}`] = st.scores?.[g.id]?.[crit] ?? "";
           });
         });
-        obj["Rata2 Nilai Tugas"] = calc.taskAvg ?? "";
+        obj["Rata2 Nilai Tugas"] = c.taskAvg ?? "";
         if (state.options.lks) obj["Nilai LKS / Buku Paket"] = st.lks ?? "";
         if (state.options.resume) obj["Nilai Resume"] = st.resume ?? "";
-        if (state.options.ats) obj["Nilai ATS"] = calc.atsVal ?? "";
+        if (state.options.ats) obj["Nilai ATS"] = c.ats ?? "";
         if (state.options.asas) obj["Nilai ASAS"] = st.asas ?? "";
-        obj["Jumlah"] = calc.jumlah ?? "";
-        obj["Rata2"] = calc.rata2 ?? "";
+        obj["Jumlah"] = c.jumlah ?? "";
+        obj["Rata2"] = c.rata2 ?? "";
         obj["Keterangan / Alasan Penilaian"] = st.note || "-";
         return obj;
       });
-
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, `Kelas ${cls.name}`);
-      const label = mode === "siswa" ? "Versi_Siswa" : "Versi_Guru";
-      XLSX.writeFile(wb, `Daftar_Nilai_${cls.name}_${label}.xlsx`);
+      XLSX.utils.book_append_sheet(wb, ws, `Kelas ${state.className || "X2"}`);
+      XLSX.writeFile(wb, `Daftar_Nilai_${state.className || "Kelas"}_${mode === "siswa" ? "Versi_Siswa" : "Versi_Guru"}.xlsx`);
     }
 
     // =========================================================================
-    // EVENT HANDLERS, MODALS & RENDER
+    // KONTROL PANEL & MODAL
     // =========================================================================
-    function triggerOptionalScoreImport(categoryKey) {
-      pendingOptionalCategory = categoryKey;
-      const input = document.getElementById("optionalScoreInput");
-      input.value = "";
-      input.click();
+    function triggerScoreImport(category) {
+      pendingCategory = category;
+      const inp = document.getElementById("scoreImportInput");
+      inp.value = "";
+      inp.click();
     }
 
-    async function handleOptionalScoreFile(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      await importScoresFile(file, pendingOptionalCategory);
+    async function handleScoreFileChange(e) {
+      const f = e.target.files && e.target.files[0];
+      if (f) await importScoresFile(f, pendingCategory);
     }
 
-    async function handleRosterImport(event) {
-      const file = event.target.files && event.target.files[0];
-      const cls = getActiveClass();
-      if (!file || !cls) return;
-
-      const buf = await file.arrayBuffer();
+    async function handleRosterImport(e) {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const buf = await f.arrayBuffer();
       const wb = XLSX.read(buf, { type: "array" });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
       const nameCol = detectNameColumnIndex(rows[0] || []);
       const names = [];
-
       for (let i = 1; i < rows.length; i++) {
         const nm = String((rows[i] || [])[nameCol] ?? "").trim();
         if (nm && !isSummaryRowLabel(nm)) names.push(nm);
       }
-
       if (!names.length) {
-        alert("Tidak ditemukan nama siswa pada file daftar siswa.");
+        alert("Tidak ditemukan nama siswa pada file.");
         return;
       }
-
-      cls.students = names.map((name, idx) => ({
-        id: `${cls.id}-${Date.now()}-${idx}`,
+      state.students = names.map((name, idx) => ({
+        id: `st-${Date.now()}-${idx}`,
         name,
         scores: {},
         extraScores: {},
@@ -1140,19 +1059,17 @@
       }));
       saveAllData();
       renderAll();
-      alert(`Berhasil mengimpor ${names.length} siswa ke kelas ${cls.name}.`);
-      event.target.value = "";
+      alert(`Berhasil mengimpor ${names.length} siswa.`);
+      e.target.value = "";
     }
 
     function openTextRosterModal() {
-      const cls = getActiveClass();
-      if (!cls) return;
-      const text = prompt(`Tempel daftar nama siswa untuk kelas ${cls.name} (pisahkan per baris):`);
-      if (!text || !text.trim()) return;
-      const names = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !isSummaryRowLabel(s));
+      const txt = prompt("Tempel daftar nama siswa (satu nama per baris):");
+      if (!txt || !txt.trim()) return;
+      const names = txt.split(/\r?\n/).map(s => s.trim()).filter(s => s && !isSummaryRowLabel(s));
       if (!names.length) return;
-      cls.students = names.map((name, idx) => ({
-        id: `${cls.id}-${Date.now()}-${idx}`,
+      state.students = names.map((name, idx) => ({
+        id: `st-${Date.now()}-${idx}`,
         name,
         scores: {},
         extraScores: {},
@@ -1167,51 +1084,98 @@
       renderAll();
     }
 
-    function promptAddStudent() {
-      const cls = getActiveClass();
-      if (!cls) return;
-      const name = prompt(`Masukkan nama lengkap siswa baru untuk kelas ${cls.name}:`);
-      if (!name || !name.trim()) return;
-      cls.students.push({
-        id: `${cls.id}-${Date.now()}`,
-        name: name.trim(),
-        scores: {},
-        extraScores: {},
-        lks: null,
-        resume: null,
-        ats: null,
-        asas: null,
-        history: [],
-        note: "-"
+    function handleTaskGroupSelect(val) {
+      state.selectedGroupId = val;
+      saveAllData();
+    }
+
+    function handleTaskFilesUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const gid = state.selectedGroupId === "all" ? state.taskGroups[0].id : state.selectedGroupId;
+      files.forEach(f => {
+        const matched = matchStudentByName(f.name, state.students);
+        state.queue.push({
+          id: "q-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          groupId: gid,
+          label: f.name,
+          source: f.name,
+          studentName: matched ? matched.name : f.name,
+          status: "pending",
+          error: null
+        });
+      });
+      saveAllData();
+      renderAll();
+      e.target.value = "";
+    }
+
+    function openAddLinkModal() {
+      const link = prompt("Masukkan tautan Google Drive / Canva / tugas:");
+      if (!link || !link.trim()) return;
+      const studentHint = prompt("Nama siswa (opsional):") || "";
+      const gid = state.selectedGroupId === "all" ? state.taskGroups[0].id : state.selectedGroupId;
+      state.queue.push({
+        id: "q-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        groupId: gid,
+        label: studentHint ? `${studentHint} (${link.trim()})` : link.trim(),
+        source: link.trim(),
+        studentName: studentHint || link.trim(),
+        status: "pending",
+        error: null
       });
       saveAllData();
       renderAll();
     }
 
-    function addNewClassPrompt() {
-      const name = prompt("Masukkan nama kelas baru (contoh: X-6 atau XI-1):");
-      if (!name || !name.trim()) return;
-      const clean = name.trim();
-      const id = clean.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString().slice(-4);
-      state.classes.push({ id, name: clean, waliKelas: "-", students: [] });
-      state.activeClassId = id;
+    function openAddAssessmentModal() {
+      document.getElementById("assessTitleInput").value = "";
+      document.getElementById("assessDeadlineInput").value = "";
+      document.getElementById("assessPromptInput").value = "";
+      document.getElementById("assessMergeInput").value = "merge";
+      const m = document.getElementById("assessmentModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeAssessmentModal() {
+      const m = document.getElementById("assessmentModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function saveAssessment() {
+      const title = document.getElementById("assessTitleInput").value.trim();
+      if (!title) return alert("Nama kelompok tugas wajib diisi.");
+      const deadline = document.getElementById("assessDeadlineInput").value.trim();
+      const promptText = document.getElementById("assessPromptInput").value.trim() || "Nilai orisinalitas, kreativitas, dan kesesuaian tema SKI (0-100).";
+      const mergeMode = document.getElementById("assessMergeInput").value;
+      const id = title.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString().slice(-4);
+      state.taskGroups.push({
+        id,
+        title,
+        deadline: deadline ? `Deadline: ${deadline}` : "",
+        criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"],
+        prompt: promptText,
+        mergeMode
+      });
+      state.selectedGroupId = id;
+      saveAllData();
+      closeAssessmentModal();
+      renderAll();
+    }
+
+    function createNewClass() {
+      const cls = prompt("Masukkan nama kelas (contoh: X2 atau X-4):", state.className || "X2");
+      if (!cls || !cls.trim()) return;
+      const wali = prompt("Masukkan nama Wali Kelas:", state.waliKelas || "-") ?? state.waliKelas;
+      state.className = cls.trim();
+      state.waliKelas = String(wali || "-").trim();
       saveAllData();
       renderAll();
     }
 
-    function switchClass(classId) {
-      state.activeClassId = classId;
-      saveAllData();
-      renderAll();
-    }
-
-    function toggleCollapseClass(classId) {
-      state.collapsedClasses[classId] = !state.collapsedClasses[classId];
-      saveAllData();
-      renderClasses();
-    }
-
-    function toggleOptional(key, checked) {
+    function toggleOption(key, checked) {
       state.options[key] = checked;
       saveAllData();
       renderAll();
@@ -1223,212 +1187,78 @@
       document.body.classList.toggle("light-mode", Boolean(state.lightMode));
     }
 
-    function handleTaskGroupChange(groupId) {
-      state.selectedTaskGroupId = groupId;
-      saveAllData();
-    }
-
-    function handleTaskFilesUpload(event) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-      const cls = getActiveClass();
-      const groupId = state.selectedTaskGroupId === "all" ? state.taskGroups[0].id : state.selectedTaskGroupId;
-
-      files.forEach(f => {
-        const matched = matchStudentByName(f.name, cls?.students || []);
-        state.queue.push({
-          id: "q-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-          classId: cls?.id,
-          groupId,
-          label: f.name,
-          source: f.name,
-          studentName: matched ? matched.name : f.name,
-          status: "pending",
-          error: null
-        });
-      });
-
-      saveAllData();
-      renderAll();
-      event.target.value = "";
-    }
-
-    function openLinkQueueModal() {
-      const link = prompt("Masukkan tautan Google Drive / Canva / tugas siswa:");
-      if (!link || !link.trim()) return;
-      const studentHint = prompt("Nama siswa pemilik link (opsional, biarkan kosong jika ada di judul/konteks):") || "";
-      const cls = getActiveClass();
-      const groupId = state.selectedTaskGroupId === "all" ? state.taskGroups[0].id : state.selectedTaskGroupId;
-
-      state.queue.push({
-        id: "q-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-        classId: cls?.id,
-        groupId,
-        label: studentHint ? `${studentHint} (${link.trim()})` : link.trim(),
-        source: link.trim(),
-        studentName: studentHint || link.trim(),
-        status: "pending",
-        error: null
-      });
-
-      saveAllData();
-      renderAll();
-    }
-
-    function openAddAssessmentModal() {
-      document.getElementById("newAssessmentTitle").value = "";
-      document.getElementById("newAssessmentDeadline").value = "";
-      document.getElementById("newAssessmentPrompt").value = "";
-      document.getElementById("newAssessmentMergeMode").value = "merge";
-      const m = document.getElementById("addAssessmentModal");
+    function openConfigModal(type) {
+      cfgKeyType = type;
+      if (type === "apiKey") {
+        document.getElementById("cfgTitle").textContent = "Pengaturan API Key";
+        document.getElementById("cfgLabel").textContent = "Gemini API Key";
+        document.getElementById("cfgInput").value = state.apiKey || "";
+        document.getElementById("cfgHint").textContent = "Tersimpan di browser.";
+      } else {
+        document.getElementById("cfgTitle").textContent = "Pengaturan Drive Bridge";
+        document.getElementById("cfgLabel").textContent = "URL Google Apps Script Bridge";
+        document.getElementById("cfgInput").value = state.driveBridgeUrl || "";
+        document.getElementById("cfgHint").textContent = "URL Web App untuk akses Google Drive.";
+      }
+      const m = document.getElementById("cfgModal");
       m.classList.remove("hidden");
       m.classList.add("flex");
     }
 
-    function closeAddAssessmentModal() {
-      const m = document.getElementById("addAssessmentModal");
+    function closeCfgModal() {
+      const m = document.getElementById("cfgModal");
       m.classList.add("hidden");
       m.classList.remove("flex");
+      cfgKeyType = null;
     }
 
-    function saveNewAssessment() {
-      const title = document.getElementById("newAssessmentTitle").value.trim();
-      if (!title) {
-        alert("Nama kelompok tugas wajib diisi.");
-        return;
-      }
-      const deadline = document.getElementById("newAssessmentDeadline").value.trim();
-      const promptText = document.getElementById("newAssessmentPrompt").value.trim() || "Nilai orisinalitas, kreativitas, dan kesesuaian materi SKI (0-100).";
-      const mergeMode = document.getElementById("newAssessmentMergeMode").value;
-      const id = title.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString().slice(-4);
-
-      state.taskGroups.push({
-        id,
-        title,
-        deadline,
-        criteria: ["Orisinalitas", "Kreativitas", "Kesesuaian dengan tema"],
-        prompt: promptText,
-        mergeMode
-      });
-      state.selectedTaskGroupId = id;
+    function saveCfgModal() {
+      const v = document.getElementById("cfgInput").value.trim();
+      if (cfgKeyType === "apiKey") state.apiKey = v;
+      if (cfgKeyType === "driveBridge") state.driveBridgeUrl = v;
       saveAllData();
-      closeAddAssessmentModal();
+      closeCfgModal();
       renderAll();
     }
 
-    function openApiKeyModal() {
-      configMode = "apiKey";
-      document.getElementById("configModalTitle").textContent = "Pengaturan Gemini API Key";
-      document.getElementById("configModalLabel").textContent = "Gemini API Key (AIzaSy...)";
-      document.getElementById("configModalInput").value = state.apiKey || "";
-      document.getElementById("configModalHint").textContent = "Disimpan di localStorage browser Anda.";
-      const m = document.getElementById("configModal");
-      m.classList.remove("hidden");
-      m.classList.add("flex");
-    }
-
-    function openDriveBridgeModal() {
-      configMode = "driveBridge";
-      document.getElementById("configModalTitle").textContent = "Pengaturan Google Drive Bridge URL";
-      document.getElementById("configModalLabel").textContent = "URL Web App Google Apps Script";
-      document.getElementById("configModalInput").value = state.driveBridgeUrl || "";
-      document.getElementById("configModalHint").textContent = "Tautan deployment Apps Script untuk membaca folder/file Drive.";
-      const m = document.getElementById("configModal");
-      m.classList.remove("hidden");
-      m.classList.add("flex");
-    }
-
-    function closeConfigModal() {
-      const m = document.getElementById("configModal");
-      m.classList.add("hidden");
-      m.classList.remove("flex");
-      configMode = null;
-    }
-
-    function saveConfigModal() {
-      const val = document.getElementById("configModalInput").value.trim();
-      if (configMode === "apiKey") {
-        state.apiKey = val;
-      } else if (configMode === "driveBridge") {
-        state.driveBridgeUrl = val;
-      }
-      saveAllData();
-      closeConfigModal();
-      renderAll();
-    }
-
-    function openStudentDetailModal(classId, studentIndex) {
-      const cls = state.classes.find(c => c.id === classId);
-      const st = cls?.students?.[studentIndex];
+    function openDetail(idx) {
+      const st = state.students[idx];
       if (!st) return;
-      activeDetailRef = { classId, studentIndex };
-      document.getElementById("detailStudentName").textContent = st.name;
-      document.getElementById("detailStudentClass").textContent = `Kelas ${cls.name}`;
-      document.getElementById("detailStudentHistory").innerHTML =
+      detailIndex = idx;
+      document.getElementById("modalStudentName").textContent = st.name;
+      document.getElementById("modalStudentMeta").textContent = `Kelas: ${state.className}`;
+      document.getElementById("modalStudentHistory").innerHTML =
         (st.history && st.history.length)
           ? st.history.map(h => `<div>• ${escapeHtml(h)}</div>`).join("")
           : `<div class="text-slate-400">Belum ada riwayat file/link tugas.</div>`;
-      document.getElementById("detailStudentNote").value = st.note || "";
-      const m = document.getElementById("studentDetailModal");
+      document.getElementById("modalStudentNote").value = st.note || "";
+      const m = document.getElementById("detailModal");
       m.classList.remove("hidden");
       m.classList.add("flex");
     }
 
-    function closeStudentDetailModal() {
-      const m = document.getElementById("studentDetailModal");
+    function closeDetailModal() {
+      const m = document.getElementById("detailModal");
       m.classList.add("hidden");
       m.classList.remove("flex");
-      activeDetailRef = { classId: null, studentIndex: null };
+      detailIndex = null;
     }
 
-    function saveCurrentDetailNote() {
-      const { classId, studentIndex } = activeDetailRef;
-      const cls = state.classes.find(c => c.id === classId);
-      const st = cls?.students?.[studentIndex];
-      if (!st) return;
-      st.note = document.getElementById("detailStudentNote").value;
+    function saveDetailNote() {
+      if (detailIndex === null || !state.students[detailIndex]) return;
+      state.students[detailIndex].note = document.getElementById("modalStudentNote").value;
       saveAllData();
-      renderClasses();
-      closeStudentDetailModal();
+      renderTable();
+      closeDetailModal();
     }
 
-    function deleteCurrentDetailStudent() {
-      const { classId, studentIndex } = activeDetailRef;
-      const cls = state.classes.find(c => c.id === classId);
-      if (!cls || !cls.students[studentIndex]) return;
-      if (!confirm(`Hapus baris siswa "${cls.students[studentIndex].name}" dari kelas ${cls.name}?`)) return;
-      cls.students.splice(studentIndex, 1);
+    function deleteDetailRow() {
+      if (detailIndex === null || !state.students[detailIndex]) return;
+      if (!confirm(`Hapus baris "${state.students[detailIndex].name}"?`)) return;
+      state.students.splice(detailIndex, 1);
       saveAllData();
       renderAll();
-      closeStudentDetailModal();
-    }
-
-    function renderSelectsAndBadges() {
-      const classSel = document.getElementById("activeClassSelect");
-      classSel.innerHTML = state.classes
-        .map(c => `<option value="${c.id}" ${c.id === state.activeClassId ? "selected" : ""}>Kelas: ${escapeHtml(c.name)}</option>`)
-        .join("");
-
-      const groupSel = document.getElementById("taskGroupSelect");
-      groupSel.innerHTML = [
-        `<option value="all" ${state.selectedTaskGroupId === "all" ? "selected" : ""}>Semua Kelompok (Infogr...)</option>`,
-        ...state.taskGroups.map(g => `<option value="${g.id}" ${state.selectedTaskGroupId === g.id ? "selected" : ""}>${escapeHtml(g.title)}</option>`)
-      ].join("");
-
-      document.getElementById("opt_lks").checked = Boolean(state.options.lks);
-      document.getElementById("opt_resume").checked = Boolean(state.options.resume);
-      document.getElementById("opt_ats").checked = Boolean(state.options.ats);
-      document.getElementById("opt_ats_from_tasks").checked = Boolean(state.options.atsFromTasks);
-      document.getElementById("opt_asas").checked = Boolean(state.options.asas);
-
-      const pendingCount = state.queue.filter(q => q.status === "pending" || q.status === "error").length;
-      document.getElementById("queueSummaryText").textContent = `${pendingCount} tugas siap dinilai di antrean AI.`;
-
-      const apiBtn = document.getElementById("apiKeyStatusBtn");
-      apiBtn.textContent = state.apiKey ? "✅ API Key Aktif" : "⚠️ API Key Belum Diisi";
-
-      const bridgeBtn = document.getElementById("bridgeStatusBtn");
-      bridgeBtn.textContent = state.driveBridgeUrl ? "✅ Drive Bridge Aktif" : "ℹ️ Drive Bridge Opsional";
+      closeDetailModal();
     }
 
     function escapeHtml(str) {
@@ -1445,8 +1275,28 @@
 
     function renderAll() {
       document.body.classList.toggle("light-mode", Boolean(state.lightMode));
-      renderSelectsAndBadges();
-      renderClasses();
+      document.getElementById("headerClassInfo").textContent = `Kelas: : ${state.className || "-"}`;
+      document.getElementById("headerWaliInfo").textContent = `Wali Kelas: : ${state.waliKelas || "-"}`;
+
+      document.getElementById("opt_lks").checked = Boolean(state.options.lks);
+      document.getElementById("opt_resume").checked = Boolean(state.options.resume);
+      document.getElementById("opt_ats").checked = Boolean(state.options.ats);
+      document.getElementById("opt_ats_from_tasks").checked = Boolean(state.options.atsFromTasks);
+      document.getElementById("opt_asas").checked = Boolean(state.options.asas);
+
+      const sel = document.getElementById("taskGroupSelect");
+      sel.innerHTML = [
+        `<option value="all" ${state.selectedGroupId === "all" ? "selected" : ""}>Semua Kelompok (Infogr...)</option>`,
+        ...state.taskGroups.map(g => `<option value="${g.id}" ${state.selectedGroupId === g.id ? "selected" : ""}>${escapeHtml(g.title)}</option>`)
+      ].join("");
+
+      const readyCount = state.queue.filter(q => q.status === "pending" || q.status === "error").length;
+      document.getElementById("queueBarText").textContent = `${readyCount} tugas siap dinilai di antrean AI.`;
+
+      document.getElementById("apiKeyBtn").textContent = state.apiKey ? "✅ API Key Aktif" : "⚠️ API Key Belum Diisi";
+      document.getElementById("driveBridgeBtn").textContent = state.driveBridgeUrl ? "✅ Drive Bridge Aktif" : "ℹ️ Drive Bridge Opsional";
+
+      renderTable();
     }
 
     renderAll();
