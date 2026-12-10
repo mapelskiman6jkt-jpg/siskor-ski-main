@@ -1,30 +1,2668 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Siskor SKI — Penilaian Infografis & Dokumen Kelas</title>
-    <meta
-      name="description"
-      content="Aplikasi pembaca dokumen MS Word, tautan Google Drive/Canva, PDF, gambar, dan ZIP untuk menilai tugas infografis SKI sesuai batas waktu WIB serta menghasilkan dokumen penilaian Word per kelas."
-    />
-    <meta property="og:title" content="Siskor SKI — Penilaian Infografis & Dokumen Kelas" />
-    <meta
-      property="og:description"
-      content="Penilaian otomatis tugas infografis SKI per kelas dengan verifikasi tautan eksternal, aturan batas waktu WIB, dan ekspor dokumen Word berumus rata-rata."
-    />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SISKOR-SKI — Multi-Tugas, Multi-Deadline & Penyimpanan Permanen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #e6f4f1 0%, #f1f5f9 50%, #e0f2fe 100%);
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(203, 213, 225, 0.9);
+    }
+    .num-input {
+      width: 50px;
+      text-align: center;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 3px 2px;
+      font-size: 11px;
+      background: #fff;
+    }
+    .num-input:focus {
+      outline: none;
+      border-color: #0f766e;
+      background: #f0fdfa;
+    }
+    .num-zero {
+      background: #fef2f2 !important;
+      border-color: #fca5a5 !important;
+      color: #b91c1c !important;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
 
+  <header class="sticky top-0 z-30 glass border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="showView('list')">
+        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center shadow-sm">SK</div>
+        <div>
+          <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
+          <p class="text-[11px] text-slate-500">Multi-Tugas · Multi-Deadline · Penyimpanan Permanen · Jumlah & Rata2 Otomatis</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="openApiModal()" id="apiStatusBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition">
+          🔑 API Key
+        </button>
+        <button type="button" onclick="openBridgeModal()" id="bridgeStatusBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition">
+          🔗 Pasang Drive Bridge
+        </button>
+        <button type="button" onclick="openTambahPenilaianModal(false)" class="px-3.5 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-sm transition">
+          ➕ Tambah Penilaian
+        </button>
+        <button type="button" onclick="openNewClassModal()" class="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm transition">
+          + Kelas Baru
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5">
+    <section id="view-list" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-900">Daftar Kelas & Tabel Penilaian</h2>
+        <span id="totalTablesBadge" class="text-xs text-slate-500">0 kelas</span>
+      </div>
+      <div id="tablesGrid" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+
+    <section id="view-detail" class="hidden space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <button type="button" onclick="showView('list')" class="text-xs font-medium text-teal-700 hover:underline mb-1 inline-block">← Kembali ke daftar kelas</button>
+          <h2 id="detTitle" class="text-xl font-bold text-slate-900">Kelas X-1</h2>
+          <p id="detMeta" class="text-xs text-slate-600 mt-0.5">MADRASAH ALIYAH NEGERI 6 JAKARTA · Wali Kelas: - · TA 2026/2027</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="openTambahPenilaianModal(true)" class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-sm">
+            ➕ Tambah Penilaian
+          </button>
+          <button type="button" onclick="exportExcelWithFormulas('guru')" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm">
+            📥 Unduh Excel Guru (.xlsx)
+          </button>
+          <button type="button" onclick="exportExcelWithFormulas('siswa')" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold shadow-sm">
+            🎓 Unduh Excel Siswa (.xlsx)
+          </button>
+          <button type="button" onclick="editCurrentTableMeta()" class="px-3 py-2 rounded-xl glass-card hover:bg-slate-50 text-xs font-medium">
+            ✏️ Edit Kop, Kolom & Deadline
+          </button>
+          <button type="button" onclick="deleteCurrentTable()" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium border border-red-200">
+            🗑️ Hapus
+          </button>
+        </div>
+      </div>
+
+      <div id="acuanSummaryBox" class="hidden glass-card rounded-2xl px-4 py-2.5 border-teal-200 bg-teal-50/40 text-xs space-y-1">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-teal-950">📌 Acuan & Batas Waktu Penilaian Aktif:</span>
+          <button type="button" onclick="editCurrentTableMeta()" class="text-[11px] text-teal-700 hover:underline font-medium">Ubah Acuan / Deadline</button>
+        </div>
+        <p id="acuanSummaryText" class="text-slate-700 whitespace-pre-line text-[11px]"></p>
+      </div>
+
+      <div class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="space-y-0.5">
+          <span class="font-bold text-slate-800">Komponen Opsional Tabel (centang untuk menampilkan):</span>
+          <p id="atsPolicyInfo" class="text-[11px] text-slate-500"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-amber-900 select-none">
+            <input type="checkbox" id="optChkLks" onchange="toggleOptionalComponent('lks', this.checked)" class="rounded border-slate-300 text-teal-700 cursor-pointer" />
+            <span>LKS / Buku Paket</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-cyan-900 select-none">
+            <input type="checkbox" id="optChkResume" onchange="toggleOptionalComponent('resume', this.checked)" class="rounded border-slate-300 text-teal-700 cursor-pointer" />
+            <span>Resume</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-900 select-none">
+            <input type="checkbox" id="optChkAts" onchange="toggleOptionalComponent('ats', this.checked)" class="rounded border-slate-300 text-indigo-700 cursor-pointer" />
+            <span>ATS</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 select-none">
+            <input type="checkbox" id="optChkAtsAuto" onchange="toggleOptionalComponent('atsAutoFromTask', this.checked)" class="rounded border-indigo-300 text-indigo-700 cursor-pointer" />
+            <span>ATS = Rata2 Tugas</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-purple-900 select-none">
+            <input type="checkbox" id="optChkAsas" onchange="toggleOptionalComponent('asas', this.checked)" class="rounded border-slate-300 text-teal-700 cursor-pointer" />
+            <span>ASAS</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 id="panel1Title" class="font-bold text-xs text-slate-900">1. Data Siswa & Wali</h3>
+            <span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full text-slate-600">Opsional</span>
+          </div>
+          <p class="text-[11px] text-slate-500">Impor dari <strong>Word, Excel, PDF, ZIP</strong>, atau langsung unggah file link di panel 2.</p>
+          <div class="flex gap-1.5">
+            <label class="flex-1 py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold text-center cursor-pointer">
+              📂 Impor Daftar
+              <input type="file" accept=".docx,.xlsx,.xls,.csv,.pdf,.zip" onchange="importMultiFormatRoster(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="openRosterModal()" class="py-2 px-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-[11px] font-medium">
+              Teks
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3.5 space-y-2.5 border-teal-200 bg-teal-50/40">
+          <div class="flex items-center justify-between gap-1">
+            <h3 class="font-bold text-xs text-teal-900 shrink-0">2. Dokumen Tugas</h3>
+            <select id="activeTaskSelect" class="text-[10px] border border-teal-300 rounded-lg px-1.5 py-0.5 bg-white font-semibold text-teal-900 max-w-[165px] truncate"></select>
+          </div>
+          <p class="text-[11px] text-slate-600">Baca otomatis isi dokumen <strong>per siswa</strong>, <strong>link Drive/Canva</strong>, maupun <strong>rekap per kelas</strong>.</p>
+          <label class="w-full py-2 px-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
+            <span id="uploadTaskLabel">📦 Unggah Dokumen Tugas</span>
+            <input type="file" multiple accept=".zip,.docx,.xlsx,.xls,.pdf,.jpg,.jpeg,.png,.webp" onchange="handleMultiTaskUpload(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3.5 space-y-2.5 border-amber-200 bg-amber-50/40">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-xs text-amber-900">3. Nilai Opsional</h3>
+            <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium">Luwes</span>
+          </div>
+          <p id="optionalInputHint" class="text-[11px] text-slate-600">Impor <strong>ASAS</strong>, <strong>LKS</strong>, <strong>Resume</strong>, atau <strong>ATS</strong> bila dipakai.</p>
+          <div id="optionalUploadButtons" class="grid grid-cols-3 gap-1"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3.5 space-y-2 border-indigo-200 bg-indigo-50/40">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-xs text-indigo-900">4. Penilaian Rubrik AI</h3>
+            <span id="aiProgressBadge" class="text-[10px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">0 antre</span>
+          </div>
+          <p class="text-[11px] text-slate-600">Menilai tiap kelompok & unsur sesuai deadline masing-masing secara objektif.</p>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="runAiGradingBatch()" id="btnRunAi" class="flex-1 py-2 px-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-semibold shadow-sm">
+              ✨ Nilai Antrean AI
+            </button>
+            <button type="button" onclick="requeueAllForRegrade()" title="Reset status agar semua dinilai ulang" class="py-2 px-2 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
+              🔄 Ulang
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="classNotesBox" class="hidden glass-card rounded-2xl p-3.5 border-sky-200 bg-sky-50/60 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-sky-950">🗂️ Dokumen / Hasil Tugas Kolektif Per Kelas</h4>
+          <button type="button" onclick="clearClassNotes()" class="text-[11px] text-sky-700 hover:underline">Bersihkan</button>
+        </div>
+        <div id="classNotesList" class="space-y-1 text-xs text-slate-700"></div>
+      </div>
+
+      <div id="queuedInfoBox" class="hidden glass-card rounded-2xl p-3 border-indigo-200 bg-indigo-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-semibold text-indigo-900">📋 <span id="queuedInfoCount">0</span> tugas siap dinilai di antrean AI.</span>
+        <button type="button" onclick="runAiGradingBatch()" class="px-3 py-1 rounded-lg bg-indigo-700 text-white font-semibold text-[11px]">Jalankan Sekarang →</button>
+      </div>
+
+      <div id="unmatchedBox" class="hidden glass-card rounded-2xl p-3.5 border-amber-300 bg-amber-50/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-amber-900">⚠️ File / Link Belum Cocok (<span id="unmatchedCount">0</span>) — Pilih Pemiliknya:</h4>
+          <button type="button" onclick="clearUnmatched()" class="text-[11px] text-amber-700 hover:underline">Hapus semua</button>
+        </div>
+        <div id="unmatchedList" class="grid md:grid-cols-2 gap-2"></div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="text-center border-b border-slate-200 pb-3 space-y-0.5">
+          <p id="kopJudulUtama" class="font-bold text-sm text-slate-900 uppercase">DAFTAR NAMA DAN NILAI MURID</p>
+          <p id="kopMadrasah" class="font-bold text-xs text-slate-800 uppercase">MADRASAH ALIYAH NEGERI 6 JAKARTA</p>
+          <p id="kopTahun" class="font-semibold text-xs text-slate-700">TAHUN AJARAN 2026/2027</p>
+          <div class="flex flex-wrap justify-between text-xs text-slate-700 pt-2 px-1 font-medium">
+            <span>Kelas: <strong id="kopKelas">-</strong></span>
+            <span>Wali Kelas: <strong id="kopWali">-</strong></span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-300 text-[11px]">
+            <thead id="dynamicThead"></thead>
+            <tbody id="dynamicTbody" class="divide-y divide-slate-200 bg-white"></tbody>
+            <tfoot id="dynamicTfoot" class="bg-slate-100 font-bold text-slate-900"></tfoot>
+          </table>
+        </div>
+        <p class="text-[10.5px] text-slate-500">
+          * <strong>Rumus Otomatis (Web & Excel):</strong> <strong>Rata2 Nilai Tugas</strong> = <code>AVERAGE</code> seluruh unsur tugas; <strong>Jumlah Nilai</strong> = <code>SUM</code> dari komponen aktif (Rata2 Tugas, LKS/Buku Paket, Resume, ATS, ASAS); <strong>Rata2 Nilai Raport</strong> = <code>AVERAGE</code> dari komponen aktif tersebut.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Tambah Penilaian Baru -->
+  <div id="tambahPenilaianModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-base text-slate-900">➕ Tambah Penilaian Baru</h3>
+        <button type="button" onclick="closeModal('tambahPenilaianModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-slate-700">Daftar Kelompok Tugas (Pisahkan koma, misal: Infografis 1, Infografis 2, Infografis 3)</label>
+        <input type="text" id="tpNamaTugas" placeholder="Kosongkan jika sudah tertulis di acuan/prompt di bawah" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-700">Rentang Nilai</label>
+          <input type="text" id="tpRentang" value="80-95" placeholder="Misal: 80-95" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-700">Unsur Penilaian (Pisahkan koma)</label>
+          <input type="text" id="tpAspek" placeholder="Orisinalitas, Kreativitas, Kesesuaian dengan Tema" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-amber-50/70 border border-amber-200 p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-amber-950">⏰ Batas Waktu Pengumpulan (Deadline)</label>
+          <button type="button" onclick="addDeadlineRow('tpDeadlinesContainer')" class="px-2.5 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-semibold">
+            ➕ Tambah Deadline
+          </button>
+        </div>
+        <div id="tpDeadlinesContainer" class="space-y-1.5"></div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-slate-700">Prompt / Kriteria & Acuan Tabel Penilaian</label>
+        <textarea id="tpRubrik" rows="3" placeholder="Tempel prompt kriteria lengkap Anda di sini..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+      </div>
+
+      <div class="rounded-xl bg-teal-50/80 border border-teal-200 p-3 space-y-2.5">
+        <div>
+          <label class="text-xs font-bold text-teal-950">Masukkan ke dalam tabel penilaian lain yang sudah dibuat sebelumnya?</label>
+          <select id="tpGabungSelect" onchange="toggleTpMergeOptions()" class="mt-1 w-full px-3 py-2 rounded-xl border border-teal-300 bg-white text-xs font-semibold text-slate-800">
+            <option value="ya">Ya — Gabungkan ke tabel penilaian yang sudah ada</option>
+            <option value="tidak">Tidak — Buat tabel penilaian baru tersendiri</option>
+          </select>
+        </div>
+
+        <div id="tpTargetWrap">
+          <label class="text-xs font-semibold text-teal-900">Pilih Tabel Penilaian Tujuan:</label>
+          <select id="tpTargetTableSelect" class="mt-1 w-full px-3 py-2 rounded-xl border border-teal-300 bg-white text-xs"></select>
+        </div>
+
+        <div id="tpNewClassWrap" class="hidden grid grid-cols-2 gap-2 pt-1">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-700">Nama Kelas / Judul Tabel</label>
+            <input type="text" id="tpKelasBaru" placeholder="Misal: X - 1" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-700">Wali Kelas / Koordinator</label>
+            <input type="text" id="tpWaliBaru" placeholder="Nama Wali Kelas" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('tambahPenilaianModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+        <button type="button" id="btnSimpanPenilaian" onclick="simpanPenilaianBaru()" class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-sm cursor-pointer">Simpan Penilaian</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal API Key -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <h3 class="font-bold text-base text-slate-900">Pengaturan Gemini API Key</h3>
+      <p class="text-xs text-slate-600">Masukkan API Key Google AI Studio Anda.</p>
+      <div>
+        <label class="text-xs font-semibold text-slate-700">Gemini API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="Tempel AIzaSy... di sini" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('apiModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+        <button type="button" onclick="saveApiKey()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Drive Bridge -->
+  <div id="bridgeModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <h3 class="font-bold text-base text-slate-900">URL Jembatan Google Drive (Apps Script)</h3>
+      <p class="text-xs text-slate-600">Tempel URL Web App Apps Script (<code>https://script.google.com/macros/s/.../exec</code>), lalu klik <strong>Tes Koneksi Bridge</strong>.</p>
+      <div>
+        <label class="text-xs font-semibold text-slate-700">URL Aplikasi Web Apps Script (/exec)</label>
+        <input type="url" id="bridgeUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      </div>
+      <div id="bridgeTestResult" class="hidden rounded-xl p-2.5 text-[11px]"></div>
+      <div class="flex flex-wrap justify-between gap-2 pt-2">
+        <button type="button" id="btnTestBridge" onclick="testBridgeConnection()" class="px-3.5 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold">
+          🧪 Tes Koneksi Bridge
+        </button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('bridgeModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+          <button type="button" onclick="saveBridgeUrl()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Setup / Edit Kelas, Kolom & Multi-Deadline -->
+  <div id="classModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 space-y-3 shadow-xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="classModalTitle" class="font-bold text-base text-slate-900">Edit Kop, Kolom & Deadline</h3>
+        <button type="button" onclick="closeModal('classModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Nama Kelas</label>
+          <input type="text" id="cmKelas" placeholder="Misal: X - 1" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Wali Kelas</label>
+          <input type="text" id="cmWali" placeholder="Nama Wali Kelas" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Tahun Ajaran</label>
+          <input type="text" id="cmTahun" value="2026/2027" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs" />
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Madrasah / Sekolah</label>
+        <input type="text" id="cmMadrasah" value="MADRASAH ALIYAH NEGERI 6 JAKARTA" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs" />
+      </div>
+
+      <div class="pt-2 border-t border-slate-100 space-y-2">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-bold text-slate-800">Struktur Kelompok Tugas & Unsur Penilaian:</p>
+          <button type="button" onclick="appendNextTaskInEditModal()" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[10.5px] font-semibold">
+            ➕ Tambah Kolom Tugas
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">Daftar Kolom Tugas (pisah koma)</label>
+            <input type="text" id="cmNamaTugas" placeholder="Infografis 1, Infografis 2, Infografis 3" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">Unsur per Tugas (pisah koma)</label>
+            <input type="text" id="cmAspek" placeholder="Orisinalitas, Kreativitas, Kesesuaian dengan Tema" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-amber-50/70 border border-amber-200 p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-bold text-amber-950">⏰ Batas Waktu Pengumpulan (Deadline)</label>
+            <button type="button" onclick="addDeadlineRow('cmDeadlinesContainer')" class="px-2.5 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-[10.5px] font-semibold">
+              ➕ Tambah Deadline
+            </button>
+          </div>
+          <div id="cmDeadlinesContainer" class="space-y-1.5"></div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-600">Prompt Kriteria & Acuan Tabel</label>
+          <textarea id="cmRubrik" rows="3" placeholder="Tulis kriteria atau acuan tabel Anda..." class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs"></textarea>
+        </div>
+      </div>
+
+      <div class="pt-1 border-t border-slate-100 space-y-1.5">
+        <p class="text-[11px] font-bold text-slate-700">Kolom Opsional:</p>
+        <div class="flex flex-wrap gap-3 text-xs">
+          <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptLks" /> LKS / Buku Paket</label>
+          <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptResume" /> Resume</label>
+          <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAts" /> ATS</label>
+          <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAtsAuto" /> ATS = Rata2 Tugas</label>
+          <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAsas" /> ASAS</label>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('classModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+        <button type="button" id="btnSaveClassModal" onclick="saveClassModal()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Roster Teks -->
+  <div id="rosterModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <h3 class="font-bold text-base text-slate-900">Tempel Daftar Nama Siswa atau Kelas</h3>
+      <textarea id="rosterTextInput" rows="8" placeholder="1. ADELIA NASYA NABILA&#10;2. AHMAD FIKRI AHSANI" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('rosterModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+        <button type="button" onclick="saveRosterText()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold">Tambahkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detail Siswa / Baris -->
+  <div id="detailStudentModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto">
+      <h3 id="detStName" class="font-bold text-base text-slate-900">Detail Penilaian</h3>
+      <div id="detStBody" class="space-y-2.5 text-xs"></div>
+      <div class="flex justify-between pt-2 border-t border-slate-100">
+        <button type="button" id="btnDeleteStModal" class="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 text-xs font-medium">Hapus Baris Ini</button>
+        <button type="button" onclick="closeModal('detailStudentModal')" class="px-4 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-semibold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const DB_KEY = "siskor_ski_allinapp_v29";
+  const PREV_DB_KEYS = ["siskor_ski_allinapp_v28", "siskor_ski_allinapp_v27", "siskor_ski_allinapp_v26", "siskor_ski_allinapp_v25", "siskor_ski_allinapp_v24"];
+  const IDB_NAME = "siskor_ski_files_db";
+  const IDB_STORE = "blobs";
+
+  let state;
+  try {
+    let raw = localStorage.getItem(DB_KEY);
+    if (!raw) {
+      for (const oldKey of PREV_DB_KEYS) {
+        const foundOld = localStorage.getItem(oldKey);
+        if (foundOld) { raw = foundOld; break; }
+      }
+    }
+    state = JSON.parse(raw || '{"tables":[],"students":[],"queue":[],"unmatched":[],"classNotes":[]}');
+  } catch (_) {
+    state = { tables: [], students: [], queue: [], unmatched: [], classNotes: [] };
+  }
+  if (!Array.isArray(state.tables)) state.tables = [];
+  if (!Array.isArray(state.students)) state.students = [];
+  if (!Array.isArray(state.queue)) state.queue = [];
+  if (!Array.isArray(state.unmatched)) state.unmatched = [];
+  if (!Array.isArray(state.classNotes)) state.classNotes = [];
+
+  let activeTableId = null;
+  let editingTableId = null;
+  const runtimeFiles = {};
+
+  function saveState() {
+    try {
+      localStorage.setItem(DB_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn("Penyimpanan localStorage penuh:", e);
+    }
+  }
+
+  function openFilesDb() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) return resolve(null);
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = (ev) => {
+        const db = ev.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  async function persistFilePayload(id, payload) {
+    runtimeFiles[id] = payload;
+    try {
+      const db = await openFilesDb();
+      if (!db) return;
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(payload, id);
+    } catch (_) {}
+  }
+
+  async function loadPersistedFilePayload(item) {
+    if (runtimeFiles[item.id]) return runtimeFiles[item.id];
+    try {
+      const db = await openFilesDb();
+      if (db) {
+        const fromIdb = await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get(item.id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+        if (fromIdb) {
+          runtimeFiles[item.id] = fromIdb;
+          return fromIdb;
+        }
+      }
+    } catch (_) {}
+
+    if ((item.driveUrls && item.driveUrls.length) || item.text) {
+      const reconstructed = {
+        driveUrls: item.driveUrls || [],
+        text: item.text || "",
+        mime: item.mime || "text/plain"
+      };
+      runtimeFiles[item.id] = reconstructed;
+      return reconstructed;
+    }
+    return null;
+  }
+
+  async function removePersistedFilePayload(id) {
+    delete runtimeFiles[id];
+    try {
+      const db = await openFilesDb();
+      if (!db) return;
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(id);
+    } catch (_) {}
+  }
+
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const valOrEmpty = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || "").trim() : "";
+  };
+
+  function cleanUrlString(u) {
+    return String(u || "").replace(/^[<("'\s]+|[>)"'\s.,;]+$/g, "").trim();
+  }
+
+  function parseScore(v) {
+    if (v === null || v === undefined) return null;
+    const str = String(v).trim();
+    if (str === "") return null;
+    const n = Number(str);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function avgOnlyFilled(arr) {
+    const valid = (arr || []).map(parseScore).filter(v => v !== null);
+    if (!valid.length) return null;
+    const sum = valid.reduce((acc, v) => acc + v, 0);
+    return sum / valid.length;
+  }
+
+  function ensureTableOpts(t) {
+    if (!t.optionalCols || typeof t.optionalCols !== "object") {
+      t.optionalCols = { lks: false, resume: false, ats: false, atsAutoFromTask: false, asas: false };
+    }
+    if (typeof t.optionalCols.ats !== "boolean") t.optionalCols.ats = false;
+    if (typeof t.optionalCols.atsAutoFromTask !== "boolean") t.optionalCols.atsAutoFromTask = false;
+    return t.optionalCols;
+  }
+
+  function appendNextTaskInEditModal() {
+    const input = document.getElementById("cmNamaTugas");
+    const cur = input.value.split(",").map(s => s.trim()).filter(s => s && !/^\d+$/.test(s));
+    const nextIdx = cur.length + 1;
+    cur.push(`Infografis ${nextIdx}`);
+    input.value = cur.join(", ");
+  }
+
+  function addDeadlineRow(containerId, targetVal = "", dateVal = "") {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const row = document.createElement("div");
+    row.className = "deadline-item-row flex items-center gap-1.5";
+    row.innerHTML = `
+      <input type="text" class="dl-target w-2/5 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-[11px]" placeholder="Untuk tugas (mis: Infografis 1)" value="${esc(targetVal)}" />
+      <input type="text" class="dl-date flex-1 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-[11px]" placeholder="Batas waktu (mis: 10 Sep 2026, 23.00 WIB)" value="${esc(dateVal)}" />
+      <button type="button" onclick="this.parentElement.remove()" title="Hapus batas waktu" class="px-2 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-bold">×</button>
+    `;
+    container.appendChild(row);
+  }
+
+  function readDeadlineRows(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return [];
+    const items = [];
+    container.querySelectorAll(".deadline-item-row").forEach(row => {
+      const target = (row.querySelector(".dl-target")?.value || "").trim();
+      const date = (row.querySelector(".dl-date")?.value || "").trim();
+      if (date) items.push({ target, date });
+    });
+    return items;
+  }
+
+  function resolveDeadlineForGroup(groupName, groupIndex, deadlineRules, rubrikText) {
+    const rules = deadlineRules || [];
+    const gLow = String(groupName || "").toLowerCase();
+
+    for (const rule of rules) {
+      const tLow = rule.target.toLowerCase();
+      if (!tLow) continue;
+      if (tLow === "semua" || tLow === "all") return rule.date;
+      if (tLow.includes(gLow) || gLow.includes(tLow)) return rule.date;
+      const numMatch = gLow.match(/(\d+)/);
+      if (numMatch) {
+        const num = numMatch[1];
+        const prefix = gLow.replace(/\d+/g, "").trim();
+        if ((!prefix || tLow.includes(prefix)) && new RegExp(`\\b${num}\\b`).test(tLow)) {
+          return rule.date;
+        }
+      }
+    }
+
+    if (rules.length > 1 && rules[groupIndex] && !rules[groupIndex].target) {
+      return rules[groupIndex].date;
+    }
+    if (rules.length === 1 && !rules[0].target) {
+      return rules[0].date;
+    }
+
+    const text = String(rubrikText || "");
+    const numMatch = gLow.match(/(\d+)/);
+    if (numMatch && text) {
+      const num = numMatch[1];
+      const specificRegex = new RegExp(`(?:infografis|tugas)\\s*(?:[^\\n:;]*\\b${num}\\b[^\\n:;]*)[:\\-–]?\\s*([^\\n.;]+(?:wib|202\\d)[^\\n.;]*)`, "i");
+      const m = text.match(specificRegex);
+      if (m && m[1]) return m[1].trim();
+    }
+    return "";
+  }
+
+  function hasExplicitNoAts(text) {
+    const low = String(text || "").toLowerCase();
+    return /\b(tidak\s+ada|ga\s*ada|gak\s*ada|nggak\s*ada|ngga\s*ada|gada|ndak\s*ada|tanpa|non[\s-]?|bukan|kecuali|hilangkan|hapus|tiada)\s+(nilai\s*)?ats\b/.test(low) ||
+           /\b(nilai\s*)?ats\s+(tidak\s+ada|ga\s*ada|gak\s*ada|gada|dihapus|ditiadakan|tidak\s+dipakai|kosong)\b/.test(low);
+  }
+
+  function hasExplicitAtsEqualsTaskAvg(text) {
+    const low = String(text || "").toLowerCase();
+    if (hasExplicitNoAts(low)) return false;
+    return /\b(nilai\s*)?ats\s*(=|sama\s*dengan|diambil\s*dari|mengikuti)\s*(nilai\s*)?(rata2|rata-rata|rata)\s*(nilai\s*)?tugas\b/.test(low) ||
+           /\b(nilai\s*)?(rata2|rata-rata|rata)\s*(nilai\s*)?tugas\s*(dipakai|digunakan|menjadi|untuk)\s*(nilai\s*)?ats\b/.test(low) ||
+           /\b(kolom\s*)?ats\s*(yang\s*)?terisi\s*otomatis\b/.test(low);
+  }
+
+  function detectOptionalColsFromAcuan(text, currentOpts = {}) {
+    const low = String(text || "").toLowerCase();
+    const noAts = hasExplicitNoAts(low);
+    const atsEqualsAvg = hasExplicitAtsEqualsTaskAvg(low);
+    const hasPositiveAts = !noAts && /\b(nilai\s*)?ats\b/.test(low);
+
+    const noLks = /\b(tidak\s+ada|ga\s*ada|gak\s*ada|gada|tanpa|non[\s-]?)\s*(nilai\s*)?(lks|buku\s*paket)\b/.test(low);
+    const hasLks = !noLks && (Boolean(currentOpts.lks) || /\b(nilai\s*)?(lks|buku\s*paket)\b/.test(low));
+
+    const noResume = /\b(tidak\s+ada|ga\s*ada|gak\s*ada|gada|tanpa|non[\s-]?)\s*(nilai\s*)?resume\b/.test(low);
+    const hasResume = !noResume && (Boolean(currentOpts.resume) || /\b(nilai\s*)?resume\b/.test(low));
+
+    const noAsas = /\b(tidak\s+ada|ga\s*ada|gak\s*ada|gada|tanpa|non[\s-]?)\s*(nilai\s*)?asas\b/.test(low);
+    const hasAsas = !noAsas && (Boolean(currentOpts.asas) || /\b(nilai\s*)?asas\b/.test(low));
+
+    return {
+      lks: hasLks,
+      resume: hasResume,
+      ats: noAts ? false : (hasPositiveAts || atsEqualsAvg || Boolean(currentOpts.ats)),
+      atsAutoFromTask: noAts ? false : (atsEqualsAvg || Boolean(currentOpts.atsAutoFromTask)),
+      asas: hasAsas
+    };
+  }
+
+  function parseAspectsFromPrompt(aspekRaw, rubrikText) {
+    const manual = String(aspekRaw || "").split(",").map(s => s.trim()).filter(Boolean);
+    if (manual.length) return manual;
+
+    const text = String(rubrikText || "");
+    const m = text.match(/(?:unsur\s*penilaian|unsur|kriteria|aspek|indikator)\s*:?\s*([^\n.;]+)/i);
+    if (m && m[1]) {
+      const parsed = m[1]
+        .split(/,|\bdan\b|\bserta\b/i)
+        .map(s => s.replace(/\(.*?\)/g, "").trim())
+        .filter(s => s.length >= 2 && s.length <= 45);
+      if (parsed.length) return parsed;
+    }
+    return ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+  }
+
+  function buildGroupsFromInputs({ namaTugas, rentang, deadlineRules, aspekRaw, rubrikText }) {
+    const normalizedNamaTugas = String(namaTugas || "").replace(/\b(infografis|tugas|proyek|praktik)\s*,\s*(\d+)\b/gi, "$1 $2");
+    const combined = `${normalizedNamaTugas}\n${rubrikText}`.trim();
+    const rangeMatch = (rentang || combined).match(/\b(\d{1,3}\s*[-–]\s*\d{1,3})\b/);
+    const finalRange = rentang || (rangeMatch ? rangeMatch[1].replace(/\s+/g, "") : "80-95");
+    const defaultAspects = parseAspectsFromPrompt(aspekRaw, rubrikText);
+
+    const countMatch = combined.match(/\b(?:kolom\s*)?(infografis|tugas|proyek|praktik)\s*(?:yang|yg)?\s*(?:dinilai|dikumpulkan|ada)?\s*(?:hanya|cuma|ada|berjumlah|sebanyak)\s*(\d+)\b/i) ||
+                       combined.match(/\b(?:ada|berjumlah|sebanyak|hanya|cuma)\s*(\d+)\s*(?:kolom\s*)?(infografis|tugas|proyek|praktik)\b/i);
+
+    let explicitLimit = null;
+    let explicitTopic = "Infografis";
+    if (countMatch) {
+      const rawTopic = isNaN(Number(countMatch[1])) ? countMatch[1] : countMatch[2];
+      const countNum = Number(isNaN(Number(countMatch[1])) ? countMatch[2] : countMatch[1]);
+      if (countNum >= 1 && countNum <= 10) {
+        explicitLimit = countNum;
+        explicitTopic = rawTopic.charAt(0).toUpperCase() + rawTopic.slice(1).toLowerCase();
+      }
+    }
+
+    const commaTasks = normalizedNamaTugas
+      .split(",")
+      .map(s => s.trim())
+      .filter(s => s.length > 0 && !/^\d+$/.test(s));
+
+    if (commaTasks.length > 1) {
+      const sliced = explicitLimit ? commaTasks.slice(0, explicitLimit) : commaTasks;
+      return sliced.map((tName, idx) => ({
+        id: "task_" + uid(),
+        name: tName,
+        range: finalRange,
+        deadline: resolveDeadlineForGroup(tName, idx, deadlineRules, rubrikText),
+        aspects: [...defaultAspects],
+        rubric: rubrikText
+      }));
+    }
+
+    if (explicitLimit && explicitLimit >= 2) {
+      return Array.from({ length: explicitLimit }, (_, idx) => {
+        const label = `${explicitTopic} ${idx + 1}`;
+        return {
+          id: "task_" + uid(),
+          name: label,
+          range: finalRange,
+          deadline: resolveDeadlineForGroup(label, idx, deadlineRules, rubrikText),
+          aspects: [...defaultAspects],
+          rubric: rubrikText
+        };
+      });
+    }
+
+    const numberedTaskRegex = /\b(infografis|tugas|praktik|proyek)\s*(\d+)\s*(?:\(([^)]+)\))?/gi;
+    const foundNumbered = [];
+    const seenKeys = new Set();
+    let m;
+    while ((m = numberedTaskRegex.exec(combined)) !== null) {
+      const label = `${m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase()} ${m[2]}`;
+      const key = label.toLowerCase();
+      const insideParen = (m[3] || "").trim();
+      const parsedParenAspects = insideParen
+        ? insideParen.split(/,|\bdan\b|\bserta\b/i).map(s => s.trim()).filter(s => s.length >= 2 && s.length <= 50)
+        : [];
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        foundNumbered.push({ label, aspects: parsedParenAspects });
+      }
+    }
+    if (foundNumbered.length > 1) {
+      return foundNumbered.map((item, idx) => ({
+        id: "task_" + uid(),
+        name: item.label,
+        range: finalRange,
+        deadline: resolveDeadlineForGroup(item.label, idx, deadlineRules, rubrikText),
+        aspects: item.aspects.length ? item.aspects : [...defaultAspects],
+        rubric: rubrikText
+      }));
+    }
+
+    if (Array.isArray(deadlineRules) && deadlineRules.length > 1) {
+      const baseTopic = /infografis/i.test(combined) ? "Infografis" : (commaTasks[0] || "Tugas");
+      return deadlineRules.map((rule, idx) => {
+        const label = rule.target && rule.target.length <= 28 ? rule.target : `${baseTopic} ${idx + 1}`;
+        return {
+          id: "task_" + uid(),
+          name: label,
+          range: finalRange,
+          deadline: rule.date,
+          aspects: [...defaultAspects],
+          rubric: rubrikText
+        };
+      });
+    }
+
+    const dayNames = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+    const foundDays = dayNames.filter(d => new RegExp(`\\b${d}\\b`, "i").test(combined));
+    if (foundDays.length > 0) {
+      return foundDays.map((day, idx) => {
+        const label = `Hari ${day}`;
+        return {
+          id: "task_" + uid(),
+          name: label,
+          range: finalRange,
+          deadline: resolveDeadlineForGroup(label, idx, deadlineRules, rubrikText),
+          aspects: [...defaultAspects],
+          rubric: rubrikText
+        };
+      });
+    }
+
+    const singleName = commaTasks[0] || (/infografis/i.test(combined) ? "Infografis 1" : "Penilaian Tugas");
+    return [{
+      id: "task_" + uid(),
+      name: singleName,
+      range: finalRange,
+      deadline: resolveDeadlineForGroup(singleName, 0, deadlineRules, rubrikText),
+      aspects: [...defaultAspects],
+      rubric: rubrikText
+    }];
+  }
+
+  function toggleOptionalComponent(field, checked) {
+    const t = state.tables.find(x => x.id === activeTableId);
+    if (!t) return;
+    const opts = ensureTableOpts(t);
+    opts[field] = Boolean(checked);
+
+    if (field === "ats" && !checked) opts.atsAutoFromTask = false;
+    if (field === "atsAutoFromTask" && checked) opts.ats = true;
+
+    saveState();
+    renderDetail();
+  }
+
+  function updateHeaderBadges() {
+    const key = localStorage.getItem("gemini_api_key") || "";
+    const btnApi = document.getElementById("apiStatusBtn");
+    if (btnApi) {
+      btnApi.className = key
+        ? "px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+        : "px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300 animate-pulse";
+      btnApi.textContent = key ? "✅ API Key Aktif" : "🔑 Pasang API Key";
+    }
+
+    const bridge = localStorage.getItem("drive_bridge_url") || "";
+    const btnBr = document.getElementById("bridgeStatusBtn");
+    if (btnBr) {
+      btnBr.className = bridge
+        ? "px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-50 text-sky-800 border border-sky-200"
+        : "px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300";
+      btnBr.textContent = bridge ? "✅ Drive Bridge Aktif" : "🔗 Pasang Drive Bridge";
+    }
+  }
+
+  function openApiModal() {
+    document.getElementById("apiKeyInput").value = localStorage.getItem("gemini_api_key") || "";
+    document.getElementById("apiModal").classList.remove("hidden");
+  }
+  function saveApiKey() {
+    localStorage.setItem("gemini_api_key", valOrEmpty("apiKeyInput"));
+    closeModal("apiModal");
+    updateHeaderBadges();
+  }
+
+  function openBridgeModal() {
+    document.getElementById("bridgeUrlInput").value = localStorage.getItem("drive_bridge_url") || "";
+    const resBox = document.getElementById("bridgeTestResult");
+    resBox.classList.add("hidden");
+    resBox.textContent = "";
+    document.getElementById("bridgeModal").classList.remove("hidden");
+  }
+  function saveBridgeUrl() {
+    localStorage.setItem("drive_bridge_url", valOrEmpty("bridgeUrlInput"));
+    closeModal("bridgeModal");
+    updateHeaderBadges();
+  }
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("hidden");
+  }
+
+  async function queryDriveBridgeTripleLayer(bridgeUrl, targetUrl) {
+    const cleanBridge = String(bridgeUrl || "").trim();
+    if (!cleanBridge) return { ok: false, bridgeNetworkError: true, error: "URL Drive Bridge kosong." };
+    if (cleanBridge.endsWith("/dev")) return { ok: false, bridgeNetworkError: true, error: "Gunakan URL deployment publik berakhiran /exec (bukan /dev)." };
+
+    const isRestrictedOrigin = window.location.protocol === "content:" || window.location.protocol === "file:";
+    const TIMEOUT_MS = 90000;
+
+    if (!isRestrictedOrigin) {
+      try {
+        const ctrl1 = new AbortController();
+        const t1 = setTimeout(() => ctrl1.abort(), TIMEOUT_MS);
+        const res1 = await fetch(cleanBridge, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ url: targetUrl }),
+          redirect: "follow",
+          signal: ctrl1.signal
+        });
+        clearTimeout(t1);
+        if (res1.ok) {
+          const txt1 = await res1.text();
+          if (txt1 && txt1.trim().startsWith("{")) return JSON.parse(txt1);
+        }
+      } catch (_) {}
+
+      try {
+        const sep = cleanBridge.includes("?") ? "&" : "?";
+        const ctrl2 = new AbortController();
+        const t2 = setTimeout(() => ctrl2.abort(), TIMEOUT_MS);
+        const res2 = await fetch(`${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}`, {
+          method: "GET",
+          redirect: "follow",
+          signal: ctrl2.signal
+        });
+        clearTimeout(t2);
+        if (res2.ok) {
+          const txt2 = await res2.text();
+          if (txt2 && txt2.trim().startsWith("{")) return JSON.parse(txt2);
+        }
+      } catch (_) {}
+    }
+
+    return new Promise((resolve) => {
+      const cbName = "siskorBridgeCb_" + Math.random().toString(36).slice(2, 10);
+      const sep = cleanBridge.includes("?") ? "&" : "?";
+      const script = document.createElement("script");
+      let done = false;
+
+      const finish = (payload) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { delete window[cbName]; } catch (_) {}
+        if (script.parentNode) script.parentNode.removeChild(script);
+        resolve(payload);
+      };
+
+      const timer = setTimeout(() => finish({ ok: false, bridgeNetworkError: true, error: "Timeout menghubungi Drive Bridge (lebih dari 90 detik)." }), TIMEOUT_MS);
+      window[cbName] = (res) => finish(res || { ok: false, bridgeNetworkError: true, error: "Respons kosong dari Bridge" });
+      script.src = `${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&callback=${encodeURIComponent(cbName)}`;
+      script.onerror = () => finish({ ok: false, bridgeNetworkError: true, error: "Browser memblokir akses ke Apps Script." });
+      document.body.appendChild(script);
+    });
+  }
+
+  async function testBridgeConnection() {
+    const url = valOrEmpty("bridgeUrlInput");
+    const box = document.getElementById("bridgeTestResult");
+    const btn = document.getElementById("btnTestBridge");
+    if (!url) {
+      box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
+      box.textContent = "Tempel URL Apps Script (/exec) terlebih dahulu.";
+      box.classList.remove("hidden");
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "⏳ Menguji...";
+    const res = await queryDriveBridgeTripleLayer(url, "PING");
+    btn.disabled = false;
+    btn.textContent = "🧪 Tes Koneksi Bridge";
+    box.classList.remove("hidden");
+    if (res && res.ok) {
+      localStorage.setItem("drive_bridge_url", url);
+      updateHeaderBadges();
+      box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium";
+      box.textContent = "✅ Berhasil terhubung! " + (res.message || "Drive Bridge siap membaca folder & file siswa.");
+    } else {
+      box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
+      box.textContent = "❌ Gagal terhubung: " + (res?.error || "Periksa kembali deployment Apps Script Anda.");
+    }
+  }
+
+  async function fetchDriveFolderViaBridge(urls) {
+    const cleanList = (urls || [])
+      .map(u => cleanUrlString(u))
+      .filter(u => /^https?:\/\//i.test(u));
+
+    const driveOnly = cleanList.filter(u => /drive\.google\.com|docs\.google\.com/i.test(u));
+    const otherLinks = cleanList.filter(u => !/drive\.google\.com|docs\.google\.com/i.test(u));
+    const bridgeUrl = (localStorage.getItem("drive_bridge_url") || "").trim();
+
+    const collectedBlobs = [];
+    const collectedInfo = [];
+    let hasBridgeError = false;
+
+    if (otherLinks.length) collectedInfo.push(`Tautan non-Drive: ${otherLinks.join(", ")}`);
+    if (!driveOnly.length) return { infoText: collectedInfo.join("; "), files: [], hasBridgeError: false };
+    if (!bridgeUrl) throw new Error("Drive Bridge belum dipasang. Klik 'Pasang Drive Bridge' di kanan atas.");
+
+    for (const u of driveOnly) {
+      const resJson = await queryDriveBridgeTripleLayer(bridgeUrl, u);
+      if (resJson && resJson.bridgeNetworkError) throw new Error(resJson.error);
+      if (resJson && resJson.ok) {
+        if (resJson.infoText) collectedInfo.push(resJson.infoText);
+        (resJson.files || []).forEach(f => {
+          if (collectedBlobs.length < 4) collectedBlobs.push(f);
+        });
+      } else {
+        const errMsg = resJson?.error || "Folder terkunci / private / tidak ditemukan";
+        if (/parameter url kosong/i.test(errMsg)) hasBridgeError = true;
+        collectedInfo.push(`Link Drive: ${u} (Status akses folder: ${errMsg})`);
+      }
+    }
+    return { infoText: collectedInfo.join("; "), files: collectedBlobs, hasBridgeError };
+  }
+
+  function showView(view, tid = null) {
+    document.getElementById("view-list").classList.toggle("hidden", view !== "list");
+    document.getElementById("view-detail").classList.toggle("hidden", view !== "detail");
+    if (view === "list") renderTablesList();
+    if (view === "detail" && tid) {
+      activeTableId = tid;
+      renderDetail();
+    }
+  }
+
+  function renderTablesList() {
+    const grid = document.getElementById("tablesGrid");
+    document.getElementById("totalTablesBadge").textContent = `${state.tables.length} kelas`;
+    if (!state.tables.length) {
+      grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center space-y-2">
+        <p class="font-bold text-slate-800">Belum ada kelas</p>
+        <p class="text-xs text-slate-500">Klik <strong>➕ Tambah Penilaian</strong> atau <strong>+ Kelas Baru</strong> untuk memulai.</p>
+      </div>`;
+      return;
+    }
+    grid.innerHTML = state.tables.map(t => {
+      const stCount = state.students.filter(s => s.tableId === t.id).length;
+      const entityLabel = t.entityType === "kelas" ? "Kelas" : "Siswa";
+      return `<div onclick="showView('detail','${t.id}')" class="glass-card rounded-2xl p-4 cursor-pointer hover:border-teal-500 transition space-y-2">
+        <div class="flex justify-between items-center gap-2">
+          <span class="text-xs font-bold bg-teal-700 text-white px-2.5 py-0.5 rounded-lg">${esc(t.kelas)}</span>
+          <span class="text-[11px] text-slate-500">TA ${esc(t.tahun || "2026/2027")}</span>
+        </div>
+        <h3 class="font-bold text-sm text-slate-900">${esc(t.title)}</h3>
+        <p class="text-[11px] text-slate-500">Wali Kelas: ${esc(t.wali || "-")}</p>
+        <div class="pt-2 border-t border-slate-100 flex justify-between text-xs text-slate-600">
+          <span>👥 ${stCount} ${entityLabel}</span>
+          <span>📋 ${(t.tasksConfig || []).length} Kelompok Tugas</span>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function openTambahPenilaianModal(defaultMergeToActive = false) {
+    document.getElementById("tpNamaTugas").value = "";
+    document.getElementById("tpRentang").value = "80-95";
+    document.getElementById("tpAspek").value = "";
+    document.getElementById("tpRubrik").value = "";
+    document.getElementById("tpKelasBaru").value = "";
+    document.getElementById("tpWaliBaru").value = "";
+
+    const dlBox = document.getElementById("tpDeadlinesContainer");
+    dlBox.innerHTML = "";
+    addDeadlineRow("tpDeadlinesContainer", "", "");
+
+    const targetSelect = document.getElementById("tpTargetTableSelect");
+    targetSelect.innerHTML = state.tables.length
+      ? state.tables.map(t => `<option value="${t.id}" ${t.id === activeTableId ? "selected" : ""}>${esc(t.kelas)} — ${esc(t.title)}</option>`).join("")
+      : `<option value="">(Belum ada tabel sebelumnya)</option>`;
+
+    const gabungSel = document.getElementById("tpGabungSelect");
+    gabungSel.value = (state.tables.length && (defaultMergeToActive || activeTableId)) ? "ya" : "tidak";
+    toggleTpMergeOptions();
+    document.getElementById("tambahPenilaianModal").classList.remove("hidden");
+  }
+
+  function toggleTpMergeOptions() {
+    const val = document.getElementById("tpGabungSelect").value;
+    document.getElementById("tpTargetWrap").classList.toggle("hidden", val !== "ya");
+    document.getElementById("tpNewClassWrap").classList.toggle("hidden", val === "ya");
+  }
+
+  function simpanPenilaianBaru() {
+    try {
+      const namaTugas = valOrEmpty("tpNamaTugas");
+      const rentang = valOrEmpty("tpRentang") || "80-95";
+      const deadlineRules = readDeadlineRows("tpDeadlinesContainer");
+      const aspekRaw = valOrEmpty("tpAspek");
+      const rubrikText = valOrEmpty("tpRubrik");
+      const gabung = valOrEmpty("tpGabungSelect") || "tidak";
+
+      const groups = buildGroupsFromInputs({ namaTugas, rentang, deadlineRules, aspekRaw, rubrikText });
+      const detectedOpts = detectOptionalColsFromAcuan(`${namaTugas} ${rubrikText}`);
+
+      if (gabung === "ya") {
+        const targetId = valOrEmpty("tpTargetTableSelect");
+        const targetTable = state.tables.find(t => t.id === targetId);
+        if (!targetTable) {
+          alert("Belum ada tabel tujuan yang dipilih. Pilih 'Tidak — Buat tabel penilaian baru tersendiri'.");
+          return;
+        }
+        if (!Array.isArray(targetTable.tasksConfig)) targetTable.tasksConfig = [];
+        targetTable.tasksConfig.push(...groups);
+        targetTable.deadlineRules = [...(targetTable.deadlineRules || []), ...deadlineRules];
+        if (rubrikText) {
+          targetTable.rubric = targetTable.rubric ? `${targetTable.rubric}\n${rubrikText}` : rubrikText;
+        }
+        const curOpts = ensureTableOpts(targetTable);
+        const combinedRubric = `${targetTable.rubric || ""} ${rubrikText}`;
+        targetTable.optionalCols = {
+          lks: curOpts.lks || detectedOpts.lks,
+          resume: curOpts.resume || detectedOpts.resume,
+          ats: hasExplicitNoAts(combinedRubric) ? false : (curOpts.ats || detectedOpts.ats),
+          atsAutoFromTask: hasExplicitNoAts(combinedRubric) ? false : (curOpts.atsAutoFromTask || detectedOpts.atsAutoFromTask),
+          asas: curOpts.asas || detectedOpts.asas
+        };
+        saveState();
+        closeModal("tambahPenilaianModal");
+        showView("detail", targetTable.id);
+      } else {
+        const kelas = valOrEmpty("tpKelasBaru") || `Penilaian ${state.tables.length + 1}`;
+        const wali = valOrEmpty("tpWaliBaru");
+        const newTable = {
+          id: "tbl_" + uid(),
+          title: `Kelas ${kelas}`,
+          kelas: kelas,
+          wali: wali,
+          entityType: "auto",
+          madrasah: "MADRASAH ALIYAH NEGERI 6 JAKARTA",
+          tahun: "2026/2027",
+          rubric: rubrikText,
+          deadlineRules,
+          optionalCols: detectedOpts,
+          tasksConfig: groups
+        };
+        state.tables.unshift(newTable);
+        saveState();
+        closeModal("tambahPenilaianModal");
+        showView("detail", newTable.id);
+      }
+    } catch (err) {
+      alert("Terjadi kesalahan saat menyimpan penilaian: " + err.message);
+    }
+  }
+
+  function openNewClassModal() {
+    editingTableId = null;
+    document.getElementById("classModalTitle").textContent = "Setup Kelas, Kolom & Deadline";
+    document.getElementById("cmKelas").value = "";
+    document.getElementById("cmWali").value = "";
+    document.getElementById("cmMadrasah").value = "MADRASAH ALIYAH NEGERI 6 JAKARTA";
+    document.getElementById("cmTahun").value = "2026/2027";
+    document.getElementById("cmNamaTugas").value = "";
+    document.getElementById("cmAspek").value = "";
+    document.getElementById("cmRubrik").value = "";
+
+    const dlBox = document.getElementById("cmDeadlinesContainer");
+    dlBox.innerHTML = "";
+    addDeadlineRow("cmDeadlinesContainer", "", "");
+
+    document.getElementById("cmOptLks").checked = false;
+    document.getElementById("cmOptResume").checked = false;
+    document.getElementById("cmOptAts").checked = false;
+    document.getElementById("cmOptAtsAuto").checked = false;
+    document.getElementById("cmOptAsas").checked = false;
+    document.getElementById("classModal").classList.remove("hidden");
+  }
+
+  function editCurrentTableMeta() {
+    const t = state.tables.find(x => x.id === activeTableId);
+    if (!t) return;
+    const opts = ensureTableOpts(t);
+    const tasks = t.tasksConfig || [];
+    const firstTask = tasks[0] || {};
+    editingTableId = t.id;
+
+    document.getElementById("classModalTitle").textContent = "Edit Kop, Kolom & Deadline";
+    document.getElementById("cmKelas").value = t.kelas || "";
+    document.getElementById("cmWali").value = t.wali || "";
+    document.getElementById("cmMadrasah").value = t.madrasah || "MADRASAH ALIYAH NEGERI 6 JAKARTA";
+    document.getElementById("cmTahun").value = t.tahun || "2026/2027";
+    document.getElementById("cmNamaTugas").value = (tasks.length === 1 && tasks[0].name === "Penilaian Tugas")
+      ? ""
+      : tasks.map(x => x.name).join(", ");
+    document.getElementById("cmAspek").value = (firstTask.aspects || []).join(", ");
+    document.getElementById("cmRubrik").value = t.rubric || firstTask.rubric || "";
+
+    const dlBox = document.getElementById("cmDeadlinesContainer");
+    dlBox.innerHTML = "";
+    if (Array.isArray(t.deadlineRules) && t.deadlineRules.length > 0) {
+      t.deadlineRules.forEach(r => addDeadlineRow("cmDeadlinesContainer", r.target, r.date));
+    } else {
+      const existingDeadlines = tasks.filter(tc => tc.deadline);
+      if (existingDeadlines.length > 0) {
+        existingDeadlines.forEach(tc => addDeadlineRow("cmDeadlinesContainer", tc.name, tc.deadline));
+      } else {
+        addDeadlineRow("cmDeadlinesContainer", "", "");
+      }
+    }
+
+    document.getElementById("cmOptLks").checked = Boolean(opts.lks);
+    document.getElementById("cmOptResume").checked = Boolean(opts.resume);
+    document.getElementById("cmOptAts").checked = Boolean(opts.ats);
+    document.getElementById("cmOptAtsAuto").checked = Boolean(opts.atsAutoFromTask);
+    document.getElementById("cmOptAsas").checked = Boolean(opts.asas);
+    document.getElementById("classModal").classList.remove("hidden");
+  }
+
+  function saveClassModal() {
+    try {
+      const kelas = valOrEmpty("cmKelas") || `Kelas ${state.tables.length + 1}`;
+      const namaTugasInput = valOrEmpty("cmNamaTugas");
+      const aspekRaw = valOrEmpty("cmAspek");
+      const rubrikText = valOrEmpty("cmRubrik");
+      const deadlineRules = readDeadlineRows("cmDeadlinesContainer");
+
+      const manualOpts = {
+        lks: document.getElementById("cmOptLks").checked,
+        resume: document.getElementById("cmOptResume").checked,
+        ats: document.getElementById("cmOptAts").checked || document.getElementById("cmOptAtsAuto").checked,
+        atsAutoFromTask: document.getElementById("cmOptAtsAuto").checked,
+        asas: document.getElementById("cmOptAsas").checked
+      };
+      const optCols = detectOptionalColsFromAcuan(`${namaTugasInput} ${rubrikText}`, manualOpts);
+      if (manualOpts.ats) optCols.ats = true;
+      if (manualOpts.atsAutoFromTask) { optCols.ats = true; optCols.atsAutoFromTask = true; }
+
+      const promptParsed = buildGroupsFromInputs({ namaTugas: "", rentang: "80-95", deadlineRules, aspekRaw, rubrikText });
+      const manualList = namaTugasInput.replace(/\b(infografis|tugas|proyek|praktik)\s*,\s*(\d+)\b/gi, "$1 $2")
+        .split(",").map(s => s.trim()).filter(s => s && !/^\d+$/.test(s));
+      const effectiveNamaTugas = (manualList.length <= 1 && promptParsed.length > 1) ? "" : namaTugasInput;
+
+      const parsedGroups = buildGroupsFromInputs({ namaTugas: effectiveNamaTugas, rentang: "80-95", deadlineRules, aspekRaw, rubrikText });
+
+      const payload = {
+        kelas: kelas,
+        wali: valOrEmpty("cmWali"),
+        madrasah: valOrEmpty("cmMadrasah") || "MADRASAH ALIYAH NEGERI 6 JAKARTA",
+        tahun: valOrEmpty("cmTahun") || "2026/2027",
+        rubric: rubrikText,
+        deadlineRules,
+        optionalCols: optCols
+      };
+
+      if (editingTableId) {
+        const idx = state.tables.findIndex(x => x.id === editingTableId);
+        const existing = state.tables[idx];
+        const oldTasks = existing.tasksConfig || [];
+
+        const mergedTasks = parsedGroups.map((ng, i) => ({
+          ...ng,
+          id: oldTasks[i] ? oldTasks[i].id : ng.id
+        }));
+
+        state.tables[idx] = { ...existing, ...payload, title: `Kelas ${kelas}`, tasksConfig: mergedTasks };
+        saveState();
+        closeModal("classModal");
+        renderDetail();
+      } else {
+        const obj = {
+          id: "tbl_" + uid(),
+          title: `Kelas ${kelas}`,
+          entityType: "auto",
+          ...payload,
+          tasksConfig: parsedGroups
+        };
+        state.tables.unshift(obj);
+        saveState();
+        closeModal("classModal");
+        showView("detail", obj.id);
+      }
+    } catch (err) {
+      alert("Gagal menyimpan perubahan: " + err.message);
+    }
+  }
+
+  function deleteCurrentTable() {
+    if (!confirm("Hapus kelas ini beserta semua nilai siswanya?")) return;
+    state.queue.filter(q => q.tableId === activeTableId).forEach(q => removePersistedFilePayload(q.id));
+    state.unmatched.filter(u => u.tableId === activeTableId).forEach(u => removePersistedFilePayload(u.id));
+    state.tables = state.tables.filter(x => x.id !== activeTableId);
+    state.students = state.students.filter(s => s.tableId !== activeTableId);
+    state.queue = state.queue.filter(q => q.tableId !== activeTableId);
+    state.unmatched = state.unmatched.filter(u => u.tableId !== activeTableId);
+    state.classNotes = state.classNotes.filter(n => n.tableId !== activeTableId);
+    saveState(); showView("list");
+  }
+
+  function addClassNote(filename, summaryText) {
+    state.classNotes.unshift({
+      id: "cn_" + uid(),
+      tableId: activeTableId,
+      filename,
+      text: summaryText
+    });
+  }
+
+  function clearClassNotes() {
+    state.classNotes = state.classNotes.filter(n => n.tableId !== activeTableId);
+    saveState();
+    renderDetail();
+  }
+
+  async function extractDocxWithLinks(arrayBuffer) {
+    try {
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      const relsFile = zip.file("word/_rels/document.xml.rels");
+      const docFile = zip.file("word/document.xml");
+
+      if (docFile) {
+        const relMap = {};
+        if (relsFile) {
+          const relsXml = await relsFile.async("string");
+          const relDoc = new DOMParser().parseFromString(relsXml, "application/xml");
+          relDoc.querySelectorAll("Relationship").forEach(rel => {
+            const id = rel.getAttribute("Id");
+            const target = cleanUrlString(rel.getAttribute("Target") || "");
+            if (id && /^https?:\/\//i.test(target)) relMap[id] = target;
+          });
+        }
+
+        const docXml = await docFile.async("string");
+        const xmlDoc = new DOMParser().parseFromString(docXml, "application/xml");
+        const lines = [];
+
+        const tableRows = xmlDoc.querySelectorAll("tr");
+        if (tableRows.length > 0) {
+          tableRows.forEach(tr => {
+            const cellTexts = [];
+            const rowUrls = [];
+            tr.querySelectorAll("tc").forEach(tc => {
+              let cText = "";
+              tc.querySelectorAll("t").forEach(tNode => { cText += tNode.textContent || ""; });
+              tc.querySelectorAll("hyperlink").forEach(hNode => {
+                const rId = hNode.getAttribute("r:id") || hNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+                if (rId && relMap[rId]) rowUrls.push(relMap[rId]);
+              });
+              const inlineUrls = [...cText.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0]));
+              rowUrls.push(...inlineUrls);
+              const cleanCell = cText.replace(/\s+/g, " ").trim();
+              if (cleanCell) cellTexts.push(cleanCell);
+            });
+
+            const uniqueRowUrls = [...new Set(rowUrls.filter(Boolean))];
+            const joinedCells = cellTexts.join(" | ").trim();
+            if (joinedCells || uniqueRowUrls.length > 0) {
+              lines.push(`${joinedCells} ${uniqueRowUrls.join(" ")}`.trim());
+            }
+          });
+        }
+
+        xmlDoc.querySelectorAll("body > p").forEach(p => {
+          let textBuf = "";
+          const foundUrls = [];
+          p.querySelectorAll("t").forEach(tNode => { textBuf += tNode.textContent || ""; });
+          p.querySelectorAll("hyperlink").forEach(hNode => {
+            const rId = hNode.getAttribute("r:id") || hNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+            if (rId && relMap[rId]) foundUrls.push(relMap[rId]);
+          });
+          const inlineUrls = [...textBuf.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0]));
+          const allUrls = [...new Set([...foundUrls, ...inlineUrls].filter(Boolean))];
+          const cleanLine = textBuf.replace(/\s+/g, " ").trim();
+          if (cleanLine || allUrls.length > 0) {
+            lines.push(`${cleanLine} ${allUrls.join(" ")}`.trim());
+          }
+        });
+
+        const joined = lines.join("\n").trim();
+        if (joined) return joined;
+      }
+    } catch (_) {}
+
+    const htmlRes = await mammoth.convertToHtml({ arrayBuffer });
+    const div = document.createElement("div");
+    div.innerHTML = htmlRes.value || "";
+    div.querySelectorAll("tr").forEach(tr => tr.appendChild(document.createTextNode("\n")));
+    div.querySelectorAll("td, th").forEach(td => td.appendChild(document.createTextNode(" | ")));
+    div.querySelectorAll("a").forEach(a => {
+      const href = cleanUrlString(a.getAttribute("href") || "");
+      if (href && /^https?:\/\//i.test(href)) a.textContent = `${(a.textContent || "").trim()} ${href}`.trim();
+    });
+    return div.innerText || div.textContent || "";
+  }
+
+  function arrayBufferToBase64(buffer) {
+    let binary = "";
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  async function callGeminiFallback(parts, jsonMode = true) {
+    const apiKey = localStorage.getItem("gemini_api_key");
+    if (!apiKey) { openApiModal(); throw new Error("Pasang Gemini API Key terlebih dahulu."); }
+    const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite-preview"];
+    let lastErr = "Gagal menghubungi Gemini API";
+
+    for (const model of models) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          generationConfig: jsonMode ? { responseMimeType: "application/json", temperature: 0.45 } : { temperature: 0.45 }
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        return jsonMode ? JSON.parse(raw.replace(/```(?:json)?/g, "").trim()) : raw;
+      }
+      lastErr = `${model}: ${data.error?.message || res.status}`;
+      if (res.status === 429) await sleep(3500);
+    }
+    throw new Error(lastErr);
+  }
+
+  function openRosterModal() {
+    document.getElementById("rosterTextInput").value = "";
+    document.getElementById("rosterModal").classList.remove("hidden");
+  }
+
+  function upsertStudentsList(rows, metaInfo = {}) {
+    const t = state.tables.find(x => x.id === activeTableId);
+    if (t && metaInfo.wali && !t.wali) t.wali = metaInfo.wali;
+
+    let added = 0;
+    rows.forEach(item => {
+      const cleanName = String(item.nama || item.name || "").replace(/^\d+[\s.)-]+/, "").replace(/\s+/g, " ").trim();
+      if (!cleanName || /^(nama|nomor|no|rata|jumlah|wali|kelas|daftar|madrasah|tahun|orisinalitas)/i.test(cleanName)) return;
+
+      let st = state.students.find(s => s.tableId === activeTableId && s.name.toLowerCase() === cleanName.toLowerCase());
+      if (!st) {
+        st = { id: "st_" + uid(), tableId: activeTableId, name: cleanName, scores: {}, lks: null, resume: null, asas: null, ats: null, notes: "" };
+        state.students.push(st);
+        added++;
+      }
+      const pAsas = parseScore(item.asas);
+      const pLks = parseScore(item.lks);
+      const pResume = parseScore(item.resume);
+      if (pAsas !== null) st.asas = pAsas;
+      if (pLks !== null) st.lks = pLks;
+      if (pResume !== null) st.resume = pResume;
+    });
+    saveState(); renderDetail();
+    alert(`Berhasil memproses daftar (${added} baris baru ditambahkan).`);
+  }
+
+  function saveRosterText() {
+    const lines = document.getElementById("rosterTextInput").value.split(/\r?\n/);
+    const rows = lines.map(l => ({ nama: l.split(/[\t,;]/)[0] })).filter(x => x.nama.trim());
+    closeModal("rosterModal");
+    upsertStudentsList(rows);
+  }
+
+  async function importMultiFormatRoster(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const ext = file.name.split(".").pop().toLowerCase();
+    try {
+      if (["xlsx", "xls", "csv"].includes(ext)) {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const rows2d = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        let wali = "";
+        const parsed = [];
+        rows2d.forEach(r => {
+          if (!r || !r.length) return;
+          const waliMatch = r.join(" ").match(/wali\s*kelas\s*:?\s*([a-zA-Z.,\s]+)/i);
+          if (waliMatch && waliMatch[1].trim().length > 3) wali = waliMatch[1].trim();
+          let candName = (typeof r[0] === "number" && r[1]) ? String(r[1]) : (r[0] && isNaN(Number(r[0])) ? String(r[0]) : "");
+          if (candName) parsed.push({ nama: candName });
+        });
+        upsertStudentsList(parsed, { wali });
+      } else if (ext === "docx") {
+        const rawText = await extractDocxWithLinks(await file.arrayBuffer());
+        const directLines = rawText.split(/\r?\n/).map(l => {
+          const m = l.replace(/<?https?:\/\/[^\s\]>)"']+>?/gi, "").split("|")[0].replace(/^\d+[\s.)-]+/, "").trim();
+          return m ? { nama: m } : null;
+        }).filter(Boolean);
+        if (directLines.length >= 5) {
+          upsertStudentsList(directLines);
+        } else {
+          const res = await callGeminiFallback([{ text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari dokumen Word ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}\n\n${rawText}` }]);
+          upsertStudentsList(res.students || [], { wali: res.wali });
+        }
+      } else if (ext === "pdf") {
+        const b64 = arrayBufferToBase64(await file.arrayBuffer());
+        const res = await callGeminiFallback([
+          { text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari PDF ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}` },
+          { inline_data: { mime_type: "application/pdf", data: b64 } }
+        ]);
+        upsertStudentsList(res.students || [], { wali: res.wali });
+      } else if (ext === "zip") {
+        const zip = await JSZip.loadAsync(file);
+        const names = [];
+        for (const [p, entry] of Object.entries(zip.files)) {
+          if (!entry.dir && !p.includes("__MACOSX")) names.push({ nama: p.split("/").pop().replace(/\.[^/.]+$/, "") });
+        }
+        upsertStudentsList(names);
+      }
+    } catch (err) {
+      alert("Gagal mengimpor daftar: " + err.message);
+    } finally { e.target.value = ""; }
+  }
+
+  async function importScoresFile(e, targetField) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const t = state.tables.find(x => x.id === activeTableId);
+    if (t) {
+      const opts = ensureTableOpts(t);
+      opts[targetField] = true;
+      if (targetField === "ats") opts.atsAutoFromTask = false;
+    }
+    const students = state.students.filter(s => s.tableId === activeTableId);
+    if (!students.length) {
+      saveState(); renderDetail(); e.target.value = "";
+      return alert(`Kolom ${targetField.toUpperCase()} siap. Silakan impor daftar terlebih dahulu.`);
+    }
+    const ext = file.name.split(".").pop().toLowerCase();
+    try {
+      let extracted = [];
+      if (["xlsx", "xls", "csv"].includes(ext)) {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        rows.forEach(r => {
+          if (!r) return;
+          const nameCell = r.find(c => typeof c === "string" && c.trim().length > 1 && !/nama|kelas|no/i.test(c));
+          const nums = r.filter(c => typeof c === "number" && c >= 0 && c <= 100);
+          if (nameCell && nums.length) extracted.push({ nama: nameCell.trim(), nilai: nums[nums.length - 1] });
+        });
+      } else if (ext === "docx") {
+        const txt = await extractDocxWithLinks(await file.arrayBuffer());
+        const res = await callGeminiFallback([{ text: `Ambil pasangan nama siswa dan nilai (0-100) dari teks berikut. Balas JSON: [{"nama": "...", "nilai": 85}]\n\n${txt}` }]);
+        extracted = Array.isArray(res) ? res : (res.students || []);
+      } else if (ext === "pdf") {
+        const b64 = arrayBufferToBase64(await file.arrayBuffer());
+        const res = await callGeminiFallback([
+          { text: `Ambil pasangan nama siswa dan nilai (0-100) dari PDF ini. Balas JSON: [{"nama": "...", "nilai": 85}]` },
+          { inline_data: { mime_type: "application/pdf", data: b64 } }
+        ]);
+        extracted = Array.isArray(res) ? res : (res.students || []);
+      }
+
+      let matched = 0;
+      extracted.forEach(item => {
+        const st = matchStudentByName(item.nama, students);
+        const pVal = parseScore(item.nilai);
+        if (st && pVal !== null) { st[targetField] = pVal; matched++; }
+      });
+      saveState(); renderDetail();
+      alert(`Berhasil memasangkan nilai ${targetField.toUpperCase()} untuk ${matched} baris.`);
+    } catch (err) {
+      alert("Gagal mengimpor nilai: " + err.message);
+    } finally { e.target.value = ""; }
+  }
+
+  function normName(str) {
+    return String(str || "")
+      .replace(/\.[^/.]+$/, "")
+      .toLowerCase()
+      .replace(/^\d+[\s._-]+/, "")
+      .replace(/\b(infografis|video|tugas|ski|revisi|final|selasa|kamis|senin|rabu|jumat)\b/g, " ")
+      .replace(/[^a-z0-9\s-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function matchStudentByName(filenameOrName, students) {
+    const clean = normName(filenameOrName);
+    if (!clean) return null;
+    const cleanCompact = clean.replace(/[\s-]+/g, "");
+
+    for (const st of students) {
+      const sClean = normName(st.name);
+      const sCompact = sClean.replace(/[\s-]+/g, "");
+      if (sCompact && (cleanCompact === sCompact || clean.includes(sClean) || sClean.includes(clean))) return st;
+    }
+
+    const fileTokens = clean.split(/[\s-]+/).filter(t => t.length >= 2);
+    if (!fileTokens.length) return null;
+
+    let best = null, bestScore = 0;
+    for (const st of students) {
+      const sClean = normName(st.name);
+      if (!sClean) continue;
+      const sTokens = sClean.split(/[\s-]+/).filter(t => t.length >= 2);
+      if (!sTokens.length) continue;
+      const hits = fileTokens.filter(ft => sTokens.some(stTok => stTok === ft || (ft.length >= 4 && stTok.startsWith(ft)))).length;
+      const ratio = hits / Math.min(fileTokens.length, sTokens.length);
+      if (hits >= 1 && ratio > bestScore) { bestScore = ratio; best = st; }
+    }
+    return bestScore >= 0.5 ? best : null;
+  }
+
+  const MIME_MAP = {
+    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+    pdf: "application/pdf",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    xls: "application/vnd.ms-excel"
+  };
+
+  async function parseStructuredSpreadsheetLinks(wb, activeTable, existingStudents, selectedTaskId, filename, modStr) {
+    let matchedCount = 0;
+    let autoCreatedRows = 0;
+
+    for (const sheetName of wb.SheetNames) {
+      const sheet = wb.Sheets[sheetName];
+      const rows2d = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+      if (!rows2d || rows2d.length < 2) continue;
+
+      let headerIdx = 0;
+      for (let i = 0; i < Math.min(5, rows2d.length); i++) {
+        const joined = rows2d[i].join(" ").toLowerCase();
+        if (/\b(kelas|nama|link|selasa|kamis|video|infografis)\b/.test(joined)) { headerIdx = i; break; }
+      }
+
+      const headers = rows2d[headerIdx].map(h => String(h || "").trim());
+      let subjectColIdx = headers.findIndex(h => /^(kelas|nama(\s*siswa)?)$/i.test(h.trim()));
+      if (subjectColIdx === -1) subjectColIdx = headers.findIndex(h => /\b(kelas|nama)\b/i.test(h));
+      if (subjectColIdx === -1) subjectColIdx = 0;
+
+      const isClassSubject = /\bkelas\b/i.test(headers[subjectColIdx] || "");
+      if (isClassSubject && activeTable && activeTable.entityType !== "kelas") activeTable.entityType = "kelas";
+
+      for (let r = headerIdx + 1; r < rows2d.length; r++) {
+        const row = rows2d[r];
+        if (!row || !row.length) continue;
+
+        const rawSubject = String(row[subjectColIdx] || "").replace(/^\d+[\s.)-]+/, "").trim();
+        if (!rawSubject || /^(nama|kelas|no|nomor|rata|jumlah|total)$/i.test(rawSubject)) continue;
+
+        const colEntries = [];
+        const allUrls = [];
+        for (let c = 0; c < row.length; c++) {
+          if (c === subjectColIdx) continue;
+          const cellVal = String(row[c] || "").trim();
+          const colLabel = headers[c] || `Kolom ${c + 1}`;
+          const urlsInCell = [...cellVal.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0]));
+          urlsInCell.forEach(u => allUrls.push(u));
+          colEntries.push({ colLabel, rawVal: cellVal || "-", urls: urlsInCell });
+        }
+
+        if (colEntries.length === 0) continue;
+
+        let targetEntity = matchStudentByName(rawSubject, existingStudents);
+        if (!targetEntity) {
+          targetEntity = { id: "st_" + uid(), tableId: activeTableId, name: rawSubject, scores: {}, lks: null, resume: null, asas: null, ats: null, notes: "" };
+          state.students.push(targetEntity);
+          existingStudents.push(targetEntity);
+          autoCreatedRows++;
+        }
+
+        const qid = "q_" + uid();
+        const uniqueUrls = [...new Set(allUrls.filter(Boolean))];
+        const detailLines = colEntries.map(ce => `• ${ce.colLabel}: ${ce.rawVal}`).join("\n");
+        const fullText = `Subjek: ${rawSubject}\nRincian kolom & tautan yang diunggah:\n${detailLines}`;
+
+        await persistFilePayload(qid, {
+          driveUrls: uniqueUrls,
+          text: fullText,
+          mime: "text/plain"
+        });
+
+        const effectiveTaskId = selectedTaskId || ((activeTable.tasksConfig || []).length > 1 ? "__ALL__" : ((activeTable.tasksConfig || [])[0]?.id || ""));
+        if (effectiveTaskId) {
+          state.queue = state.queue.filter(q => !(q.tableId === activeTableId && q.taskId === effectiveTaskId && q.studentId === targetEntity.id));
+        }
+        state.queue.push({
+          id: qid,
+          tableId: activeTableId,
+          taskId: effectiveTaskId,
+          studentId: targetEntity.id,
+          studentName: targetEntity.name,
+          filename: `${filename} [${sheetName}]`,
+          mime: "text/plain",
+          driveUrls: uniqueUrls,
+          text: fullText,
+          modified_at: modStr,
+          status: "pending",
+          error: null
+        });
+        matchedCount++;
+      }
+    }
+
+    return { matchedCount, autoCreatedRows };
+  }
+
+  async function handleMultiTaskUpload(e) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const activeTable = state.tables.find(x => x.id === activeTableId);
+    const students = state.students.filter(s => s.tableId === activeTableId);
+
+    const selectedTaskId = document.getElementById("activeTaskSelect").value;
+    const lbl = document.getElementById("uploadTaskLabel");
+    lbl.textContent = "⏳ Memproses file...";
+    let matched = 0, classLevel = 0, unmatched = 0, autoRows = 0;
+
+    try {
+      for (const f of files) {
+        const ext = (f.name.split(".").pop() || "").toLowerCase();
+        const modStr = f.lastModified ? new Date(f.lastModified).toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }) + " WIB" : "";
+
+        if (ext === "zip") {
+          const zip = await JSZip.loadAsync(f);
+          for (const [p, entry] of Object.entries(zip.files)) {
+            if (entry.dir || p.includes("__MACOSX") || p.split("/").pop().startsWith(".")) continue;
+            const eExt = (p.split(".").pop() || "").toLowerCase();
+            const mime = MIME_MAP[eExt];
+            if (!mime) continue;
+            const buf = await entry.async("arraybuffer");
+            const zMod = entry.date ? new Date(entry.date).toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }) + " WIB" : modStr;
+            const res = await enqueueSingleFile(p, buf, mime, zMod, students, selectedTaskId);
+            if (res === "matched") matched++;
+            else if (res === "class") classLevel++;
+            else unmatched++;
+          }
+          continue;
+        }
+
+        if (["xlsx", "xls", "csv"].includes(ext)) {
+          const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+          const xlRes = await parseStructuredSpreadsheetLinks(wb, activeTable, students, selectedTaskId, f.name, modStr);
+          if (xlRes.matchedCount > 0) {
+            matched += xlRes.matchedCount;
+            autoRows += xlRes.autoCreatedRows;
+            continue;
+          }
+        }
+
+        const singleSt = matchStudentByName(f.name, students);
+        if (!singleSt && ["docx", "pdf"].includes(ext)) {
+          let docText = "";
+          if (ext === "docx") docText = await extractDocxWithLinks(await f.arrayBuffer());
+
+          if (docText) {
+            const rawLines = docText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const studentLinksMap = {};
+            const leftoverLinks = [];
+            let lastMatchedStudent = null;
+
+            rawLines.forEach(line => {
+              const urls = [...line.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0])).filter(Boolean);
+              const cleanText = line
+                .replace(/<?https?:\/\/[^\s\]>)"']+>?/gi, " ")
+                .replace(/^\d+[\s.)-]+/, "")
+                .replace(/\|/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
+
+              let foundSt = cleanText ? matchStudentByName(cleanText, students) : null;
+              if (!foundSt && urls.length > 0 && cleanText.length >= 2 && cleanText.length <= 60 && !/^(link|http|tugas|video|infografis|no\b|nama\b)/i.test(cleanText)) {
+                foundSt = { id: "st_" + uid(), tableId: activeTableId, name: cleanText, scores: {}, lks: null, resume: null, asas: null, ats: null, notes: "" };
+                state.students.push(foundSt);
+                students.push(foundSt);
+                autoRows++;
+              }
+
+              if (foundSt) lastMatchedStudent = foundSt;
+
+              if (urls.length > 0) {
+                const targetSt = foundSt || lastMatchedStudent;
+                if (targetSt) {
+                  if (!studentLinksMap[targetSt.id]) studentLinksMap[targetSt.id] = { student: targetSt, urls: [], lines: [] };
+                  studentLinksMap[targetSt.id].urls.push(...urls);
+                  studentLinksMap[targetSt.id].lines.push(line);
+                } else {
+                  urls.forEach(u => leftoverLinks.push({ url: u, line }));
+                }
+              }
+            });
+
+            const matchedEntries = Object.values(studentLinksMap);
+            if (matchedEntries.length > 0) {
+              for (const entry of matchedEntries) {
+                const uniqueUrls = [...new Set(entry.urls)];
+                const qid = "q_" + uid();
+                const fullText = `Tautan karya siswa:\n${uniqueUrls.join("\n")}\n\nSumber baris:\n${entry.lines.join("\n")}`;
+
+                await persistFilePayload(qid, {
+                  driveUrls: uniqueUrls,
+                  text: fullText,
+                  mime: "text/plain"
+                });
+
+                if (selectedTaskId) {
+                  state.queue = state.queue.filter(q => !(q.tableId === activeTableId && q.taskId === selectedTaskId && q.studentId === entry.student.id));
+                }
+                state.queue.push({
+                  id: qid,
+                  tableId: activeTableId,
+                  taskId: selectedTaskId,
+                  studentId: entry.student.id,
+                  studentName: entry.student.name,
+                  filename: f.name,
+                  mime: "text/plain",
+                  driveUrls: uniqueUrls,
+                  text: fullText,
+                  modified_at: modStr,
+                  status: "pending",
+                  error: null
+                });
+                matched++;
+              }
+
+              for (let idx = 0; idx < leftoverLinks.length; idx++) {
+                const item = leftoverLinks[idx];
+                const uidUnm = "unm_" + uid();
+                const uText = `Tautan karya:\n${item.url}\n\nSumber baris:\n${item.line}`;
+                await persistFilePayload(uidUnm, { driveUrls: [item.url], text: uText, mime: "text/plain" });
+                state.unmatched.push({
+                  id: uidUnm,
+                  tableId: activeTableId,
+                  taskId: selectedTaskId,
+                  filename: `Link_${idx + 1}_${item.url.slice(0, 45)}`,
+                  mime: "text/plain",
+                  driveUrls: [item.url],
+                  text: uText,
+                  modified_at: modStr
+                });
+                unmatched++;
+              }
+              continue;
+            }
+          }
+
+          const snippet = docText ? docText.replace(/\s+/g, " ").trim().slice(0, 300) : `Dokumen ${ext.toUpperCase()} (${f.name})`;
+          addClassNote(f.name, `[Kelas ${activeTable?.kelas || "-"}] ${snippet}`);
+          classLevel++;
+          continue;
+        }
+
+        const mime = MIME_MAP[ext];
+        if (!mime) continue;
+        const buf = await f.arrayBuffer();
+        const res = await enqueueSingleFile(f.name, buf, mime, modStr, students, selectedTaskId);
+        if (res === "matched") matched++;
+        else if (res === "class") classLevel++;
+        else unmatched++;
+      }
+
+      saveState(); renderDetail();
+      alert(`Selesai memproses & menyimpan dokumen secara permanen!\n✅ Masuk antrean AI: ${matched}${autoRows ? ` (${autoRows} baris otomatis ditambahkan)` : ""}\n🗂️ Kolektif per kelas: ${classLevel}\n⚠️ Belum cocok nama: ${unmatched}`);
+    } catch (err) {
+      alert("Gagal memproses file: " + err.message);
+    } finally {
+      lbl.textContent = "📦 Unggah Dokumen Tugas";
+      e.target.value = "";
+    }
+  }
+
+  async function enqueueSingleFile(entryPath, arrayBuffer, mime, modStr, students, selectedTaskId) {
+    const baseName = entryPath.split("/").pop();
+    const ext = (baseName.split(".").pop() || "").toLowerCase();
+    let textContent = "", base64Data = "";
+    if (ext === "docx") textContent = await extractDocxWithLinks(arrayBuffer);
+    else if (ext === "xlsx" || ext === "xls") {
+      const wb = XLSX.read(arrayBuffer, { type: "array" });
+      textContent = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
+    } else base64Data = arrayBufferToBase64(arrayBuffer);
+
+    const extractedUrls = textContent ? [...new Set([...textContent.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0])).filter(Boolean))] : [];
+
+    if (!students.length) {
+      addClassNote(baseName, `Diunggah (${modStr || "waktu tidak tercatat"}) sebagai dokumen tugas kolektif kelas.`);
+      return "class";
+    }
+
+    const st = matchStudentByName(entryPath, students);
+    if (!st) {
+      const uidUnm = "unm_" + uid();
+      await persistFilePayload(uidUnm, { base64: base64Data, text: textContent, driveUrls: extractedUrls, mime });
+      state.unmatched.push({
+        id: uidUnm,
+        tableId: activeTableId,
+        taskId: selectedTaskId,
+        filename: baseName,
+        mime,
+        driveUrls: extractedUrls,
+        text: textContent.slice(0, 4000),
+        modified_at: modStr
+      });
+      return "unmatched";
+    }
+
+    const qid = "q_" + uid();
+    await persistFilePayload(qid, { base64: base64Data, text: textContent, driveUrls: extractedUrls, mime });
+    if (selectedTaskId) {
+      state.queue = state.queue.filter(q => !(q.tableId === activeTableId && q.taskId === selectedTaskId && q.studentId === st.id));
+    }
+    state.queue.push({
+      id: qid,
+      tableId: activeTableId,
+      taskId: selectedTaskId,
+      studentId: st.id,
+      studentName: st.name,
+      filename: baseName,
+      mime,
+      driveUrls: extractedUrls,
+      text: textContent.slice(0, 4000),
+      modified_at: modStr,
+      status: "pending",
+      error: null
+    });
+    return "matched";
+  }
+
+  async function assignUnmatched(unmId, studentId) {
+    if (!studentId) return;
+    const unm = state.unmatched.find(u => u.id === unmId);
+    const st = state.students.find(s => s.id === studentId);
+    if (!unm || !st) return;
+
+    const qid = "q_" + uid();
+    const payload = await loadPersistedFilePayload(unm);
+    if (payload) await persistFilePayload(qid, payload);
+
+    state.queue.push({
+      id: qid,
+      tableId: activeTableId,
+      taskId: unm.taskId,
+      studentId: st.id,
+      studentName: st.name,
+      filename: unm.filename,
+      mime: unm.mime,
+      driveUrls: unm.driveUrls || [],
+      text: unm.text || "",
+      modified_at: unm.modified_at,
+      status: "pending",
+      error: null
+    });
+    state.unmatched = state.unmatched.filter(u => u.id !== unmId);
+    saveState(); renderDetail();
+  }
+
+  function clearUnmatched() {
+    state.unmatched.filter(u => u.tableId === activeTableId).forEach(u => removePersistedFilePayload(u.id));
+    state.unmatched = state.unmatched.filter(u => u.tableId !== activeTableId);
+    saveState(); renderDetail();
+  }
+
+  function requeueAllForRegrade() {
+    const items = state.queue.filter(q => q.tableId === activeTableId);
+    if (!items.length) return alert("Belum ada file/link tugas di antrean kelas ini. Silakan unggah dokumen tugas di panel nomor 2.");
+    items.forEach(q => { q.status = "pending"; q.error = null; });
+    saveState();
+    renderDetail();
+    alert(`${items.length} item dikembalikan ke antrean. Klik '✨ Nilai Antrean AI' untuk menilai ulang.`);
+  }
+
+  async function runAiGradingBatch() {
+    const apiKey = localStorage.getItem("gemini_api_key");
+    if (!apiKey) return openApiModal();
+
+    const table = state.tables.find(x => x.id === activeTableId);
+    const pendingList = state.queue.filter(q => q.tableId === activeTableId && (q.status === "pending" || q.status === "error"));
+    if (!pendingList.length) return alert("Tidak ada antrean tugas baru untuk dinilai AI.");
+
+    const urlOwners = {};
+    state.queue.filter(q => q.tableId === activeTableId).forEach(q => {
+      const f = runtimeFiles[q.id];
+      const urls = (f?.driveUrls && f.driveUrls.length) ? f.driveUrls : (q.driveUrls || []);
+      urls.forEach(u => {
+        const cleanU = cleanUrlString(u).toLowerCase();
+        if (!urlOwners[cleanU]) urlOwners[cleanU] = new Set();
+        urlOwners[cleanU].add(q.studentName);
+      });
+    });
+
+    const btn = document.getElementById("btnRunAi");
+    const badge = document.getElementById("aiProgressBadge");
+    btn.disabled = true;
+
+    for (let i = 0; i < pendingList.length; i++) {
+      const item = pendingList[i];
+      const st = state.students.find(s => s.id === item.studentId);
+      badge.textContent = `Menilai ${i + 1}/${pendingList.length}...`;
+
+      try {
+        const fileObj = await loadPersistedFilePayload(item);
+        if (!fileObj) throw new Error("Data file tidak ditemukan di penyimpanan browser. Silakan unggah ulang file tugas.");
+
+        const duplicateNotes = [];
+        (fileObj.driveUrls || []).forEach(u => {
+          const owners = urlOwners[cleanUrlString(u).toLowerCase()];
+          if (owners && owners.size > 1) duplicateNotes.push(`PERINGATAN DUPLIKASI: Tautan ${u} juga dikumpulkan oleh: ${[...owners].join(", ")}`);
+        });
+
+        let driveBlobs = [];
+        let driveInfoText = "";
+        if (fileObj.driveUrls && fileObj.driveUrls.length > 0) {
+          const driveRes = await fetchDriveFolderViaBridge(fileObj.driveUrls);
+          driveInfoText = driveRes.infoText;
+          driveBlobs = driveRes.files || [];
+          if (driveRes.hasBridgeError && driveBlobs.length === 0) {
+            throw new Error("Drive Bridge menolak parameter URL. Klik 'Pasang Drive Bridge' -> 'Tes Koneksi Bridge' untuk memastikan URL Web App Apps Script Anda aktif.");
+          }
+        }
+
+        const isAllGroups = item.taskId === "__ALL__" || !item.taskId;
+        const targetGroups = isAllGroups
+          ? (table.tasksConfig || [])
+          : [(table.tasksConfig || []).find(tc => tc.id === item.taskId) || (table.tasksConfig || [])[0]].filter(Boolean);
+
+        const templateObj = {};
+        const groupSpecsLines = [];
+
+        targetGroups.forEach((g, gIdx) => {
+          const gKey = `group_${gIdx}`;
+          const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+          templateObj[gKey] = {};
+          const aspDesc = [];
+          aspects.forEach((asp, aIdx) => {
+            const aKey = `aspect_${aIdx}`;
+            templateObj[gKey][aKey] = "<angka>";
+            aspDesc.push(`${aKey} = "${asp}"`);
+          });
+          groupSpecsLines.push(
+            `• ${gKey} ("${g.name}" | Rentang: ${g.range || "80-95"} | Batas Waktu Pengumpulan: ${g.deadline || "Tidak dibatasi"}) -> WAJIB isi semua kunci: { ${aspDesc.join(", ")} }`
+          );
+        });
+
+        const prompt = `Anda adalah guru mata pelajaran Sejarah Kebudayaan Islam (SKI) di ${table.madrasah} yang melakukan penilaian secara OBJEKTIF dan AKUNTABEL.
+
+IDENTITAS SUBJEK:
+- Nama / Kelas: ${st?.name || item.studentName} (Tabel: ${table.kelas})
+- File / Sumber: ${item.filename}
+- Metadata Waktu & Akses Drive/Tautan: ${driveInfoText || item.modified_at || "Tidak tersedia"}
+${duplicateNotes.length ? `- TEMUAN SISTEM: ${duplicateNotes.join(" | ")}` : ""}
+
+ACUAN & RUBRIK PENILAIAN GURU:
+${table.rubric || "Evaluasi setiap unsur berdasarkan kualitas nyata karya dalam rentang skor yang ditetapkan."}
+
+DAFTAR KELOMPOK TUGAS, BATAS WAKTU & UNSUR YANG HARUS DIISI PENUH:
+${groupSpecsLines.join("\n")}
+${fileObj.text ? `\nISI TAUTAN / DATA DOKUMEN:\n${fileObj.text}` : ""}
+
+PEDOMAN PENILAIAN OBJEKTIF (WAJIB DIPATUHI):
+1. CEK BATAS WAKTU PENGUMPULAN MASING-MASING KELOMPOK TUGAS:
+   - Bandingkan waktu unggah/modifikasi file di metadata dengan "Batas Waktu Pengumpulan" kelompok tugas tersebut. Jika melewati batas waktu atau file untuk kelompok tugas tersebut tidak ada, isi seluruh unsur pada kelompok tersebut dengan angka 0.
+2. DILARANG MENEBAK SKOR DEFAULT (SEPERTI 88) TANPA BUKTI FILE KARYA:
+   - Periksa seluruh lampiran gambar/PDF yang dikirim Drive Bridge MAUPUN daftar nama file & tanggal modifikasi di Metadata Drive. Apabila terdapat file karya infografis yang sesuai nama kelompok tugas di daftar isi folder Drive dan waktunya tidak melewati deadline, berikan skor objektif dalam rentang (misal 80-95) sesuai bukti visual/metadata yang tersedia.
+   - Berikan skor yang bervariasi secara wajar dan objektif antar-unsur berdasarkan kekuatan & kelemahan masing-masing aspek (jangan menyamaratakan angka untuk semua unsur).
+3. ATURAN NILAI NOL (0):
+   - Berikan nilai 0 apabila tugas tidak dikumpulkan, folder Google Drive benar-benar terkunci/private/kosong, link duplikat/plagiat dengan siswa lain, atau melewati tenggat waktu yang ditentukan.
+
+Balas HANYA JSON valid sesuai struktur persis ini:
+{"results": ${JSON.stringify(templateObj)}, "catatan": "Alasan objektif per kelompok & unsur (sebutkan isi file, waktu upload vs deadline, atau alasan jika 0)"}`;
+
+        const parts = [{ text: prompt }];
+        if (fileObj.base64) parts.push({ inline_data: { mime_type: fileObj.mime, data: fileObj.base64 } });
+        driveBlobs.forEach(db => parts.push({ inline_data: { mime_type: db.mime, data: db.base64 } }));
+
+        const parsed = await callGeminiFallback(parts, true);
+        const resMap = parsed.results || parsed.scores || parsed;
+
+        if (st) {
+          if (!st.scores) st.scores = {};
+          targetGroups.forEach((g, gIdx) => {
+            const gKey = `group_${gIdx}`;
+            const gScores = resMap[gKey] || resMap[g.name] || (targetGroups.length === 1 ? resMap : null);
+            const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+
+            const numericValues = [];
+            aspects.forEach((asp, aIdx) => {
+              const aKey = `aspect_${aIdx}`;
+              let val = gScores ? gScores[aKey] : undefined;
+              if (val === undefined && gScores && typeof gScores === "object") val = gScores[asp];
+              if (val === undefined && gScores && typeof gScores === "object") {
+                const foundKey = Object.keys(gScores).find(k => k.toLowerCase().trim() === asp.toLowerCase().trim());
+                val = foundKey ? gScores[foundKey] : undefined;
+              }
+              const pVal = parseScore(val);
+              if (pVal !== null) {
+                st.scores[`${g.id}_${aIdx}`] = pVal;
+                numericValues.push(pVal);
+              }
+            });
+
+            if (numericValues.length > 0 && numericValues.length < aspects.length) {
+              const fallbackAvg = Math.round(numericValues.reduce((a, b) => a + b, 0) / numericValues.length);
+              aspects.forEach((_, aIdx) => {
+                if (parseScore(st.scores[`${g.id}_${aIdx}`]) === null) st.scores[`${g.id}_${aIdx}`] = fallbackAvg;
+              });
+            }
+          });
+          const labelTag = targetGroups.map(g => g.name).join(" & ");
+          const cleanedOldNotes = (st.notes || "")
+            .replace(/^\[Gagal Teknis — Belum Dinilai\][^\n]*\n?/gm, "")
+            .replace(new RegExp(`^\\[${labelTag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\][^\\n]*\\n?`, "gm"), "")
+            .trim();
+          st.notes = `[${labelTag}] ${parsed.catatan || ""}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
+        }
+
+        item.status = "graded";
+        item.error = null;
+      } catch (err) {
+        item.status = "error";
+        item.error = err.message;
+        if (st) {
+          const cleanedOldNotes = (st.notes || "")
+            .replace(/^\[Gagal Teknis — Belum Dinilai\][^\n]*\n?/gm, "")
+            .trim();
+          st.notes = `[Gagal Teknis — Belum Dinilai] ${err.message}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
+        }
+      }
+      saveState(); renderDetail();
+      if (i < pendingList.length - 1) await sleep(2200);
+    }
+
+    btn.disabled = false;
+    badge.textContent = "Selesai";
+  }
+
+  function calcRowMetrics(st, tasksConfig, opts) {
+    const taskSlots = [];
+    (tasksConfig || []).forEach(tc => {
+      (tc.aspects || []).forEach((_, aIdx) => {
+        const raw = st.scores ? st.scores[`${tc.id}_${aIdx}`] : null;
+        taskSlots.push(parseScore(raw));
+      });
+    });
+
+    const rataTugas = avgOnlyFilled(taskSlots);
+
+    const manualAts = parseScore(st.ats);
+    const effectiveAts = opts.ats
+      ? (opts.atsAutoFromTask ? (manualAts !== null ? manualAts : rataTugas) : manualAts)
+      : null;
+
+    const components = [];
+    if (rataTugas !== null) components.push(rataTugas);
+    if (opts.lks && parseScore(st.lks) !== null) components.push(parseScore(st.lks));
+    if (opts.resume && parseScore(st.resume) !== null) components.push(parseScore(st.resume));
+    if (opts.ats && effectiveAts !== null) components.push(effectiveAts);
+    if (opts.asas && parseScore(st.asas) !== null) components.push(parseScore(st.asas));
+
+    const jumlahNilai = components.length ? components.reduce((acc, v) => acc + v, 0) : null;
+    const nilaiRata2 = avgOnlyFilled(components);
+    return { rataTugas, effectiveAts, jumlahNilai, nilaiRata2 };
+  }
+
+  function updateDynamicScore(studentId, key, rawVal) {
+    const st = state.students.find(s => s.id === studentId);
+    if (!st) return;
+    if (!st.scores) st.scores = {};
+    if (key === "lks" || key === "resume" || key === "asas" || key === "ats") {
+      st[key] = parseScore(rawVal);
+    } else if (key === "notes") {
+      st.notes = rawVal;
+    } else {
+      st.scores[key] = parseScore(rawVal);
+    }
+    saveState(); renderDetail();
+  }
+
+  function removeTaskColumn(taskId) {
+    const t = state.tables.find(x => x.id === activeTableId);
+    if (!t) return;
+    if (!confirm("Hapus kolom penilaian tugas ini dari tabel?")) return;
+    t.tasksConfig = (t.tasksConfig || []).filter(tc => tc.id !== taskId);
+    saveState(); renderDetail();
+  }
+
+  function openStudentModal(studentId) {
+    const st = state.students.find(s => s.id === studentId);
+    if (!st) return;
+    const stQueue = state.queue.filter(q => q.tableId === activeTableId && q.studentId === studentId);
+    document.getElementById("detStName").textContent = st.name;
+    document.getElementById("detStBody").innerHTML = `
+      <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+        <p class="font-bold text-slate-700">Riwayat File / Link Tugas:</p>
+        ${stQueue.length ? stQueue.map(q => `<p>• <strong>${esc(q.filename)}</strong> — Status: <b>${esc(q.status)}</b> ${q.error ? `<span class="text-red-600">(${esc(q.error)})</span>` : ""}${q.driveUrls?.length ? `<br><span class="text-[10px] text-teal-700 break-all">Link: ${esc(q.driveUrls.join(", "))}</span>` : ""}</p>`).join("") : "<p class='text-slate-400'>Belum ada file diunggah.</p>"}
+      </div>
+      <div>
+        <p class="font-bold text-slate-700 mb-1">Catatan / Alasan Penilaian Objektif:</p>
+        <textarea onchange="updateDynamicScore('${st.id}','notes',this.value)" rows="5" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs">${esc(st.notes || "")}</textarea>
+      </div>
+    `;
+    document.getElementById("btnDeleteStModal").onclick = () => {
+      if (!confirm(`Hapus baris ${st.name}?`)) return;
+      state.queue.filter(q => q.studentId === studentId).forEach(q => removePersistedFilePayload(q.id));
+      state.students = state.students.filter(s => s.id !== studentId);
+      state.queue = state.queue.filter(q => q.studentId !== studentId);
+      saveState(); closeModal("detailStudentModal"); renderDetail();
+    };
+    document.getElementById("detailStudentModal").classList.remove("hidden");
+  }
+
+  function renderDetail() {
+    const t = state.tables.find(x => x.id === activeTableId);
+    if (!t) return showView("list");
+    const opts = ensureTableOpts(t);
+
+    const isClassEntity = t.entityType === "kelas";
+    document.getElementById("panel1Title").textContent = isClassEntity ? "1. Daftar Kelas & Wali" : "1. Data Siswa & Wali";
+    document.getElementById("kopJudulUtama").textContent = isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : "DAFTAR NAMA DAN NILAI MURID";
+
+    const tasksCfg = t.tasksConfig || [];
+    const deadlineLines = tasksCfg.filter(tc => tc.deadline).map(tc => `⏰ ${tc.name}: ${tc.deadline}`);
+    const summaryCombined = [t.rubric, ...deadlineLines].filter(Boolean).join("\n");
+    const acuanBox = document.getElementById("acuanSummaryBox");
+    acuanBox.classList.toggle("hidden", !summaryCombined);
+    document.getElementById("acuanSummaryText").textContent = summaryCombined;
+
+    document.getElementById("optChkLks").checked = Boolean(opts.lks);
+    document.getElementById("optChkResume").checked = Boolean(opts.resume);
+    document.getElementById("optChkAts").checked = Boolean(opts.ats);
+    document.getElementById("optChkAtsAuto").checked = Boolean(opts.atsAutoFromTask);
+    document.getElementById("optChkAsas").checked = Boolean(opts.asas);
+
+    document.getElementById("atsPolicyInfo").textContent = opts.ats
+      ? (opts.atsAutoFromTask
+          ? "Kolom ATS aktif: nilai otomatis terisi dari Rata2 Nilai Tugas (dan masuk ke Jumlah & Rata2 Raport)."
+          : "Kolom ATS aktif: dapat diimpor dari file atau diketik langsung di tabel.")
+      : "Centang 'ATS' untuk menampilkan kolom Nilai ATS, atau centang 'ATS = Rata2 Tugas' agar terisi otomatis.";
+
+    document.getElementById("optionalUploadButtons").innerHTML = `
+      <label class="py-1.5 px-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-[10px] font-semibold text-center cursor-pointer">
+        📊 ASAS
+        <input type="file" accept=".xlsx,.xls,.csv,.docx,.pdf" onchange="importScoresFile(event, 'asas')" class="hidden" />
+      </label>
+      <label class="py-1.5 px-1.5 rounded-xl border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 text-[10px] font-semibold text-center cursor-pointer">
+        📘 LKS
+        <input type="file" accept=".xlsx,.xls,.csv,.docx,.pdf" onchange="importScoresFile(event, 'lks')" class="hidden" />
+      </label>
+      ${opts.ats
+        ? `<label class="py-1.5 px-1.5 rounded-xl border border-indigo-400 bg-white hover:bg-indigo-50 text-indigo-900 text-[10px] font-semibold text-center cursor-pointer">
+            📄 ATS
+            <input type="file" accept=".xlsx,.xls,.csv,.docx,.pdf" onchange="importScoresFile(event, 'ats')" class="hidden" />
+          </label>`
+        : `<label class="py-1.5 px-1.5 rounded-xl border border-cyan-400 bg-white hover:bg-cyan-50 text-cyan-900 text-[10px] font-semibold text-center cursor-pointer">
+            📝 Resume
+            <input type="file" accept=".xlsx,.xls,.csv,.docx,.pdf" onchange="importScoresFile(event, 'resume')" class="hidden" />
+          </label>`}
+    `;
+
+    document.getElementById("detTitle").textContent = t.title;
+    document.getElementById("detMeta").textContent = `${t.madrasah} · Wali Kelas: ${t.wali || "-"} · TA ${t.tahun}`;
+    document.getElementById("kopMadrasah").textContent = t.madrasah;
+    document.getElementById("kopTahun").textContent = `TAHUN AJARAN ${t.tahun}`;
+    document.getElementById("kopKelas").textContent = `: ${t.kelas}`;
+    document.getElementById("kopWali").textContent = `: ${t.wali || "-"}`;
+
+    const notes = state.classNotes.filter(n => n.tableId === activeTableId);
+    document.getElementById("classNotesBox").classList.toggle("hidden", notes.length === 0);
+    document.getElementById("classNotesList").innerHTML = notes.map(n => `
+      <div class="bg-white/90 px-3 py-2 rounded-xl border border-sky-200">
+        <span class="font-bold text-slate-900">📄 ${esc(n.filename)}:</span> ${esc(n.text)}
+      </div>
+    `).join("");
+
+    const taskSel = document.getElementById("activeTaskSelect");
+    const prevVal = taskSel.value;
+    let taskOpts = "";
+    if (tasksCfg.length > 1) {
+      taskOpts += `<option value="__ALL__">Semua Kelompok (${tasksCfg.map(x => x.name).join(" + ")})</option>`;
+    }
+    taskOpts += tasksCfg.map(tc => `<option value="${tc.id}">${esc(tc.name)}</option>`).join("");
+    if (!taskOpts) taskOpts = `<option value="">Tugas Umum / Dokumen</option>`;
+    taskSel.innerHTML = taskOpts;
+    if (prevVal && (prevVal === "__ALL__" || tasksCfg.some(tc => tc.id === prevVal))) taskSel.value = prevVal;
+
+    const queuedCount = state.queue.filter(q => q.tableId === activeTableId && (q.status === "pending" || q.status === "error")).length;
+    document.getElementById("aiProgressBadge").textContent = `${queuedCount} antre`;
+    document.getElementById("queuedInfoBox").classList.toggle("hidden", queuedCount === 0);
+    document.getElementById("queuedInfoCount").textContent = queuedCount;
+
+    const students = state.students.filter(s => s.tableId === activeTableId);
+    const unmatched = state.unmatched.filter(u => u.tableId === activeTableId);
+
+    document.getElementById("unmatchedBox").classList.toggle("hidden", unmatched.length === 0);
+    document.getElementById("unmatchedCount").textContent = unmatched.length;
+    const stOpts = `<option value="">-- Pilih Baris --</option>` + students.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+    document.getElementById("unmatchedList").innerHTML = unmatched.map(u => `
+      <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-amber-200 text-[11px]">
+        <span class="truncate font-medium">📄 ${esc(u.filename)}</span>
+        <select onchange="assignUnmatched('${u.id}', this.value)" class="border border-slate-300 rounded-lg px-2 py-1 bg-white">${stOpts}</select>
+      </div>
+    `).join("");
+
+    const subjectColHeader = isClassEntity ? "Kelas" : "Nama";
+    let topHeaders = `
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 w-10">No</th>
+      <th rowspan="2" class="border border-slate-300 px-2.5 py-2 text-left min-w-[165px]">${subjectColHeader}</th>
+    `;
+    let subHeaders = "";
+
+    tasksCfg.forEach((tc, gIdx) => {
+      const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+      const headerBg = gIdx % 2 === 0 ? "bg-teal-50/80" : "bg-sky-50/80";
+      topHeaders += `
+        <th colspan="${aspects.length}" class="border border-slate-300 px-2 py-1.5 ${headerBg}">
+          <div class="flex items-center justify-center gap-1">
+            <span>${esc(tc.name)}</span>
+            <button type="button" onclick="removeTaskColumn('${tc.id}')" title="Hapus kolom tugas ini" class="text-[10px] text-red-600 hover:underline ml-1">×</button>
+          </div>
+          <div class="font-normal text-[9.5px] text-slate-600">${esc(tc.deadline ? `Deadline: ${tc.deadline}` : `Rentang ${tc.range || "80-95"}`)}</div>
+        </th>
+      `;
+      aspects.forEach(asp => {
+        subHeaders += `<th class="border border-slate-300 px-1.5 py-1 bg-slate-50 text-[10px] font-semibold">${esc(asp)}</th>`;
+      });
+    });
+
+    topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-emerald-50/80 w-20">Rata2 Nilai Tugas</th>`;
+    if (opts.lks) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-amber-50/80 w-24">Nilai LKS / Buku Paket</th>`;
+    if (opts.resume) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-cyan-50/80 w-20">Nilai Resume</th>`;
+    if (opts.ats) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-indigo-50/80 w-20">Nilai ATS${opts.atsAutoFromTask ? '<br><span class="font-normal text-[9px] text-indigo-700">(=Rata2 Tugas)</span>' : ""}</th>`;
+    if (opts.asas) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-purple-50/80 w-20">Nilai ASAS</th>`;
+
+    topHeaders += `
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-blue-50/80 w-20">Jumlah Nilai</th>
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-slate-200 w-20">Rata2 Nilai<br><span class="font-normal text-[9px] text-slate-600">(Raport)</span></th>
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 w-20">Catatan</th>
+    `;
+
+    document.getElementById("dynamicThead").innerHTML = `
+      <tr class="bg-slate-100 text-slate-800 font-bold text-center">${topHeaders}</tr>
+      <tr class="text-slate-700 text-center">${subHeaders}</tr>
+    `;
+
+    const tbody = document.getElementById("dynamicTbody");
+    const tfoot = document.getElementById("dynamicTfoot");
+    const totalAspectCols = tasksCfg.reduce((sum, tc) => sum + ((tc.aspects && tc.aspects.length) || 1), 0);
+    const activeOptCount = (opts.lks ? 1 : 0) + (opts.resume ? 1 : 0) + (opts.ats ? 1 : 0) + (opts.asas ? 1 : 0);
+
+    if (!students.length) {
+      tbody.innerHTML = `<tr><td colspan="${5 + totalAspectCols + activeOptCount}" class="py-8 text-center text-slate-400">Belum ada data. Gunakan tombol <strong>Impor Daftar</strong> di panel nomor 1, atau unggah dokumen tugas/link di panel nomor 2.</td></tr>`;
+      tfoot.innerHTML = "";
+      return;
+    }
+
+    const colBuckets = {};
+    const pushSlot = (k, val) => {
+      if (!colBuckets[k]) colBuckets[k] = [];
+      colBuckets[k].push(parseScore(val));
+    };
+    const fmt = (v) => {
+      const p = parseScore(v);
+      return p === null ? "-" : p.toFixed(1).replace(/\.0$/, "");
+    };
+
+    tbody.innerHTML = students.map((st, idx) => {
+      const { rataTugas, effectiveAts, jumlahNilai, nilaiRata2 } = calcRowMetrics(st, tasksCfg, opts);
+      const stQueue = state.queue.filter(q => q.tableId === activeTableId && q.studentId === st.id);
+      const hasPending = stQueue.some(q => q.status === "pending");
+      const hasError = stQueue.some(q => q.status === "error");
+
+      let dynamicCells = "";
+      tasksCfg.forEach(tc => {
+        const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+        aspects.forEach((_, aIdx) => {
+          const scoreKey = `${tc.id}_${aIdx}`;
+          const parsedVal = parseScore(st.scores ? st.scores[scoreKey] : null);
+          const inputVal = parsedVal === null ? "" : parsedVal;
+          const zeroCls = parsedVal === 0 ? "num-zero" : "";
+          pushSlot(scoreKey, parsedVal);
+          dynamicCells += `<td class="border border-slate-300 px-1 py-1 text-center">
+            <input type="number" step="0.1" value="${inputVal}" onchange="updateDynamicScore('${st.id}','${scoreKey}',this.value)" class="num-input ${zeroCls}" />
+          </td>`;
+        });
+      });
+
+      const parsedLks = parseScore(st.lks);
+      const parsedResume = parseScore(st.resume);
+      const parsedAsas = parseScore(st.asas);
+
+      pushSlot("rataTugas", rataTugas);
+      pushSlot("jumlahNilai", jumlahNilai);
+      pushSlot("nilaiRata2", nilaiRata2);
+
+      let optCells = "";
+      if (opts.lks) {
+        pushSlot("lks", parsedLks);
+        optCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-amber-50/40">
+          <input type="number" step="0.1" value="${parsedLks === null ? "" : parsedLks}" onchange="updateDynamicScore('${st.id}','lks',this.value)" class="num-input ${parsedLks === 0 ? "num-zero" : ""}" />
+        </td>`;
+      }
+      if (opts.resume) {
+        pushSlot("resume", parsedResume);
+        optCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-cyan-50/40">
+          <input type="number" step="0.1" value="${parsedResume === null ? "" : parsedResume}" onchange="updateDynamicScore('${st.id}','resume',this.value)" class="num-input ${parsedResume === 0 ? "num-zero" : ""}" />
+        </td>`;
+      }
+      if (opts.ats) {
+        pushSlot("ats", effectiveAts);
+        const atsInputDisplay = effectiveAts === null ? "" : Number(effectiveAts.toFixed(1));
+        optCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-indigo-50/40">
+          <input type="number" step="0.1" value="${atsInputDisplay}" onchange="updateDynamicScore('${st.id}','ats',this.value)" class="num-input ${effectiveAts === 0 ? "num-zero" : ""}" />
+        </td>`;
+      }
+      if (opts.asas) {
+        pushSlot("asas", parsedAsas);
+        optCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-purple-50/40">
+          <input type="number" step="0.1" value="${parsedAsas === null ? "" : parsedAsas}" onchange="updateDynamicScore('${st.id}','asas',this.value)" class="num-input ${parsedAsas === 0 ? "num-zero" : ""}" />
+        </td>`;
+      }
+
+      const badge = hasError ? `<span class="ml-1 text-[9px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded">Gagal</span>`
+        : (hasPending ? `<span class="ml-1 text-[9px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded">Antre</span>` : "");
+
+      return `<tr class="hover:bg-slate-50">
+        <td class="border border-slate-300 px-2 py-1.5 text-center text-slate-600">${idx + 1}</td>
+        <td class="border border-slate-300 px-2.5 py-1.5 font-semibold text-slate-900">${esc(st.name)}${badge}</td>
+        ${dynamicCells}
+        <td class="border border-slate-300 px-2 py-1.5 text-center font-bold bg-emerald-50/50 text-emerald-900">${fmt(rataTugas)}</td>
+        ${optCells}
+        <td class="border border-slate-300 px-2 py-1.5 text-center font-bold bg-blue-50/50 text-blue-950">${fmt(jumlahNilai)}</td>
+        <td class="border border-slate-300 px-2 py-1.5 text-center font-bold bg-slate-100 text-slate-950">${fmt(nilaiRata2)}</td>
+        <td class="border border-slate-300 px-2 py-1 text-center">
+          <button type="button" onclick="openStudentModal('${st.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-medium">Detail</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    const avgB = (k) => {
+      const m = avgOnlyFilled(colBuckets[k] || []);
+      return m === null ? "-" : m.toFixed(1).replace(/\.0$/, "");
+    };
+
+    let footerCells = "";
+    tasksCfg.forEach(tc => {
+      const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+      aspects.forEach((_, aIdx) => {
+        footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB(`${tc.id}_${aIdx}`)}</td>`;
+      });
+    });
+
+    footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("rataTugas")}</td>`;
+    if (opts.lks) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("lks")}</td>`;
+    if (opts.resume) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("resume")}</td>`;
+    if (opts.ats) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("ats")}</td>`;
+    if (opts.asas) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("asas")}</td>`;
+    footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("jumlahNilai")}</td>`;
+    footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("nilaiRata2")}</td>`;
+
+    tfoot.innerHTML = `<tr>
+      <td colspan="2" class="border border-slate-300 px-3 py-2 text-center">RATA-RATA KELAS</td>
+      ${footerCells}
+      <td class="border border-slate-300"></td>
+    </tr>`;
+  }
+
+  function colToLetter(col) {
+    let temp, letter = "";
+    while (col > 0) {
+      temp = (col - 1) % 26;
+      letter = String.fromCharCode(temp + 65) + letter;
+      col = (col - temp - 1) / 26;
+    }
+    return letter;
+  }
+
+  function exportExcelWithFormulas(mode = "guru") {
+    const isSiswa = mode === "siswa";
+    const t = state.tables.find(x => x.id === activeTableId);
+    const students = state.students.filter(s => s.tableId === activeTableId);
+    if (!students.length) return alert("Belum ada data untuk diekspor.");
+
+    const opts = ensureTableOpts(t);
+    const isClassEntity = t.entityType === "kelas";
+    const tasksCfg = t.tasksConfig || [];
+    const totalAspectCols = tasksCfg.reduce((sum, tc) => sum + ((tc.aspects && tc.aspects.length) || 1), 0);
+
+    const colDefs = [];
+    if (totalAspectCols > 0) {
+      colDefs.push({ key: "rataTugas", label: "Rata2 Nilai Tugas", formula: (r, letters) => `IFERROR(AVERAGE(${letters.firstTask}${r}:${letters.lastTask}${r}),"")` });
+    }
+    if (opts.lks) colDefs.push({ key: "lks", label: "Nilai LKS / Buku Paket", direct: "lks" });
+    if (opts.resume) colDefs.push({ key: "resume", label: "Nilai Resume", direct: "resume" });
+    if (opts.ats) {
+      if (opts.atsAutoFromTask) {
+        colDefs.push({
+          key: "ats",
+          label: "Nilai ATS",
+          formula: (r, letters, st) => {
+            const manual = parseScore(st.ats);
+            if (manual !== null) return manual;
+            return letters.rataTugas ? `IF(${letters.rataTugas}${r}="","",${letters.rataTugas}${r})` : "";
+          }
+        });
+      } else {
+        colDefs.push({ key: "ats", label: "Nilai ATS", direct: "ats" });
+      }
+    }
+    if (opts.asas) colDefs.push({ key: "asas", label: "Nilai ASAS", direct: "asas" });
+
+    if (!isSiswa) {
+      colDefs.push({
+        key: "jumlahNilai",
+        label: "Jumlah Nilai",
+        formula: (r, letters) => {
+          const refs = [];
+          if (letters.rataTugas) refs.push(letters.rataTugas + r);
+          if (letters.lks) refs.push(letters.lks + r);
+          if (letters.resume) refs.push(letters.resume + r);
+          if (letters.ats) refs.push(letters.ats + r);
+          if (letters.asas) refs.push(letters.asas + r);
+          return refs.length ? `IF(COUNT(${refs.join(",")})=0,"",SUM(${refs.join(",")}))` : 0;
+        }
+      });
+      colDefs.push({
+        key: "nilaiRata2",
+        label: "Rata2 Nilai Raport",
+        formula: (r, letters) => {
+          const refs = [];
+          if (letters.rataTugas) refs.push(letters.rataTugas + r);
+          if (letters.lks) refs.push(letters.lks + r);
+          if (letters.resume) refs.push(letters.resume + r);
+          if (letters.ats) refs.push(letters.ats + r);
+          if (letters.asas) refs.push(letters.asas + r);
+          return refs.length ? `IFERROR(AVERAGE(${refs.join(",")}),"")` : 0;
+        }
+      });
+    } else {
+      colDefs.push({
+        key: "keteranganSiswa",
+        label: "Keterangan / Alasan Penilaian",
+        isTextCol: true,
+        textValue: (st) => {
+          const cleanNote = String(st.notes || "")
+            .replace(/\[Gagal Teknis — Belum Dinilai\][^\n]*\n?/g, "")
+            .replace(/\r?\n+/g, " | ")
+            .trim();
+          return cleanNote || "-";
+        }
+      });
+    }
+
+    const lastColIdx = 2 + totalAspectCols + colDefs.length;
+
+    const row7 = ["Nomor", isClassEntity ? "Kelas" : "Nama"];
+    const row8 = [null, null];
+    const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: lastColIdx - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: lastColIdx - 1 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: lastColIdx - 1 } },
+      { s: { r: 6, c: 0 }, e: { r: 7, c: 0 } },
+      { s: { r: 6, c: 1 }, e: { r: 7, c: 1 } }
+    ];
+
+    let curCol = 2;
+    tasksCfg.forEach(tc => {
+      const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+      const span = aspects.length;
+      row7.push(tc.deadline ? `${tc.name} (${tc.deadline})` : tc.name);
+      for (let i = 1; i < span; i++) row7.push(null);
+      if (span > 1) merges.push({ s: { r: 6, c: curCol }, e: { r: 6, c: curCol + span - 1 } });
+      aspects.forEach(asp => row8.push(asp));
+      curCol += span;
+    });
+
+    const letters = {
+      firstTask: "C",
+      lastTask: colToLetter(Math.max(3, 2 + totalAspectCols))
+    };
+
+    colDefs.forEach(cd => {
+      row7.push(cd.label);
+      row8.push(null);
+      merges.push({ s: { r: 6, c: curCol }, e: { r: 7, c: curCol } });
+      letters[cd.key] = colToLetter(curCol + 1);
+      curCol++;
+    });
+
+    const aoa = [
+      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : (isSiswa ? "DAFTAR NAMA DAN NILAI MURID (VERSI SISWA)" : "DAFTAR NAMA DAN NILAI MURID")],
+      [t.madrasah || "MADRASAH ALIYAH NEGERI 6 JAKARTA"],
+      [`TAHUN AJARAN ${t.tahun || "2026/2027"}`],
+      [],
+      ["Kelas", `: ${t.kelas}`, null, null, "Wali Kelas", null, `: ${t.wali || "-"}`],
+      [],
+      row7,
+      row8
+    ];
+
+    const startRow = 9;
+    students.forEach((st, idx) => {
+      const r = startRow + idx;
+      const taskVals = [];
+      tasksCfg.forEach(tc => {
+        const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+        aspects.forEach((_, aIdx) => {
+          taskVals.push(parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null));
+        });
+      });
+
+      const extraVals = colDefs.map(cd => {
+        if (cd.isTextCol) return cd.textValue(st);
+        if (cd.direct) return parseScore(st[cd.direct]);
+        const resF = cd.formula(r, letters, st);
+        return typeof resF === "number" ? resF : { f: resF };
+      });
+
+      aoa.push([idx + 1, st.name, ...taskVals, ...extraVals]);
+    });
+
+    const endRow = startRow + students.length - 1;
+    const footerRowIdx = aoa.length;
+    merges.push({ s: { r: footerRowIdx, c: 0 }, e: { r: footerRowIdx, c: 1 } });
+    const footer = ["RATA-RATA KELAS", null];
+    const numericEndColIdx = isSiswa ? (lastColIdx - 1) : lastColIdx;
+    for (let c = 3; c <= numericEndColIdx; c++) {
+      const letC = colToLetter(c);
+      footer.push({ f: `IFERROR(AVERAGE(${letC}${startRow}:${letC}${endRow}),"")` });
+    }
+    if (isSiswa) footer.push("");
+    aoa.push(footer);
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = merges;
+
+    // Atur lebar kolom & tinggi baris agar Keterangan / Alasan Penilaian langsung terbuka & terbaca jelas tanpa diklik
+    const colsWidth = [{ wch: 6 }, { wch: 30 }];
+    for (let i = 0; i < totalAspectCols; i++) colsWidth.push({ wch: 13 });
+    colDefs.forEach(cd => {
+      colsWidth.push({ wch: cd.isTextCol ? 68 : 16 });
+    });
+    ws["!cols"] = colsWidth;
+
+    if (isSiswa) {
+      const rowsHeight = [];
+      for (let rIdx = 0; rIdx <= footerRowIdx; rIdx++) {
+        if (rIdx >= startRow - 1 && rIdx < footerRowIdx) {
+          const stObj = students[rIdx - (startRow - 1)];
+          const noteLen = String(stObj?.notes || "").length;
+          const estimatedLines = Math.max(2, Math.ceil(noteLen / 62));
+          rowsHeight[rIdx] = { hpt: Math.min(180, estimatedLines * 16 + 8) };
+        }
+      }
+      ws["!rows"] = rowsHeight;
+    }
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `Kelas ${t.kelas}`.slice(0, 31));
+    const suffix = isSiswa ? "_Versi_Siswa" : "_Versi_Guru";
+    XLSX.writeFile(wb, `Daftar_Nilai_${(t.kelas || "Kelas").replace(/[^a-zA-Z0-9_-]/g, "_")}${suffix}.xlsx`);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    updateHeaderBadges();
+    renderTablesList();
+  });
+</script>
+</body>
+</html>
