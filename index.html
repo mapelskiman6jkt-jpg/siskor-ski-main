@@ -491,6 +491,7 @@
   let activeTableId = null;
   let editingTableId = null;
   const runtimeFiles = {};
+  let cachedDiscoveredModels = null;
 
   function saveState() {
     try {
@@ -883,6 +884,7 @@
   }
   function saveApiKey() {
     localStorage.setItem("gemini_api_key", valOrEmpty("apiKeyInput"));
+    cachedDiscoveredModels = null;
     closeModal("apiModal");
     updateHeaderBadges();
   }
@@ -936,7 +938,6 @@
     const TIMEOUT_MS = 60000;
     const sep = cleanBridge.includes("?") ? "&" : "?";
 
-    // Layer 1: GET langsung (tanpa CORS preflight OPTIONS, langsung melewati 302 redirect Apps Script)
     try {
       const ctrlGet = new AbortController();
       const tGet = setTimeout(() => ctrlGet.abort(), TIMEOUT_MS);
@@ -955,7 +956,6 @@
       }
     } catch (_) {}
 
-    // Layer 2: POST text/plain (bebas CORS preflight)
     try {
       const ctrlPost = new AbortController();
       const tPost = setTimeout(() => ctrlPost.abort(), TIMEOUT_MS);
@@ -973,7 +973,6 @@
       }
     } catch (_) {}
 
-    // Layer 3: Fallback JSONP script tag
     return new Promise((resolve) => {
       const cbName = "siskorBridgeCb_" + Math.random().toString(36).slice(2, 10);
       const script = document.createElement("script");
@@ -1442,10 +1441,53 @@
     return btoa(binary);
   }
 
+  async function resolveActiveGeminiModels(apiKey) {
+    const priorityFallbacks = [
+      "gemini-3.8-flash",
+      "gemini-3-flash-preview",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite"
+    ];
+    if (Array.isArray(cachedDiscoveredModels) && cachedDiscoveredModels.length > 0) {
+      return cachedDiscoveredModels;
+    }
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const availableFlash = (data.models || [])
+          .filter(m =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes("generateContent") &&
+            /gemini/i.test(m.name || "") &&
+            !/embedding|imagen|veo|aqa|tts/i.test(m.name || "")
+          )
+          .map(m => String(m.name).replace(/^models\//, ""));
+
+        if (availableFlash.length > 0) {
+          const ordered = [];
+          priorityFallbacks.forEach(p => {
+            if (availableFlash.includes(p)) ordered.push(p);
+          });
+          availableFlash
+            .filter(m => /flash/i.test(m) && !ordered.includes(m))
+            .sort()
+            .reverse()
+            .forEach(m => ordered.push(m));
+          if (ordered.length > 0) {
+            cachedDiscoveredModels = ordered.slice(0, 5);
+            return cachedDiscoveredModels;
+          }
+        }
+      }
+    } catch (_) {}
+    return priorityFallbacks;
+  }
+
   async function callGeminiFallback(parts, jsonMode = true) {
     const apiKey = localStorage.getItem("gemini_api_key");
     if (!apiKey) { openApiModal(); throw new Error("Pasang Gemini API Key terlebih dahulu."); }
-    const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    const models = await resolveActiveGeminiModels(apiKey);
     let lastErr = "Gagal menghubungi Gemini API";
 
     for (const model of models) {
