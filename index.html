@@ -197,7 +197,7 @@
             <h3 class="font-bold text-xs text-indigo-900">4. Penilaian Rubrik AI</h3>
             <span id="aiProgressBadge" class="text-[10px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">0 antre</span>
           </div>
-          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Memakai 1 model Flash aktif dengan jeda aman antar-item.</p>
+          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Model utama + cadangan otomatis jika server sedang ramai.</p>
           <div class="flex items-center justify-between gap-1.5 text-[10.5px] text-slate-600">
             <span>Jeda antar-item:</span>
             <select id="paceDelaySelect" onchange="localStorage.setItem('siskor_pace_sec', this.value)" class="border border-indigo-200 rounded-lg px-1.5 py-0.5 bg-white font-semibold text-indigo-900">
@@ -210,7 +210,7 @@
             <button type="button" onclick="runAiGradingBatch()" id="btnRunAi" class="flex-1 py-2 px-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-semibold shadow-sm">
               ✨ Nilai Antrean AI
             </button>
-            <button type="button" onclick="requeueAllForRegrade()" title="Reset status agar semua dinilai ulang" class="py-2 px-2 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
+            <button type="button" onclick="requeueFailedOrAll()" title="Coba ulang yang gagal atau semua" class="py-2 px-2 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
               🔄 Ulang
             </button>
           </div>
@@ -342,13 +342,13 @@
         <h3 class="font-bold text-base text-slate-900">Pengaturan Gemini API Key & Model Flash</h3>
         <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
-      <p class="text-xs text-slate-600">Tombol <strong>Simpan</strong> langsung menyimpan API key seketika tanpa panggilan jaringan. Klik <strong>⚡ Cek Daftar Flash</strong> hanya bila ingin memuat ulang daftar model Flash dari key ini.</p>
+      <p class="text-xs text-slate-600">Tombol <strong>Simpan</strong> langsung menyimpan API key seketika tanpa panggilan jaringan. Jika model utama sedang <em>high demand</em>, sistem otomatis mencoba cadangan Flash ringan.</p>
       <div>
         <label class="text-xs font-semibold text-slate-700">Gemini API Key</label>
         <input type="password" id="apiKeyInput" placeholder="Tempel AIzaSy... di sini" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
       </div>
       <div>
-        <label class="text-xs font-semibold text-slate-700">Model Flash Utama (Dipakai untuk Nilai Antrean)</label>
+        <label class="text-xs font-semibold text-slate-700">Model Flash Utama</label>
         <input type="text" id="apiModelInput" placeholder="gemini-2.5-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
       </div>
       <div id="apiTestResult" class="hidden rounded-xl p-2.5 text-[11px] space-y-1"></div>
@@ -490,8 +490,9 @@
   </div>
 
 <script>
-  const DB_KEY = "siskor_ski_allinapp_v36";
+  const DB_KEY = "siskor_ski_allinapp_v37";
   const PREV_DB_KEYS = [
+    "siskor_ski_allinapp_v36",
     "siskor_ski_allinapp_v35",
     "siskor_ski_allinapp_v34",
     "siskor_ski_allinapp_v33",
@@ -508,6 +509,7 @@
   const IDB_NAME = "siskor_ski_files_db";
   const IDB_STORE = "blobs";
   const DEFAULT_PRIMARY_FLASH = "gemini-2.5-flash";
+  const SAFE_FALLBACK_FLASH = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
   let state;
   try {
@@ -940,7 +942,7 @@
 
     const summaryEl = document.getElementById("activeFlashSummary");
     if (summaryEl) {
-      summaryEl.innerHTML = `Model utama: <strong>${esc(activeModel)}</strong> (1 model per item agar kuota tidak terpecah).`;
+      summaryEl.innerHTML = `Utama: <strong>${esc(activeModel)}</strong> · Cadangan otomatis bila server ramai.`;
     }
 
     const paceEl = document.getElementById("paceDelaySelect");
@@ -968,15 +970,10 @@
 
   async function discoverAvailableFlashModels(apiKey) {
     const preferredOrder = [
-      "gemini-3.8-flash",
-      "gemini-3.8-flash-lite",
-      "gemini-3.7-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash",
-      "gemini-3.5-flash-lite",
-      "gemini-3.0-flash",
       "gemini-2.5-flash",
       "gemini-2.5-flash-lite",
+      "gemini-3.5-flash",
+      "gemini-3.5-flash-lite",
       "gemini-2.0-flash"
     ];
 
@@ -1629,34 +1626,55 @@
     }
   }
 
-  async function callSingleGeminiModel(model, parts, jsonMode = true) {
+  function isTemporaryDemandOrQuota(errText) {
+    return /high demand|spikes in demand|temporarily unavailable|overloaded|503|429|quota|resource_exhausted|too many requests/i.test(String(errText || ""));
+  }
+
+  async function callSingleGeminiModel(primaryModel, parts, jsonMode = true) {
     const apiKey = localStorage.getItem("gemini_api_key");
     if (!apiKey) { openApiModal(); throw new Error("Pasang Gemini API Key terlebih dahulu."); }
     const badge = document.getElementById("aiProgressBadge");
+
+    const candidates = [primaryModel, ...SAFE_FALLBACK_FLASH].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
     let lastErr = "Gagal menghubungi Gemini API";
 
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      if (badge) badge.textContent = `⚡ ${model}...`;
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          generationConfig: jsonMode ? { responseMimeType: "application/json", temperature: 0.4 } : { temperature: 0.4 }
-        })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-        return jsonMode ? JSON.parse(raw.replace(/```(?:json)?/g, "").trim()) : raw;
-      }
-      lastErr = `${model}: ${data.error?.message || res.status}`;
-      if (res.status === 429 && attempt === 1) {
-        const retryMatch = String(lastErr).match(/retry in\s+(\d+(?:\.\d+)?)s/i);
-        const waitSec = retryMatch ? Math.min(65, Math.ceil(Number(retryMatch[1])) + 2) : 60;
-        await sleepWithCountdown(waitSec, badge);
-      } else {
-        break;
+    for (let mIdx = 0; mIdx < candidates.length; mIdx++) {
+      const model = candidates[mIdx];
+      const maxAttempts = mIdx === 0 ? 2 : 1;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (badge) badge.textContent = `⚡ ${model}...`;
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts }],
+              generationConfig: jsonMode ? { responseMimeType: "application/json", temperature: 0.4 } : { temperature: 0.4 }
+            })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+            return jsonMode ? JSON.parse(raw.replace(/```(?:json)?/g, "").trim()) : raw;
+          }
+          lastErr = `${model}: ${data.error?.message || res.status}`;
+          if (isTemporaryDemandOrQuota(lastErr) && mIdx === 0 && attempt === 1) {
+            await sleepWithCountdown(4, badge);
+            continue;
+          }
+          if (isTemporaryDemandOrQuota(lastErr) && mIdx < candidates.length - 1) {
+            break;
+          }
+          if (!isTemporaryDemandOrQuota(lastErr)) {
+            throw new Error(lastErr);
+          }
+        } catch (netErr) {
+          lastErr = `${model}: ${netErr.message || "Kesalahan jaringan"}`;
+          if (!isTemporaryDemandOrQuota(lastErr) && mIdx === candidates.length - 1) {
+            throw new Error(lastErr);
+          }
+        }
       }
     }
     throw new Error(lastErr);
@@ -2193,15 +2211,17 @@
     saveState(); renderDetail();
   }
 
-  function requeueAllForRegrade() {
+  function requeueFailedOrAll() {
     const items = state.queue.filter(q => q.tableId === activeTableId);
     if (!items.length) {
       return showNotice("Belum ada item di antrean kelas ini. Unggah dokumen tugas di panel nomor 2.", "info");
     }
-    items.forEach(q => { q.status = "pending"; q.error = null; });
+    const failedOnly = items.filter(q => q.status === "error");
+    const targetList = failedOnly.length ? failedOnly : items;
+    targetList.forEach(q => { q.status = "pending"; q.error = null; });
     saveState();
     renderDetail();
-    showNotice(`${items.length} item dikembalikan ke antrean. Klik '✨ Nilai Antrean AI'.`, "success");
+    showNotice(`${targetList.length} item siap dinilai ulang. Klik '✨ Nilai Antrean AI'.`, "success");
   }
 
   async function runAiGradingBatch() {
