@@ -102,10 +102,10 @@
           <button type="button" onclick="exportExcelWithFormulas('siswa')" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold shadow-sm">
             🎓 Unduh Excel Siswa (.xlsx)
           </button>
-          <button type="button" onclick="editCurrentTableMeta()" class="px-3 py-2 rounded-xl glass-card hover:bg-slate-50 text-xs font-medium">
+          <button type="button" onclick="editCurrentTableMeta()" class="px-3.5 py-2 rounded-xl glass-card hover:bg-slate-50 text-xs font-medium">
             ✏️ Edit Kop, Kolom & Deadline
           </button>
-          <button type="button" onclick="deleteCurrentTable()" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium border border-red-200">
+          <button type="button" onclick="deleteCurrentTable()" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium border border-red-200">
             🗑️ Hapus
           </button>
         </div>
@@ -326,7 +326,7 @@
   <div id="apiModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
       <h3 class="font-bold text-base text-slate-900">Pengaturan Gemini API Key</h3>
-      <p class="text-xs text-slate-600">Masukkan API Key Google AI Studio Anda (menggunakan model stabil Free Tier <code>gemini-2.5-flash</code> & <code>gemini-2.5-flash-lite</code>).</p>
+      <p class="text-xs text-slate-600">Masukkan API Key Google AI Studio Anda (menggunakan model <code>gemini-3.5-flash-lite</code>, <code>gemini-3.5-flash</code> & <code>gemini-2.5-flash</code>).</p>
       <div>
         <label class="text-xs font-semibold text-slate-700">Gemini API Key</label>
         <input type="password" id="apiKeyInput" placeholder="Tempel AIzaSy... di sini" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
@@ -1439,9 +1439,8 @@
     return btoa(binary);
   }
 
-  // Hanya memakai model stabil Free Tier yang memiliki kuota aktif (tidak memakai model omni/preview dengan limit: 0)
   async function resolveActiveGeminiModels() {
-    return ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    return ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
   }
 
   async function sleepWithCountdown(seconds, badgeEl) {
