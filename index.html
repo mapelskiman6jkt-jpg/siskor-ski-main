@@ -77,6 +77,11 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 py-5">
+    <div id="globalNotice" class="hidden mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border flex items-center justify-between gap-2">
+      <span id="globalNoticeText"></span>
+      <button type="button" onclick="hideNotice()" class="text-xs font-bold px-2 py-0.5 rounded hover:bg-black/5">×</button>
+    </div>
+
     <section id="view-list" class="space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold text-slate-900">Daftar Kelas & Tabel Penilaian</h2>
@@ -105,7 +110,7 @@
           <button type="button" onclick="editCurrentTableMeta()" class="px-3.5 py-2 rounded-xl glass-card hover:bg-slate-50 text-xs font-medium">
             ✏️ Edit Kop, Kolom & Deadline
           </button>
-          <button type="button" onclick="deleteCurrentTable()" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium border border-red-200">
+          <button type="button" onclick="deleteCurrentTable()" id="btnDeleteTable" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium border border-red-200">
             🗑️ Hapus
           </button>
         </div>
@@ -192,7 +197,15 @@
             <h3 class="font-bold text-xs text-indigo-900">4. Penilaian Rubrik AI</h3>
             <span id="aiProgressBadge" class="text-[10px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">0 antre</span>
           </div>
-          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Otomatis memakai model Gemini Flash aktif dan jeda kuota jika penuh.</p>
+          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Memakai 1 model Flash aktif dengan jeda aman antar-item.</p>
+          <div class="flex items-center justify-between gap-1.5 text-[10.5px] text-slate-600">
+            <span>Jeda antar-item:</span>
+            <select id="paceDelaySelect" onchange="localStorage.setItem('siskor_pace_sec', this.value)" class="border border-indigo-200 rounded-lg px-1.5 py-0.5 bg-white font-semibold text-indigo-900">
+              <option value="4">4 dtk</option>
+              <option value="6" selected>6 dtk (Aman)</option>
+              <option value="10">10 dtk (Hemat)</option>
+            </select>
+          </div>
           <div class="flex gap-1.5">
             <button type="button" onclick="runAiGradingBatch()" id="btnRunAi" class="flex-1 py-2 px-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-semibold shadow-sm">
               ✨ Nilai Antrean AI
@@ -322,17 +335,21 @@
     </div>
   </div>
 
-  <!-- Modal API Key & Cek Flash Instan -->
+  <!-- Modal API Key & Cek Flash -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
       <div class="flex items-center justify-between">
         <h3 class="font-bold text-base text-slate-900">Pengaturan Gemini API Key & Model Flash</h3>
         <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
-      <p class="text-xs text-slate-600">Tempel API Key Google AI Studio Anda. Tombol <strong>Simpan</strong> langsung menyimpan seketika; gunakan <strong>⚡ Cek Daftar Flash</strong> bila ingin melihat seri Flash yang terdaftar pada key ini.</p>
+      <p class="text-xs text-slate-600">Tombol <strong>Simpan</strong> langsung menyimpan API key seketika tanpa panggilan jaringan. Klik <strong>⚡ Cek Daftar Flash</strong> hanya bila ingin memuat ulang daftar model Flash dari key ini.</p>
       <div>
         <label class="text-xs font-semibold text-slate-700">Gemini API Key</label>
         <input type="password" id="apiKeyInput" placeholder="Tempel AIzaSy... di sini" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-700">Model Flash Utama (Dipakai untuk Nilai Antrean)</label>
+        <input type="text" id="apiModelInput" placeholder="gemini-2.5-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
       </div>
       <div id="apiTestResult" class="hidden rounded-xl p-2.5 text-[11px] space-y-1"></div>
       <div class="flex flex-wrap justify-between gap-2 pt-2">
@@ -473,8 +490,9 @@
   </div>
 
 <script>
-  const DB_KEY = "siskor_ski_allinapp_v34";
+  const DB_KEY = "siskor_ski_allinapp_v35";
   const PREV_DB_KEYS = [
+    "siskor_ski_allinapp_v34",
     "siskor_ski_allinapp_v33",
     "siskor_ski_allinapp_v32",
     "siskor_ski_allinapp_v31",
@@ -488,14 +506,7 @@
   ];
   const IDB_NAME = "siskor_ski_files_db";
   const IDB_STORE = "blobs";
-
-  const DEFAULT_FLASH_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-2.0-flash"
-  ];
+  const DEFAULT_PRIMARY_FLASH = "gemini-2.5-flash";
 
   let state;
   try {
@@ -518,13 +529,33 @@
 
   let activeTableId = null;
   let editingTableId = null;
+  let pendingDeleteTableArm = false;
   const runtimeFiles = {};
+
+  function showNotice(msg, type = "info") {
+    const box = document.getElementById("globalNotice");
+    const txt = document.getElementById("globalNoticeText");
+    if (!box || !txt) return;
+    const cls = type === "error"
+      ? "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-red-50 text-red-800 border-red-200 flex items-center justify-between gap-2"
+      : type === "success"
+      ? "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-emerald-50 text-emerald-800 border-emerald-200 flex items-center justify-between gap-2"
+      : "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-sky-50 text-sky-900 border-sky-200 flex items-center justify-between gap-2";
+    box.className = cls;
+    txt.textContent = msg;
+    box.classList.remove("hidden");
+  }
+
+  function hideNotice() {
+    const box = document.getElementById("globalNotice");
+    if (box) box.classList.add("hidden");
+  }
 
   function saveState() {
     try {
       localStorage.setItem(DB_KEY, JSON.stringify(state));
     } catch (e) {
-      console.warn("Penyimpanan localStorage penuh:", e);
+      showNotice("Penyimpanan lokal browser penuh: " + e.message, "error");
     }
   }
 
@@ -885,31 +916,35 @@
     renderDetail();
   }
 
-  function getSavedFlashModels() {
+  function getSelectedFlashModel() {
+    const custom = (localStorage.getItem("gemini_primary_flash_model") || "").trim();
+    if (custom) return custom;
     try {
       const saved = JSON.parse(localStorage.getItem("gemini_verified_flash_models") || "[]");
-      if (Array.isArray(saved) && saved.length) return saved;
+      if (Array.isArray(saved) && saved.length && saved[0]) return saved[0];
     } catch (_) {}
-    return [];
+    return DEFAULT_PRIMARY_FLASH;
   }
 
   function updateHeaderBadges() {
     const key = localStorage.getItem("gemini_api_key") || "";
-    const verifiedModels = getSavedFlashModels();
-    const primaryFlash = verifiedModels[0] || "gemini-2.5-flash";
+    const activeModel = getSelectedFlashModel();
     const btnApi = document.getElementById("apiStatusBtn");
     if (btnApi) {
       btnApi.className = key
         ? "px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
         : "px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300 animate-pulse";
-      btnApi.textContent = key ? `⚡ Flash Aktif (${primaryFlash})` : "🔑 Pasang API Key";
+      btnApi.textContent = key ? `⚡ ${activeModel}` : "🔑 Pasang API Key";
     }
 
     const summaryEl = document.getElementById("activeFlashSummary");
     if (summaryEl) {
-      const listToShow = verifiedModels.length ? verifiedModels : DEFAULT_FLASH_MODELS;
-      summaryEl.innerHTML = `Model Flash siap pakai: <strong>${esc(listToShow.slice(0, 3).join(", "))}</strong>. Otomatis jeda kuota jika penuh.`;
+      summaryEl.innerHTML = `Model utama: <strong>${esc(activeModel)}</strong> (1 model per item agar kuota tidak terpecah).`;
     }
+
+    const paceEl = document.getElementById("paceDelaySelect");
+    const savedPace = localStorage.getItem("siskor_pace_sec");
+    if (paceEl && savedPace) paceEl.value = savedPace;
 
     const bridge = localStorage.getItem("drive_bridge_url") || "";
     const btnBr = document.getElementById("bridgeStatusBtn");
@@ -923,16 +958,10 @@
 
   function openApiModal() {
     document.getElementById("apiKeyInput").value = localStorage.getItem("gemini_api_key") || "";
+    document.getElementById("apiModelInput").value = getSelectedFlashModel();
     const box = document.getElementById("apiTestResult");
-    const verified = getSavedFlashModels();
-    if (verified.length) {
-      box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200";
-      box.innerHTML = `✅ <strong>Daftar Flash Terdeteksi:</strong> <code>${esc(verified.slice(0, 5).join(", "))}</code>`;
-      box.classList.remove("hidden");
-    } else {
-      box.classList.add("hidden");
-      box.innerHTML = "";
-    }
+    box.classList.add("hidden");
+    box.innerHTML = "";
     document.getElementById("apiModal").classList.remove("hidden");
   }
 
@@ -974,9 +1003,7 @@
       flashModels.sort((a, b) => {
         const idxA = preferredOrder.findIndex(p => a === p || a.startsWith(p));
         const idxB = preferredOrder.findIndex(p => b === p || b.startsWith(p));
-        const rankA = idxA === -1 ? 99 : idxA;
-        const rankB = idxB === -1 ? 99 : idxB;
-        return rankA - rankB;
+        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
       });
 
       if (!flashModels.length) {
@@ -1013,14 +1040,13 @@
     btnTest.textContent = "⚡ Cek Daftar Flash";
 
     if (disc.ok && disc.models.length > 0) {
-      localStorage.setItem("gemini_api_key", key);
       localStorage.setItem("gemini_verified_flash_models", JSON.stringify(disc.models));
-      updateHeaderBadges();
+      document.getElementById("apiModelInput").value = disc.models[0];
       box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-900 border border-emerald-200 space-y-1";
       box.innerHTML = `
-        <div>✅ <strong>API Key Valid & Model Flash Terdeteksi!</strong></div>
-        <div>• Utama: <code>${esc(disc.models[0])}</code></div>
-        <div>• Urutan fallback: <code>${esc(disc.models.slice(0, 5).join(", "))}</code></div>
+        <div>✅ <strong>Daftar Flash Terdeteksi!</strong></div>
+        <div>• Dipilih otomatis: <code>${esc(disc.models[0])}</code></div>
+        <div>• Tersedia: <code>${esc(disc.models.slice(0, 6).join(", "))}</code></div>
       `;
     } else {
       box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
@@ -1030,25 +1056,20 @@
 
   function saveApiKey() {
     const key = valOrEmpty("apiKeyInput");
+    const chosenModel = valOrEmpty("apiModelInput") || DEFAULT_PRIMARY_FLASH;
     if (!key) {
       localStorage.removeItem("gemini_api_key");
       localStorage.removeItem("gemini_verified_flash_models");
+      localStorage.removeItem("gemini_primary_flash_model");
       closeModal("apiModal");
       updateHeaderBadges();
       return;
     }
 
     localStorage.setItem("gemini_api_key", key);
-    localStorage.removeItem("gemini_verified_flash_models");
+    localStorage.setItem("gemini_primary_flash_model", chosenModel);
     closeModal("apiModal");
     updateHeaderBadges();
-
-    discoverAvailableFlashModels(key).then((disc) => {
-      if (disc.ok && disc.models.length) {
-        localStorage.setItem("gemini_verified_flash_models", JSON.stringify(disc.models));
-        updateHeaderBadges();
-      }
-    }).catch(() => {});
   }
 
   function openBridgeModal() {
@@ -1210,7 +1231,7 @@
           collectedInfo.push(`File: ${resJson.fileName} | Dibuat: ${resJson.createdTime || "-"} | Diubah: ${resJson.lastUpdated || "-"} ${resJson.textContent ? `\nIsi: ${resJson.textContent}` : ""}`);
         }
         (resJson.files || []).forEach(f => {
-          if (collectedBlobs.length < 4 && f.base64 && f.mime) {
+          if (collectedBlobs.length < 3 && f.base64 && f.mime) {
             collectedBlobs.push({
               name: f.name || "file",
               mime: f.mime,
@@ -1228,6 +1249,8 @@
   }
 
   function showView(view, tid = null) {
+    pendingDeleteTableArm = false;
+    hideNotice();
     document.getElementById("view-list").classList.toggle("hidden", view !== "list");
     document.getElementById("view-detail").classList.toggle("hidden", view !== "detail");
     if (view === "list") renderTablesList();
@@ -1310,7 +1333,7 @@
         const targetId = valOrEmpty("tpTargetTableSelect");
         const targetTable = state.tables.find(t => t.id === targetId);
         if (!targetTable) {
-          alert("Belum ada tabel tujuan yang dipilih. Pilih 'Tidak — Buat tabel penilaian baru tersendiri'.");
+          showNotice("Belum ada tabel tujuan yang dipilih.", "error");
           return;
         }
         if (!Array.isArray(targetTable.tasksConfig)) targetTable.tasksConfig = [];
@@ -1331,6 +1354,7 @@
         saveState();
         closeModal("tambahPenilaianModal");
         showView("detail", targetTable.id);
+        showNotice(`Penilaian digabungkan ke ${targetTable.kelas}.`, "success");
       } else {
         const kelas = valOrEmpty("tpKelasBaru") || `Penilaian ${state.tables.length + 1}`;
         const wali = valOrEmpty("tpWaliBaru");
@@ -1351,9 +1375,10 @@
         saveState();
         closeModal("tambahPenilaianModal");
         showView("detail", newTable.id);
+        showNotice(`Tabel penilaian ${newTable.kelas} dibuat.`, "success");
       }
     } catch (err) {
-      alert("Terjadi kesalahan saat menyimpan penilaian: " + err.message);
+      showNotice("Gagal menyimpan penilaian: " + err.message, "error");
     }
   }
 
@@ -1470,6 +1495,7 @@
         saveState();
         closeModal("classModal");
         renderDetail();
+        showNotice("Perubahan kop, kolom, dan deadline disimpan.", "success");
       } else {
         const obj = {
           id: "tbl_" + uid(),
@@ -1484,12 +1510,18 @@
         showView("detail", obj.id);
       }
     } catch (err) {
-      alert("Gagal menyimpan perubahan: " + err.message);
+      showNotice("Gagal menyimpan perubahan: " + err.message, "error");
     }
   }
 
   function deleteCurrentTable() {
-    if (!confirm("Hapus kelas ini beserta semua nilai siswanya?")) return;
+    const btn = document.getElementById("btnDeleteTable");
+    if (!pendingDeleteTableArm) {
+      pendingDeleteTableArm = true;
+      if (btn) btn.textContent = "⚠️ Klik Lagi Hapus";
+      showNotice("Klik tombol 'Klik Lagi Hapus' sekali lagi untuk menghapus kelas ini permanen.", "info");
+      return;
+    }
     state.queue.filter(q => q.tableId === activeTableId).forEach(q => removePersistedFilePayload(q.id));
     state.unmatched.filter(u => u.tableId === activeTableId).forEach(u => removePersistedFilePayload(u.id));
     state.tables = state.tables.filter(x => x.id !== activeTableId);
@@ -1497,7 +1529,9 @@
     state.queue = state.queue.filter(q => q.tableId !== activeTableId);
     state.unmatched = state.unmatched.filter(u => u.tableId !== activeTableId);
     state.classNotes = state.classNotes.filter(n => n.tableId !== activeTableId);
-    saveState(); showView("list");
+    pendingDeleteTableArm = false;
+    saveState();
+    showView("list");
   }
 
   function addClassNote(filename, summaryText) {
@@ -1603,48 +1637,41 @@
     return btoa(binary);
   }
 
-  async function resolveActiveGeminiModels() {
-    const saved = getSavedFlashModels();
-    if (saved.length) return saved;
-    return DEFAULT_FLASH_MODELS;
-  }
-
   async function sleepWithCountdown(seconds, badgeEl) {
     for (let s = seconds; s > 0; s--) {
-      if (badgeEl) badgeEl.textContent = `⏳ Tunggu kuota ${s} dtk...`;
+      if (badgeEl) badgeEl.textContent = `⏳ Kuota ${s}d...`;
       await sleep(1000);
     }
   }
 
-  async function callGeminiFallback(parts, jsonMode = true) {
+  async function callSingleGeminiModel(model, parts, jsonMode = true) {
     const apiKey = localStorage.getItem("gemini_api_key");
     if (!apiKey) { openApiModal(); throw new Error("Pasang Gemini API Key terlebih dahulu."); }
-    const models = await resolveActiveGeminiModels();
     const badge = document.getElementById("aiProgressBadge");
     let lastErr = "Gagal menghubungi Gemini API";
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      for (const model of models) {
-        if (badge) badge.textContent = `⚡ ${model}...`;
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts }],
-            generationConfig: jsonMode ? { responseMimeType: "application/json", temperature: 0.45 } : { temperature: 0.45 }
-          })
-        });
-        const data = await res.json();
-        if (res.ok) {
-          const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-          return jsonMode ? JSON.parse(raw.replace(/```(?:json)?/g, "").trim()) : raw;
-        }
-        lastErr = `${model}: ${data.error?.message || res.status}`;
-        if (res.status === 429) {
-          const retryMatch = String(lastErr).match(/retry in\s+(\d+(?:\.\d+)?)s/i);
-          const waitSec = retryMatch ? Math.min(90, Math.ceil(Number(retryMatch[1])) + 2) : 62;
-          await sleepWithCountdown(waitSec, badge);
-        }
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      if (badge) badge.textContent = `⚡ ${model}...`;
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          generationConfig: jsonMode ? { responseMimeType: "application/json", temperature: 0.4 } : { temperature: 0.4 }
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        return jsonMode ? JSON.parse(raw.replace(/```(?:json)?/g, "").trim()) : raw;
+      }
+      lastErr = `${model}: ${data.error?.message || res.status}`;
+      if (res.status === 429 && attempt === 1) {
+        const retryMatch = String(lastErr).match(/retry in\s+(\d+(?:\.\d+)?)s/i);
+        const waitSec = retryMatch ? Math.min(65, Math.ceil(Number(retryMatch[1])) + 2) : 60;
+        await sleepWithCountdown(waitSec, badge);
+      } else {
+        break;
       }
     }
     throw new Error(lastErr);
@@ -1677,8 +1704,9 @@
       if (pLks !== null) st.lks = pLks;
       if (pResume !== null) st.resume = pResume;
     });
-    saveState(); renderDetail();
-    alert(`Berhasil memproses daftar (${added} baris baru ditambahkan).`);
+    saveState();
+    renderDetail();
+    showNotice(`Daftar diproses (${added} baris baru ditambahkan).`, "success");
   }
 
   function saveRosterText() {
@@ -1692,6 +1720,7 @@
     const file = e.target.files[0];
     if (!file) return;
     const ext = file.name.split(".").pop().toLowerCase();
+    const primaryModel = getSelectedFlashModel();
     try {
       if (["xlsx", "xls", "csv"].includes(ext)) {
         const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
@@ -1715,12 +1744,12 @@
         if (directLines.length >= 5) {
           upsertStudentsList(directLines);
         } else {
-          const res = await callGeminiFallback([{ text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari dokumen Word ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}\n\n${rawText}` }]);
+          const res = await callSingleGeminiModel(primaryModel, [{ text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari dokumen Word ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}\n\n${rawText}` }]);
           upsertStudentsList(res.students || [], { wali: res.wali });
         }
       } else if (ext === "pdf") {
         const b64 = arrayBufferToBase64(await file.arrayBuffer());
-        const res = await callGeminiFallback([
+        const res = await callSingleGeminiModel(primaryModel, [
           { text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari PDF ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}` },
           { inline_data: { mime_type: "application/pdf", data: b64 } }
         ]);
@@ -1734,7 +1763,7 @@
         upsertStudentsList(names);
       }
     } catch (err) {
-      alert("Gagal mengimpor daftar: " + err.message);
+      showNotice("Gagal mengimpor daftar: " + err.message, "error");
     } finally { e.target.value = ""; }
   }
 
@@ -1750,9 +1779,10 @@
     const students = state.students.filter(s => s.tableId === activeTableId);
     if (!students.length) {
       saveState(); renderDetail(); e.target.value = "";
-      return alert(`Kolom ${targetField.toUpperCase()} siap. Silakan impor daftar terlebih dahulu.`);
+      return showNotice(`Kolom ${targetField.toUpperCase()} diaktifkan. Impor daftar terlebih dahulu.`, "info");
     }
     const ext = file.name.split(".").pop().toLowerCase();
+    const primaryModel = getSelectedFlashModel();
     try {
       let extracted = [];
       if (["xlsx", "xls", "csv"].includes(ext)) {
@@ -1766,11 +1796,11 @@
         });
       } else if (ext === "docx") {
         const txt = await extractDocxWithLinks(await file.arrayBuffer());
-        const res = await callGeminiFallback([{ text: `Ambil pasangan nama siswa dan nilai (0-100) dari teks berikut. Balas JSON: [{"nama": "...", "nilai": 85}]\n\n${txt}` }]);
+        const res = await callSingleGeminiModel(primaryModel, [{ text: `Ambil pasangan nama siswa dan nilai (0-100) dari teks berikut. Balas JSON: [{"nama": "...", "nilai": 85}]\n\n${txt}` }]);
         extracted = Array.isArray(res) ? res : (res.students || []);
       } else if (ext === "pdf") {
         const b64 = arrayBufferToBase64(await file.arrayBuffer());
-        const res = await callGeminiFallback([
+        const res = await callSingleGeminiModel(primaryModel, [
           { text: `Ambil pasangan nama siswa dan nilai (0-100) dari PDF ini. Balas JSON: [{"nama": "...", "nilai": 85}]` },
           { inline_data: { mime_type: "application/pdf", data: b64 } }
         ]);
@@ -1784,9 +1814,9 @@
         if (st && pVal !== null) { st[targetField] = pVal; matched++; }
       });
       saveState(); renderDetail();
-      alert(`Berhasil memasangkan nilai ${targetField.toUpperCase()} untuk ${matched} baris.`);
+      showNotice(`Nilai ${targetField.toUpperCase()} terpasang untuk ${matched} baris.`, "success");
     } catch (err) {
-      alert("Gagal mengimpor nilai: " + err.message);
+      showNotice("Gagal mengimpor nilai: " + err.message, "error");
     } finally { e.target.value = ""; }
   }
 
@@ -2077,10 +2107,11 @@
         else unmatched++;
       }
 
-      saveState(); renderDetail();
-      alert(`Selesai memproses & menyimpan dokumen secara permanen!\n✅ Masuk antrean AI: ${matched}${autoRows ? ` (${autoRows} baris otomatis ditambahkan)` : ""}\n🗂️ Kolektif per kelas: ${classLevel}\n⚠️ Belum cocok nama: ${unmatched}`);
+      saveState();
+      renderDetail();
+      showNotice(`Antrean: ${matched} masuk${autoRows ? ` (+${autoRows} baris)` : ""}, Kolektif: ${classLevel}, Belum cocok: ${unmatched}.`, "success");
     } catch (err) {
-      alert("Gagal memproses file: " + err.message);
+      showNotice("Gagal memproses file: " + err.message, "error");
     } finally {
       lbl.textContent = "📦 Unggah Dokumen Tugas";
       e.target.value = "";
@@ -2179,20 +2210,26 @@
 
   function requeueAllForRegrade() {
     const items = state.queue.filter(q => q.tableId === activeTableId);
-    if (!items.length) return alert("Belum ada file/link tugas di antrean kelas ini. Silakan unggah dokumen tugas di panel nomor 2.");
+    if (!items.length) {
+      return showNotice("Belum ada item di antrean kelas ini. Unggah dokumen tugas di panel nomor 2.", "info");
+    }
     items.forEach(q => { q.status = "pending"; q.error = null; });
     saveState();
     renderDetail();
-    alert(`${items.length} item dikembalikan ke antrean. Klik '✨ Nilai Antrean AI' untuk menilai ulang.`);
+    showNotice(`${items.length} item dikembalikan ke antrean. Klik '✨ Nilai Antrean AI'.`, "success");
   }
 
   async function runAiGradingBatch() {
     const apiKey = localStorage.getItem("gemini_api_key");
     if (!apiKey) return openApiModal();
 
+    const primaryModel = getSelectedFlashModel();
+    const paceSec = Number(document.getElementById("paceDelaySelect")?.value || localStorage.getItem("siskor_pace_sec") || 6);
     const table = state.tables.find(x => x.id === activeTableId);
     const pendingList = state.queue.filter(q => q.tableId === activeTableId && (q.status === "pending" || q.status === "error"));
-    if (!pendingList.length) return alert("Tidak ada antrean tugas baru untuk dinilai AI.");
+    if (!pendingList.length) {
+      return showNotice("Tidak ada antrean tugas baru untuk dinilai AI.", "info");
+    }
 
     const urlOwners = {};
     state.queue.filter(q => q.tableId === activeTableId).forEach(q => {
@@ -2231,7 +2268,7 @@
           driveInfoText = driveRes.infoText;
           driveBlobs = driveRes.files || [];
           if (driveRes.hasBridgeError && driveBlobs.length === 0) {
-            throw new Error("Drive Bridge menolak parameter URL. Klik 'Pasang Drive Bridge' -> 'Tes Koneksi Bridge' untuk memastikan URL Web App Apps Script Anda aktif.");
+            throw new Error("Drive Bridge menolak parameter URL. Klik 'Pasang Drive Bridge' -> 'Tes Koneksi Bridge'.");
           }
         }
 
@@ -2295,7 +2332,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
           if (m && b) parts.push({ inline_data: { mime_type: m, data: b } });
         });
 
-        const parsed = await callGeminiFallback(parts, true);
+        const parsed = await callSingleGeminiModel(primaryModel, parts, true);
         const resMap = parsed.results || parsed.scores || parsed;
 
         if (st) {
@@ -2348,8 +2385,9 @@ Balas HANYA JSON valid sesuai struktur persis ini:
           st.notes = `[Gagal Teknis — Belum Dinilai] ${err.message}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
         }
       }
-      saveState(); renderDetail();
-      if (i < pendingList.length - 1) await sleep(4200);
+      saveState();
+      renderDetail();
+      if (i < pendingList.length - 1) await sleep(paceSec * 1000);
     }
 
     btn.disabled = false;
@@ -2401,9 +2439,10 @@ Balas HANYA JSON valid sesuai struktur persis ini:
   function removeTaskColumn(taskId) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
-    if (!confirm("Hapus kolom penilaian tugas ini dari tabel?")) return;
     t.tasksConfig = (t.tasksConfig || []).filter(tc => tc.id !== taskId);
-    saveState(); renderDetail();
+    saveState();
+    renderDetail();
+    showNotice("Kolom tugas dihapus.", "info");
   }
 
   function openStudentModal(studentId) {
@@ -2422,11 +2461,13 @@ Balas HANYA JSON valid sesuai struktur persis ini:
       </div>
     `;
     document.getElementById("btnDeleteStModal").onclick = () => {
-      if (!confirm(`Hapus baris ${st.name}?`)) return;
       state.queue.filter(q => q.studentId === studentId).forEach(q => removePersistedFilePayload(q.id));
       state.students = state.students.filter(s => s.id !== studentId);
       state.queue = state.queue.filter(q => q.studentId !== studentId);
-      saveState(); closeModal("detailStudentModal"); renderDetail();
+      saveState();
+      closeModal("detailStudentModal");
+      renderDetail();
+      showNotice(`Baris ${st.name} dihapus.`, "info");
     };
     document.getElementById("detailStudentModal").classList.remove("hidden");
   }
@@ -2435,6 +2476,8 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return showView("list");
     const opts = ensureTableOpts(t);
+    const delBtn = document.getElementById("btnDeleteTable");
+    if (delBtn && !pendingDeleteTableArm) delBtn.textContent = "🗑️ Hapus";
 
     const isClassEntity = t.entityType === "kelas";
     document.getElementById("panel1Title").textContent = isClassEntity ? "1. Daftar Kelas & Wali" : "1. Data Siswa & Wali";
@@ -2700,7 +2743,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     const isSiswa = mode === "siswa";
     const t = state.tables.find(x => x.id === activeTableId);
     const students = state.students.filter(s => s.tableId === activeTableId);
-    if (!students.length) return alert("Belum ada data untuk diekspor.");
+    if (!students.length) return showNotice("Belum ada data untuk diekspor.", "info");
 
     const opts = ensureTableOpts(t);
     const isClassEntity = t.entityType === "kelas";
