@@ -59,9 +59,9 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-            <span id="appVersionTag" class="text-[10px] font-mono bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded">v38</span>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded">v39</span>
           </div>
-          <p class="text-[11px] text-slate-500">Multi-Tugas · Multi-Deadline · Anti-Timpa Nilai · Backup Permanen</p>
+          <p class="text-[11px] text-slate-500">Multi-Tugas · Multi-Deadline · Isolasi Link Per Tugas · Backup Permanen</p>
         </div>
       </div>
 
@@ -186,11 +186,12 @@
           </div>
         </div>
 
-        <div class="glass-card rounded-2xl p-3.5 space-y-2.5 border-teal-200 bg-teal-50/40">
+        <div class="glass-card rounded-2xl p-3.5 space-y-2 border-teal-200 bg-teal-50/40">
           <div class="flex items-center justify-between gap-1">
-            <h3 class="font-bold text-xs text-teal-900 shrink-0">2. Dokumen Tugas</h3>
-            <select id="activeTaskSelect" class="text-[10px] border border-teal-300 rounded-lg px-1.5 py-0.5 bg-white font-semibold text-teal-900 max-w-[165px] truncate"></select>
+            <h3 class="font-bold text-xs text-teal-900">2. Dokumen Tugas</h3>
+            <span class="text-[10px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-medium">Auto-Isolasi</span>
           </div>
+          <select id="activeTaskSelect" class="w-full text-[11px] border border-teal-300 rounded-lg px-2 py-1 bg-white font-semibold text-teal-900"></select>
           <p class="text-[11px] text-slate-600">Baca otomatis isi dokumen <strong>per siswa</strong>, <strong>link Drive/Canva</strong>, maupun <strong>rekap per kelas</strong>.</p>
           <label class="w-full py-2 px-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
             <span id="uploadTaskLabel">📦 Unggah Dokumen Tugas</span>
@@ -536,7 +537,7 @@
   </div>
 
 <script>
-  const APP_BUILD_VERSION = "v38";
+  const APP_BUILD_VERSION = "v39";
   const DB_KEY = "siskor_ski_allinapp_v37";
   const PREV_DB_KEYS = [
     "siskor_ski_allinapp_v36",
@@ -701,9 +702,10 @@
       }
     } catch (_) {}
 
-    if ((item.driveUrls && item.driveUrls.length) || item.text) {
+    if ((item.driveUrls && item.driveUrls.length) || item.text || item.linksByTask) {
       const reconstructed = {
         driveUrls: item.driveUrls || [],
+        linksByTask: item.linksByTask || {},
         text: item.text || "",
         mime: item.mime || "text/plain"
       };
@@ -2054,6 +2056,22 @@
     return bestScore >= 0.5 ? best : null;
   }
 
+  function mapColumnHeaderToTaskId(headerLabel, tasksCfg) {
+    const hLow = String(headerLabel || "").toLowerCase().trim();
+    if (!hLow || !Array.isArray(tasksCfg) || !tasksCfg.length) return null;
+    for (const tc of tasksCfg) {
+      const tLow = String(tc.name || "").toLowerCase().trim();
+      if (tLow && (hLow === tLow || hLow.includes(tLow) || tLow.includes(hLow))) return tc.id;
+    }
+    const numMatch = hLow.match(/(\d+)/);
+    if (numMatch) {
+      const num = numMatch[1];
+      const byNum = tasksCfg.find(tc => new RegExp(`\\b${num}\\b`).test(String(tc.name || "")));
+      if (byNum) return byNum.id;
+    }
+    return null;
+  }
+
   const MIME_MAP = {
     jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
     pdf: "application/pdf",
@@ -2065,6 +2083,7 @@
   async function parseStructuredSpreadsheetLinks(wb, activeTable, existingStudents, selectedTaskId, filename, modStr) {
     let matchedCount = 0;
     let autoCreatedRows = 0;
+    const tasksCfg = activeTable?.tasksConfig || [];
 
     for (const sheetName of wb.SheetNames) {
       const sheet = wb.Sheets[sheetName];
@@ -2074,7 +2093,7 @@
       let headerIdx = 0;
       for (let i = 0; i < Math.min(5, rows2d.length); i++) {
         const joined = rows2d[i].join(" ").toLowerCase();
-        if (/\b(kelas|nama|link|selasa|kamis|video|infografis)\b/.test(joined)) { headerIdx = i; break; }
+        if (/\b(kelas|nama|link|selasa|kamis|video|infografis|tugas)\b/.test(joined)) { headerIdx = i; break; }
       }
 
       const headers = rows2d[headerIdx].map(h => String(h || "").trim());
@@ -2085,6 +2104,14 @@
       const isClassSubject = /\bkelas\b/i.test(headers[subjectColIdx] || "");
       if (isClassSubject && activeTable && activeTable.entityType !== "kelas") activeTable.entityType = "kelas";
 
+      const colToTaskMap = {};
+      headers.forEach((h, cIdx) => {
+        if (cIdx === subjectColIdx) return;
+        const tid = mapColumnHeaderToTaskId(h, tasksCfg);
+        if (tid) colToTaskMap[cIdx] = tid;
+      });
+      const hasExplicitTaskColumns = Object.keys(colToTaskMap).length > 0;
+
       for (let r = headerIdx + 1; r < rows2d.length; r++) {
         const row = rows2d[r];
         if (!row || !row.length) continue;
@@ -2094,12 +2121,20 @@
 
         const colEntries = [];
         const allUrls = [];
+        const linksByTask = {};
+        if (hasExplicitTaskColumns) {
+          tasksCfg.forEach(tc => { linksByTask[tc.id] = []; });
+        }
+
         for (let c = 0; c < row.length; c++) {
           if (c === subjectColIdx) continue;
           const cellVal = String(row[c] || "").trim();
           const colLabel = headers[c] || `Kolom ${c + 1}`;
           const urlsInCell = [...cellVal.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0]));
           urlsInCell.forEach(u => allUrls.push(u));
+          if (colToTaskMap[c]) {
+            linksByTask[colToTaskMap[c]].push(...urlsInCell);
+          }
           colEntries.push({ colLabel, rawVal: cellVal || "-", urls: urlsInCell });
         }
 
@@ -2120,11 +2155,12 @@
 
         await persistFilePayload(qid, {
           driveUrls: uniqueUrls,
+          linksByTask: hasExplicitTaskColumns ? linksByTask : {},
           text: fullText,
           mime: "text/plain"
         });
 
-        const effectiveTaskId = selectedTaskId || ((activeTable.tasksConfig || []).length > 1 ? "__ALL__" : ((activeTable.tasksConfig || [])[0]?.id || ""));
+        const effectiveTaskId = selectedTaskId || (tasksCfg.length > 1 ? "__ALL__" : (tasksCfg[0]?.id || ""));
         if (effectiveTaskId) {
           state.queue = state.queue.filter(q => !(q.tableId === activeTableId && q.taskId === effectiveTaskId && q.studentId === targetEntity.id));
         }
@@ -2137,6 +2173,7 @@
           filename: `${filename} [${sheetName}]`,
           mime: "text/plain",
           driveUrls: uniqueUrls,
+          linksByTask: hasExplicitTaskColumns ? linksByTask : {},
           text: fullText,
           modified_at: modStr,
           status: "pending",
@@ -2199,11 +2236,30 @@
 
           if (docText) {
             const rawLines = docText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const tasksCfg = activeTable?.tasksConfig || [];
+            let docxColMap = {};
+            let hasDocxTaskCols = false;
+
             const studentLinksMap = {};
             const leftoverLinks = [];
             let lastMatchedStudent = null;
 
-            rawLines.forEach(line => {
+            rawLines.forEach((line, lineIdx) => {
+              const cells = line.split("|").map(c => c.trim());
+              if (lineIdx <= 3 && cells.length >= 2 && !/https?:\/\//i.test(line)) {
+                const candidateMap = {};
+                cells.forEach((cTxt, cIdx) => {
+                  if (cIdx === 0) return;
+                  const tid = mapColumnHeaderToTaskId(cTxt, tasksCfg);
+                  if (tid) candidateMap[cIdx] = tid;
+                });
+                if (Object.keys(candidateMap).length > 0) {
+                  docxColMap = candidateMap;
+                  hasDocxTaskCols = true;
+                  return;
+                }
+              }
+
               const urls = [...line.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0])).filter(Boolean);
               const cleanText = line
                 .replace(/<?https?:\/\/[^\s\]>)"']+>?/gi, " ")
@@ -2222,12 +2278,26 @@
 
               if (foundSt) lastMatchedStudent = foundSt;
 
-              if (urls.length > 0) {
+              if (urls.length > 0 || (foundSt && hasDocxTaskCols && cells.length >= 2)) {
                 const targetSt = foundSt || lastMatchedStudent;
                 if (targetSt) {
-                  if (!studentLinksMap[targetSt.id]) studentLinksMap[targetSt.id] = { student: targetSt, urls: [], lines: [] };
+                  if (!studentLinksMap[targetSt.id]) {
+                    const initMap = {};
+                    if (hasDocxTaskCols) tasksCfg.forEach(tc => { initMap[tc.id] = []; });
+                    studentLinksMap[targetSt.id] = { student: targetSt, urls: [], linksByTask: initMap, hasTaskMap: hasDocxTaskCols, lines: [] };
+                  }
                   studentLinksMap[targetSt.id].urls.push(...urls);
                   studentLinksMap[targetSt.id].lines.push(line);
+
+                  if (hasDocxTaskCols && cells.length >= 2) {
+                    cells.forEach((cTxt, cIdx) => {
+                      const tid = docxColMap[cIdx];
+                      if (tid) {
+                        const cellUrls = [...cTxt.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0])).filter(Boolean);
+                        studentLinksMap[targetSt.id].linksByTask[tid].push(...cellUrls);
+                      }
+                    });
+                  }
                 } else {
                   urls.forEach(u => leftoverLinks.push({ url: u, line }));
                 }
@@ -2240,9 +2310,11 @@
                 const uniqueUrls = [...new Set(entry.urls)];
                 const qid = "q_" + uid();
                 const fullText = `Tautan karya siswa:\n${uniqueUrls.join("\n")}\n\nSumber baris:\n${entry.lines.join("\n")}`;
+                const finalLinksByTask = entry.hasTaskMap ? entry.linksByTask : {};
 
                 await persistFilePayload(qid, {
                   driveUrls: uniqueUrls,
+                  linksByTask: finalLinksByTask,
                   text: fullText,
                   mime: "text/plain"
                 });
@@ -2259,6 +2331,7 @@
                   filename: f.name,
                   mime: "text/plain",
                   driveUrls: uniqueUrls,
+                  linksByTask: finalLinksByTask,
                   text: fullText,
                   modified_at: modStr,
                   status: "pending",
@@ -2431,13 +2504,11 @@
     const paceSec = Number(document.getElementById("paceDelaySelect")?.value || localStorage.getItem("siskor_pace_sec") || 5);
     const table = state.tables.find(x => x.id === activeTableId);
 
-    // Hanya ambil status 'pending' (Antre) — tidak mengulang yang sudah gagal/selesai secara otomatis
     const pendingList = state.queue.filter(q => q.tableId === activeTableId && q.status === "pending");
     if (!pendingList.length) {
       return showNotice("Tidak ada antrean baru (status Antre = 0). Klik '🔄 Ulang' jika ingin mengulang yang gagal.", "info");
     }
 
-    // Cek otomatis apakah ada tautan Drive di antrean; jika ada, pastikan Drive Bridge sehat sebelum jalan
     const needsDriveBridge = pendingList.some(q => (q.driveUrls && q.driveUrls.some(u => /drive\.google\.com|docs\.google\.com/i.test(u))));
     if (needsDriveBridge) {
       const bridgeUrl = (localStorage.getItem("drive_bridge_url") || "").trim();
@@ -2491,9 +2562,40 @@
           if (owners && owners.size > 1) duplicateNotes.push(`PERINGATAN DUPLIKASI: Tautan ${u} juga dikumpulkan oleh: ${[...owners].join(", ")}`);
         });
 
+        const isAllGroups = item.taskId === "__ALL__" || !item.taskId;
+        const targetGroups = isAllGroups
+          ? (table.tasksConfig || [])
+          : [(table.tasksConfig || []).find(tc => tc.id === item.taskId) || (table.tasksConfig || [])[0]].filter(Boolean);
+
+        const linksMap = (fileObj.linksByTask && Object.keys(fileObj.linksByTask).length > 0)
+          ? fileObj.linksByTask
+          : (item.linksByTask || {});
+        const hasTaskIsolatedLinks = Object.keys(linksMap).length > 0;
+
         let driveBlobs = [];
         let driveInfoText = "";
-        if (fileObj.driveUrls && fileObj.driveUrls.length > 0) {
+        const perGroupNotes = [];
+        const missingGroups = [];
+
+        if (hasTaskIsolatedLinks) {
+          for (const g of targetGroups) {
+            const gUrls = (linksMap[g.id] || []).filter(Boolean);
+            if (!gUrls.length) {
+              missingGroups.push(g);
+              perGroupNotes.push(`[${g.name}]: TIDAK ADA TAUTAN DIUNGGAH (Otomatis 0).`);
+            } else {
+              const gDriveRes = await fetchDriveFolderViaBridge(gUrls);
+              if (gDriveRes.hasBridgeError && (gDriveRes.files || []).length === 0) {
+                throw new Error("Terdapat kesalahan status Drive Bridge.");
+              }
+              perGroupNotes.push(`[${g.name}]: Tautan = ${gUrls.join(", ")}\n${gDriveRes.infoText || "Tautan terbaca."}`);
+              (gDriveRes.files || []).forEach(b => {
+                if (driveBlobs.length < 3) driveBlobs.push({ ...b, name: `[${g.name}] ${b.name}` });
+              });
+            }
+          }
+          driveInfoText = perGroupNotes.join("\n===\n");
+        } else if (fileObj.driveUrls && fileObj.driveUrls.length > 0) {
           const driveRes = await fetchDriveFolderViaBridge(fileObj.driveUrls);
           driveInfoText = driveRes.infoText;
           driveBlobs = driveRes.files || [];
@@ -2502,10 +2604,31 @@
           }
         }
 
-        const isAllGroups = item.taskId === "__ALL__" || !item.taskId;
-        const targetGroups = isAllGroups
-          ? (table.tasksConfig || [])
-          : [(table.tasksConfig || []).find(tc => tc.id === item.taskId) || (table.tasksConfig || [])[0]].filter(Boolean);
+        // Jika semua kelompok yang dinilai kosong link-nya, langsung isi 0 tanpa perlu menghabiskan kuota API
+        if (hasTaskIsolatedLinks && missingGroups.length === targetGroups.length && targetGroups.length > 0) {
+          if (st) {
+            if (!st.scores) st.scores = {};
+            targetGroups.forEach(g => {
+              const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+              aspects.forEach((_, aIdx) => {
+                const ck = `${g.id}_${aIdx}`;
+                const existingVal = parseScore(st.scores[ck]);
+                if (existingVal === null || existingVal <= 0) st.scores[ck] = 0;
+              });
+            });
+            const labelTag = targetGroups.map(g => g.name).join(" & ");
+            const cleanedOldNotes = (st.notes || "")
+              .replace(/^\[Gagal Teknis — Belum Dinilai\][^\n]*\n?/gm, "")
+              .replace(new RegExp(`^\\[${labelTag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\][^\\n]*\\n?`, "gm"), "")
+              .trim();
+            st.notes = `[${labelTag}] Tidak ada link/file yang diunggah untuk seluruh kelompok tugas ini (Nilai 0).` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
+          }
+          item.status = "graded";
+          item.error = null;
+          saveState();
+          renderDetail();
+          continue;
+        }
 
         const templateObj = {};
         const groupSpecsLines = [];
@@ -2513,15 +2636,18 @@
         targetGroups.forEach((g, gIdx) => {
           const gKey = `group_${gIdx}`;
           const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+          const isExplicitlyMissing = missingGroups.some(mg => mg.id === g.id);
           templateObj[gKey] = {};
           const aspDesc = [];
           aspects.forEach((asp, aIdx) => {
             const aKey = `aspect_${aIdx}`;
-            templateObj[gKey][aKey] = "<angka>";
+            templateObj[gKey][aKey] = isExplicitlyMissing ? 0 : "<angka>";
             aspDesc.push(`${aKey} = "${asp}"`);
           });
           groupSpecsLines.push(
-            `• ${gKey} ("${g.name}" | Rentang: ${g.range || "80-95"} | Batas Waktu Pengumpulan: ${g.deadline || "Tidak dibatasi"}) -> WAJIB isi semua kunci: { ${aspDesc.join(", ")} }`
+            isExplicitlyMissing
+              ? `• ${gKey} ("${g.name}" | STATUS: KOSONG / TIDAK ADA LINK -> WAJIB ISI 0 UNTUK SEMUA UNSUR)`
+              : `• ${gKey} ("${g.name}" | Rentang: ${g.range || "80-95"} | Batas Waktu Pengumpulan: ${g.deadline || "Tidak dibatasi"}) -> WAJIB isi semua kunci: { ${aspDesc.join(", ")} }`
           );
         });
 
@@ -2530,7 +2656,8 @@
 IDENTITAS SUBJEK:
 - Nama / Kelas: ${st?.name || item.studentName} (Tabel: ${table.kelas})
 - File / Sumber: ${item.filename}
-- Metadata Waktu & Akses Drive/Tautan: ${driveInfoText || item.modified_at || "Tidak tersedia"}
+- Metadata Waktu & Akses Drive/Tautan Per Kelompok Tugas:
+${driveInfoText || item.modified_at || "Tidak tersedia"}
 ${duplicateNotes.length ? `- TEMUAN SISTEM: ${duplicateNotes.join(" | ")}` : ""}
 
 ACUAN & RUBRIK PENILAIAN GURU:
@@ -2541,12 +2668,15 @@ ${groupSpecsLines.join("\n")}
 ${fileObj.text ? `\nISI TAUTAN / DATA DOKUMEN:\n${String(fileObj.text).slice(0, 2500)}` : ""}
 
 PEDOMAN PENILAIAN OBJEKTIF (WAJIB DIPATUHI):
-1. CEK BATAS WAKTU PENGUMPULAN MASING-MASING KELOMPOK TUGAS:
-   - Bandingkan waktu unggah/modifikasi file di metadata dengan "Batas Waktu Pengumpulan" kelompok tugas tersebut. Jika melewati batas waktu atau file untuk kelompok tugas tersebut tidak ada, isi seluruh unsur pada kelompok tersebut dengan angka 0.
-2. DILARANG MENEBAK SKOR DEFAULT (SEPERTI 88) TANPA BUKTI FILE KARYA:
-   - Periksa seluruh lampiran gambar/PDF yang dikirim Drive Bridge MAUPUN daftar nama file & tanggal modifikasi di Metadata Drive. Apabila terdapat file karya infografis yang sesuai nama kelompok tugas di daftar isi folder Drive dan waktunya tidak melewati deadline, berikan skor objektif dalam rentang (misal 80-95) sesuai bukti visual/metadata yang tersedia.
-   - Berikan skor yang bervariasi secara wajar dan objektif antar-unsur berdasarkan kekuatan & kelemahan masing-masing aspek (jangan menyamaratakan angka untuk semua unsur).
-3. ATURAN NILAI NOL (0):
+1. EVALUASI TERPISAH PER KELOMPOK TUGAS (DILARANG MENYALIN NILAI ANTAR KELOMPOK):
+   - Nilai setiap kelompok tugas HANYA berdasarkan bukti tautan/file milik kelompok tugas tersebut saja.
+   - Jika suatu kelompok tugas tertulis "TIDAK ADA TAUTAN DIUNGGAH" atau "KOSONG", maka kelompok tugas tersebut WAJIB diberi nilai 0 meskipun kelompok tugas lainnya ada dan bagus.
+2. CEK BATAS WAKTU PENGUMPULAN MASING-MASING KELOMPOK TUGAS:
+   - Bandingkan waktu unggah/modifikasi file di metadata dengan "Batas Waktu Pengumpulan" kelompok tugas tersebut. Jika melewati batas waktu, isi seluruh unsur pada kelompok tersebut dengan angka 0.
+3. DILARANG MENEBAK SKOR DEFAULT (SEPERTI 88) TANPA BUKTI FILE KARYA:
+   - Periksa seluruh lampiran gambar/PDF yang dikirim Drive Bridge MAUPUN daftar nama file & tanggal modifikasi di Metadata Drive. Apabila terdapat file karya yang sesuai dan waktunya tidak melewati deadline, berikan skor objektif dalam rentang (misal 80-95) sesuai bukti visual/metadata yang tersedia.
+   - Berikan skor yang bervariasi secara wajar dan objektif antar-unsur berdasarkan kekuatan & kelemahan masing-masing aspek.
+4. ATURAN NILAI NOL (0):
    - Berikan nilai 0 apabila tugas tidak dikumpulkan, folder Google Drive benar-benar terkunci/private/kosong, link duplikat/plagiat dengan siswa lain, atau melewati tenggat waktu yang ditentukan.
 
 Balas HANYA JSON valid sesuai struktur persis ini:
@@ -2569,6 +2699,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
           if (!st.scores) st.scores = {};
           targetGroups.forEach((g, gIdx) => {
             const gKey = `group_${gIdx}`;
+            const isExplicitlyMissing = missingGroups.some(mg => mg.id === g.id);
             const gScores = resMap[gKey] || resMap[g.name] || (targetGroups.length === 1 ? resMap : null);
             const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
 
@@ -2576,13 +2707,13 @@ Balas HANYA JSON valid sesuai struktur persis ini:
             aspects.forEach((asp, aIdx) => {
               const aKey = `aspect_${aIdx}`;
               const cellKey = `${g.id}_${aIdx}`;
-              let val = gScores ? gScores[aKey] : undefined;
-              if (val === undefined && gScores && typeof gScores === "object") val = gScores[asp];
-              if (val === undefined && gScores && typeof gScores === "object") {
+              let val = isExplicitlyMissing ? 0 : (gScores ? gScores[aKey] : undefined);
+              if (!isExplicitlyMissing && val === undefined && gScores && typeof gScores === "object") val = gScores[asp];
+              if (!isExplicitlyMissing && val === undefined && gScores && typeof gScores === "object") {
                 const foundKey = Object.keys(gScores).find(k => k.toLowerCase().trim() === asp.toLowerCase().trim());
                 val = foundKey ? gScores[foundKey] : undefined;
               }
-              const pVal = parseScore(val);
+              const pVal = isExplicitlyMissing ? 0 : parseScore(val);
               const existingVal = parseScore(st.scores[cellKey]);
 
               // PROTEKSI ANTI-TIMPA: Jika nilai lama sudah terisi (> 0), JANGAN pernah ditimpa!
@@ -2621,7 +2752,6 @@ Balas HANYA JSON valid sesuai struktur persis ini:
             .trim();
           st.notes = `[Gagal Teknis — Belum Dinilai] ${err.message}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
         }
-        // Jika Drive Bridge error di tengah jalan, hentikan batch otomatis agar tidak berulang-ulang gagal
         if (/Drive Bridge/i.test(err.message)) {
           saveState();
           renderDetail();
