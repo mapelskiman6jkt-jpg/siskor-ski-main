@@ -60,6 +60,22 @@ import {
   ConflictError as RubricConflict,
 } from './server/rubricStore.ts';
 
+function isQuotaExhaustedError(err: unknown): boolean {
+  const anyErr = err as any;
+  const status = anyErr?.status || anyErr?.statusCode;
+  const msg = String(anyErr?.message ?? '').toLowerCase();
+  if (status === 429 || status === 503) return true;
+  return (
+    msg.includes('quota') ||
+    msg.includes('rate limit') ||
+    msg.includes('rate_limit') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('resource exhausted') ||
+    msg.includes('429') ||
+    msg.includes('too many requests')
+  );
+}
+
 const PORT = 3000;
 const app = express();
 
@@ -253,10 +269,10 @@ app.post('/api/assignments/grade', upload.array('files', 300), async (req, res) 
     const lockMsg =
       'Proses penilaian tugas sedang berjalan untuk workspace Anda. Mohon tunggu proses selesai.';
     if (isStream) {
-      sendLine({ type: 'error', error: lockMsg });
+      sendLine({ type: 'error', status: 429, deferred: true, error: lockMsg });
       res.end();
     } else {
-      res.status(429).json({ error: lockMsg });
+      res.status(429).json({ deferred: true, error: lockMsg });
     }
     return;
   }
@@ -354,19 +370,31 @@ app.post('/api/assignments/grade', upload.array('files', 300), async (req, res) 
     }
   } catch (err: any) {
     const msg = String(err?.message ?? 'Terjadi kesalahan saat menilai dokumen.');
-    const status =
-      err instanceof RubricNotFound
-        ? 404
-        : err instanceof RubricBadRequest
-        ? 400
-        : msg.includes('GEMINI_API_KEY')
-        ? 503
-        : 500;
+    const isQuotaOrLimit = isQuotaExhaustedError(err);
+    const status = isQuotaOrLimit
+      ? 429
+      : err instanceof RubricNotFound
+      ? 404
+      : err instanceof RubricBadRequest
+      ? 400
+      : msg.includes('GEMINI_API_KEY')
+      ? 503
+      : 500;
     if (isStream) {
-      sendLine({ type: 'error', error: msg });
+      sendLine({
+        type: 'error',
+        status,
+        deferred: isQuotaOrLimit,
+        error: isQuotaOrLimit
+          ? `Tertunda (Quota API habis sementara): ${msg}`
+          : msg,
+      });
       res.end();
     } else {
-      res.status(status).json({ error: msg });
+      res.status(status).json({
+        deferred: isQuotaOrLimit,
+        error: isQuotaOrLimit ? `Tertunda (Quota API habis sementara): ${msg}` : msg,
+      });
     }
   } finally {
     releaseGradingLock(req.actorUid!);
@@ -394,10 +422,10 @@ app.post('/api/asas/upload', upload.array('files', 100), async (req, res) => {
     const lockMsg =
       'Operasi pemrosesan file sedang berjalan untuk workspace Anda. Mohon tunggu proses selesai.';
     if (isStream) {
-      sendLine({ type: 'error', error: lockMsg });
+      sendLine({ type: 'error', status: 429, deferred: true, error: lockMsg });
       res.end();
     } else {
-      res.status(429).json({ error: lockMsg });
+      res.status(429).json({ deferred: true, error: lockMsg });
     }
     return;
   }
@@ -470,12 +498,21 @@ app.post('/api/asas/upload', upload.array('files', 100), async (req, res) => {
     }
   } catch (err: any) {
     const msg = String(err?.message ?? 'Terjadi kesalahan saat membaca file Nilai ASAS.');
-    const status = msg.includes('GEMINI_API_KEY') ? 503 : 500;
+    const isQuotaOrLimit = isQuotaExhaustedError(err);
+    const status = isQuotaOrLimit ? 429 : msg.includes('GEMINI_API_KEY') ? 503 : 500;
     if (isStream) {
-      sendLine({ type: 'error', error: msg });
+      sendLine({
+        type: 'error',
+        status,
+        deferred: isQuotaOrLimit,
+        error: isQuotaOrLimit ? `Tertunda (Quota API habis sementara): ${msg}` : msg,
+      });
       res.end();
     } else {
-      res.status(status).json({ error: msg });
+      res.status(status).json({
+        deferred: isQuotaOrLimit,
+        error: isQuotaOrLimit ? `Tertunda (Quota API habis sementara): ${msg}` : msg,
+      });
     }
   } finally {
     releaseGradingLock(req.actorUid!);
