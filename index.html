@@ -358,7 +358,7 @@
       <div class="grid grid-cols-2 gap-2.5">
         <div>
           <label class="text-xs font-semibold text-slate-700">Model Flash Utama</label>
-          <input type="text" id="apiModelInput" placeholder="gemini-2.5-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          <input type="text" id="apiModelInput" placeholder="gemini-3.6-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
         </div>
         <div>
           <label class="text-xs font-semibold text-slate-700">Mode Rotasi Key</label>
@@ -533,8 +533,9 @@
   ];
   const IDB_NAME = "siskor_ski_files_db";
   const IDB_STORE = "blobs";
-  const DEFAULT_PRIMARY_FLASH = "gemini-2.5-flash";
-  const SAFE_FALLBACK_FLASH = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"];
+  const DEFAULT_PRIMARY_FLASH = "gemini-3.6-flash";
+  const SAFE_FALLBACK_FLASH = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
+  const DEPRECATED_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-1.5-flash"];
 
   const API_POOL_STORAGE_KEY = "gemini_api_keys_pool_v1";
   const API_POOL_INDEX_KEY = "gemini_api_pool_active_idx";
@@ -750,7 +751,8 @@
 
   function getSelectedFlashModel() {
     const custom = (localStorage.getItem("gemini_primary_flash_model") || "").trim();
-    if (custom && custom !== "gemini-2.5-flash-lite") return custom;
+    if (custom && !DEPRECATED_MODELS.includes(custom)) return custom;
+    localStorage.setItem("gemini_primary_flash_model", DEFAULT_PRIMARY_FLASH);
     return DEFAULT_PRIMARY_FLASH;
   }
 
@@ -850,7 +852,7 @@
     const rawLines = document.getElementById("apiKeysMultiInput").value;
     const parsedPool = parseApiKeysFromRawText(rawLines);
     let chosenModel = valOrEmpty("apiModelInput") || DEFAULT_PRIMARY_FLASH;
-    if (chosenModel === "gemini-2.5-flash-lite") chosenModel = DEFAULT_PRIMARY_FLASH;
+    if (DEPRECATED_MODELS.includes(chosenModel)) chosenModel = DEFAULT_PRIMARY_FLASH;
     const rotMode = valOrEmpty("apiRotationModeInput") || "failover";
 
     if (!parsedPool.length) {
@@ -873,7 +875,7 @@
 
     closeModal("apiModal");
     updateHeaderBadges();
-    showNotice(`${parsedPool.length} API Key berhasil disimpan untuk auto-loop.`, "success");
+    showNotice(`${parsedPool.length} API Key berhasil disimpan untuk auto-loop (${chosenModel}).`, "success");
   }
 
   async function testAllApiKeysPool() {
@@ -1255,7 +1257,7 @@
         resolve(normalizeBridgeJson(payload));
       };
 
-      const timer = setTimeout(() => finish({ ok: false, bridgeNetworkError: true, error: "Drive Bridge tidak merespons dalam 18 detik (cek script Apps Script / akses folder Drive)." }), TIMEOUT_MS);
+      const timer = setTimeout(() => finish({ ok: false, bridgeNetworkError: true, error: "Drive Bridge tidak merespons dalam 45 detik (cek script Apps Script / akses folder Drive)." }), TIMEOUT_MS);
       window[cbName] = (res) => finish(res || { ok: false, bridgeNetworkError: true, error: "Respons kosong dari Bridge" });
       script.src = `${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&lite=1&callback=${encodeURIComponent(cbName)}`;
       script.onerror = () => finish({ ok: false, bridgeNetworkError: true, error: "Gagal terhubung ke Apps Script. Pastikan URL berakhiran /exec dan akses disetel 'Siapa saja (Anyone)'." });
@@ -1307,7 +1309,7 @@
     if (!driveOnly.length) return { infoText: collectedInfo.join("; "), files: [], hasBridgeError: false };
     if (!bridgeUrl) throw new Error("Drive Bridge belum dipasang. Klik 'Pasang Drive Bridge' di kanan atas.");
 
-    for (const u of driveOnly.slice(0, 2)) {
+    for (const u of driveOnly.slice(0, 3)) {
       const resJson = await queryDriveBridgeFast(bridgeUrl, u);
       if (resJson && resJson.bridgeNetworkError) throw new Error(resJson.error);
       if (resJson && resJson.ok) {
@@ -1317,7 +1319,7 @@
         }
         (resJson.files || []).forEach(f => {
           const b64 = f.base64 || "";
-          if (collectedBlobs.length < 1 && b64 && f.mime && b64.length < 2200000) {
+          if (collectedBlobs.length < 2 && b64 && f.mime && b64.length < 2200000) {
             collectedBlobs.push({
               name: f.name || "file",
               mime: f.mime,
@@ -1757,7 +1759,7 @@
     }
 
     const modelCandidates = [primaryModel, ...SAFE_FALLBACK_FLASH]
-      .filter(m => m && m !== "gemini-2.5-flash-lite")
+      .filter(m => m && !DEPRECATED_MODELS.includes(m))
       .filter((m, idx, arr) => arr.indexOf(m) === idx);
 
     let lastError = "Semua API Key di pool sedang mencapai batas kuota.";
@@ -1772,12 +1774,13 @@
         if (badge) badge.textContent = `🔑 Key #${keyIdx + 1}/${pool.length} · ${model}`;
 
         try {
+          const genCfg = jsonMode ? { responseMimeType: "application/json" } : {};
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keyObj.key)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [{ role: "user", parts }],
-              generationConfig: jsonMode ? { responseMimeType: "application/json", temperature: 0.4 } : { temperature: 0.4 }
+              generationConfig: genCfg
             })
           });
           const data = await res.json();
@@ -2488,6 +2491,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
             const numericValues = [];
             aspects.forEach((asp, aIdx) => {
               const aKey = `aspect_${aIdx}`;
+              const cellKey = `${g.id}_${aIdx}`;
               let val = gScores ? gScores[aKey] : undefined;
               if (val === undefined && gScores && typeof gScores === "object") val = gScores[asp];
               if (val === undefined && gScores && typeof gScores === "object") {
@@ -2495,9 +2499,14 @@ Balas HANYA JSON valid sesuai struktur persis ini:
                 val = foundKey ? gScores[foundKey] : undefined;
               }
               const pVal = parseScore(val);
+              const existingVal = parseScore(st.scores[cellKey]);
               if (pVal !== null) {
-                st.scores[`${g.id}_${aIdx}`] = pVal;
-                numericValues.push(pVal);
+                if (pVal === 0 && existingVal !== null && existingVal > 0) {
+                  numericValues.push(existingVal);
+                } else {
+                  st.scores[cellKey] = pVal;
+                  numericValues.push(pVal);
+                }
               }
             });
 
