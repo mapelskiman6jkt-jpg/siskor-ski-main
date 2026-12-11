@@ -343,7 +343,7 @@
         <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
       <p class="text-[11.5px] text-slate-600 leading-relaxed">
-        Tempel beberapa API key dari akun Gmail yang berbeda-beda (<strong>1 API key per baris</strong>). Saat Key #1 habis kuota (<code>429</code>/limit), sistem <strong>otomatis pindah (loop) ke Key #2, Key #3</strong>, dst. tanpa menghentikan proses penilaian.
+        Tempel beberapa Gemini API Key dari Google AI Studio (<strong>1 API key per baris</strong>). Saat Key #1 habis kuota (<code>429</code>/limit) atau error, sistem <strong>otomatis pindah (loop) ke Key #2, Key #3</strong>, dst. tanpa menghentikan proses penilaian.
       </p>
 
       <div>
@@ -351,8 +351,8 @@
           <label class="text-xs font-semibold text-slate-700">Daftar Gemini API Key (1 Key per Baris)</label>
           <span id="keyCountPreview" class="text-[11px] font-bold text-teal-700">0 key</span>
         </div>
-        <textarea id="apiKeysMultiInput" rows="5" oninput="updateKeyCountPreview()" placeholder="AIzaSy... (Akun Gmail 1)&#10;AIzaSy... (Akun Gmail 2)&#10;AIzaSy... (Akun Gmail 3)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono leading-relaxed"></textarea>
-        <p class="text-[10.5px] text-slate-500 mt-1">Boleh diberi catatan label di samping key, misal: <code>AIzaSyXXXX... #akun1</code></p>
+        <textarea id="apiKeysMultiInput" rows="5" oninput="updateKeyCountPreview()" placeholder="AIzaSy... #akun1&#10;AIzaSy... #akun2&#10;AIzaSy... #akun3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono leading-relaxed"></textarea>
+        <p class="text-[10.5px] text-slate-500 mt-1">Gunakan API key dari <strong>aistudio.google.com/apikey</strong> (berawalan <code>AIzaSy...</code>). Boleh diberi catatan label di samping key, misal: <code>AIzaSyXXXX... #akun1</code></p>
       </div>
 
       <div class="grid grid-cols-2 gap-2.5">
@@ -534,7 +534,7 @@
   const IDB_NAME = "siskor_ski_files_db";
   const IDB_STORE = "blobs";
   const DEFAULT_PRIMARY_FLASH = "gemini-2.5-flash";
-  const SAFE_FALLBACK_FLASH = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  const SAFE_FALLBACK_FLASH = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"];
 
   const API_POOL_STORAGE_KEY = "gemini_api_keys_pool_v1";
   const API_POOL_INDEX_KEY = "gemini_api_pool_active_idx";
@@ -695,10 +695,10 @@
     const lines = String(rawText || "").split(/\r?\n/);
     const seen = new Set();
     const list = [];
-    lines.forEach((line, idx) => {
+    lines.forEach((line) => {
       const trimmed = line.trim();
       if (!trimmed) return;
-      const matchKey = trimmed.match(/(AIza[0-9A-Za-z_-]{25,})/);
+      const matchKey = trimmed.match(/(AIza[0-9A-Za-z_-]{25,}|AQ\.[0-9A-Za-z_.-]{20,})/);
       const keyVal = matchKey ? matchKey[1] : trimmed.split(/[\s#|,;]+/)[0].trim();
       if (!keyVal || keyVal.length < 15 || seen.has(keyVal)) return;
       seen.add(keyVal);
@@ -750,7 +750,7 @@
 
   function getSelectedFlashModel() {
     const custom = (localStorage.getItem("gemini_primary_flash_model") || "").trim();
-    if (custom) return custom;
+    if (custom && custom !== "gemini-2.5-flash-lite") return custom;
     return DEFAULT_PRIMARY_FLASH;
   }
 
@@ -824,7 +824,7 @@
       const isCool = cd > now;
       const isActive = idx === activeIdx;
       const statusBadge = isCool
-        ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">Limit (${Math.ceil((cd - now) / 1000)}d)</span>`
+        ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">Limit/Jeda (${Math.ceil((cd - now) / 1000)}d)</span>`
         : (isActive
           ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Aktif Sekarang</span>`
           : `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">Siaga</span>`);
@@ -849,7 +849,8 @@
   function saveApiKeyPool() {
     const rawLines = document.getElementById("apiKeysMultiInput").value;
     const parsedPool = parseApiKeysFromRawText(rawLines);
-    const chosenModel = valOrEmpty("apiModelInput") || DEFAULT_PRIMARY_FLASH;
+    let chosenModel = valOrEmpty("apiModelInput") || DEFAULT_PRIMARY_FLASH;
+    if (chosenModel === "gemini-2.5-flash-lite") chosenModel = DEFAULT_PRIMARY_FLASH;
     const rotMode = valOrEmpty("apiRotationModeInput") || "failover";
 
     if (!parsedPool.length) {
@@ -902,7 +903,8 @@
         if (res.ok && Array.isArray(data.models)) {
           resultsHtml.push(`<div>✅ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: Valid & siap pakai</div>`);
         } else {
-          resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: ${esc(data.error?.message || "HTTP " + res.status)}</div>`);
+          const hint = item.key.startsWith("AQ.") ? " — Gunakan API Key AIzaSy... dari aistudio.google.com/apikey" : "";
+          resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: ${esc(data.error?.message || "HTTP " + res.status)}${hint}</div>`);
         }
       } catch (e) {
         resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong>: Gagal koneksi (${esc(e.message)})</div>`);
@@ -1721,12 +1723,14 @@
     return btoa(binary);
   }
 
-  function isQuotaOrRateLimitError(errText) {
-    return /429|quota|resource_exhausted|rate limit|too many requests|exceeded|api key not valid/i.test(String(errText || ""));
+  function isQuotaOrAuthError(errText, status) {
+    return status === 429 || status === 403 || status === 401 ||
+      /429|quota|resource_exhausted|rate limit|too many requests|exceeded|api key not valid|invalid api key|permission_denied/i.test(String(errText || ""));
   }
 
-  function isHighDemandError(errText) {
-    return /high demand|spikes in demand|temporarily unavailable|overloaded|503/i.test(String(errText || ""));
+  function isFallbackModelError(errText, status) {
+    return status === 503 || status === 404 ||
+      /high demand|spikes in demand|temporarily unavailable|overloaded|503|no longer available|not found|404/i.test(String(errText || ""));
   }
 
   async function callGeminiWithKeyLoop(primaryModel, parts, jsonMode = true) {
@@ -1752,7 +1756,10 @@
       }
     }
 
-    const modelCandidates = [primaryModel, ...SAFE_FALLBACK_FLASH].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+    const modelCandidates = [primaryModel, ...SAFE_FALLBACK_FLASH]
+      .filter(m => m && m !== "gemini-2.5-flash-lite")
+      .filter((m, idx, arr) => arr.indexOf(m) === idx);
+
     let lastError = "Semua API Key di pool sedang mencapai batas kuota.";
 
     for (let kStep = 0; kStep < orderedIndices.length; kStep++) {
@@ -1788,17 +1795,19 @@
           const errMsg = data.error?.message || `HTTP ${res.status}`;
           lastError = `[Key #${keyIdx + 1} - ${keyObj.label}] ${model}: ${errMsg}`;
 
-          if (isQuotaOrRateLimitError(errMsg) || res.status === 429 || res.status === 403 || res.status === 400) {
+          if (isQuotaOrAuthError(errMsg, res.status)) {
             keyCooldownUntil[keyObj.key] = Date.now() + 65000;
             moveToNextKey = true;
             break;
           }
 
-          if (isHighDemandError(errMsg) || res.status === 503) {
+          if (isFallbackModelError(errMsg, res.status)) {
             continue;
           }
 
-          throw new Error(lastError);
+          keyCooldownUntil[keyObj.key] = Date.now() + 30000;
+          moveToNextKey = true;
+          break;
         } catch (err) {
           lastError = err.message || lastError;
           if (moveToNextKey) break;
