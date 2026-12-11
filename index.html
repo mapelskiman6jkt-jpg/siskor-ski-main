@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>SISKOR-SKI — Multi-Tugas, Multi-Deadline & Penyimpanan Permanen</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -54,8 +57,11 @@
       <div class="flex items-center gap-2.5 cursor-pointer" onclick="showView('list')">
         <div class="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center shadow-sm">SK</div>
         <div>
-          <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-          <p class="text-[11px] text-slate-500">Multi-Tugas · Multi-Deadline · Auto-Loop API Key · Penyimpanan Permanen</p>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded">v38</span>
+          </div>
+          <p class="text-[11px] text-slate-500">Multi-Tugas · Multi-Deadline · Anti-Timpa Nilai · Backup Permanen</p>
         </div>
       </div>
 
@@ -83,9 +89,18 @@
     </div>
 
     <section id="view-list" class="space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-bold text-slate-900">Daftar Kelas & Tabel Penilaian</h2>
-        <span id="totalTablesBadge" class="text-xs text-slate-500">0 kelas</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="exportSettingsBackup()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold">
+            💾 Backup Pengaturan (.json)
+          </button>
+          <label class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold cursor-pointer">
+            📂 Muat Backup
+            <input type="file" accept=".json" onchange="importSettingsBackup(event)" class="hidden" />
+          </label>
+          <span id="totalTablesBadge" class="text-xs text-slate-500 ml-1">0 kelas</span>
+        </div>
       </div>
       <div id="tablesGrid" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3"></div>
     </section>
@@ -197,7 +212,7 @@
             <h3 class="font-bold text-xs text-indigo-900">4. Penilaian Rubrik AI</h3>
             <span id="aiProgressBadge" class="text-[10px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">0 antre</span>
           </div>
-          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Auto-loop API Key antar akun Gmail bila kuota habis.</p>
+          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Nilai yang sudah > 0 terlindungi & tidak tertimpa.</p>
           <div class="flex items-center justify-between gap-1.5 text-[10.5px] text-slate-600">
             <span>Jeda antar-item:</span>
             <select id="paceDelaySelect" onchange="localStorage.setItem('siskor_pace_sec', this.value)" class="border border-indigo-200 rounded-lg px-1.5 py-0.5 bg-white font-semibold text-indigo-900">
@@ -210,7 +225,10 @@
             <button type="button" onclick="runAiGradingBatch()" id="btnRunAi" class="flex-1 py-2 px-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-semibold shadow-sm">
               ✨ Nilai Antrean AI
             </button>
-            <button type="button" onclick="requeueFailedOrAll()" title="Coba ulang yang gagal atau semua" class="py-2 px-2 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
+            <button type="button" onclick="stopAiGradingBatch()" id="btnStopAi" class="hidden py-2 px-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold shadow-sm">
+              ⏹️ Stop
+            </button>
+            <button type="button" onclick="requeueFailedOrAll()" title="Masukkan ulang antrean gagal/nol" class="py-2 px-2 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
               🔄 Ulang
             </button>
           </div>
@@ -226,7 +244,7 @@
       </div>
 
       <div id="queuedInfoBox" class="hidden glass-card rounded-2xl p-3 border-indigo-200 bg-indigo-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span class="font-semibold text-indigo-900">📋 <span id="queuedInfoCount">0</span> tugas siap dinilai di antrean AI.</span>
+        <span class="font-semibold text-indigo-900">📋 <span id="queuedInfoCount">0</span> tugas berstatus Antre siap dinilai AI.</span>
         <button type="button" onclick="runAiGradingBatch()" class="px-3 py-1 rounded-lg bg-indigo-700 text-white font-semibold text-[11px]">Jalankan Sekarang →</button>
       </div>
 
@@ -257,7 +275,7 @@
           </table>
         </div>
         <p class="text-[10.5px] text-slate-500">
-          * <strong>Rumus Otomatis (Web & Excel):</strong> <strong>Rata2 Nilai Tugas</strong> = <code>AVERAGE</code> seluruh unsur tugas; <strong>Jumlah Nilai</strong> = <code>SUM</code> dari komponen aktif (Rata2 Tugas, LKS/Buku Paket, Resume, ATS, ASAS); <strong>Rata2 Nilai Raport</strong> = <code>AVERAGE</code> dari komponen aktif tersebut.
+          * <strong>Proteksi Nilai Aktif:</strong> Nilai yang sudah terisi (&gt; 0) tidak akan pernah tertimpa oleh penilaian ulang otomatis. Untuk mengubah nilai secara manual, cukup ketik langsung pada kotak angka di tabel.
         </p>
       </div>
     </section>
@@ -343,7 +361,7 @@
         <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
       <p class="text-[11.5px] text-slate-600 leading-relaxed">
-        Tempel beberapa Gemini API Key dari Google AI Studio (<strong>1 API key per baris</strong>). Saat Key #1 habis kuota (<code>429</code>/limit) atau error, sistem <strong>otomatis pindah (loop) ke Key #2, Key #3</strong>, dst. tanpa menghentikan proses penilaian.
+        Tempel beberapa Gemini API Key dari Google AI Studio (<strong>1 API key per baris</strong>). Saat Key #1 habis kuota (<code>429</code>/limit) atau error, sistem <strong>otomatis pindah (loop) ke Key #2, Key #3</strong>, dst.
       </p>
 
       <div>
@@ -352,7 +370,7 @@
           <span id="keyCountPreview" class="text-[11px] font-bold text-teal-700">0 key</span>
         </div>
         <textarea id="apiKeysMultiInput" rows="5" oninput="updateKeyCountPreview()" placeholder="AIzaSy... #akun1&#10;AIzaSy... #akun2&#10;AIzaSy... #akun3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono leading-relaxed"></textarea>
-        <p class="text-[10.5px] text-slate-500 mt-1">Gunakan API key dari <strong>aistudio.google.com/apikey</strong> (berawalan <code>AIzaSy...</code>). Boleh diberi catatan label di samping key, misal: <code>AIzaSyXXXX... #akun1</code></p>
+        <p class="text-[10.5px] text-slate-500 mt-1">Gunakan API key dari <strong>aistudio.google.com/apikey</strong> (berawalan <code>AIzaSy...</code>).</p>
       </div>
 
       <div class="grid grid-cols-2 gap-2.5">
@@ -363,8 +381,8 @@
         <div>
           <label class="text-xs font-semibold text-slate-700">Mode Rotasi Key</label>
           <select id="apiRotationModeInput" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
-            <option value="failover">Pindah saat Limit/Error (Failover)</option>
             <option value="roundrobin">Bergantian Tiap Siswa (Round-Robin)</option>
+            <option value="failover">Pindah saat Limit/Error (Failover)</option>
           </select>
         </div>
       </div>
@@ -373,12 +391,15 @@
       <div id="apiTestResult" class="hidden rounded-xl p-2.5 text-[11px] space-y-1"></div>
 
       <div class="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100">
-        <div class="flex gap-1.5">
+        <div class="flex flex-wrap gap-1.5">
           <button type="button" id="btnTestApi" onclick="testAllApiKeysPool()" class="px-3 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold">
             ⚡ Tes Semua Key
           </button>
           <button type="button" onclick="resetApiKeysCooldown()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold">
-            ♻️ Reset Status Limit
+            ♻️ Reset Limit
+          </button>
+          <button type="button" onclick="exportSettingsBackup()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">
+            💾 Backup
           </button>
         </div>
         <div class="flex gap-2">
@@ -393,7 +414,7 @@
   <div id="bridgeModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
       <h3 class="font-bold text-base text-slate-900">URL Jembatan Google Drive (Apps Script)</h3>
-      <p class="text-xs text-slate-600">Tempel URL Web App Apps Script (<code>https://script.google.com/macros/s/.../exec</code>), lalu klik <strong>Tes Koneksi Bridge</strong>.</p>
+      <p class="text-xs text-slate-600">Tempel URL Web App Apps Script (<code>https://script.google.com/macros/s/.../exec</code>), lalu klik <strong>Periksa Status Bridge</strong>.</p>
       <div>
         <label class="text-xs font-semibold text-slate-700">URL Aplikasi Web Apps Script (/exec)</label>
         <input type="url" id="bridgeUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
@@ -401,7 +422,7 @@
       <div id="bridgeTestResult" class="hidden rounded-xl p-2.5 text-[11px]"></div>
       <div class="flex flex-wrap justify-between gap-2 pt-2">
         <button type="button" id="btnTestBridge" onclick="testBridgeConnection()" class="px-3.5 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold">
-          🧪 Tes Koneksi Bridge
+          🧪 Periksa Status Bridge
         </button>
         <div class="flex gap-2">
           <button type="button" onclick="closeModal('bridgeModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
@@ -515,6 +536,7 @@
   </div>
 
 <script>
+  const APP_BUILD_VERSION = "v38";
   const DB_KEY = "siskor_ski_allinapp_v37";
   const PREV_DB_KEYS = [
     "siskor_ski_allinapp_v36",
@@ -525,11 +547,7 @@
     "siskor_ski_allinapp_v31",
     "siskor_ski_allinapp_v30",
     "siskor_ski_allinapp_v29",
-    "siskor_ski_allinapp_v28",
-    "siskor_ski_allinapp_v27",
-    "siskor_ski_allinapp_v26",
-    "siskor_ski_allinapp_v25",
-    "siskor_ski_allinapp_v24"
+    "siskor_ski_allinapp_v28"
   ];
   const IDB_NAME = "siskor_ski_files_db";
   const IDB_STORE = "blobs";
@@ -541,6 +559,8 @@
   const API_POOL_INDEX_KEY = "gemini_api_pool_active_idx";
   const API_ROTATION_MODE_KEY = "gemini_api_rotation_mode";
   let keyCooldownUntil = {};
+  let abortBatchFlag = false;
+  let isBatchRunning = false;
 
   let state;
   try {
@@ -590,6 +610,53 @@
       localStorage.setItem(DB_KEY, JSON.stringify(state));
     } catch (e) {
       showNotice("Penyimpanan lokal browser penuh: " + e.message, "error");
+    }
+  }
+
+  function exportSettingsBackup() {
+    const backupPayload = {
+      app: "SISKOR-SKI",
+      version: APP_BUILD_VERSION,
+      exportedAt: new Date().toISOString(),
+      apiKeysPool: getApiKeyPool(),
+      primaryModel: getSelectedFlashModel(),
+      rotationMode: localStorage.getItem(API_ROTATION_MODE_KEY) || "roundrobin",
+      driveBridgeUrl: localStorage.getItem("drive_bridge_url") || "",
+      paceSec: localStorage.getItem("siskor_pace_sec") || "5",
+      dataState: state
+    };
+    const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Backup_SISKOR_SKI_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    showNotice("File backup pengaturan & nilai berhasil diunduh.", "success");
+  }
+
+  async function importSettingsBackup(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (Array.isArray(parsed.apiKeysPool) && parsed.apiKeysPool.length) {
+        localStorage.setItem(API_POOL_STORAGE_KEY, JSON.stringify(parsed.apiKeysPool));
+        localStorage.setItem("gemini_api_key", parsed.apiKeysPool[0].key);
+      }
+      if (parsed.primaryModel) localStorage.setItem("gemini_primary_flash_model", parsed.primaryModel);
+      if (parsed.rotationMode) localStorage.setItem(API_ROTATION_MODE_KEY, parsed.rotationMode);
+      if (parsed.driveBridgeUrl) localStorage.setItem("drive_bridge_url", parsed.driveBridgeUrl);
+      if (parsed.paceSec) localStorage.setItem("siskor_pace_sec", parsed.paceSec);
+      if (parsed.dataState && Array.isArray(parsed.dataState.tables)) {
+        state = parsed.dataState;
+        saveState();
+      }
+      updateHeaderBadges();
+      renderTablesList();
+      showNotice("Pengaturan API Key, Drive Bridge, dan data tabel berhasil dipulihkan!", "success");
+    } catch (err) {
+      showNotice("File backup tidak valid: " + err.message, "error");
+    } finally {
+      e.target.value = "";
     }
   }
 
@@ -773,8 +840,8 @@
     const summaryEl = document.getElementById("activeFlashSummary");
     if (summaryEl) {
       summaryEl.innerHTML = pool.length
-        ? `Pool: <strong>${pool.length} Key</strong> (Aktif #${activeIdx + 1}) · Model: <strong>${esc(activeModel)}</strong>`
-        : `Belum ada API Key. Klik tombol <strong>🔑 Pasang API Key</strong> di atas.`;
+        ? `Pool: <strong>${pool.length} Key</strong> (Aktif #${activeIdx + 1}) · Nilai &gt; 0 terlindungi.`
+        : `Belum ada API Key. Klik <strong>🔑 Pasang API Key</strong> di atas.`;
     }
 
     const paceEl = document.getElementById("paceDelaySelect");
@@ -800,7 +867,7 @@
 
     document.getElementById("apiKeysMultiInput").value = textLines;
     document.getElementById("apiModelInput").value = getSelectedFlashModel();
-    document.getElementById("apiRotationModeInput").value = localStorage.getItem(API_ROTATION_MODE_KEY) || "failover";
+    document.getElementById("apiRotationModeInput").value = localStorage.getItem(API_ROTATION_MODE_KEY) || "roundrobin";
     updateKeyCountPreview();
     renderApiKeysStatusList();
 
@@ -853,7 +920,7 @@
     const parsedPool = parseApiKeysFromRawText(rawLines);
     let chosenModel = valOrEmpty("apiModelInput") || DEFAULT_PRIMARY_FLASH;
     if (DEPRECATED_MODELS.includes(chosenModel)) chosenModel = DEFAULT_PRIMARY_FLASH;
-    const rotMode = valOrEmpty("apiRotationModeInput") || "failover";
+    const rotMode = valOrEmpty("apiRotationModeInput") || "roundrobin";
 
     if (!parsedPool.length) {
       localStorage.removeItem(API_POOL_STORAGE_KEY);
@@ -875,7 +942,7 @@
 
     closeModal("apiModal");
     updateHeaderBadges();
-    showNotice(`${parsedPool.length} API Key berhasil disimpan untuk auto-loop (${chosenModel}).`, "success");
+    showNotice(`${parsedPool.length} API Key berhasil disimpan (${chosenModel}).`, "success");
   }
 
   async function testAllApiKeysPool() {
@@ -905,8 +972,7 @@
         if (res.ok && Array.isArray(data.models)) {
           resultsHtml.push(`<div>✅ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: Valid & siap pakai</div>`);
         } else {
-          const hint = item.key.startsWith("AQ.") ? " — Gunakan API Key AIzaSy... dari aistudio.google.com/apikey" : "";
-          resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: ${esc(data.error?.message || "HTTP " + res.status)}${hint}</div>`);
+          resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: ${esc(data.error?.message || "HTTP " + res.status)}</div>`);
         }
       } catch (e) {
         resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong>: Gagal koneksi (${esc(e.message)})</div>`);
@@ -1195,7 +1261,7 @@
 
   function normalizeBridgeJson(parsed) {
     if (!parsed || typeof parsed !== "object") return { ok: false, error: "Respons tidak valid dari Drive Bridge" };
-    const isOk = parsed.ok === true || parsed.status === "ok";
+    const isOk = parsed.ok === true || parsed.status === "ok" || parsed.status === "CONNECTED";
     const normFiles = Array.isArray(parsed.files)
       ? parsed.files.map(f => ({
           id: f.id || "",
@@ -1214,37 +1280,18 @@
     };
   }
 
-  async function queryDriveBridgeFast(bridgeUrl, targetUrl) {
+  async function queryDriveBridgeJsonp(bridgeUrl, targetUrl, timeoutMs = 45000) {
     const cleanBridge = String(bridgeUrl || "").trim();
-    if (!cleanBridge) return { ok: false, bridgeNetworkError: true, error: "URL Drive Bridge kosong." };
-    if (cleanBridge.endsWith("/dev")) return { ok: false, bridgeNetworkError: true, error: "Gunakan URL deployment publik berakhiran /exec (bukan /dev)." };
+    if (!cleanBridge) return { ok: false, bridgeNetworkError: true, error: "URL Drive Bridge belum dipasang." };
+    if (cleanBridge.endsWith("/dev")) return { ok: false, bridgeNetworkError: true, error: "Gunakan URL publik berakhiran /exec (bukan /dev)." };
     if (cleanBridge.includes("script.googleusercontent.com")) {
       return { ok: false, bridgeNetworkError: true, error: "Gunakan URL asli berakhiran /exec dari menu Kelola Deployment." };
     }
 
-    const TIMEOUT_MS = 45000;
     const sep = cleanBridge.includes("?") ? "&" : "?";
 
-    try {
-      const ctrlGet = new AbortController();
-      const tGet = setTimeout(() => ctrlGet.abort(), TIMEOUT_MS);
-      const resGet = await fetch(`${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&lite=1`, {
-        method: "GET",
-        redirect: "follow",
-        signal: ctrlGet.signal
-      });
-      clearTimeout(tGet);
-      const txtGet = await resGet.text();
-      if (txtGet && txtGet.trim().startsWith("{")) {
-        return normalizeBridgeJson(JSON.parse(txtGet));
-      }
-      if (txtGet && /accounts\.google\.com|ServiceLogin/i.test(txtGet)) {
-        return { ok: false, bridgeNetworkError: true, error: "Akses Web App Apps Script masih terkunci login Google (ubah 'Yang memiliki akses' menjadi 'Siapa saja / Anyone')." };
-      }
-    } catch (_) {}
-
     return new Promise((resolve) => {
-      const cbName = "siskorBridgeCb_" + Math.random().toString(36).slice(2, 10);
+      const cbName = "siskorBridgeCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
       const script = document.createElement("script");
       let done = false;
 
@@ -1257,10 +1304,15 @@
         resolve(normalizeBridgeJson(payload));
       };
 
-      const timer = setTimeout(() => finish({ ok: false, bridgeNetworkError: true, error: "Drive Bridge tidak merespons dalam 45 detik (cek script Apps Script / akses folder Drive)." }), TIMEOUT_MS);
-      window[cbName] = (res) => finish(res || { ok: false, bridgeNetworkError: true, error: "Respons kosong dari Bridge" });
+      const timer = setTimeout(() => {
+        finish({ ok: false, bridgeNetworkError: true, error: `Drive Bridge tidak merespons dalam ${Math.round(timeoutMs / 1000)} detik.` });
+      }, timeoutMs);
+
+      window[cbName] = (res) => finish(res || { ok: false, bridgeNetworkError: true, error: "Respons kosong dari Bridge." });
       script.src = `${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&lite=1&callback=${encodeURIComponent(cbName)}`;
-      script.onerror = () => finish({ ok: false, bridgeNetworkError: true, error: "Gagal terhubung ke Apps Script. Pastikan URL berakhiran /exec dan akses disetel 'Siapa saja (Anyone)'." });
+      script.onerror = () => {
+        finish({ ok: false, bridgeNetworkError: true, error: "Terdapat kesalahan status Drive Bridge (pastikan URL /exec aktif & akses disetel 'Siapa saja / Anyone')." });
+      };
       document.body.appendChild(script);
     });
   }
@@ -1276,19 +1328,19 @@
       return;
     }
     btn.disabled = true;
-    btn.textContent = "⏳ Menguji...";
-    const res = await queryDriveBridgeFast(url, "PING");
+    btn.textContent = "⏳ Memeriksa...";
+    const res = await queryDriveBridgeJsonp(url, "PING", 15000);
     btn.disabled = false;
-    btn.textContent = "🧪 Tes Koneksi Bridge";
+    btn.textContent = "🧪 Periksa Status Bridge";
     box.classList.remove("hidden");
     if (res && res.ok) {
       localStorage.setItem("drive_bridge_url", url);
       updateHeaderBadges();
       box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium";
-      box.textContent = "✅ Berhasil terhubung! " + (res.message || "Drive Bridge siap membaca folder & file siswa.");
+      box.textContent = "✅ Status Drive Bridge Normal! " + (res.message || "Siap membaca folder & file siswa.");
     } else {
       box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
-      box.textContent = "❌ Gagal terhubung: " + (res?.error || "Periksa kembali deployment Apps Script Anda.");
+      box.textContent = "❌ " + (res?.error || "Terdapat kesalahan status Drive Bridge.");
     }
   }
 
@@ -1310,7 +1362,7 @@
     if (!bridgeUrl) throw new Error("Drive Bridge belum dipasang. Klik 'Pasang Drive Bridge' di kanan atas.");
 
     for (const u of driveOnly.slice(0, 3)) {
-      const resJson = await queryDriveBridgeFast(bridgeUrl, u);
+      const resJson = await queryDriveBridgeJsonp(bridgeUrl, u, 45000);
       if (resJson && resJson.bridgeNetworkError) throw new Error(resJson.error);
       if (resJson && resJson.ok) {
         if (resJson.infoText) collectedInfo.push(String(resJson.infoText).slice(0, 1800));
@@ -1743,7 +1795,7 @@
     }
 
     const badge = document.getElementById("aiProgressBadge");
-    const rotMode = localStorage.getItem(API_ROTATION_MODE_KEY) || "failover";
+    const rotMode = localStorage.getItem(API_ROTATION_MODE_KEY) || "roundrobin";
     const startIdx = getActivePoolIndex(pool.length);
     const now = Date.now();
 
@@ -2362,19 +2414,42 @@
     targetList.forEach(q => { q.status = "pending"; q.error = null; });
     saveState();
     renderDetail();
-    showNotice(`${targetList.length} item siap dinilai ulang. Klik '✨ Nilai Antrean AI'.`, "success");
+    showNotice(`${targetList.length} item dipindahkan ke Antre (nilai > 0 yang sudah ada tetap terlindungi). Klik '✨ Nilai Antrean AI'.`, "success");
+  }
+
+  function stopAiGradingBatch() {
+    abortBatchFlag = true;
+    showNotice("Menghentikan antrean setelah item saat ini selesai...", "info");
   }
 
   async function runAiGradingBatch() {
+    if (isBatchRunning) return;
     const pool = getApiKeyPool();
     if (!pool.length) return openApiModal();
 
     const primaryModel = getSelectedFlashModel();
     const paceSec = Number(document.getElementById("paceDelaySelect")?.value || localStorage.getItem("siskor_pace_sec") || 5);
     const table = state.tables.find(x => x.id === activeTableId);
-    const pendingList = state.queue.filter(q => q.tableId === activeTableId && (q.status === "pending" || q.status === "error"));
+
+    // Hanya ambil status 'pending' (Antre) — tidak mengulang yang sudah gagal/selesai secara otomatis
+    const pendingList = state.queue.filter(q => q.tableId === activeTableId && q.status === "pending");
     if (!pendingList.length) {
-      return showNotice("Tidak ada antrean tugas baru untuk dinilai AI.", "info");
+      return showNotice("Tidak ada antrean baru (status Antre = 0). Klik '🔄 Ulang' jika ingin mengulang yang gagal.", "info");
+    }
+
+    // Cek otomatis apakah ada tautan Drive di antrean; jika ada, pastikan Drive Bridge sehat sebelum jalan
+    const needsDriveBridge = pendingList.some(q => (q.driveUrls && q.driveUrls.some(u => /drive\.google\.com|docs\.google\.com/i.test(u))));
+    if (needsDriveBridge) {
+      const bridgeUrl = (localStorage.getItem("drive_bridge_url") || "").trim();
+      if (!bridgeUrl) {
+        openBridgeModal();
+        return showNotice("Drive Bridge belum dipasang. Pasang URL Drive Bridge terlebih dahulu agar nilai tidak nol.", "error");
+      }
+      const pingCheck = await queryDriveBridgeJsonp(bridgeUrl, "PING", 12000);
+      if (!pingCheck || !pingCheck.ok) {
+        openBridgeModal();
+        return showNotice("❌ " + (pingCheck?.error || "Terdapat kesalahan status Drive Bridge. Proses dihentikan agar nilai tidak nol."), "error");
+      }
     }
 
     const urlOwners = {};
@@ -2389,17 +2464,26 @@
     });
 
     const btn = document.getElementById("btnRunAi");
+    const btnStop = document.getElementById("btnStopAi");
     const badge = document.getElementById("aiProgressBadge");
+    isBatchRunning = true;
+    abortBatchFlag = false;
     btn.disabled = true;
+    if (btnStop) btnStop.classList.remove("hidden");
 
     for (let i = 0; i < pendingList.length; i++) {
+      if (abortBatchFlag) {
+        showNotice("Proses penilaian dihentikan oleh pengguna.", "info");
+        break;
+      }
+
       const item = pendingList[i];
       const st = state.students.find(s => s.id === item.studentId);
       badge.textContent = `Menilai ${i + 1}/${pendingList.length}...`;
 
       try {
         const fileObj = await loadPersistedFilePayload(item);
-        if (!fileObj) throw new Error("Data file tidak ditemukan di penyimpanan browser. Silakan unggah ulang file tugas.");
+        if (!fileObj) throw new Error("Data file tidak ditemukan di browser. Silakan unggah ulang file tugas.");
 
         const duplicateNotes = [];
         (fileObj.driveUrls || []).forEach(u => {
@@ -2414,7 +2498,7 @@
           driveInfoText = driveRes.infoText;
           driveBlobs = driveRes.files || [];
           if (driveRes.hasBridgeError && driveBlobs.length === 0) {
-            throw new Error("Drive Bridge menolak parameter URL. Klik 'Pasang Drive Bridge' -> 'Tes Koneksi Bridge'.");
+            throw new Error("Terdapat kesalahan status Drive Bridge.");
           }
         }
 
@@ -2500,20 +2584,21 @@ Balas HANYA JSON valid sesuai struktur persis ini:
               }
               const pVal = parseScore(val);
               const existingVal = parseScore(st.scores[cellKey]);
-              if (pVal !== null) {
-                if (pVal === 0 && existingVal !== null && existingVal > 0) {
-                  numericValues.push(existingVal);
-                } else {
-                  st.scores[cellKey] = pVal;
-                  numericValues.push(pVal);
-                }
+
+              // PROTEKSI ANTI-TIMPA: Jika nilai lama sudah terisi (> 0), JANGAN pernah ditimpa!
+              if (existingVal !== null && existingVal > 0) {
+                numericValues.push(existingVal);
+              } else if (pVal !== null) {
+                st.scores[cellKey] = pVal;
+                numericValues.push(pVal);
               }
             });
 
             if (numericValues.length > 0 && numericValues.length < aspects.length) {
               const fallbackAvg = Math.round(numericValues.reduce((a, b) => a + b, 0) / numericValues.length);
               aspects.forEach((_, aIdx) => {
-                if (parseScore(st.scores[`${g.id}_${aIdx}`]) === null) st.scores[`${g.id}_${aIdx}`] = fallbackAvg;
+                const ck = `${g.id}_${aIdx}`;
+                if (parseScore(st.scores[ck]) === null) st.scores[ck] = fallbackAvg;
               });
             }
           });
@@ -2536,13 +2621,22 @@ Balas HANYA JSON valid sesuai struktur persis ini:
             .trim();
           st.notes = `[Gagal Teknis — Belum Dinilai] ${err.message}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
         }
+        // Jika Drive Bridge error di tengah jalan, hentikan batch otomatis agar tidak berulang-ulang gagal
+        if (/Drive Bridge/i.test(err.message)) {
+          saveState();
+          renderDetail();
+          showNotice("❌ Proses dihentikan otomatis karena Drive Bridge bermasalah: " + err.message, "error");
+          break;
+        }
       }
       saveState();
       renderDetail();
-      if (i < pendingList.length - 1) await sleep(paceSec * 1000);
+      if (i < pendingList.length - 1 && !abortBatchFlag) await sleep(paceSec * 1000);
     }
 
+    isBatchRunning = false;
     btn.disabled = false;
+    if (btnStop) btnStop.classList.add("hidden");
     badge.textContent = "Selesai";
   }
 
@@ -2700,7 +2794,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     taskSel.innerHTML = taskOpts;
     if (prevVal && (prevVal === "__ALL__" || tasksCfg.some(tc => tc.id === prevVal))) taskSel.value = prevVal;
 
-    const queuedCount = state.queue.filter(q => q.tableId === activeTableId && (q.status === "pending" || q.status === "error")).length;
+    const queuedCount = state.queue.filter(q => q.tableId === activeTableId && q.status === "pending").length;
     document.getElementById("aiProgressBadge").textContent = `${queuedCount} antre`;
     document.getElementById("queuedInfoBox").classList.toggle("hidden", queuedCount === 0);
     document.getElementById("queuedInfoCount").textContent = queuedCount;
@@ -3077,6 +3171,8 @@ Balas HANYA JSON valid sesuai struktur persis ini:
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    const vTag = document.getElementById("appVersionTag");
+    if (vTag) vTag.textContent = APP_BUILD_VERSION;
     updateHeaderBadges();
     renderTablesList();
   });
