@@ -55,7 +55,7 @@
         <div class="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center shadow-sm">SK</div>
         <div>
           <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-          <p class="text-[11px] text-slate-500">Multi-Tugas · Multi-Deadline · Penyimpanan Permanen · Jumlah & Rata2 Otomatis</p>
+          <p class="text-[11px] text-slate-500">Multi-Tugas · Multi-Deadline · Auto-Loop API Key · Penyimpanan Permanen</p>
         </div>
       </div>
 
@@ -197,13 +197,13 @@
             <h3 class="font-bold text-xs text-indigo-900">4. Penilaian Rubrik AI</h3>
             <span id="aiProgressBadge" class="text-[10px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">0 antre</span>
           </div>
-          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Model utama + cadangan otomatis jika server sedang ramai.</p>
+          <p id="activeFlashSummary" class="text-[11px] text-slate-600">Auto-loop API Key antar akun Gmail bila kuota habis.</p>
           <div class="flex items-center justify-between gap-1.5 text-[10.5px] text-slate-600">
             <span>Jeda antar-item:</span>
             <select id="paceDelaySelect" onchange="localStorage.setItem('siskor_pace_sec', this.value)" class="border border-indigo-200 rounded-lg px-1.5 py-0.5 bg-white font-semibold text-indigo-900">
-              <option value="4">4 dtk</option>
-              <option value="6" selected>6 dtk (Aman)</option>
-              <option value="10">10 dtk (Hemat)</option>
+              <option value="3">3 dtk (Multi-Key)</option>
+              <option value="5" selected>5 dtk (Aman)</option>
+              <option value="8">8 dtk (Hemat)</option>
             </select>
           </div>
           <div class="flex gap-1.5">
@@ -335,30 +335,55 @@
     </div>
   </div>
 
-  <!-- Modal API Key & Cek Flash -->
-  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-base text-slate-900">Pengaturan Gemini API Key & Model Flash</h3>
+  <!-- Modal Multi-API Key (Auto-Loop antar Akun Gmail) -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-base text-slate-900">🔑 Multi-API Key (Auto-Loop Antar Akun Gmail)</h3>
         <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
-      <p class="text-xs text-slate-600">Tombol <strong>Simpan</strong> langsung menyimpan API key seketika tanpa panggilan jaringan. Jika model utama sedang <em>high demand</em>, sistem otomatis mencoba cadangan Flash ringan.</p>
+      <p class="text-[11.5px] text-slate-600 leading-relaxed">
+        Tempel beberapa API key dari akun Gmail yang berbeda-beda (<strong>1 API key per baris</strong>). Saat Key #1 habis kuota (<code>429</code>/limit), sistem <strong>otomatis pindah (loop) ke Key #2, Key #3</strong>, dst. tanpa menghentikan proses penilaian.
+      </p>
+
       <div>
-        <label class="text-xs font-semibold text-slate-700">Gemini API Key</label>
-        <input type="password" id="apiKeyInput" placeholder="Tempel AIzaSy... di sini" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs font-semibold text-slate-700">Daftar Gemini API Key (1 Key per Baris)</label>
+          <span id="keyCountPreview" class="text-[11px] font-bold text-teal-700">0 key</span>
+        </div>
+        <textarea id="apiKeysMultiInput" rows="5" oninput="updateKeyCountPreview()" placeholder="AIzaSy... (Akun Gmail 1)&#10;AIzaSy... (Akun Gmail 2)&#10;AIzaSy... (Akun Gmail 3)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono leading-relaxed"></textarea>
+        <p class="text-[10.5px] text-slate-500 mt-1">Boleh diberi catatan label di samping key, misal: <code>AIzaSyXXXX... #akun1</code></p>
       </div>
-      <div>
-        <label class="text-xs font-semibold text-slate-700">Model Flash Utama</label>
-        <input type="text" id="apiModelInput" placeholder="gemini-2.5-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-xs font-semibold text-slate-700">Model Flash Utama</label>
+          <input type="text" id="apiModelInput" placeholder="gemini-2.5-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-700">Mode Rotasi Key</label>
+          <select id="apiRotationModeInput" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+            <option value="failover">Pindah saat Limit/Error (Failover)</option>
+            <option value="roundrobin">Bergantian Tiap Siswa (Round-Robin)</option>
+          </select>
+        </div>
       </div>
+
+      <div id="apiKeysStatusList" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-1 text-[11px]"></div>
       <div id="apiTestResult" class="hidden rounded-xl p-2.5 text-[11px] space-y-1"></div>
-      <div class="flex flex-wrap justify-between gap-2 pt-2">
-        <button type="button" id="btnTestApi" onclick="testAndVerifyFlashModels()" class="px-3.5 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold">
-          ⚡ Cek Daftar Flash
-        </button>
+
+      <div class="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100">
+        <div class="flex gap-1.5">
+          <button type="button" id="btnTestApi" onclick="testAllApiKeysPool()" class="px-3 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold">
+            ⚡ Tes Semua Key
+          </button>
+          <button type="button" onclick="resetApiKeysCooldown()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold">
+            ♻️ Reset Status Limit
+          </button>
+        </div>
         <div class="flex gap-2">
-          <button type="button" onclick="closeModal('apiModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
-          <button type="button" id="btnSaveApi" onclick="saveApiKey()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">Simpan</button>
+          <button type="button" onclick="closeModal('apiModal')" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+          <button type="button" id="btnSaveApi" onclick="saveApiKeyPool()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">Simpan Semua Key</button>
         </div>
       </div>
     </div>
@@ -511,6 +536,11 @@
   const DEFAULT_PRIMARY_FLASH = "gemini-2.5-flash";
   const SAFE_FALLBACK_FLASH = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
+  const API_POOL_STORAGE_KEY = "gemini_api_keys_pool_v1";
+  const API_POOL_INDEX_KEY = "gemini_api_pool_active_idx";
+  const API_ROTATION_MODE_KEY = "gemini_api_rotation_mode";
+  let keyCooldownUntil = {};
+
   let state;
   try {
     let raw = localStorage.getItem(DB_KEY);
@@ -659,6 +689,229 @@
     if (typeof t.optionalCols.ats !== "boolean") t.optionalCols.ats = false;
     if (typeof t.optionalCols.atsAutoFromTask !== "boolean") t.optionalCols.atsAutoFromTask = false;
     return t.optionalCols;
+  }
+
+  function parseApiKeysFromRawText(rawText) {
+    const lines = String(rawText || "").split(/\r?\n/);
+    const seen = new Set();
+    const list = [];
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      const matchKey = trimmed.match(/(AIza[0-9A-Za-z_-]{25,})/);
+      const keyVal = matchKey ? matchKey[1] : trimmed.split(/[\s#|,;]+/)[0].trim();
+      if (!keyVal || keyVal.length < 15 || seen.has(keyVal)) return;
+      seen.add(keyVal);
+      const labelPart = trimmed.replace(keyVal, "").replace(/^[#\s\-:|,]+/, "").trim();
+      list.push({
+        key: keyVal,
+        label: labelPart || `Akun #${list.length + 1}`
+      });
+    });
+    return list;
+  }
+
+  function getApiKeyPool() {
+    try {
+      const raw = localStorage.getItem(API_POOL_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_) {}
+
+    const legacySingle = (localStorage.getItem("gemini_api_key") || "").trim();
+    if (legacySingle) {
+      return [{ key: legacySingle, label: "Akun #1" }];
+    }
+    return [];
+  }
+
+  function getActivePoolIndex(poolLen) {
+    if (!poolLen) return 0;
+    const saved = Number(localStorage.getItem(API_POOL_INDEX_KEY) || 0);
+    return Number.isFinite(saved) && saved >= 0 && saved < poolLen ? saved : 0;
+  }
+
+  function setActivePoolIndex(idx) {
+    localStorage.setItem(API_POOL_INDEX_KEY, String(idx));
+  }
+
+  function maskKey(k) {
+    if (!k || k.length < 10) return "***";
+    return `${k.slice(0, 7)}...${k.slice(-4)}`;
+  }
+
+  function updateKeyCountPreview() {
+    const parsed = parseApiKeysFromRawText(document.getElementById("apiKeysMultiInput")?.value || "");
+    const el = document.getElementById("keyCountPreview");
+    if (el) el.textContent = `${parsed.length} key terdeteksi`;
+  }
+
+  function getSelectedFlashModel() {
+    const custom = (localStorage.getItem("gemini_primary_flash_model") || "").trim();
+    if (custom) return custom;
+    return DEFAULT_PRIMARY_FLASH;
+  }
+
+  function updateHeaderBadges() {
+    const pool = getApiKeyPool();
+    const activeIdx = getActivePoolIndex(pool.length);
+    const activeModel = getSelectedFlashModel();
+    const btnApi = document.getElementById("apiStatusBtn");
+    if (btnApi) {
+      btnApi.className = pool.length
+        ? "px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+        : "px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300 animate-pulse";
+      btnApi.textContent = pool.length
+        ? `🔑 ${pool.length} Key (Aktif #${activeIdx + 1}) · ${activeModel}`
+        : "🔑 Pasang API Key";
+    }
+
+    const summaryEl = document.getElementById("activeFlashSummary");
+    if (summaryEl) {
+      summaryEl.innerHTML = pool.length
+        ? `Pool: <strong>${pool.length} Key</strong> (Aktif #${activeIdx + 1}) · Model: <strong>${esc(activeModel)}</strong>`
+        : `Belum ada API Key. Klik tombol <strong>🔑 Pasang API Key</strong> di atas.`;
+    }
+
+    const paceEl = document.getElementById("paceDelaySelect");
+    const savedPace = localStorage.getItem("siskor_pace_sec");
+    if (paceEl && savedPace) paceEl.value = savedPace;
+
+    const bridge = localStorage.getItem("drive_bridge_url") || "";
+    const btnBr = document.getElementById("bridgeStatusBtn");
+    if (btnBr) {
+      btnBr.className = bridge
+        ? "px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-50 text-sky-800 border border-sky-200"
+        : "px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300";
+      btnBr.textContent = bridge ? "✅ Drive Bridge Aktif" : "🔗 Pasang Drive Bridge";
+    }
+  }
+
+  function openApiModal() {
+    const pool = getApiKeyPool();
+    const textLines = pool.map((item, idx) => {
+      const defaultLbl = `Akun #${idx + 1}`;
+      return item.label && item.label !== defaultLbl ? `${item.key} # ${item.label}` : item.key;
+    }).join("\n");
+
+    document.getElementById("apiKeysMultiInput").value = textLines;
+    document.getElementById("apiModelInput").value = getSelectedFlashModel();
+    document.getElementById("apiRotationModeInput").value = localStorage.getItem(API_ROTATION_MODE_KEY) || "failover";
+    updateKeyCountPreview();
+    renderApiKeysStatusList();
+
+    const box = document.getElementById("apiTestResult");
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    document.getElementById("apiModal").classList.remove("hidden");
+  }
+
+  function renderApiKeysStatusList() {
+    const pool = getApiKeyPool();
+    const box = document.getElementById("apiKeysStatusList");
+    if (!box) return;
+    if (!pool.length) {
+      box.classList.add("hidden");
+      return;
+    }
+    const activeIdx = getActivePoolIndex(pool.length);
+    const now = Date.now();
+    box.classList.remove("hidden");
+    box.innerHTML = `<div class="font-bold text-slate-700 mb-1">Status Daftar API Key Saat Ini:</div>` + pool.map((item, idx) => {
+      const cd = keyCooldownUntil[item.key] || 0;
+      const isCool = cd > now;
+      const isActive = idx === activeIdx;
+      const statusBadge = isCool
+        ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">Limit (${Math.ceil((cd - now) / 1000)}d)</span>`
+        : (isActive
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Aktif Sekarang</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">Siaga</span>`);
+      return `<div class="flex items-center justify-between gap-2 py-0.5">
+        <span class="font-mono text-slate-800">#${idx + 1} (${esc(item.label)}) — ${maskKey(item.key)}</span>
+        ${statusBadge}
+      </div>`;
+    }).join("");
+  }
+
+  function resetApiKeysCooldown() {
+    keyCooldownUntil = {};
+    setActivePoolIndex(0);
+    renderApiKeysStatusList();
+    updateHeaderBadges();
+    const box = document.getElementById("apiTestResult");
+    box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200";
+    box.textContent = "✅ Status limit di-reset. Penilaian berikutnya akan mulai kembali dari Key #1.";
+    box.classList.remove("hidden");
+  }
+
+  function saveApiKeyPool() {
+    const rawLines = document.getElementById("apiKeysMultiInput").value;
+    const parsedPool = parseApiKeysFromRawText(rawLines);
+    const chosenModel = valOrEmpty("apiModelInput") || DEFAULT_PRIMARY_FLASH;
+    const rotMode = valOrEmpty("apiRotationModeInput") || "failover";
+
+    if (!parsedPool.length) {
+      localStorage.removeItem(API_POOL_STORAGE_KEY);
+      localStorage.removeItem("gemini_api_key");
+      localStorage.removeItem(API_POOL_INDEX_KEY);
+      keyCooldownUntil = {};
+      closeModal("apiModal");
+      updateHeaderBadges();
+      return;
+    }
+
+    localStorage.setItem(API_POOL_STORAGE_KEY, JSON.stringify(parsedPool));
+    localStorage.setItem("gemini_api_key", parsedPool[0].key);
+    localStorage.setItem("gemini_primary_flash_model", chosenModel);
+    localStorage.setItem(API_ROTATION_MODE_KEY, rotMode);
+    if (getActivePoolIndex(parsedPool.length) >= parsedPool.length) {
+      setActivePoolIndex(0);
+    }
+
+    closeModal("apiModal");
+    updateHeaderBadges();
+    showNotice(`${parsedPool.length} API Key berhasil disimpan untuk auto-loop.`, "success");
+  }
+
+  async function testAllApiKeysPool() {
+    const parsedPool = parseApiKeysFromRawText(document.getElementById("apiKeysMultiInput").value);
+    const box = document.getElementById("apiTestResult");
+    const btnTest = document.getElementById("btnTestApi");
+
+    if (!parsedPool.length) {
+      box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
+      box.textContent = "Tempel minimal 1 Gemini API Key terlebih dahulu.";
+      box.classList.remove("hidden");
+      return;
+    }
+
+    btnTest.disabled = true;
+    btnTest.textContent = "⏳ Menguji...";
+    box.className = "rounded-xl p-2.5 text-[11px] bg-sky-50 text-sky-900 border border-sky-200 space-y-1";
+    box.textContent = `Menguji ${parsedPool.length} API Key...`;
+    box.classList.remove("hidden");
+
+    const resultsHtml = [];
+    for (let i = 0; i < parsedPool.length; i++) {
+      const item = parsedPool[i];
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(item.key)}`);
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.models)) {
+          resultsHtml.push(`<div>✅ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: Valid & siap pakai</div>`);
+        } else {
+          resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: ${esc(data.error?.message || "HTTP " + res.status)}</div>`);
+        }
+      } catch (e) {
+        resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong>: Gagal koneksi (${esc(e.message)})</div>`);
+      }
+    }
+
+    btnTest.disabled = false;
+    btnTest.textContent = "⚡ Tes Semua Key";
+    box.innerHTML = resultsHtml.join("");
   }
 
   function appendNextTaskInEditModal() {
@@ -917,157 +1170,6 @@
 
     saveState();
     renderDetail();
-  }
-
-  function getSelectedFlashModel() {
-    const custom = (localStorage.getItem("gemini_primary_flash_model") || "").trim();
-    if (custom) return custom;
-    try {
-      const saved = JSON.parse(localStorage.getItem("gemini_verified_flash_models") || "[]");
-      if (Array.isArray(saved) && saved.length && saved[0]) return saved[0];
-    } catch (_) {}
-    return DEFAULT_PRIMARY_FLASH;
-  }
-
-  function updateHeaderBadges() {
-    const key = localStorage.getItem("gemini_api_key") || "";
-    const activeModel = getSelectedFlashModel();
-    const btnApi = document.getElementById("apiStatusBtn");
-    if (btnApi) {
-      btnApi.className = key
-        ? "px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
-        : "px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300 animate-pulse";
-      btnApi.textContent = key ? `⚡ ${activeModel}` : "🔑 Pasang API Key";
-    }
-
-    const summaryEl = document.getElementById("activeFlashSummary");
-    if (summaryEl) {
-      summaryEl.innerHTML = `Utama: <strong>${esc(activeModel)}</strong> · Cadangan otomatis bila server ramai.`;
-    }
-
-    const paceEl = document.getElementById("paceDelaySelect");
-    const savedPace = localStorage.getItem("siskor_pace_sec");
-    if (paceEl && savedPace) paceEl.value = savedPace;
-
-    const bridge = localStorage.getItem("drive_bridge_url") || "";
-    const btnBr = document.getElementById("bridgeStatusBtn");
-    if (btnBr) {
-      btnBr.className = bridge
-        ? "px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-50 text-sky-800 border border-sky-200"
-        : "px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300";
-      btnBr.textContent = bridge ? "✅ Drive Bridge Aktif" : "🔗 Pasang Drive Bridge";
-    }
-  }
-
-  function openApiModal() {
-    document.getElementById("apiKeyInput").value = localStorage.getItem("gemini_api_key") || "";
-    document.getElementById("apiModelInput").value = getSelectedFlashModel();
-    const box = document.getElementById("apiTestResult");
-    box.classList.add("hidden");
-    box.innerHTML = "";
-    document.getElementById("apiModal").classList.remove("hidden");
-  }
-
-  async function discoverAvailableFlashModels(apiKey) {
-    const preferredOrder = [
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-      "gemini-3.5-flash",
-      "gemini-3.5-flash-lite",
-      "gemini-2.0-flash"
-    ];
-
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
-        signal: ctrl.signal
-      });
-      clearTimeout(timer);
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error?.message || `HTTP ${res.status}`, models: [] };
-      }
-      const allModels = Array.isArray(data.models) ? data.models : [];
-      const flashModels = allModels
-        .filter(m => {
-          const name = String(m.name || "").replace(/^models\//, "");
-          const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
-          const isFlash = /flash/i.test(name) && !/embedding|tts|image|audio|live|thinking/i.test(name);
-          return isFlash && methods.includes("generateContent");
-        })
-        .map(m => String(m.name || "").replace(/^models\//, ""));
-
-      flashModels.sort((a, b) => {
-        const idxA = preferredOrder.findIndex(p => a === p || a.startsWith(p));
-        const idxB = preferredOrder.findIndex(p => b === p || b.startsWith(p));
-        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
-      });
-
-      if (!flashModels.length) {
-        return { ok: false, error: "Tidak ditemukan model seri Gemini Flash pada API Key ini.", models: [] };
-      }
-      return { ok: true, models: flashModels };
-    } catch (err) {
-      clearTimeout(timer);
-      return { ok: false, error: err.name === "AbortError" ? "Timeout koneksi ke server Google (>8 dtk)." : err.message, models: [] };
-    }
-  }
-
-  async function testAndVerifyFlashModels() {
-    const key = valOrEmpty("apiKeyInput");
-    const box = document.getElementById("apiTestResult");
-    const btnTest = document.getElementById("btnTestApi");
-
-    if (!key) {
-      box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
-      box.textContent = "Tempel Gemini API Key terlebih dahulu.";
-      box.classList.remove("hidden");
-      return;
-    }
-
-    btnTest.disabled = true;
-    btnTest.textContent = "⏳ Mengecek...";
-    box.className = "rounded-xl p-2.5 text-[11px] bg-sky-50 text-sky-800 border border-sky-200";
-    box.textContent = "Mengambil daftar model Flash...";
-    box.classList.remove("hidden");
-
-    const disc = await discoverAvailableFlashModels(key);
-
-    btnTest.disabled = false;
-    btnTest.textContent = "⚡ Cek Daftar Flash";
-
-    if (disc.ok && disc.models.length > 0) {
-      localStorage.setItem("gemini_verified_flash_models", JSON.stringify(disc.models));
-      document.getElementById("apiModelInput").value = disc.models[0];
-      box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-900 border border-emerald-200 space-y-1";
-      box.innerHTML = `
-        <div>✅ <strong>Daftar Flash Terdeteksi!</strong></div>
-        <div>• Dipilih otomatis: <code>${esc(disc.models[0])}</code></div>
-        <div>• Tersedia: <code>${esc(disc.models.slice(0, 6).join(", "))}</code></div>
-      `;
-    } else {
-      box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
-      box.textContent = "❌ Gagal mengecek API Key: " + (disc.error || "Tidak ada respons.");
-    }
-  }
-
-  function saveApiKey() {
-    const key = valOrEmpty("apiKeyInput");
-    const chosenModel = valOrEmpty("apiModelInput") || DEFAULT_PRIMARY_FLASH;
-    if (!key) {
-      localStorage.removeItem("gemini_api_key");
-      localStorage.removeItem("gemini_verified_flash_models");
-      localStorage.removeItem("gemini_primary_flash_model");
-      closeModal("apiModal");
-      updateHeaderBadges();
-      return;
-    }
-
-    localStorage.setItem("gemini_api_key", key);
-    localStorage.setItem("gemini_primary_flash_model", chosenModel);
-    closeModal("apiModal");
-    updateHeaderBadges();
   }
 
   function openBridgeModal() {
@@ -1619,33 +1721,51 @@
     return btoa(binary);
   }
 
-  async function sleepWithCountdown(seconds, badgeEl) {
-    for (let s = seconds; s > 0; s--) {
-      if (badgeEl) badgeEl.textContent = `⏳ Kuota ${s}d...`;
-      await sleep(1000);
+  function isQuotaOrRateLimitError(errText) {
+    return /429|quota|resource_exhausted|rate limit|too many requests|exceeded|api key not valid/i.test(String(errText || ""));
+  }
+
+  function isHighDemandError(errText) {
+    return /high demand|spikes in demand|temporarily unavailable|overloaded|503/i.test(String(errText || ""));
+  }
+
+  async function callGeminiWithKeyLoop(primaryModel, parts, jsonMode = true) {
+    const pool = getApiKeyPool();
+    if (!pool.length) {
+      openApiModal();
+      throw new Error("Belum ada API Key. Silakan pasang daftar API Key terlebih dahulu.");
     }
-  }
 
-  function isTemporaryDemandOrQuota(errText) {
-    return /high demand|spikes in demand|temporarily unavailable|overloaded|503|429|quota|resource_exhausted|too many requests/i.test(String(errText || ""));
-  }
-
-  async function callSingleGeminiModel(primaryModel, parts, jsonMode = true) {
-    const apiKey = localStorage.getItem("gemini_api_key");
-    if (!apiKey) { openApiModal(); throw new Error("Pasang Gemini API Key terlebih dahulu."); }
     const badge = document.getElementById("aiProgressBadge");
+    const rotMode = localStorage.getItem(API_ROTATION_MODE_KEY) || "failover";
+    const startIdx = getActivePoolIndex(pool.length);
+    const now = Date.now();
 
-    const candidates = [primaryModel, ...SAFE_FALLBACK_FLASH].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
-    let lastErr = "Gagal menghubungi Gemini API";
+    const orderedIndices = [];
+    for (let offset = 0; offset < pool.length; offset++) {
+      const idx = (startIdx + offset) % pool.length;
+      if ((keyCooldownUntil[pool[idx].key] || 0) <= now) orderedIndices.push(idx);
+    }
+    if (!orderedIndices.length) {
+      for (let offset = 0; offset < pool.length; offset++) {
+        orderedIndices.push((startIdx + offset) % pool.length);
+      }
+    }
 
-    for (let mIdx = 0; mIdx < candidates.length; mIdx++) {
-      const model = candidates[mIdx];
-      const maxAttempts = mIdx === 0 ? 2 : 1;
+    const modelCandidates = [primaryModel, ...SAFE_FALLBACK_FLASH].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+    let lastError = "Semua API Key di pool sedang mencapai batas kuota.";
 
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        if (badge) badge.textContent = `⚡ ${model}...`;
+    for (let kStep = 0; kStep < orderedIndices.length; kStep++) {
+      const keyIdx = orderedIndices[kStep];
+      const keyObj = pool[keyIdx];
+      let moveToNextKey = false;
+
+      for (let mIdx = 0; mIdx < modelCandidates.length; mIdx++) {
+        const model = modelCandidates[mIdx];
+        if (badge) badge.textContent = `🔑 Key #${keyIdx + 1}/${pool.length} · ${model}`;
+
         try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keyObj.key)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1654,30 +1774,39 @@
             })
           });
           const data = await res.json();
+
           if (res.ok) {
+            delete keyCooldownUntil[keyObj.key];
+            const nextActive = rotMode === "roundrobin" ? ((keyIdx + 1) % pool.length) : keyIdx;
+            setActivePoolIndex(nextActive);
+            updateHeaderBadges();
+
             const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
             return jsonMode ? JSON.parse(raw.replace(/```(?:json)?/g, "").trim()) : raw;
           }
-          lastErr = `${model}: ${data.error?.message || res.status}`;
-          if (isTemporaryDemandOrQuota(lastErr) && mIdx === 0 && attempt === 1) {
-            await sleepWithCountdown(4, badge);
-            continue;
-          }
-          if (isTemporaryDemandOrQuota(lastErr) && mIdx < candidates.length - 1) {
+
+          const errMsg = data.error?.message || `HTTP ${res.status}`;
+          lastError = `[Key #${keyIdx + 1} - ${keyObj.label}] ${model}: ${errMsg}`;
+
+          if (isQuotaOrRateLimitError(errMsg) || res.status === 429 || res.status === 403 || res.status === 400) {
+            keyCooldownUntil[keyObj.key] = Date.now() + 65000;
+            moveToNextKey = true;
             break;
           }
-          if (!isTemporaryDemandOrQuota(lastErr)) {
-            throw new Error(lastErr);
+
+          if (isHighDemandError(errMsg) || res.status === 503) {
+            continue;
           }
-        } catch (netErr) {
-          lastErr = `${model}: ${netErr.message || "Kesalahan jaringan"}`;
-          if (!isTemporaryDemandOrQuota(lastErr) && mIdx === candidates.length - 1) {
-            throw new Error(lastErr);
-          }
+
+          throw new Error(lastError);
+        } catch (err) {
+          lastError = err.message || lastError;
+          if (moveToNextKey) break;
         }
       }
     }
-    throw new Error(lastErr);
+
+    throw new Error(lastError);
   }
 
   function openRosterModal() {
@@ -1747,12 +1876,12 @@
         if (directLines.length >= 5) {
           upsertStudentsList(directLines);
         } else {
-          const res = await callSingleGeminiModel(primaryModel, [{ text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari dokumen Word ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}\n\n${rawText}` }]);
+          const res = await callGeminiWithKeyLoop(primaryModel, [{ text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari dokumen Word ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}\n\n${rawText}` }]);
           upsertStudentsList(res.students || [], { wali: res.wali });
         }
       } else if (ext === "pdf") {
         const b64 = arrayBufferToBase64(await file.arrayBuffer());
-        const res = await callSingleGeminiModel(primaryModel, [
+        const res = await callGeminiWithKeyLoop(primaryModel, [
           { text: `Ekstrak daftar nama siswa dan wali kelas (jika ada) dari PDF ini. Balas JSON: {"wali": "", "students": [{"nama": "..."}]}` },
           { inline_data: { mime_type: "application/pdf", data: b64 } }
         ]);
@@ -1799,11 +1928,11 @@
         });
       } else if (ext === "docx") {
         const txt = await extractDocxWithLinks(await file.arrayBuffer());
-        const res = await callSingleGeminiModel(primaryModel, [{ text: `Ambil pasangan nama siswa dan nilai (0-100) dari teks berikut. Balas JSON: [{"nama": "...", "nilai": 85}]\n\n${txt}` }]);
+        const res = await callGeminiWithKeyLoop(primaryModel, [{ text: `Ambil pasangan nama siswa dan nilai (0-100) dari teks berikut. Balas JSON: [{"nama": "...", "nilai": 85}]\n\n${txt}` }]);
         extracted = Array.isArray(res) ? res : (res.students || []);
       } else if (ext === "pdf") {
         const b64 = arrayBufferToBase64(await file.arrayBuffer());
-        const res = await callSingleGeminiModel(primaryModel, [
+        const res = await callGeminiWithKeyLoop(primaryModel, [
           { text: `Ambil pasangan nama siswa dan nilai (0-100) dari PDF ini. Balas JSON: [{"nama": "...", "nilai": 85}]` },
           { inline_data: { mime_type: "application/pdf", data: b64 } }
         ]);
@@ -2225,11 +2354,11 @@
   }
 
   async function runAiGradingBatch() {
-    const apiKey = localStorage.getItem("gemini_api_key");
-    if (!apiKey) return openApiModal();
+    const pool = getApiKeyPool();
+    if (!pool.length) return openApiModal();
 
     const primaryModel = getSelectedFlashModel();
-    const paceSec = Number(document.getElementById("paceDelaySelect")?.value || localStorage.getItem("siskor_pace_sec") || 6);
+    const paceSec = Number(document.getElementById("paceDelaySelect")?.value || localStorage.getItem("siskor_pace_sec") || 5);
     const table = state.tables.find(x => x.id === activeTableId);
     const pendingList = state.queue.filter(q => q.tableId === activeTableId && (q.status === "pending" || q.status === "error"));
     if (!pendingList.length) {
@@ -2337,7 +2466,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
           if (m && b) parts.push({ inline_data: { mime_type: m, data: b } });
         });
 
-        const parsed = await callSingleGeminiModel(primaryModel, parts, true);
+        const parsed = await callGeminiWithKeyLoop(primaryModel, parts, true);
         const resMap = parsed.results || parsed.scores || parsed;
 
         if (st) {
