@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Download, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertCircle, Clock, Download, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
   ClassAssessment,
   ClassRoster,
@@ -89,6 +89,29 @@ function mergePreservedPreviews(
   return merged;
 }
 
+function isQuotaOrNetworkError(err: any): boolean {
+  const status = err?.status;
+  const msg = String(err?.message || '').toLowerCase();
+  if (status === 429 || status === 502 || status === 503 || status === 504) return true;
+  if (!navigator.onLine) return true;
+  return (
+    msg.includes('quota') ||
+    msg.includes('rate limit') ||
+    msg.includes('429') ||
+    msg.includes('resource exhausted') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('offline') ||
+    msg.includes('timeout') ||
+    msg.includes('aborted')
+  );
+}
+
+interface PendingSupplementalBatch {
+  className: string;
+  files: File[];
+}
+
 export default function App() {
   // Authentication & Workspace Bootstrap State
   const [isAuthReady, setIsAuthReady] = useState(false);
@@ -109,6 +132,19 @@ export default function App() {
     total: number;
     message: string;
   } | null>(null);
+
+  // Background Deferred / Auto-Resume Queue State (Tertunda & Pemulihan Otomatis)
+  const [deferredStatus, setDeferredStatus] = useState<{
+    active: boolean;
+    reason: string;
+    nextRetryAt: number | null;
+  }>({ active: false, reason: '', nextRetryAt: null });
+  const [pendingSupplementalQueue, setPendingSupplementalQueue] = useState<
+    PendingSupplementalBatch[]
+  >([]);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
 
   const [queuedAsasFiles, setQueuedAsasFiles] = useState<File[]>([]);
   const [asasReports, setAsasReports] = useState<UploadedFileReport[]>([]);
@@ -318,82 +354,128 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // 3. Grade Assignments (Streaming NDJSON with ID Token)
+  // 3. Grade Assignments (Streaming NDJSON with Checkpoint & Auto-Defer)
   // -------------------------------------------------------------------------
 
-  const handleStartGrading = async () => {
-    if (queuedAssignmentFiles.length === 0) return;
+  const handleStartGrading = useCallback(async () => {
+    if (queuedAssignmentFiles.length === 0 || isGrading) return;
     setErrorMessage(null);
+    setDeferredStatus({ active: false, reason: '', nextRetryAt: null });
     setIsGrading(true);
+
+    // Proses 1 dokumen/batch secara bertahap agar checkpoint langsung terkunci di database
+    // dan tidak pernah mengulang dokumen yang sudah berhasil dinilai jika kuota habis di tengah jalan.
+    const batchSize = 1;
+    const filesToProcess = [...queuedAssignmentFiles];
+    const totalFiles = filesToProcess.length;
+    let processedCount = 0;
+    let runningAssessments = assessments;
+
     setGradingProgress({
       done: 0,
-      total: queuedAssignmentFiles.length,
-      message: 'Mengunggah dokumen...',
+      total: totalFiles,
+      message: 'Memulai penilaian ber-checkpoint di latar belakang...',
     });
+
     try {
-      const formData = new FormData();
-      for (const f of queuedAssignmentFiles) {
-        formData.append('files', f);
-      }
-      formData.append('rostersJson', JSON.stringify(rosters));
-      formData.append('templateMetaJson', JSON.stringify(templateMeta));
-      if (Object.keys(assessments).length > 0) {
-        formData.append(
-          'existingAssessmentsJson',
-          JSON.stringify(stripHeavyPreviewsForTransfer(assessments))
+      for (let i = 0; i < filesToProcess.length; i += batchSize) {
+        if (!navigator.onLine) {
+          throw new Error('Offline: Koneksi internet terputus.');
+        }
+
+        const currentBatch = filesToProcess.slice(i, i + batchSize);
+        const currentFileName = currentBatch[0]?.name || `Dokumen #${i + 1}`;
+
+        const formData = new FormData();
+        for (const f of currentBatch) {
+          formData.append('files', f);
+        }
+        formData.append('rostersJson', JSON.stringify(rosters));
+        formData.append('templateMetaJson', JSON.stringify(templateMeta));
+        if (Object.keys(runningAssessments).length > 0) {
+          formData.append(
+            'existingAssessmentsJson',
+            JSON.stringify(stripHeavyPreviewsForTransfer(runningAssessments))
+          );
+        }
+        formData.append('isSupplemental', 'false');
+        if (selectedRubricId) {
+          formData.append('rubricId', selectedRubricId);
+        }
+
+        const data = await apiPostFormDataNdjson<{
+          assessments: Record<string, ClassAssessment>;
+          fileReports: UploadedFileReport[];
+          unmatchedSubmissions: SubmissionItem[];
+        }>('/api/assignments/grade?stream=1', formData, (subProgress) => {
+          setGradingProgress({
+            done: processedCount,
+            total: totalFiles,
+            message: `[${processedCount + 1}/${totalFiles}] ${currentFileName}: ${subProgress.message}`,
+          });
+        });
+
+        runningAssessments = mergePreservedPreviews(
+          runningAssessments,
+          data.assessments ?? {}
         );
-      }
-      formData.append('isSupplemental', 'false');
-      if (selectedRubricId) {
-        formData.append('rubricId', selectedRubricId);
-      }
+        const reports = (data.fileReports ?? []) as UploadedFileReport[];
+        const unmatched = (data.unmatchedSubmissions ?? []) as SubmissionItem[];
 
-      const data = await apiPostFormDataNdjson<{
-        assessments: Record<string, ClassAssessment>;
-        fileReports: UploadedFileReport[];
-        unmatchedSubmissions: SubmissionItem[];
-      }>('/api/assignments/grade?stream=1', formData, setGradingProgress);
+        // Checkpoint permanen: simpan hasil yang sudah beres & keluarkan file ini dari antrean
+        setAssessments(runningAssessments);
+        setAssignmentReports((prev) => [...prev, ...reports]);
+        setUnmatchedSubmissions((prev) => [...prev, ...unmatched]);
+        setQueuedAssignmentFiles((prev) => prev.filter((f) => !currentBatch.includes(f)));
 
-      const nextAssessments = mergePreservedPreviews(assessments, data.assessments ?? {});
-      const reports = (data.fileReports ?? []) as UploadedFileReport[];
-      const unmatched = (data.unmatchedSubmissions ?? []) as SubmissionItem[];
+        processedCount += currentBatch.length;
+        setGradingProgress({
+          done: processedCount,
+          total: totalFiles,
+          message: `Tersimpan (${processedCount}/${totalFiles} dokumen selesai)`,
+        });
 
-      setAssessments(nextAssessments);
-      setAssignmentReports((prev) => [...prev, ...reports]);
-      setUnmatchedSubmissions((prev) => [...prev, ...unmatched]);
-      setQueuedAssignmentFiles([]);
-
-      const keys = Object.keys(nextAssessments);
-      if (keys.length > 0) {
-        const currentActiveGradedCount =
-          activeClass && nextAssessments[activeClass]
-            ? nextAssessments[activeClass].students.filter(
-                (s) => s.atsScore !== null || s.submissions?.length > 0
-              ).length
-            : 0;
-        if (currentActiveGradedCount === 0) {
-          let bestClass = keys[0];
-          let maxGraded = -1;
-          for (const k of keys) {
-            const count =
-              nextAssessments[k]?.students?.filter(
-                (s) => s.atsScore !== null || s.submissions?.length > 0
-              ).length ?? 0;
-            if (count > maxGraded) {
-              maxGraded = count;
-              bestClass = k;
+        const keys = Object.keys(runningAssessments);
+        if (keys.length > 0) {
+          setActiveClass((prevActive) => {
+            const currentActiveGradedCount =
+              prevActive && runningAssessments[prevActive]
+                ? runningAssessments[prevActive].students.filter(
+                    (s) => s.atsScore !== null || s.submissions?.length > 0
+                  ).length
+                : 0;
+            if (currentActiveGradedCount === 0) {
+              let bestClass = keys[0];
+              let maxGraded = -1;
+              for (const k of keys) {
+                const count =
+                  runningAssessments[k]?.students?.filter(
+                    (s) => s.atsScore !== null || s.submissions?.length > 0
+                  ).length ?? 0;
+                if (count > maxGraded) {
+                  maxGraded = count;
+                  bestClass = k;
+                }
+              }
+              return bestClass;
             }
-          }
-          setActiveClass(bestClass);
-        } else if (!activeClass || !nextAssessments[activeClass]) {
-          setActiveClass(keys[0]);
+            return prevActive && runningAssessments[prevActive] ? prevActive : keys[0];
+          });
         }
       }
     } catch (err: any) {
-      if (err?.status === 429) {
-        setErrorMessage(
-          'Batas frekuensi permintaan atau proses penilaian sedang berjalan. Harap tunggu sebentar.'
-        );
+      if (isQuotaOrNetworkError(err)) {
+        // JANGAN nyatakan Gagal & JANGAN hapus sisa antrean: ubah menjadi TERTUNDA & lanjut otomatis
+        const isOfflineNow = !navigator.onLine;
+        const retryCooldownMs = isOfflineNow ? 10000 : 65000;
+        setErrorMessage(null);
+        setDeferredStatus({
+          active: true,
+          reason: isOfflineNow
+            ? 'Tertunda: Koneksi internet terputus. Akan melanjutkan otomatis begitu internet tersambung kembali.'
+            : 'Tertunda: Kuota seluruh API Key sedang habis/limit. Sistem berjalan di latar belakang dan otomatis melanjutkan penilaian begitu kuota pulih.',
+          nextRetryAt: Date.now() + retryCooldownMs,
+        });
       } else {
         setErrorMessage(err?.message || 'Kesalahan saat menilai dokumen tugas.');
       }
@@ -401,7 +483,14 @@ export default function App() {
       setIsGrading(false);
       setGradingProgress(null);
     }
-  };
+  }, [
+    assessments,
+    isGrading,
+    queuedAssignmentFiles,
+    rosters,
+    selectedRubricId,
+    templateMeta,
+  ]);
 
   const handleAddAsasFiles = (files: File[]) => {
     setErrorMessage(null);
@@ -482,52 +571,194 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // 5. Supplemental Assignments
+  // 5. Supplemental Assignments (With Auto-Defer & Resume Support)
   // -------------------------------------------------------------------------
 
-  const handleAddSupplementalFiles = async (className: string, files: File[]) => {
-    if (files.length === 0) return;
-    setErrorMessage(null);
-    setIsAddingSupplemental(true);
-    try {
-      const formData = new FormData();
-      for (const f of files) {
-        formData.append('files', f);
+  const handleAddSupplementalFiles = useCallback(
+    async (className: string, files: File[]) => {
+      if (files.length === 0) return;
+      setErrorMessage(null);
+      setIsAddingSupplemental(true);
+      try {
+        const formData = new FormData();
+        for (const f of files) {
+          formData.append('files', f);
+        }
+        formData.append('rostersJson', JSON.stringify(rosters));
+        formData.append('templateMetaJson', JSON.stringify(templateMeta));
+        formData.append(
+          'existingAssessmentsJson',
+          JSON.stringify(stripHeavyPreviewsForTransfer(assessments))
+        );
+        formData.append('isSupplemental', 'true');
+        formData.append('targetClassName', className);
+        if (selectedRubricId) {
+          formData.append('rubricId', selectedRubricId);
+        }
+
+        const data = await apiPostFormDataNdjson<{
+          assessments: Record<string, ClassAssessment>;
+          fileReports: UploadedFileReport[];
+          unmatchedSubmissions: SubmissionItem[];
+        }>('/api/assignments/grade?stream=1', formData);
+
+        setAssessments(mergePreservedPreviews(assessments, data.assessments ?? {}));
+        setAssignmentReports((prev) => [
+          ...prev,
+          ...((data.fileReports ?? []) as UploadedFileReport[]),
+        ]);
+        setUnmatchedSubmissions((prev) => [
+          ...prev,
+          ...((data.unmatchedSubmissions ?? []) as SubmissionItem[]),
+        ]);
+        setPendingSupplementalQueue((prev) =>
+          prev.filter((item) => !(item.className === className && item.files === files))
+        );
+        setDeferredStatus({ active: false, reason: '', nextRetryAt: null });
+        setActiveClass(className);
+      } catch (err: any) {
+        if (isQuotaOrNetworkError(err)) {
+          setPendingSupplementalQueue((prev) => {
+            const exists = prev.some(
+              (item) => item.className === className && item.files === files
+            );
+            return exists ? prev : [...prev, { className, files }];
+          });
+          setDeferredStatus({
+            active: true,
+            reason: !navigator.onLine
+              ? `Tertunda (Tugas Menyusul ${className}): Koneksi internet terputus, otomatis lanjut saat online.`
+              : `Tertunda (Tugas Menyusul ${className}): Kuota API sedang limit, otomatis lanjut saat kuota pulih.`,
+            nextRetryAt: Date.now() + 65000,
+          });
+        } else {
+          setErrorMessage(err?.message || 'Gagal memproses dokumen tugas menyusul.');
+        }
+      } finally {
+        setIsAddingSupplemental(false);
       }
-      formData.append('rostersJson', JSON.stringify(rosters));
-      formData.append('templateMetaJson', JSON.stringify(templateMeta));
-      formData.append(
-        'existingAssessmentsJson',
-        JSON.stringify(stripHeavyPreviewsForTransfer(assessments))
-      );
-      formData.append('isSupplemental', 'true');
-      formData.append('targetClassName', className);
-      if (selectedRubricId) {
-        formData.append('rubricId', selectedRubricId);
+    },
+    [assessments, rosters, selectedRubricId, templateMeta]
+  );
+
+  // -------------------------------------------------------------------------
+  // 5B. Autonomous Background Watchdog & Network Recovery Listener
+  // -------------------------------------------------------------------------
+
+  const resumeRef = useRef({
+    handleStartGrading,
+    handleAddSupplementalFiles,
+    queuedAssignmentFiles,
+    pendingSupplementalQueue,
+    isGrading,
+    isAddingSupplemental,
+    deferredStatus,
+  });
+
+  useEffect(() => {
+    resumeRef.current = {
+      handleStartGrading,
+      handleAddSupplementalFiles,
+      queuedAssignmentFiles,
+      pendingSupplementalQueue,
+      isGrading,
+      isAddingSupplemental,
+      deferredStatus,
+    };
+  }, [
+    handleStartGrading,
+    handleAddSupplementalFiles,
+    queuedAssignmentFiles,
+    pendingSupplementalQueue,
+    isGrading,
+    isAddingSupplemental,
+    deferredStatus,
+  ]);
+
+  useEffect(() => {
+    const attemptAutoResume = () => {
+      const cur = resumeRef.current;
+      if (!navigator.onLine) return;
+      if (cur.isGrading || cur.isAddingSupplemental) return;
+
+      const hasMainQueue = cur.queuedAssignmentFiles.length > 0;
+      const hasSuppQueue = cur.pendingSupplementalQueue.length > 0;
+      if (!hasMainQueue && !hasSuppQueue) {
+        if (cur.deferredStatus.active) {
+          setDeferredStatus({ active: false, reason: '', nextRetryAt: null });
+        }
+        return;
       }
 
-      const data = await apiPostFormDataNdjson<{
-        assessments: Record<string, ClassAssessment>;
-        fileReports: UploadedFileReport[];
-        unmatchedSubmissions: SubmissionItem[];
-      }>('/api/assignments/grade?stream=1', formData);
+      // Lanjutkan otomatis jika dalam status Tertunda dan waktu tunggu sudah tercapai
+      if (cur.deferredStatus.active) {
+        const readyToRetry =
+          !cur.deferredStatus.nextRetryAt || Date.now() >= cur.deferredStatus.nextRetryAt;
+        if (readyToRetry) {
+          if (hasMainQueue) {
+            void cur.handleStartGrading();
+          } else if (hasSuppQueue) {
+            const nextBatch = cur.pendingSupplementalQueue[0];
+            void cur.handleAddSupplementalFiles(nextBatch.className, nextBatch.files);
+          }
+        }
+      }
+    };
 
-      setAssessments(mergePreservedPreviews(assessments, data.assessments ?? {}));
-      setAssignmentReports((prev) => [
-        ...prev,
-        ...((data.fileReports ?? []) as UploadedFileReport[]),
-      ]);
-      setUnmatchedSubmissions((prev) => [
-        ...prev,
-        ...((data.unmatchedSubmissions ?? []) as SubmissionItem[]),
-      ]);
-      setActiveClass(className);
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Gagal memproses dokumen tugas menyusul.');
-    } finally {
-      setIsAddingSupplemental(false);
-    }
-  };
+    const handleOnline = () => {
+      setIsOnline(true);
+      const cur = resumeRef.current;
+      if (
+        cur.deferredStatus.active ||
+        cur.queuedAssignmentFiles.length > 0 ||
+        cur.pendingSupplementalQueue.length > 0
+      ) {
+        setDeferredStatus((prev) => ({
+          ...prev,
+          nextRetryAt: Date.now(),
+        }));
+        setTimeout(attemptAutoResume, 1500);
+      }
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+      const cur = resumeRef.current;
+      if (
+        cur.isGrading ||
+        cur.isAddingSupplemental ||
+        cur.queuedAssignmentFiles.length > 0 ||
+        cur.pendingSupplementalQueue.length > 0
+      ) {
+        setDeferredStatus({
+          active: true,
+          reason:
+            'Tertunda: Koneksi internet terputus. Penilaian otomatis dilanjutkan begitu internet tersambung kembali.',
+          nextRetryAt: null,
+        });
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        attemptAutoResume();
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // Pemeriksaan latar belakang setiap 10 detik untuk otomatis melanjutkan antrean Tertunda
+    const watchdogTimer = window.setInterval(attemptAutoResume, 10000);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(watchdogTimer);
+    };
+  }, []);
 
   // -------------------------------------------------------------------------
   // 6. Recalculate Student with Optimistic Concurrency & Audit Trail
@@ -791,6 +1022,29 @@ export default function App() {
             Proses multi-kelas sekaligus untuk data siswa, tugas infografis (Google Drive, Canva, PDF, gambar, ZIP), dan Nilai ASAS. Data otomatis tersimpan aman di ruang kerja mandiri Anda.
           </p>
         </div>
+
+        {/* Status Banner Otomatis untuk Antrean Tertunda & Pemulihan Koneksi */}
+        {(deferredStatus.active || !isOnline) && (
+          <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 sm:p-4 flex items-start gap-3 text-amber-900 shadow-xs">
+            <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5 animate-pulse" />
+            <div className="text-xs sm:text-sm space-y-1">
+              <div className="font-semibold">
+                Status Penilaian: Tertunda (Berjalan Otomatis di Latar Belakang)
+              </div>
+              <p className="text-amber-800 leading-relaxed">
+                {deferredStatus.reason ||
+                  'Koneksi internet terputus. Sisa antrean tidak dihapus dan otomatis dilanjutkan begitu jaringan tersambung kembali.'}
+              </p>
+              <p className="text-[11px] text-amber-700">
+                Sisa dokumen dalam antrean:{' '}
+                <strong>
+                  {queuedAssignmentFiles.length + pendingSupplementalQueue.length} dokumen
+                </strong>
+                . Biarkan tab ini terbuka; nilai siswa yang sudah selesai aman tersimpan dan tidak akan diulang dari awal.
+              </p>
+            </div>
+          </div>
+        )}
 
         <KetentuanPanel />
 
