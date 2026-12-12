@@ -8,6 +8,13 @@ import type {
   UploadedFileReport,
 } from '../../shared/types.ts';
 
+export interface ExtractedLinkItem {
+  url: string;
+  label?: string;
+  kind: 'google_drive_folder' | 'google_drive_file' | 'canva' | 'other';
+  sourceName: string;
+}
+
 export function canonicalClassKey(raw: string): string {
   return raw
     .toLowerCase()
@@ -21,6 +28,29 @@ export function normalizeClassLabel(raw: string): string {
     .replace(/^kelas\s+/i, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function classifyUrlKind(rawUrl: string): ExtractedLinkItem['kind'] {
+  const u = rawUrl.trim().toLowerCase();
+  if (u.includes('drive.google.com/drive/folders') || u.includes('drive.google.com/open?id=') && u.includes('folder')) {
+    return 'google_drive_folder';
+  }
+  if (u.includes('drive.google.com') || u.includes('docs.google.com')) {
+    return 'google_drive_file';
+  }
+  if (u.includes('canva.com')) {
+    return 'canva';
+  }
+  return 'other';
+}
+
+export function extractUrlsFromText(text: string): string[] {
+  if (!text) return [];
+  const matches = text.match(/https?:\/\/[^\s<>"')\]]+/gi) || [];
+  const cleaned = matches
+    .map((u) => u.replace(/[.,;!?]+$/g, '').trim())
+    .filter(Boolean);
+  return Array.from(new Set(cleaned));
 }
 
 function parseNumericScore(raw: unknown): number | null {
@@ -62,6 +92,9 @@ interface RawFileUnit {
   ext: string;
 }
 
+const SUPPORTED_DOC_EXTS = ['xlsx', 'xls', 'csv', 'docx', 'pdf', 'txt'];
+const SUPPORTED_IMG_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+
 async function flattenFilesRecursively(files: File[]): Promise<RawFileUnit[]> {
   const result: RawFileUnit[] = [];
 
@@ -74,9 +107,11 @@ async function flattenFilesRecursively(files: File[]): Promise<RawFileUnit[]> {
         const zip = await JSZip.loadAsync(buf);
         for (const [entryPath, entry] of Object.entries(zip.files)) {
           if (entry.dir) continue;
-          if (entryPath.includes('__MACOSX') || entryPath.split('/').pop()?.startsWith('._')) continue;
+          if (entryPath.includes('__MACOSX') || entryPath.split('/').pop()?.startsWith('._')) {
+            continue;
+          }
           const entryExt = entryPath.split('.').pop()?.toLowerCase() || '';
-          if (['xlsx', 'xls', 'csv', 'docx', 'pdf', 'txt'].includes(entryExt)) {
+          if ([...SUPPORTED_DOC_EXTS, ...SUPPORTED_IMG_EXTS].includes(entryExt)) {
             const entryBuf = await entry.async('arraybuffer');
             result.push({
               name: `${file.name} → ${entryPath}`,
@@ -102,6 +137,54 @@ async function flattenFilesRecursively(files: File[]): Promise<RawFileUnit[]> {
   return result;
 }
 
+async function extractDocxHyperlinks(zip: JSZip, xmlDoc: Document): Promise<ExtractedLinkItem[]> {
+  const links: ExtractedLinkItem[] = [];
+  const relsEntry = zip.file('word/_rels/document.xml.rels');
+  const relMap = new Map<string, string>();
+
+  if (relsEntry) {
+    const relsXml = await relsEntry.async('string');
+    const parser = new DOMParser();
+    const relsDoc = parser.parseFromString(relsXml, 'text/xml');
+    const relationships = Array.from(relsDoc.getElementsByTagName('Relationship'));
+    for (const rel of relationships) {
+      const id = rel.getAttribute('Id');
+      const target = rel.getAttribute('Target');
+      if (id && target && /^https?:\/\//i.test(target)) {
+        relMap.set(id, target.trim());
+      }
+    }
+  }
+
+  const hyperlinks = Array.from(xmlDoc.getElementsByTagName('w:hyperlink'));
+  for (const hl of hyperlinks) {
+    const rId = hl.getAttribute('r:id') || hl.getAttribute('id');
+    const url = rId ? relMap.get(rId) : undefined;
+    const label = hl.textContent?.replace(/\s+/g, ' ').trim() || undefined;
+    if (url) {
+      links.push({
+        url,
+        label,
+        kind: classifyUrlKind(url),
+        sourceName: 'docx_hyperlink',
+      });
+    }
+  }
+
+  const plainUrls = extractUrlsFromText(xmlDoc.documentElement?.textContent || '');
+  for (const u of plainUrls) {
+    if (!links.some((item) => item.url === u)) {
+      links.push({
+        url: u,
+        kind: classifyUrlKind(u),
+        sourceName: 'docx_text',
+      });
+    }
+  }
+
+  return links;
+}
+
 /**
  * Client-side parser for student roster & template files (.xlsx, .xls, .csv, .docx, .pdf, .zip).
  * Acts as an instant offline/network fallback if the backend endpoint is unreachable.
@@ -110,6 +193,7 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
   rosters: ClassRoster[];
   templateMeta: TemplateSchema | null;
   reports: UploadedFileReport[];
+  extractedLinks: ExtractedLinkItem[];
 }> {
   const flattened = await flattenFilesRecursively(files);
   const classStudentsMap = new Map<
@@ -118,6 +202,7 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
   >();
   let mergedTemplate: TemplateSchema | null = null;
   const reports: UploadedFileReport[] = [];
+  const extractedLinks: ExtractedLinkItem[] = [];
   const now = formatNowWIB();
 
   const addStudent = (
@@ -168,6 +253,20 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
           const rows = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1, defval: '' });
           if (!rows.length) continue;
 
+          // Collect hyperlinks embedded in Excel cells
+          for (const [cellAddr, cellObj] of Object.entries(sheet as Record<string, any>)) {
+            if (cellAddr.startsWith('!')) continue;
+            const targetUrl = cellObj?.l?.Target;
+            if (typeof targetUrl === 'string' && /^https?:\/\//i.test(targetUrl)) {
+              extractedLinks.push({
+                url: targetUrl.trim(),
+                label: String(cellObj?.v ?? '').trim() || undefined,
+                kind: classifyUrlKind(targetUrl),
+                sourceName: item.name,
+              });
+            }
+          }
+
           let headerIdx = -1;
           let nameCol = -1;
           let noCol = -1;
@@ -202,7 +301,6 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
             /^sheet\d*$/i.test(sheetName) || /^lembar/i.test(sheetName) ? '' : sheetName;
           let homeroomTeacher: string | undefined;
 
-          // Check header metadata
           const topLimit = headerIdx === -1 ? Math.min(rows.length, 10) : headerIdx;
           for (let r = 0; r < topLimit; r++) {
             const cells = rows[r].map((v) => String(v ?? '').trim());
@@ -239,6 +337,16 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
             const row = rows[r].map((v) => String(v ?? '').trim());
             if (!row.some(Boolean)) continue;
 
+            for (const cellVal of row) {
+              for (const u of extractUrlsFromText(cellVal)) {
+                extractedLinks.push({
+                  url: u,
+                  kind: classifyUrlKind(u),
+                  sourceName: item.name,
+                });
+              }
+            }
+
             if (classCol !== -1 && row[classCol]) {
               const colVal = normalizeClassLabel(row[classCol]);
               if (colVal) currentClass = colVal;
@@ -274,7 +382,6 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
           }
         }
       } else if (item.ext === 'docx') {
-        // Read docx using JSZip + DOMParser
         const zip = await JSZip.loadAsync(item.buffer);
         const docXmlEntry = zip.file('word/document.xml');
         if (docXmlEntry) {
@@ -282,10 +389,14 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
           const parser = new DOMParser();
           const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
 
+          const docLinks = await extractDocxHyperlinks(zip, xmlDoc);
+          for (const l of docLinks) {
+            extractedLinks.push({ ...l, sourceName: item.name });
+          }
+
           let detectedClass = '';
           let detectedHomeroom = '';
 
-          // Look for title paragraphs
           const paragraphs = Array.from(xmlDoc.getElementsByTagName('w:p'));
           for (const p of paragraphs.slice(0, 15)) {
             const pText = p.textContent?.trim() || '';
@@ -301,7 +412,6 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
           }
           if (!detectedClass) detectedClass = 'Kelas Umum';
 
-          // Look for tables
           const tables = Array.from(xmlDoc.getElementsByTagName('w:tbl'));
           let docxStudents = 0;
 
@@ -356,10 +466,19 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
           if (docxStudents > 0) {
             details.push(`Dokumen Word: ${docxStudents} siswa terdeteksi di kelas ${detectedClass}.`);
           } else {
-            // Mammoth fallback if table xml parsing didn't find students
             try {
               const { value: rawText } = await mammoth.extractRawText({ arrayBuffer: item.buffer });
-              const lines = rawText.split('\n').map((l) => l.trim()).filter(Boolean);
+              for (const u of extractUrlsFromText(rawText)) {
+                extractedLinks.push({
+                  url: u,
+                  kind: classifyUrlKind(u),
+                  sourceName: item.name,
+                });
+              }
+              const lines = rawText
+                .split('\n')
+                .map((l) => l.trim())
+                .filter(Boolean);
               for (const line of lines) {
                 const lineMatch = line.match(/^\d+[\.\)]\s+([A-Za-z\s'\.]{3,})/);
                 if (lineMatch) {
@@ -378,9 +497,11 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
               // ignore mammoth error
             }
           }
+          if (docLinks.length > 0) {
+            details.push(`Tautan/hyperlink terdeteksi di Word: ${docLinks.length} tautan.`);
+          }
         }
       } else if (item.ext === 'pdf') {
-        // PDF parser using pdfjs-dist
         try {
           const pdfjs = await import('pdfjs-dist');
           const loadingTask = pdfjs.getDocument({ data: new Uint8Array(item.buffer) });
@@ -390,30 +511,54 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
           for (let p = 1; p <= pdf.numPages; p++) {
             const page = await pdf.getPage(p);
             const content = await page.getTextContent();
-            const pageStrings = content.items
-              .map((it: any) => it.str || '')
-              .join(' ');
+            const pageStrings = content.items.map((it: any) => it.str || '').join(' ');
             pdfText += pageStrings + '\n';
+
+            try {
+              const annotations = await page.getAnnotations();
+              for (const ann of annotations as any[]) {
+                if (typeof ann?.url === 'string' && /^https?:\/\//i.test(ann.url)) {
+                  extractedLinks.push({
+                    url: ann.url.trim(),
+                    label: ann?.title || undefined,
+                    kind: classifyUrlKind(ann.url),
+                    sourceName: item.name,
+                  });
+                }
+              }
+            } catch {
+              // ignore annotation errors
+            }
+          }
+
+          for (const u of extractUrlsFromText(pdfText)) {
+            extractedLinks.push({
+              url: u,
+              kind: classifyUrlKind(u),
+              sourceName: item.name,
+            });
           }
 
           let detectedClass = 'Kelas Umum';
           const classMatch = pdfText.match(/kelas\s*[:\-]\s*([A-Za-z0-9\s\-]+)/i);
           if (classMatch) detectedClass = normalizeClassLabel(classMatch[1]);
 
-          const lines = pdfText.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
+          const lines = pdfText
+            .split(/[\r\n]+/)
+            .map((l) => l.trim())
+            .filter(Boolean);
           for (const line of lines) {
-            const match = line.match(/(?:^|\s)(\d{1,2})[\.\s]+([A-Za-z\s'\.\-]{3,40})(?:\s+(\d{4,10}))?/);
+            const match = line.match(
+              /(?:^|\s)(\d{1,2})[\.\s]+([A-Za-z\s'\.\-]{3,40})(?:\s+(\d{4,10}))?/
+            );
             if (match) {
               const name = match[2].trim();
               if (name && !/^(nama|nomor|no|siswa|kelas|ujian|tahun)/i.test(name)) {
-                addStudent(
-                  detectedClass,
-                  {
-                    no: parseInt(match[1], 10),
-                    name,
-                    nis: match[3],
-                  }
-                );
+                addStudent(detectedClass, {
+                  no: parseInt(match[1], 10),
+                  name,
+                  nis: match[3],
+                });
                 fileClasses.add(detectedClass);
                 fileStudentsCount++;
               }
@@ -424,6 +569,15 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
           }
         } catch (pdfErr) {
           console.warn('PDF client parsing skipped:', pdfErr);
+        }
+      } else if (item.ext === 'txt') {
+        const textContent = new TextDecoder().decode(item.buffer);
+        for (const u of extractUrlsFromText(textContent)) {
+          extractedLinks.push({
+            url: u,
+            kind: classifyUrlKind(u),
+            sourceName: item.name,
+          });
         }
       }
 
@@ -471,6 +625,7 @@ export async function parseRosterFilesClientSide(files: File[]): Promise<{
     rosters,
     templateMeta: mergedTemplate,
     reports,
+    extractedLinks,
   };
 }
 
@@ -505,7 +660,9 @@ export async function parseAsasFilesClientSide(files: File[]): Promise<{
           for (let r = 0; r < Math.min(rows.length, 25); r++) {
             const row = rows[r].map((v) => String(v ?? '').trim().toLowerCase());
             const foundName = row.findIndex((c) => c.includes('nama') || c === 'siswa');
-            const foundScore = row.findIndex((c) => c.includes('asas') || c.includes('nilai') || c.includes('skor'));
+            const foundScore = row.findIndex(
+              (c) => c.includes('asas') || c.includes('nilai') || c.includes('skor')
+            );
             if (foundName !== -1 && foundScore !== -1 && foundName !== foundScore) {
               nameCol = foundName;
               scoreCol = foundScore;
@@ -515,6 +672,7 @@ export async function parseAsasFilesClientSide(files: File[]): Promise<{
           }
 
           if (nameCol !== -1 && scoreCol !== -1) {
+            let sheetCount = 0;
             for (let r = headerIdx + 1; r < rows.length; r++) {
               const row = rows[r];
               const name = String(row[nameCol] ?? '').trim();
@@ -522,10 +680,60 @@ export async function parseAsasFilesClientSide(files: File[]): Promise<{
               if (name && score !== null) {
                 scores.push({ name, score, className: sheetName });
                 count++;
+                sheetCount++;
               }
+            }
+            if (sheetCount > 0) {
+              details.push(`Lembar "${sheetName}": ${sheetCount} nilai ASAS terbaca.`);
             }
           }
         }
+      } else if (item.ext === 'docx') {
+        const { value: rawText } = await mammoth.extractRawText({ arrayBuffer: item.buffer });
+        const lines = rawText
+          .split(/[\r\n]+/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        for (const line of lines) {
+          const m = line.match(/^([A-Za-z\s'\.]{3,40})[\s\t\|\-:;]+(\d{1,3}(?:[.,]\d+)?)$/);
+          if (m) {
+            const name = m[1].replace(/^\d+[\.\)]\s*/, '').trim();
+            const score = parseNumericScore(m[2]);
+            if (name && score !== null && !/^(nama|kelas|jumlah|rata)/i.test(name)) {
+              scores.push({ name, score });
+              count++;
+            }
+          }
+        }
+        if (count > 0) details.push(`Dokumen Word: ${count} nilai ASAS terbaca.`);
+      } else if (item.ext === 'pdf') {
+        const pdfjs = await import('pdfjs-dist');
+        const loadingTask = pdfjs.getDocument({ data: new Uint8Array(item.buffer) });
+        const pdf = await loadingTask.promise;
+        let pdfText = '';
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          pdfText += content.items.map((it: any) => it.str || '').join(' ') + '\n';
+        }
+        const lines = pdfText
+          .split(/[\r\n]+/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        for (const line of lines) {
+          const m = line.match(
+            /(?:^|\s)\d{1,2}[\.\s]+([A-Za-z\s'\.\-]{3,35})\s+(\d{1,3}(?:[.,]\d+)?)(?:\s|$)/
+          );
+          if (m) {
+            const name = m[1].trim();
+            const score = parseNumericScore(m[2]);
+            if (name && score !== null && !/^(nama|kelas|jumlah|rata)/i.test(name)) {
+              scores.push({ name, score });
+              count++;
+            }
+          }
+        }
+        if (count > 0) details.push(`Dokumen PDF: ${count} nilai ASAS terbaca.`);
       }
 
       reports.push({
