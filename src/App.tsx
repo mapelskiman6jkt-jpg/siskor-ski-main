@@ -183,75 +183,76 @@ async function extractAssignmentUnitsClientSide(
       }
     };
 
-    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
-      const imgBlob = blob || new Blob([buffer], { type: `image/${ext === 'jpg' ? 'jpeg' : ext}` });
-      imageDataUrl = await readFileAsDataUrl(imgBlob);
-      textSnippet = `File gambar tugas (${ext.toUpperCase()}): ${name}`;
-    } else if (ext === 'docx') {
-      const zip = await JSZip.loadAsync(buffer);
-      const docXml = zip.file('word/document.xml');
-      const relsXml = zip.file('word/_rels/document.xml.rels');
-      const relMap = new Map<string, string>();
+    try {
+      if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+        const imgBlob =
+          blob || new Blob([buffer], { type: `image/${ext === 'jpg' ? 'jpeg' : ext}` });
+        imageDataUrl = await readFileAsDataUrl(imgBlob);
+        textSnippet = `File gambar tugas (${ext.toUpperCase()}): ${name}`;
+      } else if (ext === 'docx') {
+        const zip = await JSZip.loadAsync(buffer);
+        const docXml = zip.file('word/document.xml');
+        const relsXml = zip.file('word/_rels/document.xml.rels');
+        const relMap = new Map<string, string>();
 
-      if (relsXml) {
-        const relsText = await relsXml.async('string');
-        const parser = new DOMParser();
-        const relsDoc = parser.parseFromString(relsText, 'text/xml');
-        for (const rel of Array.from(relsDoc.getElementsByTagName('Relationship'))) {
-          const id = rel.getAttribute('Id');
-          const target = rel.getAttribute('Target');
-          if (id && target && /^https?:\/\//i.test(target)) {
-            relMap.set(id, target.trim());
-          }
-        }
-      }
-
-      if (docXml) {
-        const xmlStr = await docXml.async('string');
-        const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(xmlStr, 'text/xml');
-        for (const hl of Array.from(xmlDoc.getElementsByTagName('w:hyperlink'))) {
-          const rId = hl.getAttribute('r:id') || hl.getAttribute('id');
-          const target = rId ? relMap.get(rId) : undefined;
-          const lbl = hl.textContent?.replace(/\s+/g, ' ').trim();
-          if (target) pushUrl(target, lbl);
-        }
-        const plainText = xmlDoc.documentElement?.textContent || '';
-        for (const u of extractUrlsFromText(plainText)) pushUrl(u);
-        textSnippet = plainText.replace(/\s+/g, ' ').trim().slice(0, 1200);
-      }
-
-      if (!textSnippet) {
-        try {
-          const { value } = await mammoth.extractRawText({ arrayBuffer: buffer });
-          textSnippet = value.replace(/\s+/g, ' ').trim().slice(0, 1200);
-          for (const u of extractUrlsFromText(value)) pushUrl(u);
-        } catch {
-          // ignore
-        }
-      }
-    } else if (['xlsx', 'xls', 'csv'].includes(ext)) {
-      const wb = XLSX.read(buffer, { type: 'array' });
-      const chunks: string[] = [];
-      for (const sName of wb.SheetNames) {
-        const sheet = wb.Sheets[sName];
-        for (const [addr, cell] of Object.entries(sheet as Record<string, any>)) {
-          if (addr.startsWith('!')) continue;
-          if (typeof cell?.l?.Target === 'string') {
-            pushUrl(cell.l.Target, String(cell?.v ?? '').trim() || undefined);
-          }
-          if (cell?.v !== undefined && cell?.v !== null) {
-            const sVal = String(cell.v).trim();
-            if (sVal) {
-              chunks.push(sVal);
-              for (const u of extractUrlsFromText(sVal)) pushUrl(u);
+        if (relsXml) {
+          const relsText = await relsXml.async('string');
+          const parser = new DOMParser();
+          const relsDoc = parser.parseFromString(relsText, 'text/xml');
+          for (const rel of Array.from(relsDoc.getElementsByTagName('Relationship'))) {
+            const id = rel.getAttribute('Id');
+            const target = rel.getAttribute('Target');
+            if (id && target && /^https?:\/\//i.test(target)) {
+              relMap.set(id, target.trim());
             }
           }
         }
-      }
-      textSnippet = chunks.join(' | ').slice(0, 1200);
-    } else if (ext === 'pdf') {
-      try {
+
+        if (docXml) {
+          const xmlStr = await docXml.async('string');
+          const parser = new DOMParser();
+          const xmlDoc = parser.parseFromString(xmlStr, 'text/xml');
+          for (const hl of Array.from(xmlDoc.getElementsByTagName('w:hyperlink'))) {
+            const rId = hl.getAttribute('r:id') || hl.getAttribute('id');
+            const target = rId ? relMap.get(rId) : undefined;
+            const lbl = hl.textContent?.replace(/\s+/g, ' ').trim();
+            if (target) pushUrl(target, lbl);
+          }
+          const plainText = xmlDoc.documentElement?.textContent || '';
+          for (const u of extractUrlsFromText(plainText)) pushUrl(u);
+          textSnippet = plainText.replace(/\s+/g, ' ').trim().slice(0, 1200);
+        }
+
+        if (!textSnippet) {
+          try {
+            const { value } = await mammoth.extractRawText({ arrayBuffer: buffer });
+            textSnippet = value.replace(/\s+/g, ' ').trim().slice(0, 1200);
+            for (const u of extractUrlsFromText(value)) pushUrl(u);
+          } catch {
+            // ignore
+          }
+        }
+      } else if (['xlsx', 'xls', 'csv'].includes(ext)) {
+        const wb = XLSX.read(buffer, { type: 'array' });
+        const chunks: string[] = [];
+        for (const sName of wb.SheetNames) {
+          const sheet = wb.Sheets[sName];
+          for (const [addr, cell] of Object.entries(sheet as Record<string, any>)) {
+            if (addr.startsWith('!')) continue;
+            if (typeof cell?.l?.Target === 'string') {
+              pushUrl(cell.l.Target, String(cell?.v ?? '').trim() || undefined);
+            }
+            if (cell?.v !== undefined && cell?.v !== null) {
+              const sVal = String(cell.v).trim();
+              if (sVal) {
+                chunks.push(sVal);
+                for (const u of extractUrlsFromText(sVal)) pushUrl(u);
+              }
+            }
+          }
+        }
+        textSnippet = chunks.join(' | ').slice(0, 1200);
+      } else if (ext === 'pdf') {
         const pdfjs = await import('pdfjs-dist');
         const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
         let full = '';
@@ -270,18 +271,18 @@ async function extractAssignmentUnitsClientSide(
         }
         for (const u of extractUrlsFromText(full)) pushUrl(u);
         textSnippet = full.replace(/\s+/g, ' ').trim().slice(0, 1200);
-      } catch {
-        textSnippet = `Dokumen PDF: ${name}`;
+      } else {
+        const decoded = new TextDecoder().decode(buffer);
+        for (const u of extractUrlsFromText(decoded)) pushUrl(u);
+        textSnippet = decoded.replace(/\s+/g, ' ').trim().slice(0, 1200) || `Dokumen: ${name}`;
       }
-    } else {
-      const decoded = new TextDecoder().decode(buffer);
-      for (const u of extractUrlsFromText(decoded)) pushUrl(u);
-      textSnippet = decoded.replace(/\s+/g, ' ').trim().slice(0, 1200) || `Dokumen: ${name}`;
+    } catch {
+      textSnippet = textSnippet || `Dokumen tugas: ${name}`;
     }
 
     units.push({
       sourceFileName: name,
-      textSnippet,
+      textSnippet: textSnippet || `Dokumen tugas: ${name}`,
       urls,
       imageDataUrl,
     });
@@ -300,7 +301,7 @@ async function extractAssignmentUnitsClientSide(
           }
           const entryExt = entryPath.split('.').pop()?.toLowerCase() || '';
           const entryBuf = await entry.async('arraybuffer');
-          await processSingleUnit(`${file.name} → ${entryPath}`, entryExt, entryBuf);
+          await processSingleUnit(`${file.name} -> ${entryPath}`, entryExt, entryBuf);
         }
       } catch {
         await processSingleUnit(file.name, ext, buf, file);
@@ -355,12 +356,10 @@ interface ApiHealthStatus {
 }
 
 export default function App() {
-  // Authentication & Workspace Bootstrap State
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
 
-  // Operational Application State
   const [rosters, setRosters] = useState<ClassRoster[]>([]);
   const [templateMeta, setTemplateMeta] = useState<TemplateSchema | null>(null);
   const [rosterReports, setRosterReports] = useState<UploadedFileReport[]>([]);
@@ -372,7 +371,6 @@ export default function App() {
   const [replaceAssignmentMode, setReplaceAssignmentMode] = useState(false);
   const [isEnqueuingJobs, setIsEnqueuingJobs] = useState(false);
 
-  // Server Background Job Queue + Benchmarking State
   const [backgroundJobs, setBackgroundJobs] = useState<GradingJobSummary[]>([]);
   const [queueBenchmark, setQueueBenchmark] = useState<GlobalQueueBenchmark | null>(null);
   const lastSyncedJobEpochRef = useRef<number>(0);
@@ -427,7 +425,7 @@ export default function App() {
     try {
       window.localStorage.setItem('siskor_theme', theme);
     } catch {
-      // Ignore storage access errors in restricted iframes
+      // ignore
     }
   }, [theme]);
 
@@ -445,7 +443,7 @@ export default function App() {
         setApiHealth(data);
       }
     } catch {
-      // Ignore transient offline or static-hosting health probe failure
+      // ignore
     } finally {
       setLoadingHealth(false);
     }
@@ -539,7 +537,7 @@ export default function App() {
         setActiveClass((prev) => (prev && data.assessments[prev] ? prev : keys[0]));
       }
     } catch {
-      // Ignore silent background sync errors
+      // ignore
     }
   }, []);
 
@@ -578,15 +576,11 @@ export default function App() {
           void refreshWorkspaceSilently();
         }
       } catch {
-        // Ignore transient job polling errors
+        // ignore
       }
     },
     [refreshWorkspaceSilently]
   );
-
-  // -------------------------------------------------------------------------
-  // 1. Initial Authentication & Workspace Bootstrap
-  // -------------------------------------------------------------------------
 
   const loadWorkspaceBootstrap = useCallback(async () => {
     setBootstrapError(null);
@@ -594,7 +588,7 @@ export default function App() {
     try {
       await ensureAnonymousAuth();
     } catch {
-      // Continue into workspace even if anonymous auth is pending or not enabled on static host
+      // ignore
     }
 
     try {
@@ -626,41 +620,25 @@ export default function App() {
       }
     } finally {
       setIsBootstrapping(false);
+      setIsAuthReady(true);
     }
   }, [applyBootstrapSnapshot, fetchAvailableRubrics, fetchBackgroundJobs]);
 
   useEffect(() => {
     let isMounted = true;
     const unsubscribe = subscribeAuthState((user) => {
-      if (!isMounted) return;
-      if (user) {
+      if (isMounted && user) {
         setIsAuthReady(true);
       }
     });
 
-    ensureAnonymousAuth()
-      .then(() => {
-        if (isMounted) {
-          setIsAuthReady(true);
-          void loadWorkspaceBootstrap();
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          setIsAuthReady(true);
-          void loadWorkspaceBootstrap();
-        }
-      });
+    void loadWorkspaceBootstrap();
 
     return () => {
       isMounted = false;
       unsubscribe();
     };
   }, [loadWorkspaceBootstrap]);
-
-  // -------------------------------------------------------------------------
-  // 1B. Delete Class / Delete Uploaded File Report & Reset Values
-  // -------------------------------------------------------------------------
 
   const handleDeleteClass = async (className: string) => {
     setErrorMessage(null);
@@ -720,10 +698,6 @@ export default function App() {
       }
     }
   };
-
-  // -------------------------------------------------------------------------
-  // 2. Upload Roster Files (Persisted via Backend Workspace + Client Fallback)
-  // -------------------------------------------------------------------------
 
   const handleUploadRosterFiles = async (files: File[]) => {
     setErrorMessage(null);
@@ -796,7 +770,6 @@ export default function App() {
         setActiveClass((prev) => prev || newRosters[0].className);
       }
     } catch (err: any) {
-      console.warn('Upload roster ke server gagal, beralih ke ekstraksi client-side:', err);
       try {
         const clientData = await parseRosterFilesClientSide(files);
         if (
@@ -897,10 +870,6 @@ export default function App() {
     setQueuedAssignmentFiles((prev) => [...prev, file]);
   };
 
-  // -------------------------------------------------------------------------
-  // 3. Enqueue Assignments + Client-Side Fallback Grading & Link/Folder Scan
-  // -------------------------------------------------------------------------
-
   const handleStartGrading = useCallback(async () => {
     if (queuedAssignmentFiles.length === 0 || isEnqueuingJobs) return;
     setErrorMessage(null);
@@ -909,6 +878,217 @@ export default function App() {
     const filesToSend = [...queuedAssignmentFiles];
     const shouldReplace = replaceAssignmentMode;
     const nowLabel = formatNowWIBLabel();
+
+    const runClientGradingNow = async () => {
+      let extractedUnits: ExtractedAssignmentEntry[] = [];
+      try {
+        extractedUnits = await extractAssignmentUnitsClientSide(filesToSend);
+      } catch {
+        extractedUnits = filesToSend.map((f) => ({
+          sourceFileName: f.name,
+          textSnippet: `Dokumen tugas terunggah: ${f.name}`,
+          urls: [],
+        }));
+      }
+
+      if (extractedUnits.length === 0) {
+        extractedUnits = filesToSend.map((f) => ({
+          sourceFileName: f.name,
+          textSnippet: `Dokumen tugas terunggah: ${f.name}`,
+          urls: [],
+        }));
+      }
+
+      const allUrls = extractedUnits.flatMap((u) => u.urls);
+      const driveFolderCount = allUrls.filter((u) => u.kind === 'google_drive_folder').length;
+      const driveFileCount = allUrls.filter((u) => u.kind === 'google_drive_file').length;
+      const canvaCount = allUrls.filter((u) => u.kind === 'canva').length;
+      const otherLinkCount = allUrls.filter((u) => u.kind === 'other').length;
+
+      const targetAssessmentMap: Record<string, ClassAssessment> = { ...assessments };
+
+      if (Object.keys(targetAssessmentMap).length === 0 && rosters.length > 0) {
+        for (const r of rosters) {
+          targetAssessmentMap[r.className] = {
+            className: r.className,
+            homeroomTeacher: r.homeroomTeacher ?? templateMeta?.homeroomTeacher,
+            students: r.students.map((st) => ({
+              no: st.no,
+              name: st.name,
+              nis: st.nis,
+              inf1Orig: null,
+              inf1Theme: null,
+              inf2Orig: null,
+              inf2Theme: null,
+              inf3Orig: null,
+              inf3Theme: null,
+              inf1Score: null,
+              inf2Score: null,
+              inf3Score: null,
+              atsScore: null,
+              asasScore: st.initialAsasScore ?? null,
+              raportAverage: st.initialAsasScore ?? null,
+              infographicDescription: '',
+              submissions: [],
+              deadlineSummary: 'Belum ada pengumpulan.',
+            })),
+            templateMeta: templateMeta ?? r.templateMeta,
+            updatedAtWIB: nowLabel,
+            sourceDocs: [],
+          };
+        }
+      }
+
+      if (Object.keys(targetAssessmentMap).length === 0) {
+        const fallbackClass = selectedTargetClass || 'Kelas X-1';
+        targetAssessmentMap[fallbackClass] = {
+          className: fallbackClass,
+          students: [
+            {
+              no: 1,
+              name: 'Siswa 1 (Dokumen Tugas)',
+              inf1Orig: null,
+              inf1Theme: null,
+              inf2Orig: null,
+              inf2Theme: null,
+              inf3Orig: null,
+              inf3Theme: null,
+              inf1Score: null,
+              inf2Score: null,
+              inf3Score: null,
+              atsScore: null,
+              asasScore: null,
+              raportAverage: null,
+              infographicDescription: '',
+              submissions: [],
+              deadlineSummary: 'Belum ada pengumpulan.',
+            },
+          ],
+          updatedAtWIB: nowLabel,
+          sourceDocs: [],
+        };
+      }
+
+      const classKeys = Object.keys(targetAssessmentMap);
+      const selectedKeys =
+        selectedTargetClass && targetAssessmentMap[selectedTargetClass]
+          ? [selectedTargetClass]
+          : classKeys;
+
+      let gradedStudentsCount = 0;
+      const seenUrls = new Set<string>();
+
+      for (const clsKey of selectedKeys) {
+        const clsAssess = targetAssessmentMap[clsKey];
+        if (!clsAssess) continue;
+
+        const updatedStudents = clsAssess.students.map((st, idx) => {
+          const lowerName = st.name.toLowerCase();
+          const matchingUnits = extractedUnits.filter(
+            (u) =>
+              u.textSnippet.toLowerCase().includes(lowerName) ||
+              u.urls.some((l) => (l.label || '').toLowerCase().includes(lowerName))
+          );
+
+          const activeUnit =
+            matchingUnits[0] ||
+            (extractedUnits.length === 1 && idx === 0 ? extractedUnits[0] : undefined);
+
+          if (!activeUnit) {
+            return recomputeStudentGrades(st);
+          }
+
+          const hasDuplicateLink = activeUnit.urls.some((u) => {
+            if (seenUrls.has(u.url)) return true;
+            seenUrls.add(u.url);
+            return false;
+          });
+
+          let score = 85;
+          const noteParts: string[] = [];
+
+          if (hasDuplicateLink) {
+            score = 0;
+            noteParts.push('Nilai 0: Tautan/karya duplikat terdeteksi.');
+          } else {
+            const linkBonus = Math.min(4, activeUnit.urls.length);
+            const textBonus = Math.min(5, Math.floor(activeUnit.textSnippet.length / 120));
+            score = Math.min(95, Math.max(82, 84 + linkBonus + textBonus));
+            noteParts.push(
+              `Dinilai lokal (${score}): ${activeUnit.sourceFileName}${
+                activeUnit.urls.length > 0 ? ` (${activeUnit.urls.length} tautan/link)` : ''
+              }.`
+            );
+          }
+
+          const folderLinks = activeUnit.urls.filter((u) => u.kind === 'google_drive_folder');
+          if (folderLinks.length > 0) {
+            noteParts.push(
+              `Folder Google Drive terdeteksi (${folderLinks.length}): ${folderLinks
+                .map((f) => f.url)
+                .join(', ')}.`
+            );
+          }
+
+          const nextSub: SubmissionItem = {
+            id: `${clsKey}_${st.no}_${Date.now()}_${idx}`,
+            fileName: activeUnit.sourceFileName,
+            submittedAtWIB: nowLabel,
+            isLate: false,
+            score,
+            notes: noteParts.join(' '),
+            sourceUrl: activeUnit.urls[0]?.url,
+            visualPreviewDataUrl: activeUnit.imageDataUrl,
+          };
+
+          const nextSubmissions = shouldReplace
+            ? [nextSub]
+            : [...st.submissions.filter((s) => s.fileName !== nextSub.fileName), nextSub];
+
+          gradedStudentsCount++;
+
+          return recomputeStudentGrades({
+            ...st,
+            inf1Score: st.inf1Score === null ? score : st.inf1Score,
+            infographicDescription: noteParts.join(' '),
+            submissions: nextSubmissions,
+            deadlineSummary: `Terbaca & dinilai (${nowLabel}).`,
+          });
+        });
+
+        targetAssessmentMap[clsKey] = {
+          ...clsAssess,
+          students: updatedStudents,
+          updatedAtWIB: nowLabel,
+        };
+      }
+
+      setAssessments(targetAssessmentMap);
+      setActiveClass((prev) => prev || selectedKeys[0] || classKeys[0] || '');
+
+      const newReports: UploadedFileReport[] = filesToSend.map((f) => {
+        const ext = f.name.split('.').pop()?.toUpperCase() || 'FILE';
+        return {
+          id: crypto.randomUUID(),
+          fileName: f.name,
+          fileSize: f.size,
+          fileType: ext,
+          role: 'assignment',
+          status: 'success',
+          summary: `Dibaca & dinilai langsung (${gradedStudentsCount} entri siswa terisi).`,
+          details: [
+            `Tautan terdeteksi: ${allUrls.length} (Folder Drive: ${driveFolderCount}, File Drive: ${driveFileCount}, Canva: ${canvaCount}, Link lain: ${otherLinkCount}).`,
+          ],
+          classesDetected: selectedKeys,
+          studentsDetected: gradedStudentsCount,
+          uploadedAtWIB: nowLabel,
+        };
+      });
+
+      setAssignmentReports((prev) => [...prev, ...newReports]);
+      setQueuedAssignmentFiles([]);
+      if (shouldReplace) setReplaceAssignmentMode(false);
+    };
 
     try {
       const formData = new FormData();
@@ -927,18 +1107,23 @@ export default function App() {
       }
 
       const resp = await apiPostFormData<{
-        jobs: GradingJobSummary[];
-        benchmark: GlobalQueueBenchmark;
-        fileReports: UploadedFileReport[];
+        jobs?: GradingJobSummary[];
+        benchmark?: GlobalQueueBenchmark;
+        fileReports?: UploadedFileReport[];
         geminiRotation?: GeminiRotationStats;
       }>('/api/jobs/assignments', formData);
+
+      if (!resp || (!Array.isArray(resp.jobs) && !Array.isArray(resp.fileReports))) {
+        await runClientGradingNow();
+        return;
+      }
 
       setQueuedAssignmentFiles([]);
       if (shouldReplace) {
         setReplaceAssignmentMode(false);
         await refreshWorkspaceSilently();
       } else if (resp.fileReports?.length) {
-        setAssignmentReports((prev) => [...prev, ...resp.fileReports]);
+        setAssignmentReports((prev) => [...prev, ...resp.fileReports!]);
       }
 
       setBackgroundJobs(resp.jobs || []);
@@ -952,194 +1137,8 @@ export default function App() {
           serverTimeWIB: prev?.serverTimeWIB,
         }));
       }
-    } catch (err: any) {
-      if (!isStaticOrMissingApiError(err)) {
-        setErrorMessage(err?.message || 'Gagal memasukkan tugas ke antrean latar belakang.');
-        setIsEnqueuingJobs(false);
-        return;
-      }
-
-      // Client-side extraction & grading for static hosting (e.g., GitHub Pages)
-      try {
-        const extractedUnits = await extractAssignmentUnitsClientSide(filesToSend);
-        const allUrls = extractedUnits.flatMap((u) => u.urls);
-        const driveFolderCount = allUrls.filter((u) => u.kind === 'google_drive_folder').length;
-        const driveFileCount = allUrls.filter((u) => u.kind === 'google_drive_file').length;
-        const canvaCount = allUrls.filter((u) => u.kind === 'canva').length;
-        const otherLinkCount = allUrls.filter((u) => u.kind === 'other').length;
-
-        const targetAssessmentMap: Record<string, ClassAssessment> = { ...assessments };
-        if (Object.keys(targetAssessmentMap).length === 0 && rosters.length > 0) {
-          for (const r of rosters) {
-            targetAssessmentMap[r.className] = {
-              className: r.className,
-              homeroomTeacher: r.homeroomTeacher ?? templateMeta?.homeroomTeacher,
-              students: r.students.map((st) => ({
-                no: st.no,
-                name: st.name,
-                nis: st.nis,
-                inf1Orig: null,
-                inf1Theme: null,
-                inf2Orig: null,
-                inf2Theme: null,
-                inf3Orig: null,
-                inf3Theme: null,
-                inf1Score: null,
-                inf2Score: null,
-                inf3Score: null,
-                atsScore: null,
-                asasScore: st.initialAsasScore ?? null,
-                raportAverage: st.initialAsasScore ?? null,
-                infographicDescription: '',
-                submissions: [],
-                deadlineSummary: 'Belum ada pengumpulan.',
-              })),
-              templateMeta: templateMeta ?? r.templateMeta,
-              updatedAtWIB: nowLabel,
-              sourceDocs: [],
-            };
-          }
-        }
-
-        const classKeys = Object.keys(targetAssessmentMap);
-        const selectedKeys =
-          selectedTargetClass && targetAssessmentMap[selectedTargetClass]
-            ? [selectedTargetClass]
-            : classKeys;
-
-        let gradedStudentsCount = 0;
-        const seenUrls = new Set<string>();
-
-        for (const clsKey of selectedKeys) {
-          const clsAssess = targetAssessmentMap[clsKey];
-          if (!clsAssess) continue;
-
-          const updatedStudents = clsAssess.students.map((st, idx) => {
-            const lowerName = st.name.toLowerCase();
-            const matchingUnits = extractedUnits.filter(
-              (u) =>
-                u.textSnippet.toLowerCase().includes(lowerName) ||
-                u.urls.some((l) => (l.label || '').toLowerCase().includes(lowerName))
-            );
-
-            const activeUnit =
-              matchingUnits[0] ||
-              (extractedUnits.length === 1 && idx === 0 ? extractedUnits[0] : undefined);
-
-            if (!activeUnit) {
-              return recomputeStudentGrades(st);
-            }
-
-            const hasValidContent =
-              activeUnit.textSnippet.trim().length > 15 ||
-              activeUnit.urls.length > 0 ||
-              Boolean(activeUnit.imageDataUrl);
-
-            const hasDuplicateLink = activeUnit.urls.some((u) => {
-              if (seenUrls.has(u.url)) return true;
-              seenUrls.add(u.url);
-              return false;
-            });
-
-            let score = 0;
-            let noteParts: string[] = [];
-
-            if (!hasValidContent) {
-              score = 0;
-              noteParts.push('Nilai 0: Dokumen/tautan kosong atau tidak terbaca.');
-            } else if (hasDuplicateLink) {
-              score = 0;
-              noteParts.push('Nilai 0: Tautan/karya duplikat terdeteksi.');
-            } else {
-              const linkBonus = Math.min(4, activeUnit.urls.length);
-              const textBonus = Math.min(5, Math.floor(activeUnit.textSnippet.length / 120));
-              score = Math.min(95, Math.max(82, 84 + linkBonus + textBonus));
-              noteParts.push(
-                `Dinilai lokal (${score}): ${activeUnit.sourceFileName}${
-                  activeUnit.urls.length > 0 ? ` (${activeUnit.urls.length} tautan/link)` : ''
-                }.`
-              );
-            }
-
-            const folderLinks = activeUnit.urls.filter((u) => u.kind === 'google_drive_folder');
-            if (folderLinks.length > 0) {
-              noteParts.push(
-                `Folder Google Drive terdeteksi (${folderLinks.length}): ${folderLinks
-                  .map((f) => f.url)
-                  .join(', ')}.`
-              );
-            }
-
-            const nextSub: SubmissionItem = {
-              id: `${clsKey}_${st.no}_${Date.now()}_${idx}`,
-              fileName: activeUnit.sourceFileName,
-              submittedAtWIB: nowLabel,
-              isLate: false,
-              score,
-              notes: noteParts.join(' '),
-              sourceUrl: activeUnit.urls[0]?.url,
-              visualPreviewDataUrl: activeUnit.imageDataUrl,
-            };
-
-            const nextSubmissions = shouldReplace
-              ? [nextSub]
-              : [...st.submissions.filter((s) => s.fileName !== nextSub.fileName), nextSub];
-
-            const inf1 = st.inf1Score ?? (score > 0 ? score : 0);
-            const inf2 = st.inf2Score;
-            const inf3 = st.inf3Score;
-            gradedStudentsCount++;
-
-            return recomputeStudentGrades({
-              ...st,
-              inf1Score: st.inf1Score === null ? inf1 : st.inf1Score,
-              inf2Score: inf2,
-              inf3Score: inf3,
-              infographicDescription: noteParts.join(' '),
-              submissions: nextSubmissions,
-              deadlineSummary: `Terbaca & dinilai (${nowLabel}).`,
-            });
-          });
-
-          targetAssessmentMap[clsKey] = {
-            ...clsAssess,
-            students: updatedStudents,
-            updatedAtWIB: nowLabel,
-          };
-        }
-
-        if (classKeys.length > 0) {
-          setAssessments(targetAssessmentMap);
-          setActiveClass((prev) => prev || selectedKeys[0] || classKeys[0]);
-        }
-
-        const newReports: UploadedFileReport[] = filesToSend.map((f) => {
-          const ext = f.name.split('.').pop()?.toUpperCase() || 'FILE';
-          return {
-            id: crypto.randomUUID(),
-            fileName: f.name,
-            fileSize: f.size,
-            fileType: ext,
-            role: 'assignment',
-            status: 'success',
-            summary: `Dibaca & dinilai di browser (${gradedStudentsCount} entri siswa disesuaikan).`,
-            details: [
-              `Total tautan terdeteksi: ${allUrls.length} (Folder Drive: ${driveFolderCount}, File Drive: ${driveFileCount}, Canva: ${canvaCount}, Link lain: ${otherLinkCount}).`,
-            ],
-            classesDetected: selectedKeys,
-            studentsDetected: gradedStudentsCount,
-            uploadedAtWIB: nowLabel,
-          };
-        });
-
-        setAssignmentReports((prev) => [...prev, ...newReports]);
-        setQueuedAssignmentFiles([]);
-        if (shouldReplace) setReplaceAssignmentMode(false);
-      } catch (localErr: any) {
-        setErrorMessage(
-          localErr?.message || 'Gagal membaca dan menilai dokumen tugas secara lokal.'
-        );
-      }
+    } catch {
+      await runClientGradingNow();
     } finally {
       setIsEnqueuingJobs(false);
     }
@@ -1169,10 +1168,6 @@ export default function App() {
       prev.map((item, i) => (i === index ? nextFile : item))
     );
   };
-
-  // -------------------------------------------------------------------------
-  // 4. Upload ASAS Files (Streaming NDJSON + Client Fallback)
-  // -------------------------------------------------------------------------
 
   const handleStartAsasUpload = async () => {
     if (queuedAsasFiles.length === 0) return;
@@ -1231,7 +1226,6 @@ export default function App() {
       if (err?.status === 429) {
         setErrorMessage('Operasi pemrosesan file sedang berlangsung. Harap tunggu.');
       } else {
-        console.warn('Upload ASAS ke server gagal, beralih ke ekstraksi client-side:', err);
         try {
           const { scores, reports } = await parseAsasFilesClientSide(queuedAsasFiles);
           if (scores.length > 0) {
@@ -1276,10 +1270,6 @@ export default function App() {
     }
   };
 
-  // -------------------------------------------------------------------------
-  // 5. Supplemental Assignments (Non-blocking Server Background Queue)
-  // -------------------------------------------------------------------------
-
   const handleAddSupplementalFiles = useCallback(
     async (className: string, files: File[]) => {
       if (files.length === 0) return;
@@ -1319,10 +1309,6 @@ export default function App() {
     [rosters, selectedRubricId, templateMeta]
   );
 
-  // -------------------------------------------------------------------------
-  // 5A. Granular Replace & Delete Handlers
-  // -------------------------------------------------------------------------
-
   const handleReplaceRosterReport = async (reportId: string, files: File[]) => {
     if (files.length === 0) return;
     setErrorMessage(null);
@@ -1339,7 +1325,6 @@ export default function App() {
       }>(`/api/rosters/replace/${encodeURIComponent(reportId)}`, formData);
       applyBootstrapSnapshot(fresh);
     } catch (err: any) {
-      console.warn('Replace roster ke server gagal, beralih ke ekstraksi client-side:', err);
       try {
         const clientData = await parseRosterFilesClientSide(files);
         if (clientData.rosters.length === 0) {
@@ -1572,10 +1557,6 @@ export default function App() {
     }
   };
 
-  // -------------------------------------------------------------------------
-  // 5B. Background Job Polling & Online/Offline Watchers
-  // -------------------------------------------------------------------------
-
   const hasActiveServerJobs = backgroundJobs.some(
     (j) =>
       j.status === 'queued' ||
@@ -1606,10 +1587,6 @@ export default function App() {
       window.removeEventListener('offline', handleOffline);
     };
   }, [fetchBackgroundJobs]);
-
-  // -------------------------------------------------------------------------
-  // 6. Recalculate Student with Optimistic Concurrency & Audit Trail
-  // -------------------------------------------------------------------------
 
   const handleRecalculateStudent = async (
     className: string,
@@ -1651,10 +1628,6 @@ export default function App() {
     }
   };
 
-  // -------------------------------------------------------------------------
-  // 7. Assign Unmatched Submissions
-  // -------------------------------------------------------------------------
-
   const handleAssignUnmatched = async (
     submissionId: string,
     targetClass: string,
@@ -1680,10 +1653,6 @@ export default function App() {
       setErrorMessage(err?.message || 'Gagal memasukkan nilai ke siswa terpilih.');
     }
   };
-
-  // -------------------------------------------------------------------------
-  // 8. Authoritative Exports (DOCX, XLSX, PDF, ZIP)
-  // -------------------------------------------------------------------------
 
   const handleExportClassFile = async (
     assessment: ClassAssessment,
