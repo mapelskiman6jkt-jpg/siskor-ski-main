@@ -409,18 +409,20 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Manajemen Rubrik Dinamis Kustom"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4 backdrop-blur-xs"
     >
-      <div className="flex flex-col max-h-[92vh] w-full max-w-4xl rounded-xl sm:rounded-2xl bg-white shadow-2xl overflow-hidden border border-slate-200">
+      <div className="crystal-modal flex flex-col max-h-[92vh] w-full max-w-4xl rounded-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-900 px-4 sm:px-6 py-3.5 sm:py-4 text-white gap-3">
+        <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/60 px-4 sm:px-6 py-3.5 text-slate-900 dark:text-white gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <Layers className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-400 shrink-0" />
+            <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Layers className="h-5 w-5" />
+            </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-lg font-bold truncate">
+              <h2 className="text-sm sm:text-base font-bold truncate text-slate-900 dark:text-white">
                 Manajemen Rubrik Kustom Guru
               </h2>
-              <p className="text-[11px] sm:text-xs text-slate-300 truncate">
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 truncate">
                 Atur kriteria tanpa batas jumlah, skala nilai, level skor, dan bobot (total 100%).
               </p>
             </div>
@@ -429,25 +431,25 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup manajemen rubrik"
-            className="rounded-lg p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer shrink-0"
+            className="crystal-card rounded-xl p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer shrink-0"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 bg-slate-50 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 bg-slate-50/40 dark:bg-slate-950/35 space-y-4">
           {error && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-800 text-xs sm:text-sm">
+            <div className="crystal-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border-rose-200 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/60 p-3.5 text-rose-900 dark:text-rose-200 text-xs sm:text-sm">
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-rose-600 mt-0.5" />
+                <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-rose-700 dark:text-rose-400 mt-0.5" />
                 <span>{error}</span>
               </div>
               {versionConflictId && (
                 <button
                   type="button"
                   onClick={() => void handleReloadConflict()}
-                  className="px-3 py-2 min-h-[36px] text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3 py-2 min-h-[36px] text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Muat Ulang Versi Terbaru
                 </button>
@@ -456,8 +458,8 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
           )}
 
           {successMsg && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-emerald-800 text-xs sm:text-sm">
-              <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-emerald-600" />
+            <div className="crystal-card flex items-center gap-2.5 rounded-2xl border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/85 dark:bg-emerald-950/60 p-3.5 text-emerald-900 dark:text-emerald-200 text-xs sm:text-sm">
+              <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
               <span>{successMsg}</span>
             </div>
           )}
@@ -465,10 +467,10 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
           {isFormOpen && editingRubric ? (
             <form
               onSubmit={handleSave}
-              className="space-y-5 rounded-xl sm:rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs"
+              className="crystal-panel space-y-5 rounded-2xl p-4 sm:p-5"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <h3 className="text-sm sm:text-base font-bold text-slate-900">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/60 dark:border-slate-700/60 pb-3.5">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                   {rubrics.some((r) => r.rubricId === editingRubric.rubricId)
                     ? `Edit Rubrik (v${editingRubric.version})`
                     : 'Buat Rubrik Baru'}
@@ -481,14 +483,14 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                       setError(null);
                       setVersionConflictId(null);
                     }}
-                    className="flex-1 sm:flex-none rounded-xl border border-slate-300 px-4 py-2 min-h-[40px] text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    className="crystal-card flex-1 sm:flex-none rounded-xl px-4 py-2 min-h-[38px] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2 min-h-[40px] text-xs sm:text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 transition shadow-xs cursor-pointer"
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 px-5 py-2 min-h-[38px] text-xs sm:text-sm font-semibold text-white disabled:opacity-50 transition shadow-xs cursor-pointer"
                   >
                     {saving ? (
                       <RefreshCw className="h-4 w-4 animate-spin" />
@@ -502,8 +504,8 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nama Rubrik <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Nama Rubrik <span className="text-rose-600 dark:text-rose-400">*</span>
                   </label>
                   <input
                     type="text"
@@ -515,11 +517,11 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                       )
                     }
                     placeholder="Contoh: Rubrik Poster Sejarah Kebudayaan Islam"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs sm:text-sm text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+                    className="crystal-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-hidden"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Deskripsi / Catatan Rubrik
                   </label>
                   <input
@@ -531,7 +533,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                       )
                     }
                     placeholder="Contoh: Digunakan untuk penilaian tugas bab Khulafaur Rasyidin."
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs sm:text-sm text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+                    className="crystal-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-hidden"
                   />
                 </div>
               </div>
@@ -540,14 +542,16 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
               <div className="space-y-4 pt-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                       Kriteria Penilaian ({editingRubric.criteria.length} Kriteria)
                     </h4>
-                    <p className="text-xs text-slate-600 tabular-nums">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                       Total Bobot:{' '}
                       <span
                         className={
-                          isWeightValid ? 'font-bold text-emerald-700' : 'font-bold text-rose-700'
+                          isWeightValid
+                            ? 'font-bold text-emerald-700 dark:text-emerald-400'
+                            : 'font-bold text-rose-700 dark:text-rose-400'
                         }
                       >
                         {roundedWeight}%
@@ -558,21 +562,21 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                   <button
                     type="button"
                     onClick={handleAddCriterion}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
+                    className="crystal-card flex items-center justify-center gap-1.5 rounded-xl border-emerald-300/80 dark:border-teal-700/60 bg-emerald-50/75 dark:bg-teal-950/60 px-3.5 py-2 min-h-[38px] text-xs font-semibold text-emerald-800 dark:text-teal-200 hover:bg-emerald-100/80 dark:hover:bg-teal-900/60 transition cursor-pointer"
                   >
                     <Plus className="h-4 w-4" /> Tambah Kriteria
                   </button>
                 </div>
 
-                <div className="space-y-4">
+                <div className="space-y-3.5">
                   {editingRubric.criteria.map((c, idx) => (
                     <div
                       key={c.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 space-y-3"
+                      className="crystal-card rounded-2xl p-3.5 sm:p-4 space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-700 tabular-nums">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">
                             {idx + 1}
                           </span>
                           <input
@@ -582,13 +586,13 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                             value={c.name}
                             onChange={(e) => handleCriterionChange(idx, 'name', e.target.value)}
                             placeholder="Nama kriteria (misal: Ketepatan Fakta Sejarah)"
-                            className="flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+                            className="crystal-input flex-1 min-w-0 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-hidden"
                           />
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-2">
                           <div className="flex items-center gap-1">
-                            <span className="text-xs text-slate-600">Bobot:</span>
+                            <span className="text-xs text-slate-600 dark:text-slate-300">Bobot:</span>
                             <input
                               type="number"
                               min="0.1"
@@ -599,17 +603,17 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                               onChange={(e) =>
                                 handleCriterionChange(idx, 'weight', parseFloat(e.target.value) || 0)
                               }
-                              className="w-16 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-900 text-center tabular-nums focus:border-emerald-600 focus:outline-hidden"
+                              className="crystal-input w-16 rounded-xl px-2 py-1.5 text-xs font-semibold text-center tabular-nums focus:outline-hidden"
                             />
-                            <span className="text-xs text-slate-600">%</span>
+                            <span className="text-xs text-slate-600 dark:text-slate-300">%</span>
                           </div>
 
-                          <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
+                          <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
                             <button
                               type="button"
                               disabled={idx === 0}
                               onClick={() => handleMoveCriterion(idx, 'up')}
-                              className="rounded-lg p-1.5 min-h-[34px] min-w-[34px] text-slate-500 hover:bg-slate-200 disabled:opacity-30 cursor-pointer"
+                              className="rounded-lg p-1.5 min-h-[34px] min-w-[34px] text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer"
                               aria-label="Pindah ke atas"
                               title="Pindah Ke Atas"
                             >
@@ -619,7 +623,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                               type="button"
                               disabled={idx === editingRubric.criteria.length - 1}
                               onClick={() => handleMoveCriterion(idx, 'down')}
-                              className="rounded-lg p-1.5 min-h-[34px] min-w-[34px] text-slate-500 hover:bg-slate-200 disabled:opacity-30 cursor-pointer"
+                              className="rounded-lg p-1.5 min-h-[34px] min-w-[34px] text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer"
                               aria-label="Pindah ke bawah"
                               title="Pindah Ke Bawah"
                             >
@@ -628,7 +632,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleRemoveCriterion(idx)}
-                              className="rounded-lg p-1.5 min-h-[34px] min-w-[34px] text-rose-600 hover:bg-rose-100 transition cursor-pointer flex items-center justify-center"
+                              className="rounded-lg p-1.5 min-h-[34px] min-w-[34px] text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition cursor-pointer flex items-center justify-center"
                               aria-label="Hapus kriteria"
                               title="Hapus Kriteria"
                             >
@@ -640,7 +644,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Deskripsi / Indikator Penilaian
                           </label>
                           <textarea
@@ -651,13 +655,13 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                               handleCriterionChange(idx, 'description', e.target.value)
                             }
                             placeholder="Jelaskan indikator konkret yang harus tampak pada karya siswa..."
-                            className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+                            className="crystal-input w-full rounded-xl p-2.5 text-xs focus:outline-hidden"
                           />
                         </div>
 
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                               Skala Min
                             </label>
                             <input
@@ -672,11 +676,11 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                                   e.target.value === '' ? 0 : Number(e.target.value)
                                 )
                               }
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-hidden"
+                              className="crystal-input w-full rounded-xl px-2.5 py-2 text-xs font-mono tabular-nums focus:outline-hidden"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                               Skala Max
                             </label>
                             <input
@@ -691,22 +695,22 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                                   e.target.value === '' ? 100 : Number(e.target.value)
                                 )
                               }
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-hidden"
+                              className="crystal-input w-full rounded-xl px-2.5 py-2 text-xs font-mono tabular-nums focus:outline-hidden"
                             />
                           </div>
                         </div>
                       </div>
 
                       {/* Aturan Skor / Levels */}
-                      <div className="border-t border-slate-200/80 pt-3 space-y-2">
+                      <div className="border-t border-slate-200/80 dark:border-slate-700/60 pt-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-slate-700">
+                          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                             Aturan Skor / Level ({c.levels?.length || 0})
                           </span>
                           <button
                             type="button"
                             onClick={() => handleAddLevel(idx)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 px-2 py-1 rounded-md hover:bg-emerald-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-200 px-2 py-1 rounded-md hover:bg-teal-50 dark:hover:bg-teal-950/60 cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" /> Tambah Aturan Skor
                           </button>
@@ -717,7 +721,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                             {c.levels.map((lv, lvIdx) => (
                               <div
                                 key={`${c.id}-lv-${lvIdx}`}
-                                className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white border border-slate-200 rounded-lg p-2"
+                                className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/70 rounded-xl p-2"
                               >
                                 <div className="sm:col-span-2">
                                   <input
@@ -734,7 +738,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                                       )
                                     }
                                     placeholder="Skor"
-                                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-mono text-slate-900 tabular-nums"
+                                    className="crystal-input w-full rounded-lg px-2 py-1.5 text-xs font-mono tabular-nums"
                                   />
                                 </div>
                                 <div className="sm:col-span-3">
@@ -746,7 +750,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                                       handleLevelChange(idx, lvIdx, 'label', e.target.value)
                                     }
                                     placeholder="Label (mis. Sangat Baik)"
-                                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                                    className="crystal-input w-full rounded-lg px-2.5 py-1.5 text-xs font-medium"
                                   />
                                 </div>
                                 <div className="sm:col-span-6">
@@ -758,7 +762,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                                       handleLevelChange(idx, lvIdx, 'description', e.target.value)
                                     }
                                     placeholder="Ketentuan / bukti untuk level skor ini..."
-                                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700"
+                                    className="crystal-input w-full rounded-lg px-2.5 py-1.5 text-xs"
                                   />
                                 </div>
                                 <div className="sm:col-span-1 flex justify-end">
@@ -766,7 +770,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                                     type="button"
                                     onClick={() => handleRemoveLevel(idx, lvIdx)}
                                     aria-label={`Hapus level ${lvIdx + 1}`}
-                                    className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
+                                    className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 rounded-md cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -785,36 +789,40 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Daftar Rubrik Tersimpan</h3>
-                  <p className="text-xs text-slate-500">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Daftar Rubrik Tersimpan
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Pilih rubrik yang ingin diedit atau buat rubrik kustom baru untuk kelas Anda.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleNewRubric}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 min-h-[40px] text-xs font-semibold text-white hover:bg-emerald-800 transition shadow-xs cursor-pointer"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 px-4 py-2 min-h-[38px] text-xs font-semibold text-white transition shadow-xs cursor-pointer"
                 >
                   <Plus className="h-4 w-4" /> Buat Rubrik Baru
                 </button>
               </div>
 
               {loading ? (
-                <div className="flex items-center justify-center py-12 text-slate-500 text-sm">
+                <div className="flex items-center justify-center py-12 text-slate-500 dark:text-slate-400 text-sm">
                   <RefreshCw className="h-5 w-5 animate-spin mr-2" /> Memuat daftar rubrik...
                 </div>
               ) : rubrics.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-12 text-center">
-                  <FileText className="h-10 w-10 text-slate-300 mb-2" />
-                  <h4 className="text-sm font-bold text-slate-800">Belum Ada Rubrik Kustom</h4>
-                  <p className="text-xs text-slate-500 max-w-md mt-1 mb-4">
+                <div className="crystal-panel flex flex-col items-center justify-center rounded-2xl p-8 sm:p-10 text-center">
+                  <FileText className="h-10 w-10 text-slate-300 dark:text-slate-600 mb-2" />
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Belum Ada Rubrik Kustom
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mt-1 mb-4">
                     Buat rubrik penilaian kustom pertama Anda untuk menentukan kriteria, skala,
                     level skor, dan bobot sendiri.
                   </p>
                   <button
                     type="button"
                     onClick={handleNewRubric}
-                    className="rounded-xl bg-slate-900 px-4 py-2.5 min-h-[40px] text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
+                    className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 px-4 py-2 min-h-[38px] text-xs font-semibold text-white transition cursor-pointer shadow-xs"
                   >
                     Buat Rubrik Sekarang
                   </button>
@@ -827,21 +835,21 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                     return (
                       <div
                         key={r.rubricId}
-                        className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs"
+                        className="crystal-card flex flex-col justify-between rounded-2xl p-4"
                       >
                         <div className="space-y-2">
                           <div className="flex items-start justify-between gap-3">
-                            <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
                               {r.title}
                             </h4>
-                            <span className="shrink-0 text-[11px] font-mono font-semibold text-slate-500 tabular-nums">
+                            <span className="shrink-0 text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                               v{r.version || 1}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-600 line-clamp-2">
+                          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
                             {r.description || 'Tidak ada deskripsi.'}
                           </p>
-                          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-600 font-medium tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
                             <span>{r.criteria.length} Kriteria</span>
                             <span aria-hidden="true">·</span>
                             <span>Total Bobot {Number(totalW.toFixed(2))}%</span>
@@ -853,17 +861,17 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                           </div>
                         </div>
 
-                        <div className="mt-4 border-t border-slate-100 pt-3">
+                        <div className="mt-4 border-t border-slate-200/60 dark:border-slate-700/60 pt-3">
                           {isConfirming ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-xs">
-                              <span className="text-rose-800 font-medium">
+                            <div className="flex flex-wrap items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 rounded-xl p-2.5 text-xs">
+                              <span className="text-rose-800 dark:text-rose-200 font-medium">
                                 Hapus rubrik master ini?
                               </span>
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="px-2.5 py-1.5 min-h-[34px] rounded-md border border-slate-300 bg-white text-slate-700 font-medium cursor-pointer"
+                                  className="crystal-card px-2.5 py-1.5 min-h-[34px] rounded-lg text-slate-700 dark:text-slate-200 font-medium cursor-pointer"
                                 >
                                   Batal
                                 </button>
@@ -871,7 +879,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                                   type="button"
                                   disabled={deletingId === r.rubricId}
                                   onClick={() => void handleDeleteRubric(r.rubricId, r.title)}
-                                  className="px-2.5 py-1.5 min-h-[34px] rounded-md bg-rose-700 text-white font-semibold hover:bg-rose-800 disabled:opacity-60 cursor-pointer"
+                                  className="px-2.5 py-1.5 min-h-[34px] rounded-lg bg-rose-700 text-white font-semibold hover:bg-rose-800 disabled:opacity-60 cursor-pointer"
                                 >
                                   {deletingId === r.rubricId ? 'Menghapus...' : 'Ya, Hapus'}
                                 </button>
@@ -882,7 +890,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleDuplicateRubric(r)}
-                                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                className="crystal-card flex items-center gap-1 rounded-xl px-2.5 py-1.5 min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
                                 title="Salin Rubrik"
                               >
                                 <Copy className="h-3.5 w-3.5" /> Salin
@@ -890,7 +898,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleEditRubric(r)}
-                                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                className="crystal-card flex items-center gap-1 rounded-xl px-2.5 py-1.5 min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
                                 title="Edit Rubrik"
                               >
                                 <Edit2 className="h-3.5 w-3.5" /> Edit
@@ -898,7 +906,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(r.rubricId)}
-                                className="flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/50 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                                className="flex items-center gap-1 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/50 px-2.5 py-1.5 min-h-[34px] text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition cursor-pointer"
                                 title="Hapus Rubrik"
                               >
                                 <Trash2 className="h-3.5 w-3.5" /> Hapus
@@ -916,12 +924,12 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-slate-200 bg-slate-100 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-xs text-slate-600">
+        <div className="border-t border-slate-200/70 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/60 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
           <span className="truncate">Snapshot historis penilaian tidak berubah saat rubrik diedit</span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-slate-900 px-4 py-2 min-h-[38px] text-white font-semibold hover:bg-slate-800 transition shrink-0 cursor-pointer"
+            className="rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 px-4 py-2 min-h-[36px] text-white font-semibold transition shrink-0 cursor-pointer shadow-xs"
           >
             Tutup
           </button>

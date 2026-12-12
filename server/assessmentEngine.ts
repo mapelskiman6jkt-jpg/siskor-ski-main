@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {
+import type {
   ClassAssessment,
   ClassRoster,
   StudentGradeRow,
@@ -17,9 +17,10 @@ import {
   formatTimestampWIB,
   INF23_DEADLINE_MS,
   parseTimestampDetailed,
-  ResolvedTimestampEvidence,
+  type ResolvedTimestampEvidence,
   resolveSubmissionTimestampEvidence,
 } from './deadlineEngine.ts';
+import { AllKeysExhaustedError } from './geminiKeyManager.ts';
 import {
   gradeInfographicSubmission,
   inspectPdfOrAsasDocument,
@@ -30,8 +31,8 @@ import {
 import { createLinkFetchCache, fetchExternalLinkCached, getCanonicalLinkKey } from './linkFetcher.ts';
 import {
   canonicalClassKey,
-  ExtractedAsasScoreEntry,
-  ExtractedAssignmentUnit,
+  type ExtractedAsasScoreEntry,
+  type ExtractedAssignmentUnit,
   extractClassFromText,
   inferInfographicNumber,
   isStudentNameMatch,
@@ -41,9 +42,26 @@ import {
 } from './parsers.ts';
 
 function toDataUrl(buf: Buffer, mime: string): string | undefined {
-  if (!mime.startsWith('image/')) return undefined;
+  const cleanMime = mime.split(';')[0].trim().toLowerCase();
+  const normalizedMime = cleanMime === 'image/jpg' ? 'image/jpeg' : cleanMime;
+  if (!normalizedMime.startsWith('image/')) return undefined;
   if (buf.length > 200 * 1024) return undefined;
-  return `data:${mime};base64,${buf.toString('base64')}`;
+  return `data:${normalizedMime};base64,${buf.toString('base64')}`;
+}
+
+function isDocxEmbeddedSource(sourceFileName: string): boolean {
+  return /\[[^\]]+\.(?:png|jpe?g|jfif|webp|gif|bmp)\]$/i.test(sourceFileName);
+}
+
+function isGenericImageFileName(hint: string): boolean {
+  const cleaned = hint.trim().toLowerCase();
+  return (
+    !cleaned ||
+    /^(?:img|image|foto|photo|screenshot|cuplikan|scan|wa\d*|pxl|dsc|dcim|untitled|desain tanpa judul|salinan|copy|infografis|infographic|poster|tugas|file)[\s_\-\d]*$/i.test(
+      cleaned
+    ) ||
+    /^\d+$/.test(cleaned)
+  );
 }
 
 function isConfirmedRestrictedOrDeleted(
@@ -659,6 +677,7 @@ export async function processAndGradeAssignments(params: {
               extraCriteriaNotes: params.templateMeta?.extraCriteriaNotes,
             });
           } catch (err) {
+            if (err instanceof AllKeysExhaustedError) throw err;
             grade = {
               aiStatus: 'api_error' as const,
               isReadableWork: false,
@@ -762,11 +781,11 @@ export async function processAndGradeAssignments(params: {
           };
         }
 
-        // Direct file buffer (image/pdf/docx_embedded)
+        // Direct file buffer (image JPG/PNG/WEBP, pdf, or docx_embedded)
         const bufContentType: SubmissionItem['contentType'] =
           unit.mimeType === 'application/pdf'
             ? 'pdf'
-            : unit.sourceFileName.includes('[')
+            : isDocxEmbeddedSource(unit.sourceFileName)
             ? 'docx_embedded'
             : 'image';
 
@@ -817,6 +836,7 @@ export async function processAndGradeAssignments(params: {
             extraCriteriaNotes: params.templateMeta?.extraCriteriaNotes,
           });
         } catch (err) {
+          if (err instanceof AllKeysExhaustedError) throw err;
           grade = {
             aiStatus: 'api_error' as const,
             isReadableWork: false,
@@ -836,6 +856,21 @@ export async function processAndGradeAssignments(params: {
                 grade.detectedClassName ?? resolvedClass
               )
             : rosterMatch;
+
+        const effectiveRawStudentName =
+          !finalMatch &&
+          grade.detectedStudentName &&
+          isGenericImageFileName(unit.studentNameHint)
+            ? grade.detectedStudentName
+            : unit.studentNameHint;
+
+        const effectiveClassName =
+          finalMatch?.className ??
+          (resolvedClass === 'Kelas Umum' &&
+          !params.targetClassName &&
+          grade.detectedClassName
+            ? grade.detectedClassName
+            : resolvedClass);
 
         const finalInfIndex = grade.detectedInfographicNumber ?? infIndex;
         reportProgress();
@@ -859,9 +894,9 @@ export async function processAndGradeAssignments(params: {
           return {
             id: crypto.randomUUID(),
             sourceFileName: unit.sourceFileName,
-            studentNameRaw: unit.studentNameHint,
+            studentNameRaw: effectiveRawStudentName,
             matchedStudentName: finalMatch?.studentName ?? null,
-            className: finalMatch?.className ?? resolvedClass,
+            className: effectiveClassName,
             infographicIndex: finalInfIndex,
             ...timestampFieldsFromResolved(resolvedTs),
             contentType: bufContentType,
@@ -890,9 +925,9 @@ export async function processAndGradeAssignments(params: {
         return {
           id: crypto.randomUUID(),
           sourceFileName: unit.sourceFileName,
-          studentNameRaw: unit.studentNameHint,
+          studentNameRaw: effectiveRawStudentName,
           matchedStudentName: finalMatch?.studentName ?? null,
-          className: finalMatch?.className ?? resolvedClass,
+          className: effectiveClassName,
           infographicIndex: finalInfIndex,
           ...timestampFieldsFromResolved(resolvedTs),
           contentType: bufContentType,
@@ -913,6 +948,7 @@ export async function processAndGradeAssignments(params: {
             unit.buffer && unit.mimeType ? toDataUrl(unit.buffer, unit.mimeType) : undefined,
         };
       } catch (err) {
+        if (err instanceof AllKeysExhaustedError) throw err;
         reportProgress();
         const errMsg =
           err instanceof Error
@@ -932,7 +968,7 @@ export async function processAndGradeAssignments(params: {
               ? 'url'
               : unit.mimeType === 'application/pdf'
               ? 'pdf'
-              : unit.sourceFileName.includes('[')
+              : isDocxEmbeddedSource(unit.sourceFileName)
               ? 'docx_embedded'
               : 'image',
           sourceUrl: unit.url,

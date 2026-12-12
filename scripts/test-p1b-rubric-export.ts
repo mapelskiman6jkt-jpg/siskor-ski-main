@@ -4,8 +4,8 @@ import zlib from 'node:zlib';
 import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
 import { getAdminFirestore, getAdminAuth } from '../server/firebaseAdmin.ts';
-import { ClassAssessment, ExportVersion, ExportFormat, SubmissionItem, StudentGradeRow } from '../shared/types.ts';
-import { RubricDefinition } from '../shared/rubricTypes.ts';
+import type { ClassAssessment, ExportVersion, ExportFormat, SubmissionItem, StudentGradeRow } from '../shared/types.ts';
+import type { RubricDefinition } from '../shared/rubricTypes.ts';
 import {
   hasCustomRubricSubmissions,
   extractCustomRubricItems,

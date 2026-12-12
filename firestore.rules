@@ -94,6 +94,12 @@ service cloud.firestore {
         allow read: if false;
         allow create, update, delete: if false;
       }
+
+      // 12. gradingJobs/{jobId} — Antrean penilaian latar belakang per workspace
+      match /gradingJobs/{jobId} {
+        allow read: if false;
+        allow create, update, delete: if false;
+      }
     }
   }
 }

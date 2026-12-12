@@ -1,12 +1,13 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import express from 'express';
-import cors from 'cors';
 import multer from 'multer';
-import { createServer as createViteServer } from 'vite';
+import JSZip from 'jszip';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 
-import {
+import type {
   ClassAssessment,
   ClassRoster,
   ExportFormat,
@@ -15,44 +16,65 @@ import {
   SubmissionItem,
   TemplateSchema,
   UploadedFileReport,
-} from './shared/types.js';
-import { parseRosterAndTemplateFiles } from './server/rosterTemplateParser.js';
-import { extractAndGradeSubmissions } from './server/documentExtractor.js';
-import { parseAsasFiles } from './server/asasParser.js';
+} from './shared/types.ts';
 import {
-  evaluateStudentDeadlineRules,
-  formatNowWIB,
-} from './server/wibDeadlineEngine.js';
+  requireAuth,
+  acquireGradingLock,
+  releaseGradingLock,
+} from './server/authMiddleware.ts';
+import { parseRosterAndTemplateFiles } from './server/parsers.ts';
 import {
-  generateAllClassesZip,
-  generateSingleExportBuffer,
-} from './server/exportGenerator.js';
-import { verifyWorkspaceActor } from './server/firebaseAdmin.js';
+  processAndGradeAssignments,
+  processAsasFiles,
+} from './server/assessmentEngine.ts';
+import { preprocessFilesForPptx } from './server/pptxParser.ts';
+import { processAssignmentsWithCustomRubric } from './server/customRubricAssignmentRouter.ts';
+import { auditAssessmentDesignSimilarity } from './server/designSimilarityEngine.ts';
+import { buildEnhancedExportPayload } from './server/customRubricExportEnhancer.ts';
+import { formatNowWIB } from './server/deadlineEngine.ts';
+import { processTeacherAiCommand } from './server/aiCommandEngine.ts';
 import {
+  AllKeysExhaustedError,
+  getConfiguredGeminiKeys,
+  getGeminiRotationStats,
+  hasConfiguredGeminiKeys,
+} from './server/geminiKeyManager.ts';
+import {
+  BadRequestError as RubricBadRequestError,
+  ConflictError,
+  NotFoundError,
+  deleteRubricMaster,
+  loadRubrics,
+  loadSingleRubric,
+  saveRubricWithVersionCheck,
+} from './server/rubricStore.ts';
+import {
+  BadRequestError,
+  VersionConflictError,
   assignUnmatchedSubmissionInWorkspace,
   bootstrapWorkspace,
   clearSubmissionsForClasses,
   deleteClassFromWorkspace,
+  deleteSingleSubmissionFromStudent,
   deleteUploadReportAndReset,
   loadAllAssessments,
   loadAllRosters,
   loadSingleClassAssessment,
+  loadSingleStudentDetail,
   recalculateStudentWithAudit,
   saveAssessments,
   saveRosters,
   saveTemplateMeta,
   saveUnmatchedSubmissions,
   saveUploadReports,
-  VersionConflictError,
-} from './server/workspaceStore.js';
+} from './server/workspaceStore.ts';
 import {
-  createWorkspaceRubric,
-  deleteWorkspaceRubric,
-  getWorkspaceRubricById,
-  listWorkspaceRubrics,
-  seedDefaultRubricIfEmpty,
-  updateWorkspaceRubric,
-} from './server/rubricStore.js';
+  cancelWorkspaceJob,
+  clearCompletedWorkspaceJobs,
+  enqueueAssignmentJobs,
+  getWorkspaceJobsSnapshot,
+  runSingleSubmissionReplacement,
+} from './server/jobQueueManager.ts';
 
 dotenv.config();
 
@@ -62,29 +84,41 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(cors());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Universal CORS & Preflight handling
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
+app.use(express.json({ limit: '100mb' }));
+app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 60 * 1024 * 1024,
-    files: 60,
+    fileSize: 100 * 1024 * 1024, // 100MB
+    files: 100,
   },
 });
-
-const activeHeavyOperations = new Map<string, string>();
 
 // ---------------------------------------------------------------------------
 // Health & Public Status Endpoint
 // ---------------------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
+  const geminiRotation = getGeminiRotationStats();
   res.json({
     ok: true,
     timezone: 'Asia/Jakarta (WIB / UTC+7)',
     serverTimeWIB: formatNowWIB(),
-    hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+    hasGeminiKey: hasConfiguredGeminiKeys(),
+    geminiKeyCount: getConfiguredGeminiKeys().length,
+    geminiRotation,
     isolatedWorkspaceAuth: true,
   });
 });
@@ -92,7 +126,7 @@ app.get('/api/health', (_req, res) => {
 // ---------------------------------------------------------------------------
 // Workspace Authentication & Isolation Middleware for all /api/* routes
 // ---------------------------------------------------------------------------
-app.use('/api', verifyWorkspaceActor);
+app.use('/api', requireAuth);
 
 // ---------------------------------------------------------------------------
 // Workspace State & Bootstrap Endpoints
@@ -101,11 +135,28 @@ app.use('/api', verifyWorkspaceActor);
 app.get('/api/workspace/bootstrap', async (req, res) => {
   try {
     const uid = req.actorUid!;
-    await seedDefaultRubricIfEmpty(uid);
     const data = await bootstrapWorkspace(uid);
     res.json(data);
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat ruang kerja.' });
+  }
+});
+
+app.get('/api/workspace/assessments/:className/students/:studentKey', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const student = await loadSingleStudentDetail(
+      uid,
+      req.params.className,
+      req.params.studentKey
+    );
+    if (!student) {
+      res.status(404).json({ error: 'Data siswa tidak ditemukan di ruang kerja.' });
+      return;
+    }
+    res.json({ student });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal memuat rincian siswa.' });
   }
 });
 
@@ -139,48 +190,172 @@ app.delete('/api/workspace/reports/:reportId', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Background Job Queue & 10-Key Rotation Monitoring Endpoints
+// ---------------------------------------------------------------------------
+
+app.get('/api/jobs', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const snapshot = await getWorkspaceJobsSnapshot(uid);
+    res.json(snapshot);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal memuat status antrean penilaian.' });
+  }
+});
+
+app.post('/api/jobs/assignments', upload.array('files'), async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const rawFiles = (req.files as Express.Multer.File[]) || [];
+    if (rawFiles.length === 0) {
+      res.status(400).json({ error: 'Tidak ada file tugas yang diunggah ke antrean.' });
+      return;
+    }
+
+    const isSupplemental = String(req.body.isSupplemental || 'false') === 'true';
+    const targetClassName = req.body.targetClassName
+      ? String(req.body.targetClassName).trim()
+      : undefined;
+    const replaceExisting = String(req.body.replaceExisting || '').toLowerCase() === 'true';
+    const requestedRubricId = req.body.rubricId ? String(req.body.rubricId).trim() : undefined;
+
+    let rosters: ClassRoster[] | undefined;
+    if (req.body.rostersJson) {
+      try {
+        rosters = JSON.parse(String(req.body.rostersJson));
+      } catch {
+        rosters = undefined;
+      }
+    }
+
+    let templateMeta: TemplateSchema | null = null;
+    if (req.body.templateMetaJson) {
+      try {
+        templateMeta = JSON.parse(String(req.body.templateMetaJson));
+      } catch {
+        templateMeta = null;
+      }
+    }
+
+    const enqueued = await enqueueAssignmentJobs({
+      uid,
+      files: rawFiles.map((f) => ({
+        originalname: f.originalname,
+        buffer: f.buffer,
+        mimetype: f.mimetype,
+      })),
+      rosters,
+      templateMeta,
+      targetClassName,
+      isSupplemental,
+      replaceExisting,
+      rubricId: requestedRubricId,
+    });
+
+    res.status(202).json(enqueued);
+  } catch (err: any) {
+    const status =
+      err instanceof BadRequestError || err instanceof RubricBadRequestError
+        ? 400
+        : err instanceof NotFoundError
+        ? 404
+        : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memasukkan tugas ke antrean.' });
+  }
+});
+
+app.post('/api/jobs/:jobId/cancel', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const result = await cancelWorkspaceJob(uid, req.params.jobId);
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal membatalkan antrean.' });
+  }
+});
+
+app.delete('/api/jobs/completed', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const result = await clearCompletedWorkspaceJobs(uid);
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal membersihkan riwayat antrean.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Rubric Management Endpoints (Workspace-Scoped)
 // ---------------------------------------------------------------------------
 
 app.get('/api/rubrics', async (req, res) => {
   try {
     const uid = req.actorUid!;
-    await seedDefaultRubricIfEmpty(uid);
-    const rubrics = await listWorkspaceRubrics(uid);
+    const rubrics = await loadRubrics(uid);
     res.json(rubrics);
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat daftar rubrik.' });
   }
 });
 
+app.get('/api/rubrics/:rubricId', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const rubric = await loadSingleRubric(uid, req.params.rubricId);
+    res.json(rubric);
+  } catch (err: any) {
+    const status = err instanceof NotFoundError ? 404 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memuat rubrik.' });
+  }
+});
+
 app.post('/api/rubrics', async (req, res) => {
   try {
     const uid = req.actorUid!;
-    const created = await createWorkspaceRubric(uid, req.body || {});
+    const created = await saveRubricWithVersionCheck(uid, req.body || {});
     res.status(201).json(created);
   } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
+    if (err instanceof ConflictError) {
+      res.status(409).json({ error: err.message });
+      return;
+    }
+    const status = err instanceof RubricBadRequestError ? 400 : 400;
+    res.status(status).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
   }
 });
 
 app.put('/api/rubrics/:rubricId', async (req, res) => {
   try {
     const uid = req.actorUid!;
-    const updated = await updateWorkspaceRubric(uid, req.params.rubricId, req.body || {});
+    const expectedVersion =
+      typeof req.body?.expectedVersion === 'number' ? req.body.expectedVersion : undefined;
+    const updated = await saveRubricWithVersionCheck(
+      uid,
+      { ...(req.body || {}), rubricId: req.params.rubricId },
+      expectedVersion
+    );
     res.json(updated);
   } catch (err: any) {
-    const status = String(err?.message || '').includes('tidak ditemukan') ? 404 : 400;
-    res.status(status).json({ error: err?.message || 'Gagal memperbarui rubrik.' });
+    if (err instanceof ConflictError) {
+      res.status(409).json({ error: err.message });
+      return;
+    }
+    if (err instanceof NotFoundError) {
+      res.status(404).json({ error: err.message });
+      return;
+    }
+    res.status(400).json({ error: err?.message || 'Gagal memperbarui rubrik.' });
   }
 });
 
 app.delete('/api/rubrics/:rubricId', async (req, res) => {
   try {
     const uid = req.actorUid!;
-    await deleteWorkspaceRubric(uid, req.params.rubricId);
+    await deleteRubricMaster(uid, req.params.rubricId);
     res.json({ ok: true, deletedId: req.params.rubricId });
   } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Gagal menghapus rubrik.' });
+    const status = err instanceof NotFoundError ? 404 : 400;
+    res.status(status).json({ error: err?.message || 'Gagal menghapus rubrik.' });
   }
 });
 
@@ -189,14 +364,13 @@ app.delete('/api/rubrics/:rubricId', async (req, res) => {
 // ---------------------------------------------------------------------------
 app.post('/api/rosters/upload', upload.array('files'), async (req, res) => {
   const uid = req.actorUid!;
-  if (activeHeavyOperations.has(uid)) {
+  if (!acquireGradingLock(uid)) {
     res.status(429).json({
-      error: `Operasi "${activeHeavyOperations.get(uid)}" sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.`,
+      error: 'Operasi pemrosesan file sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.',
     });
     return;
   }
 
-  activeHeavyOperations.set(uid, 'Baca Daftar Nama Siswa');
   try {
     const files = (req.files as Express.Multer.File[]) || [];
     if (files.length === 0) {
@@ -205,17 +379,40 @@ app.post('/api/rosters/upload', upload.array('files'), async (req, res) => {
     }
 
     const parsed = await parseRosterAndTemplateFiles(
-      files.map((f) => ({ originalname: f.originalname, buffer: f.buffer }))
+      files.map((f) => ({
+        originalname: f.originalname,
+        buffer: f.buffer,
+        mimetype: f.mimetype,
+      }))
     );
+
+    const now = formatNowWIB();
+    const uploadReports: UploadedFileReport[] = parsed.reports.map((r, idx) => {
+      const f = files[idx];
+      return {
+        id: crypto.randomUUID(),
+        fileName: r.fileName,
+        fileSize: f ? f.buffer.length : 0,
+        fileType: r.fileName.includes('.')
+          ? r.fileName.split('.').pop()?.toUpperCase() || 'FILE'
+          : 'FILE',
+        role: 'roster_template',
+        status: r.status,
+        summary: r.summary,
+        details: r.details,
+        classesDetected: r.classesDetected,
+        studentsDetected: r.studentsDetected,
+        uploadedAtWIB: now,
+      };
+    });
 
     await saveRosters(uid, parsed.rosters);
     await saveTemplateMeta(uid, parsed.templateMeta);
-    await saveUploadReports(uid, parsed.reports);
+    await saveUploadReports(uid, uploadReports);
 
     if (parsed.rosters.length > 0) {
       const existingAssessments = await loadAllAssessments(uid);
       const toCreate: Record<string, ClassAssessment> = {};
-      const now = formatNowWIB();
 
       for (const r of parsed.rosters) {
         if (!existingAssessments[r.className]) {
@@ -258,13 +455,150 @@ app.post('/api/rosters/upload', upload.array('files'), async (req, res) => {
     res.json({
       rosters: allRosters,
       templateMeta: parsed.templateMeta,
-      reports: parsed.reports,
+      reports: uploadReports,
     });
   } catch (err: any) {
     console.error('Error parsing rosters:', err);
     res.status(500).json({ error: err?.message || 'Gagal membaca file daftar siswa.' });
   } finally {
-    activeHeavyOperations.delete(uid);
+    releaseGradingLock(uid);
+  }
+});
+
+app.post('/api/rosters/replace/:reportId', upload.array('files'), async (req, res) => {
+  const uid = req.actorUid!;
+  try {
+    const files = (req.files as Express.Multer.File[]) || [];
+    if (files.length === 0) {
+      res.status(400).json({ error: 'Tidak ada file pengganti data siswa yang diunggah.' });
+      return;
+    }
+
+    await deleteUploadReportAndReset(uid, req.params.reportId, 'roster_template');
+
+    const parsed = await parseRosterAndTemplateFiles(
+      files.map((f) => ({
+        originalname: f.originalname,
+        buffer: f.buffer,
+        mimetype: f.mimetype,
+      }))
+    );
+
+    const now = formatNowWIB();
+    const uploadReports: UploadedFileReport[] = parsed.reports.map((r, idx) => {
+      const f = files[idx];
+      return {
+        id: crypto.randomUUID(),
+        fileName: r.fileName,
+        fileSize: f ? f.buffer.length : 0,
+        fileType: r.fileName.includes('.')
+          ? r.fileName.split('.').pop()?.toUpperCase() || 'FILE'
+          : 'FILE',
+        role: 'roster_template',
+        status: r.status,
+        summary: r.summary,
+        details: r.details,
+        classesDetected: r.classesDetected,
+        studentsDetected: r.studentsDetected,
+        uploadedAtWIB: now,
+      };
+    });
+
+    await saveRosters(uid, parsed.rosters);
+    await saveTemplateMeta(uid, parsed.templateMeta);
+    await saveUploadReports(uid, uploadReports);
+
+    if (parsed.rosters.length > 0) {
+      const existingAssessments = await loadAllAssessments(uid);
+      const toCreate: Record<string, ClassAssessment> = {};
+
+      for (const r of parsed.rosters) {
+        if (!existingAssessments[r.className]) {
+          toCreate[r.className] = {
+            className: r.className,
+            homeroomTeacher: r.homeroomTeacher ?? parsed.templateMeta?.homeroomTeacher,
+            students: r.students.map((st) => ({
+              no: st.no,
+              name: st.name,
+              nis: st.nis,
+              inf1Orig: null,
+              inf1Theme: null,
+              inf2Orig: null,
+              inf2Theme: null,
+              inf3Orig: null,
+              inf3Theme: null,
+              inf1Score: null,
+              inf2Score: null,
+              inf3Score: null,
+              atsScore: null,
+              asasScore: st.initialAsasScore ?? null,
+              raportAverage: st.initialAsasScore ?? null,
+              infographicDescription: '',
+              submissions: [],
+              deadlineSummary: 'Belum ada pengumpulan.',
+            })),
+            templateMeta: parsed.templateMeta ?? r.templateMeta,
+            updatedAtWIB: now,
+            sourceDocs: [],
+          };
+        }
+      }
+
+      if (Object.keys(toCreate).length > 0) {
+        await saveAssessments(uid, toCreate);
+      }
+    }
+
+    const freshWorkspace = await bootstrapWorkspace(uid);
+    res.json(freshWorkspace);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal mengganti file data siswa.' });
+  }
+});
+
+app.post('/api/assignments/report/:reportId/replace', upload.array('files'), async (req, res) => {
+  const uid = req.actorUid!;
+  try {
+    const rawFiles = (req.files as Express.Multer.File[]) || [];
+    if (rawFiles.length === 0) {
+      res.status(400).json({ error: 'Tidak ada file pengganti tugas yang diunggah.' });
+      return;
+    }
+
+    await deleteUploadReportAndReset(uid, req.params.reportId, 'assignment');
+
+    const isSupplemental = String(req.body.isSupplemental || 'true') === 'true';
+    const targetClassName = req.body.targetClassName
+      ? String(req.body.targetClassName).trim()
+      : undefined;
+    const requestedRubricId = req.body.rubricId ? String(req.body.rubricId).trim() : undefined;
+
+    const enqueued = await enqueueAssignmentJobs({
+      uid,
+      files: rawFiles.map((f) => ({
+        originalname: f.originalname,
+        buffer: f.buffer,
+        mimetype: f.mimetype,
+      })),
+      targetClassName,
+      isSupplemental,
+      replaceExisting: false,
+      rubricId: requestedRubricId,
+    });
+
+    const workspace = await bootstrapWorkspace(uid);
+    res.status(202).json({
+      ...enqueued,
+      workspace,
+    });
+  } catch (err: any) {
+    const status =
+      err instanceof BadRequestError || err instanceof RubricBadRequestError
+        ? 400
+        : err instanceof NotFoundError
+        ? 404
+        : 500;
+    res.status(status).json({ error: err?.message || 'Gagal mengganti dokumen tugas.' });
   }
 });
 
@@ -275,14 +609,12 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
   const uid = req.actorUid!;
   const isStream = req.query.stream === '1';
 
-  if (activeHeavyOperations.has(uid)) {
+  if (!acquireGradingLock(uid)) {
     res.status(429).json({
-      error: `Operasi "${activeHeavyOperations.get(uid)}" sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.`,
+      error: 'Operasi penilaian sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.',
     });
     return;
   }
-
-  activeHeavyOperations.set(uid, 'Penilaian Tugas Infografis');
 
   const sendEvent = (payload: Record<string, any>) => {
     if (isStream && !res.writableEnded) {
@@ -309,8 +641,8 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
     : null;
 
   try {
-    const files = (req.files as Express.Multer.File[]) || [];
-    if (files.length === 0) {
+    const rawFiles = (req.files as Express.Multer.File[]) || [];
+    if (rawFiles.length === 0) {
       if (heartbeat) clearInterval(heartbeat);
       if (isStream) {
         sendEvent({ type: 'error', error: 'Tidak ada file tugas yang diunggah.' });
@@ -326,9 +658,13 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
     const replaceExisting = String(req.body.replaceExisting || '').toLowerCase() === 'true';
     const requestedRubricId = req.body.rubricId ? String(req.body.rubricId).trim() : '';
 
-    const activeRubric = requestedRubricId
-      ? await getWorkspaceRubricById(uid, requestedRubricId)
-      : null;
+    const preprocessedFiles = await preprocessFilesForPptx(
+      rawFiles.map((f) => ({
+        originalname: f.originalname,
+        buffer: f.buffer,
+        mimetype: f.mimetype,
+      }))
+    );
 
     if (replaceExisting) {
       await clearSubmissionsForClasses(
@@ -338,7 +674,7 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
     }
 
     const storedRosters = await loadAllRosters(uid);
-    const storedAssessments = await loadAllAssessments(uid);
+    const storedAssessments = replaceExisting ? {} : await loadAllAssessments(uid);
 
     let rosters: ClassRoster[] = storedRosters;
     if (rosters.length === 0 && req.body.rostersJson) {
@@ -358,18 +694,45 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
       }
     }
 
-    const result = await extractAndGradeSubmissions({
-      files: files.map((f) => ({ originalname: f.originalname, buffer: f.buffer })),
-      rosters,
-      templateMeta,
-      existingAssessments: storedAssessments,
-      isSupplemental,
-      targetClassName,
-      rubric: activeRubric,
-      onProgress: (done, total, message) => {
-        sendEvent({ type: 'progress', done, total, message });
-      },
-    });
+    const result = requestedRubricId
+      ? await processAssignmentsWithCustomRubric({
+          actorUid: uid,
+          rubricId: requestedRubricId,
+          files: preprocessedFiles,
+          rosters,
+          templateMeta,
+          existingAssessments: storedAssessments,
+          isSupplemental,
+          targetClassName,
+          onProgress: (info) => {
+            sendEvent({
+              type: 'progress',
+              done: info.done,
+              total: info.total,
+              message: info.message,
+            });
+          },
+        })
+      : await processAndGradeAssignments({
+          files: preprocessedFiles,
+          rosters,
+          templateMeta,
+          existingAssessments: storedAssessments,
+          isSupplemental,
+          targetClassName,
+          onProgress: (info) => {
+            sendEvent({
+              type: 'progress',
+              done: info.done,
+              total: info.total,
+              message: info.message,
+            });
+          },
+        });
+
+    for (const [clsKey, clsAssessment] of Object.entries(result.assessments)) {
+      result.assessments[clsKey] = auditAssessmentDesignSimilarity(clsAssessment);
+    }
 
     const savedAssessments = await saveAssessments(uid, result.assessments);
     await saveUploadReports(uid, result.fileReports);
@@ -398,15 +761,21 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
   } catch (err: any) {
     if (heartbeat) clearInterval(heartbeat);
     console.error('Error grading assignments:', err);
+    const status =
+      err instanceof BadRequestError || err instanceof RubricBadRequestError
+        ? 400
+        : err instanceof NotFoundError
+        ? 404
+        : 500;
     const msg = err?.message || 'Gagal memproses dokumen tugas siswa.';
     if (isStream) {
       sendEvent({ type: 'error', error: msg });
       res.end();
     } else {
-      res.status(500).json({ error: msg });
+      res.status(status).json({ error: msg });
     }
   } finally {
-    activeHeavyOperations.delete(uid);
+    releaseGradingLock(uid);
   }
 });
 
@@ -417,14 +786,12 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
   const uid = req.actorUid!;
   const isStream = req.query.stream === '1';
 
-  if (activeHeavyOperations.has(uid)) {
+  if (!acquireGradingLock(uid)) {
     res.status(429).json({
-      error: `Operasi "${activeHeavyOperations.get(uid)}" sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.`,
+      error: 'Operasi pemrosesan file sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.',
     });
     return;
   }
-
-  activeHeavyOperations.set(uid, 'Unggah Nilai ASAS');
 
   const sendEvent = (payload: Record<string, any>) => {
     if (isStream && !res.writableEnded) {
@@ -484,11 +851,23 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
       }
     }
 
-    const result = await parseAsasFiles({
-      files: files.map((f) => ({ originalname: f.originalname, buffer: f.buffer })),
+    const result = await processAsasFiles({
+      files: files.map((f) => ({
+        originalname: f.originalname,
+        buffer: f.buffer,
+        mimetype: f.mimetype,
+      })),
       rosters,
       templateMeta,
       existingAssessments: storedAssessments,
+      onProgress: (info) => {
+        sendEvent({
+          type: 'progress',
+          done: info.done,
+          total: info.total,
+          message: info.message,
+        });
+      },
     });
 
     await saveAssessments(uid, result.assessments);
@@ -522,9 +901,131 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
       res.status(500).json({ error: msg });
     }
   } finally {
-    activeHeavyOperations.delete(uid);
+    releaseGradingLock(uid);
   }
 });
+
+app.post('/api/asas/replace/:reportId', upload.array('files'), async (req, res) => {
+  const uid = req.actorUid!;
+  try {
+    const files = (req.files as Express.Multer.File[]) || [];
+    if (files.length === 0) {
+      res.status(400).json({ error: 'Tidak ada file pengganti Nilai ASAS yang diunggah.' });
+      return;
+    }
+
+    await deleteUploadReportAndReset(uid, req.params.reportId, 'asas');
+
+    const rosters = await loadAllRosters(uid);
+    const existingAssessments = await loadAllAssessments(uid);
+
+    const result = await processAsasFiles({
+      files: files.map((f) => ({
+        originalname: f.originalname,
+        buffer: f.buffer,
+        mimetype: f.mimetype,
+      })),
+      rosters,
+      templateMeta: null,
+      existingAssessments,
+    });
+
+    await saveAssessments(uid, result.assessments);
+    await saveUploadReports(uid, result.fileReports);
+
+    const freshWorkspace = await bootstrapWorkspace(uid);
+    res.json(freshWorkspace);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal mengganti file Nilai ASAS.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3b. Granular Single Student Submission Replace & Delete Endpoints
+// ---------------------------------------------------------------------------
+
+app.post(
+  '/api/assessments/:className/students/:studentKey/submissions/:submissionId/replace',
+  upload.single('file'),
+  async (req, res) => {
+    const uid = req.actorUid!;
+    try {
+      const file = req.file as Express.Multer.File | undefined;
+      const rawUrl = typeof req.body?.sourceUrl === 'string' ? req.body.sourceUrl.trim() : '';
+      const rubricId =
+        typeof req.body?.rubricId === 'string' && req.body.rubricId.trim()
+          ? req.body.rubricId.trim()
+          : undefined;
+
+      const rawInf = req.body?.infographicIndex ? Number(req.body.infographicIndex) : undefined;
+      const infographicIndex: 1 | 2 | 3 | undefined =
+        rawInf === 1 || rawInf === 2 || rawInf === 3 ? rawInf : undefined;
+
+      if (!file && !rawUrl) {
+        res
+          .status(400)
+          .json({ error: 'Lampirkan file pengganti atau masukkan tautan Drive/Canva baru.' });
+        return;
+      }
+
+      if (rawUrl) {
+        let parsedUrl: URL;
+        try {
+          parsedUrl = new URL(rawUrl);
+        } catch {
+          res.status(400).json({ error: 'Format tautan URL tidak valid.' });
+          return;
+        }
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+          res
+            .status(400)
+            .json({ error: 'Tautan wajib menggunakan protokol http:// atau https://.' });
+          return;
+        }
+      }
+
+      const result = await runSingleSubmissionReplacement({
+        uid,
+        className: req.params.className,
+        studentKey: req.params.studentKey,
+        submissionId: req.params.submissionId,
+        file: file
+          ? {
+              originalname: file.originalname,
+              buffer: file.buffer,
+              mimetype: file.mimetype,
+            }
+          : undefined,
+        sourceUrl: rawUrl || undefined,
+        infographicIndex,
+        rubricId,
+      });
+
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Gagal memperbarui dokumen tugas siswa.' });
+    }
+  }
+);
+
+app.delete(
+  '/api/assessments/:className/students/:studentKey/submissions/:submissionId',
+  async (req, res) => {
+    const uid = req.actorUid!;
+    try {
+      const assessment = await deleteSingleSubmissionFromStudent({
+        uid,
+        className: req.params.className,
+        studentKey: req.params.studentKey,
+        submissionId: req.params.submissionId,
+      });
+      res.json({ assessment });
+    } catch (err: any) {
+      const status = String(err?.message || '').includes('tidak ditemukan') ? 404 : 500;
+      res.status(status).json({ error: err?.message || 'Gagal menghapus dokumen tugas siswa.' });
+    }
+  }
+);
 
 // ---------------------------------------------------------------------------
 // 4. Recalculate Single Student with Optimistic Concurrency & Audit Trail
@@ -578,8 +1079,41 @@ app.post('/api/assessments/recalculate', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 5. Assign Unmatched Submission to Student in Workspace
+// Dynamic AI Command Box Endpoint
 // ---------------------------------------------------------------------------
+app.post('/api/ai-command', async (req, res) => {
+  const uid = req.actorUid!;
+  try {
+    const commandText = String(req.body.commandText || '').trim();
+    const classAssessment = req.body.classAssessment as ClassAssessment | undefined;
+
+    if (!commandText) {
+      res.status(400).json({ error: 'Instruksi perintah AI wajib diisi.' });
+      return;
+    }
+    if (!classAssessment || !classAssessment.className) {
+      res.status(400).json({ error: 'Data penilaian kelas tidak valid.' });
+      return;
+    }
+
+    const result = await processTeacherAiCommand({
+      commandText,
+      classAssessment,
+    });
+
+    // Save updated assessment to workspace store
+    const maps = await loadAllAssessments(uid);
+    maps[result.updatedAssessment.className] = result.updatedAssessment;
+    await saveAssessments(uid, maps);
+
+    res.json(result);
+  } catch (err: any) {
+    const status = err instanceof AllKeysExhaustedError ? 429 : 500;
+    res.status(status).json({
+      error: err?.message || 'Gagal memproses perintah AI.',
+    });
+  }
+});
 app.post('/api/assessments/unmatched/assign', async (req, res) => {
   const uid = req.actorUid!;
   try {
@@ -609,12 +1143,18 @@ app.post('/api/assessments/unmatched/assign', async (req, res) => {
 // ---------------------------------------------------------------------------
 // 6. Export Single Class File (DOCX / XLSX / PDF - Versi Siswa / Versi Guru)
 // ---------------------------------------------------------------------------
-app.post('/api/export/file', async (req, res) => {
+async function handleSingleExport(
+  req: express.Request,
+  res: express.Response,
+  forcedFormat?: ExportFormat
+) {
   const uid = req.actorUid!;
   try {
-    const classId = String(req.body.classId || req.body.assessment?.className || '');
+    const classId = String(
+      req.body.classId || req.body.className || req.body.assessment?.className || ''
+    );
     const version = (req.body.version || 'guru') as ExportVersion;
-    const format = (req.body.format || 'docx') as ExportFormat;
+    const format = (forcedFormat || req.body.format || 'docx') as ExportFormat;
 
     if (!classId) {
       res.status(400).json({ error: 'Identitas kelas (classId) tidak valid.' });
@@ -629,20 +1169,23 @@ app.post('/api/export/file', async (req, res) => {
       return;
     }
 
-    const { buffer, mimeType, fileName } = await generateSingleExportBuffer(
+    const { buffer, mimeType, filename } = await buildEnhancedExportPayload(
       assessment,
       version,
       format
     );
 
     res.setHeader('Content-Type', mimeType);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
   } catch (err: any) {
     console.error('Error generating single export file:', err);
     res.status(500).json({ error: err?.message || 'Gagal membuat file ekspor.' });
   }
-});
+}
+
+app.post('/api/export/file', (req, res) => handleSingleExport(req, res));
+app.post('/api/export/docx', (req, res) => handleSingleExport(req, res, 'docx'));
 
 // ---------------------------------------------------------------------------
 // 7. Export Multi-Class / Single-Class All-Format ZIP Archive
@@ -679,7 +1222,24 @@ app.post('/api/export/all-zip', async (req, res) => {
       return;
     }
 
-    const zipBuffer = await generateAllClassesZip(assessments, version, format);
+    const versionsToExport: ExportVersion[] =
+      version === 'both' ? ['guru', 'siswa'] : [version];
+    const formatsToExport: ExportFormat[] =
+      format === 'all' ? ['docx', 'xlsx', 'pdf'] : [format];
+
+    const zip = new JSZip();
+    for (const assessment of assessments) {
+      const safeCls = assessment.className.replace(/[^a-zA-Z0-9_-]+/g, '_');
+      for (const v of versionsToExport) {
+        for (const f of formatsToExport) {
+          const payload = await buildEnhancedExportPayload(assessment, v, f);
+          const folder = assessments.length > 1 ? `Kelas_${safeCls}/` : '';
+          zip.file(`${folder}${payload.filename}`, payload.buffer);
+        }
+      }
+    }
+
+    const zipBuffer = await zip.generateAsync({ type: 'nodebuffer' });
     const zipName =
       assessments.length === 1
         ? `Penilaian_SKI_Kelas_${assessments[0].className.replace(/[^a-zA-Z0-9_-]+/g, '_')}.zip`
@@ -695,26 +1255,66 @@ app.post('/api/export/all-zip', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Vite Middleware / Static Production Server
+// Global /api JSON Error Handler (Prevents default Express HTML error pages)
 // ---------------------------------------------------------------------------
-async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
-  }
+app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('Unhandled /api route error:', err);
+  const status =
+    typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+      ? err.status
+      : 500;
+  res.status(status).json({
+    error: err?.message || 'Terjadi kesalahan pemrosesan pada server.',
+  });
+});
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Siskor SKI server running on http://localhost:${PORT}`);
+// ---------------------------------------------------------------------------
+// Static Production Serving & Dev Vite Middleware (Immediate Port Binding)
+// ---------------------------------------------------------------------------
+const isProduction = process.env.NODE_ENV === 'production';
+
+if (isProduction) {
+  const distPath = path.resolve(__dirname, 'dist');
+  const indexHtmlPath = path.join(distPath, 'index.html');
+  app.use(express.static(distPath));
+  app.get('*', (_req, res) => {
+    if (fs.existsSync(indexHtmlPath)) {
+      res.sendFile(indexHtmlPath);
+    } else {
+      res.status(503).type('text/plain').send('Application build not found.');
+    }
+  });
+} else {
+  let viteMiddlewares: express.RequestHandler | null = null;
+  let viteInitError: unknown = null;
+  const viteInitPromise: Promise<express.RequestHandler | null> = import('vite')
+    .then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      })
+    )
+    .then((vite) => {
+      viteMiddlewares = vite.middlewares;
+      return vite.middlewares;
+    })
+    .catch((err) => {
+      viteInitError = err;
+      console.error('Failed to initialize Vite dev middleware:', err);
+      return null;
+    });
+
+  app.use(async (req, res, next) => {
+    const mw = viteMiddlewares || (await viteInitPromise);
+    if (mw) {
+      return mw(req, res, next);
+    }
+    next(viteInitError || new Error('Vite dev middleware unavailable.'));
   });
 }
 
-startServer();
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(
+    `Siskor SKI server (${isProduction ? 'production' : 'development'}) listening on http://0.0.0.0:${PORT}`
+  );
+});

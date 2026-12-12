@@ -1,16 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Clock, Download, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  Clock,
+  Download,
+  KeyRound,
+  Loader2,
+  Moon,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+} from 'lucide-react';
 import {
   ClassAssessment,
   ClassRoster,
   ExportFormat,
   ExportVersion,
+  GeminiRotationStats,
+  GlobalQueueBenchmark,
+  GradingJobSummary,
   ManualSubmissionTimestampPatch,
   SubmissionItem,
   TemplateSchema,
   UploadedFileReport,
 } from '../shared/types.ts';
 import type { RubricDefinition } from '../shared/rubricTypes.ts';
+import { BackgroundQueuePanel } from './components/BackgroundQueuePanel.tsx';
 import { KetentuanPanel } from './components/KetentuanPanel.tsx';
 import { ThreeColumnUploadSection } from './components/ThreeColumnUploadSection.tsx';
 import { ClassGradebookView } from './components/ClassGradebookView.tsx';
@@ -18,13 +33,17 @@ import { RubricManagerModal } from './components/RubricManagerModal.tsx';
 import { RubricSelectorPanel } from './components/RubricSelectorPanel.tsx';
 import { ensureAnonymousAuth, subscribeAuthState } from './lib/firebaseClient.ts';
 import {
+  apiDeleteJson,
   apiDownloadBlob,
   apiGetJson,
   apiPostFormData,
   apiPostFormDataNdjson,
   apiPostJson,
 } from './lib/apiClient.ts';
-import { getAuth } from 'firebase/auth';
+import {
+  parseRosterFilesClientSide,
+  parseAsasFilesClientSide,
+} from './lib/clientDocumentParser.ts';
 
 function triggerBlobDownload(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -89,48 +108,16 @@ function mergePreservedPreviews(
   return merged;
 }
 
-function isQuotaOrNetworkError(err: any): boolean {
-  const status = err?.status;
-  const msg = String(err?.message || '').toLowerCase();
-  if (status === 429 || status === 502 || status === 503 || status === 504) return true;
-  if (!navigator.onLine) return true;
-  return (
-    msg.includes('quota') ||
-    msg.includes('rate limit') ||
-    msg.includes('429') ||
-    msg.includes('resource exhausted') ||
-    msg.includes('failed to fetch') ||
-    msg.includes('network') ||
-    msg.includes('offline') ||
-    msg.includes('timeout') ||
-    msg.includes('aborted')
-  );
-}
-
 async function apiDeleteWorkspaceJson<T>(url: string): Promise<T> {
-  await ensureAnonymousAuth();
-  const token = await getAuth().currentUser?.getIdToken();
-  const resp = await fetch(url, {
-    method: 'DELETE',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!resp.ok) {
-    let errMsg = `HTTP ${resp.status}`;
-    try {
-      const parsed = await resp.json();
-      if (parsed?.error) errMsg = parsed.error;
-    } catch {
-      const txt = await resp.text();
-      if (txt) errMsg = txt;
-    }
-    throw new Error(errMsg);
-  }
-  return resp.json() as Promise<T>;
+  return apiDeleteJson<T>(url);
 }
 
-interface PendingSupplementalBatch {
-  className: string;
-  files: File[];
+interface ApiHealthStatus {
+  ok: boolean;
+  hasGeminiKey: boolean;
+  geminiKeyCount: number;
+  geminiRotation?: GeminiRotationStats;
+  serverTimeWIB?: string;
 }
 
 export default function App() {
@@ -146,24 +133,16 @@ export default function App() {
   const [isUploadingRoster, setIsUploadingRoster] = useState(false);
 
   const [queuedAssignmentFiles, setQueuedAssignmentFiles] = useState<File[]>([]);
+  const [selectedTargetClass, setSelectedTargetClass] = useState<string>('');
   const [assignmentReports, setAssignmentReports] = useState<UploadedFileReport[]>([]);
   const [replaceAssignmentMode, setReplaceAssignmentMode] = useState(false);
-  const [isGrading, setIsGrading] = useState(false);
-  const [gradingProgress, setGradingProgress] = useState<{
-    done: number;
-    total: number;
-    message: string;
-  } | null>(null);
+  const [isEnqueuingJobs, setIsEnqueuingJobs] = useState(false);
 
-  // Background Deferred / Auto-Resume Queue State (Tertunda & Pemulihan Otomatis)
-  const [deferredStatus, setDeferredStatus] = useState<{
-    active: boolean;
-    reason: string;
-    nextRetryAt: number | null;
-  }>({ active: false, reason: '', nextRetryAt: null });
-  const [pendingSupplementalQueue, setPendingSupplementalQueue] = useState<
-    PendingSupplementalBatch[]
-  >([]);
+  // Server Background Job Queue + Benchmarking State
+  const [backgroundJobs, setBackgroundJobs] = useState<GradingJobSummary[]>([]);
+  const [queueBenchmark, setQueueBenchmark] = useState<GlobalQueueBenchmark | null>(null);
+  const lastSyncedJobEpochRef = useRef<number>(0);
+
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -190,6 +169,62 @@ export default function App() {
   const [loadingRubrics, setLoadingRubrics] = useState(false);
   const [rubricLoadError, setRubricLoadError] = useState<string | null>(null);
   const [selectedRubricId, setSelectedRubricId] = useState<string>('');
+
+  const [apiHealth, setApiHealth] = useState<ApiHealthStatus | null>(null);
+  const [loadingHealth, setLoadingHealth] = useState(false);
+  const [showRotationDetails, setShowRotationDetails] = useState(false);
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light';
+    try {
+      return window.localStorage.getItem('siskor_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      window.localStorage.setItem('siskor_theme', theme);
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const fetchApiHealth = useCallback(async () => {
+    setLoadingHealth(true);
+    try {
+      const resp = await fetch('/api/health', { cache: 'no-store' });
+      if (resp.ok) {
+        const data = (await resp.json()) as ApiHealthStatus;
+        setApiHealth(data);
+      }
+    } catch {
+      // Ignore transient offline health probe failure
+    } finally {
+      setLoadingHealth(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchApiHealth();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchApiHealth();
+      }
+    }, 20000);
+    return () => window.clearInterval(timer);
+  }, [fetchApiHealth]);
 
   const fetchAvailableRubrics = useCallback(async () => {
     setLoadingRubrics(true);
@@ -240,6 +275,75 @@ export default function App() {
     []
   );
 
+  const refreshWorkspaceSilently = useCallback(async () => {
+    try {
+      const data = await apiGetJson<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        assessments: Record<string, ClassAssessment>;
+        uploadReports: UploadedFileReport[];
+        unmatchedSubmissions: SubmissionItem[];
+      }>('/api/workspace/bootstrap');
+      setRosters(data.rosters || []);
+      setTemplateMeta(data.templateMeta || null);
+      setAssessments((prev) => mergePreservedPreviews(prev, data.assessments || {}));
+      const reports = data.uploadReports || [];
+      setRosterReports(reports.filter((r) => r.role === 'roster_template'));
+      setAssignmentReports(
+        reports.filter((r) => r.role === 'assignment' || r.role === 'supplemental')
+      );
+      setAsasReports(reports.filter((r) => r.role === 'asas'));
+      setUnmatchedSubmissions(data.unmatchedSubmissions || []);
+      const keys = Object.keys(data.assessments || {});
+      if (keys.length > 0) {
+        setActiveClass((prev) => (prev && data.assessments[prev] ? prev : keys[0]));
+      }
+    } catch {
+      // Ignore silent background sync errors
+    }
+  }, []);
+
+  const fetchBackgroundJobs = useCallback(
+    async (syncWorkspaceOnChange = true) => {
+      try {
+        const snap = await apiGetJson<{
+          jobs: GradingJobSummary[];
+          benchmark: GlobalQueueBenchmark;
+          geminiRotation?: GeminiRotationStats;
+        }>('/api/jobs');
+
+        const jobsList = snap.jobs || [];
+        setBackgroundJobs(jobsList);
+        setQueueBenchmark(snap.benchmark || null);
+        if (snap.geminiRotation) {
+          setApiHealth((prev) => ({
+            ok: prev?.ok ?? true,
+            hasGeminiKey: snap.geminiRotation!.totalKeys > 0,
+            geminiKeyCount: snap.geminiRotation!.totalKeys,
+            geminiRotation: snap.geminiRotation,
+            serverTimeWIB: prev?.serverTimeWIB,
+          }));
+        }
+
+        const maxEpoch = jobsList.reduce(
+          (m, j) => Math.max(m, j.lastUpdatedEpochMs || 0),
+          0
+        );
+        if (
+          syncWorkspaceOnChange &&
+          maxEpoch > lastSyncedJobEpochRef.current &&
+          jobsList.length > 0
+        ) {
+          lastSyncedJobEpochRef.current = maxEpoch;
+          void refreshWorkspaceSilently();
+        }
+      } catch {
+        // Ignore transient job polling errors
+      }
+    },
+    [refreshWorkspaceSilently]
+  );
+
   // -------------------------------------------------------------------------
   // 1. Initial Authentication & Workspace Bootstrap
   // -------------------------------------------------------------------------
@@ -259,6 +363,7 @@ export default function App() {
 
       applyBootstrapSnapshot(data);
       void fetchAvailableRubrics();
+      void fetchBackgroundJobs(false);
     } catch (err: any) {
       setBootstrapError(
         err?.message || 'Gagal memuat ruang kerja. Periksa koneksi internet Anda.'
@@ -266,7 +371,7 @@ export default function App() {
     } finally {
       setIsBootstrapping(false);
     }
-  }, [applyBootstrapSnapshot, fetchAvailableRubrics]);
+  }, [applyBootstrapSnapshot, fetchAvailableRubrics, fetchBackgroundJobs]);
 
   useEffect(() => {
     let isMounted = true;
@@ -414,7 +519,75 @@ export default function App() {
         setActiveClass((prev) => prev || newRosters[0].className);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Gagal membaca file daftar nama siswa.');
+      console.warn('Upload roster ke server gagal, beralih ke ekstraksi client-side:', err);
+      try {
+        const clientData = await parseRosterFilesClientSide(files);
+        if (clientData.rosters.length === 0 && clientData.reports.every((r) => r.status === 'error')) {
+          throw new Error(
+            clientData.reports[0]?.summary || err?.message || 'Gagal membaca file data siswa.'
+          );
+        }
+
+        const newRosters = clientData.rosters;
+        const newTemplate = clientData.templateMeta;
+        const newReports = clientData.reports;
+
+        setRosters((prev) => {
+          if (newRosters.length === 0) return prev;
+          const merged = new Map<string, ClassRoster>();
+          for (const r of prev) merged.set(r.className, r);
+          for (const r of newRosters) merged.set(r.className, r);
+          return Array.from(merged.values());
+        });
+
+        if (newTemplate) {
+          setTemplateMeta(newTemplate);
+        }
+        setRosterReports((prev) => [...prev, ...newReports]);
+
+        if (newRosters.length > 0) {
+          setAssessments((prev) => {
+            const next = { ...prev };
+            for (const r of newRosters) {
+              if (!next[r.className]) {
+                next[r.className] = {
+                  className: r.className,
+                  homeroomTeacher: r.homeroomTeacher ?? newTemplate?.homeroomTeacher,
+                  students: r.students.map((st) => ({
+                    no: st.no,
+                    name: st.name,
+                    nis: st.nis,
+                    inf1Orig: null,
+                    inf1Theme: null,
+                    inf2Orig: null,
+                    inf2Theme: null,
+                    inf3Orig: null,
+                    inf3Theme: null,
+                    inf1Score: null,
+                    inf2Score: null,
+                    inf3Score: null,
+                    atsScore: null,
+                    asasScore: st.initialAsasScore ?? null,
+                    raportAverage: st.initialAsasScore ?? null,
+                    infographicDescription: '',
+                    submissions: [],
+                    deadlineSummary: 'Belum ada pengumpulan.',
+                  })),
+                  templateMeta: newTemplate ?? r.templateMeta,
+                  updatedAtWIB: newReports[0]?.uploadedAtWIB ?? '',
+                  sourceDocs: [],
+                };
+              }
+            }
+            return next;
+          });
+          setActiveClass((prev) => prev || newRosters[0].className);
+        }
+      } catch (fallbackErr: any) {
+        setErrorMessage(
+          fallbackErr?.message || err?.message || 'Gagal membaca file daftar nama siswa.'
+        );
+      }
     } finally {
       setIsUploadingRoster(false);
     }
@@ -429,150 +602,88 @@ export default function App() {
     setQueuedAssignmentFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleReplaceQueuedFile = (index: number, nextFile: File) => {
+    setQueuedAssignmentFiles((prev) =>
+      prev.map((item, i) => (i === index ? nextFile : item))
+    );
+  };
+
+  const handleAddAssignmentLink = (url: string, label?: string) => {
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    const safeLabel = (label || 'Tautan_Tugas').trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const content = `${label ? `${label.trim()} — ` : ''}${trimmed}\n`;
+    const file = new File([content], `${safeLabel}.txt`, { type: 'text/plain' });
+    setQueuedAssignmentFiles((prev) => [...prev, file]);
+  };
+
   // -------------------------------------------------------------------------
-  // 3. Grade Assignments (Streaming NDJSON with Checkpoint & Auto-Defer)
+  // 3. Non-Blocking Enqueue Assignments to Server Background Queue
   // -------------------------------------------------------------------------
 
   const handleStartGrading = useCallback(async () => {
-    if (queuedAssignmentFiles.length === 0 || isGrading) return;
+    if (queuedAssignmentFiles.length === 0 || isEnqueuingJobs) return;
     setErrorMessage(null);
-    setDeferredStatus({ active: false, reason: '', nextRetryAt: null });
-    setIsGrading(true);
+    setIsEnqueuingJobs(true);
 
-    const batchSize = 1;
-    const filesToProcess = [...queuedAssignmentFiles];
-    const totalFiles = filesToProcess.length;
-    let processedCount = 0;
-    let runningAssessments = assessments;
-    const shouldReplaceFirstBatch = replaceAssignmentMode;
-
-    setGradingProgress({
-      done: 0,
-      total: totalFiles,
-      message: 'Memulai penilaian ber-checkpoint di latar belakang...',
-    });
+    const filesToSend = [...queuedAssignmentFiles];
+    const shouldReplace = replaceAssignmentMode;
 
     try {
-      for (let i = 0; i < filesToProcess.length; i += batchSize) {
-        if (!navigator.onLine) {
-          throw new Error('Offline: Koneksi internet terputus.');
-        }
+      const formData = new FormData();
+      for (const f of filesToSend) {
+        formData.append('files', f);
+      }
+      formData.append('rostersJson', JSON.stringify(rosters));
+      formData.append('templateMetaJson', JSON.stringify(templateMeta));
+      formData.append('isSupplemental', 'false');
+      formData.append('replaceExisting', shouldReplace ? 'true' : 'false');
+      if (selectedTargetClass) {
+        formData.append('targetClassName', selectedTargetClass);
+      }
+      if (selectedRubricId) {
+        formData.append('rubricId', selectedRubricId);
+      }
 
-        const currentBatch = filesToProcess.slice(i, i + batchSize);
-        const currentFileName = currentBatch[0]?.name || `Dokumen #${i + 1}`;
-        const isFirstAndReplace = shouldReplaceFirstBatch && i === 0;
+      const resp = await apiPostFormData<{
+        jobs: GradingJobSummary[];
+        benchmark: GlobalQueueBenchmark;
+        fileReports: UploadedFileReport[];
+        geminiRotation?: GeminiRotationStats;
+      }>('/api/jobs/assignments', formData);
 
-        const formData = new FormData();
-        for (const f of currentBatch) {
-          formData.append('files', f);
-        }
-        formData.append('rostersJson', JSON.stringify(rosters));
-        formData.append('templateMetaJson', JSON.stringify(templateMeta));
-        if (Object.keys(runningAssessments).length > 0 && !isFirstAndReplace) {
-          formData.append(
-            'existingAssessmentsJson',
-            JSON.stringify(stripHeavyPreviewsForTransfer(runningAssessments))
-          );
-        }
-        formData.append('isSupplemental', 'false');
-        formData.append('replaceExisting', isFirstAndReplace ? 'true' : 'false');
-        if (selectedRubricId) {
-          formData.append('rubricId', selectedRubricId);
-        }
+      setQueuedAssignmentFiles([]);
+      if (shouldReplace) {
+        setReplaceAssignmentMode(false);
+        await refreshWorkspaceSilently();
+      } else if (resp.fileReports?.length) {
+        setAssignmentReports((prev) => [...prev, ...resp.fileReports]);
+      }
 
-        const data = await apiPostFormDataNdjson<{
-          assessments: Record<string, ClassAssessment>;
-          fileReports: UploadedFileReport[];
-          unmatchedSubmissions: SubmissionItem[];
-        }>('/api/assignments/grade?stream=1', formData, (subProgress) => {
-          setGradingProgress({
-            done: processedCount,
-            total: totalFiles,
-            message: `[${processedCount + 1}/${totalFiles}] ${currentFileName}: ${subProgress.message}`,
-          });
-        });
-
-        if (isFirstAndReplace) {
-          setReplaceAssignmentMode(false);
-        }
-
-        runningAssessments = mergePreservedPreviews(
-          isFirstAndReplace ? {} : runningAssessments,
-          data.assessments ?? {}
-        );
-        const reports = (data.fileReports ?? []) as UploadedFileReport[];
-        const unmatched = (data.unmatchedSubmissions ?? []) as SubmissionItem[];
-
-        setAssessments(runningAssessments);
-        setAssignmentReports((prev) =>
-          isFirstAndReplace ? [...reports] : [...prev, ...reports]
-        );
-        setUnmatchedSubmissions((prev) =>
-          isFirstAndReplace ? [...unmatched] : [...prev, ...unmatched]
-        );
-        setQueuedAssignmentFiles((prev) => prev.filter((f) => !currentBatch.includes(f)));
-
-        processedCount += currentBatch.length;
-        setGradingProgress({
-          done: processedCount,
-          total: totalFiles,
-          message: `Tersimpan (${processedCount}/${totalFiles} dokumen selesai)`,
-        });
-
-        const keys = Object.keys(runningAssessments);
-        if (keys.length > 0) {
-          setActiveClass((prevActive) => {
-            const currentActiveGradedCount =
-              prevActive && runningAssessments[prevActive]
-                ? runningAssessments[prevActive].students.filter(
-                    (s) => s.atsScore !== null || s.submissions?.length > 0
-                  ).length
-                : 0;
-            if (currentActiveGradedCount === 0) {
-              let bestClass = keys[0];
-              let maxGraded = -1;
-              for (const k of keys) {
-                const count =
-                  runningAssessments[k]?.students?.filter(
-                    (s) => s.atsScore !== null || s.submissions?.length > 0
-                  ).length ?? 0;
-                if (count > maxGraded) {
-                  maxGraded = count;
-                  bestClass = k;
-                }
-              }
-              return bestClass;
-            }
-            return prevActive && runningAssessments[prevActive] ? prevActive : keys[0];
-          });
-        }
+      setBackgroundJobs(resp.jobs || []);
+      setQueueBenchmark(resp.benchmark || null);
+      if (resp.geminiRotation) {
+        setApiHealth((prev) => ({
+          ok: prev?.ok ?? true,
+          hasGeminiKey: resp.geminiRotation!.totalKeys > 0,
+          geminiKeyCount: resp.geminiRotation!.totalKeys,
+          geminiRotation: resp.geminiRotation,
+          serverTimeWIB: prev?.serverTimeWIB,
+        }));
       }
     } catch (err: any) {
-      if (isQuotaOrNetworkError(err)) {
-        const isOfflineNow = !navigator.onLine;
-        const retryCooldownMs = isOfflineNow ? 10000 : 65000;
-        setErrorMessage(null);
-        setDeferredStatus({
-          active: true,
-          reason: isOfflineNow
-            ? 'Tertunda: Koneksi internet terputus. Akan melanjutkan otomatis begitu internet tersambung kembali.'
-            : 'Tertunda: Kuota seluruh API Key sedang habis/limit. Sistem berjalan di latar belakang dan otomatis melanjutkan penilaian begitu kuota pulih.',
-          nextRetryAt: Date.now() + retryCooldownMs,
-        });
-      } else {
-        setErrorMessage(err?.message || 'Kesalahan saat menilai dokumen tugas.');
-      }
+      setErrorMessage(err?.message || 'Gagal memasukkan tugas ke antrean latar belakang.');
     } finally {
-      setIsGrading(false);
-      setGradingProgress(null);
+      setIsEnqueuingJobs(false);
     }
   }, [
-    assessments,
-    isGrading,
+    isEnqueuingJobs,
     queuedAssignmentFiles,
+    refreshWorkspaceSilently,
     replaceAssignmentMode,
     rosters,
     selectedRubricId,
+    selectedTargetClass,
     templateMeta,
   ]);
 
@@ -583,6 +694,12 @@ export default function App() {
 
   const handleRemoveQueuedAsasFile = (index: number) => {
     setQueuedAsasFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleReplaceQueuedAsasFile = (index: number, nextFile: File) => {
+    setQueuedAsasFiles((prev) =>
+      prev.map((item, i) => (i === index ? nextFile : item))
+    );
   };
 
   // -------------------------------------------------------------------------
@@ -646,7 +763,60 @@ export default function App() {
       if (err?.status === 429) {
         setErrorMessage('Operasi pemrosesan file sedang berlangsung. Harap tunggu.');
       } else {
-        setErrorMessage(err?.message || 'Kesalahan saat membaca Nilai ASAS.');
+        console.warn('Upload ASAS ke server gagal, beralih ke ekstraksi client-side:', err);
+        try {
+          const { scores, reports } = await parseAsasFilesClientSide(queuedAsasFiles);
+          if (scores.length > 0) {
+            setAssessments((prev) => {
+              const next = { ...prev };
+              for (const [clsKey, clsObj] of Object.entries(next)) {
+                next[clsKey] = {
+                  ...clsObj,
+                  students: clsObj.students.map((st) => {
+                    const match = scores.find(
+                      (s) =>
+                        s.name.toLowerCase() === st.name.toLowerCase() ||
+                        st.name.toLowerCase().includes(s.name.toLowerCase()) ||
+                        s.name.toLowerCase().includes(st.name.toLowerCase())
+                    );
+                    if (match) {
+                      const updatedAsas = match.score;
+                      const validScores = [st.inf1Score, st.inf2Score, st.inf3Score].filter(
+                        (v): v is number => typeof v === 'number' && Number.isFinite(v)
+                      );
+                      const ats =
+                        validScores.length > 0
+                          ? Math.round(
+                              (validScores.reduce((a, b) => a + b, 0) / validScores.length) * 100
+                            ) / 100
+                          : null;
+                      const raportAverage =
+                        ats !== null && updatedAsas !== null
+                          ? Math.round(((ats + updatedAsas) / 2) * 100) / 100
+                          : updatedAsas ?? ats ?? null;
+                      return {
+                        ...st,
+                        asasScore: updatedAsas,
+                        atsScore: ats,
+                        raportAverage,
+                      };
+                    }
+                    return st;
+                  }),
+                };
+              }
+              return next;
+            });
+            setAsasReports((prev) => [...prev, ...reports]);
+            setQueuedAsasFiles([]);
+          } else {
+            setErrorMessage(err?.message || 'Gagal membaca file Nilai ASAS.');
+          }
+        } catch (fallbackErr: any) {
+          setErrorMessage(
+            fallbackErr?.message || err?.message || 'Kesalahan saat membaca Nilai ASAS.'
+          );
+        }
       }
     } finally {
       setIsProcessingAsas(false);
@@ -655,7 +825,7 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // 5. Supplemental Assignments (With Auto-Defer & Resume Support)
+  // 5. Supplemental Assignments (Non-blocking Server Background Queue)
   // -------------------------------------------------------------------------
 
   const handleAddSupplementalFiles = useCallback(
@@ -670,177 +840,320 @@ export default function App() {
         }
         formData.append('rostersJson', JSON.stringify(rosters));
         formData.append('templateMetaJson', JSON.stringify(templateMeta));
-        formData.append(
-          'existingAssessmentsJson',
-          JSON.stringify(stripHeavyPreviewsForTransfer(assessments))
-        );
         formData.append('isSupplemental', 'true');
         formData.append('targetClassName', className);
         if (selectedRubricId) {
           formData.append('rubricId', selectedRubricId);
         }
 
-        const data = await apiPostFormDataNdjson<{
-          assessments: Record<string, ClassAssessment>;
+        const resp = await apiPostFormData<{
+          jobs: GradingJobSummary[];
+          benchmark: GlobalQueueBenchmark;
           fileReports: UploadedFileReport[];
-          unmatchedSubmissions: SubmissionItem[];
-        }>('/api/assignments/grade?stream=1', formData);
+        }>('/api/jobs/assignments', formData);
 
-        setAssessments(mergePreservedPreviews(assessments, data.assessments ?? {}));
-        setAssignmentReports((prev) => [
-          ...prev,
-          ...((data.fileReports ?? []) as UploadedFileReport[]),
-        ]);
-        setUnmatchedSubmissions((prev) => [
-          ...prev,
-          ...((data.unmatchedSubmissions ?? []) as SubmissionItem[]),
-        ]);
-        setPendingSupplementalQueue((prev) =>
-          prev.filter((item) => !(item.className === className && item.files === files))
-        );
-        setDeferredStatus({ active: false, reason: '', nextRetryAt: null });
+        setBackgroundJobs(resp.jobs || []);
+        setQueueBenchmark(resp.benchmark || null);
+        if (resp.fileReports?.length) {
+          setAssignmentReports((prev) => [...prev, ...resp.fileReports]);
+        }
         setActiveClass(className);
       } catch (err: any) {
-        if (isQuotaOrNetworkError(err)) {
-          setPendingSupplementalQueue((prev) => {
-            const exists = prev.some(
-              (item) => item.className === className && item.files === files
-            );
-            return exists ? prev : [...prev, { className, files }];
-          });
-          setDeferredStatus({
-            active: true,
-            reason: !navigator.onLine
-              ? `Tertunda (Tugas Menyusul ${className}): Koneksi internet terputus, otomatis lanjut saat online.`
-              : `Tertunda (Tugas Menyusul ${className}): Kuota API sedang limit, otomatis lanjut saat kuota pulih.`,
-            nextRetryAt: Date.now() + 65000,
-          });
-        } else {
-          setErrorMessage(err?.message || 'Gagal memproses dokumen tugas menyusul.');
-        }
+        setErrorMessage(err?.message || 'Gagal memasukkan tugas menyusul ke antrean.');
       } finally {
         setIsAddingSupplemental(false);
       }
     },
-    [assessments, rosters, selectedRubricId, templateMeta]
+    [rosters, selectedRubricId, templateMeta]
   );
 
   // -------------------------------------------------------------------------
-  // 5B. Autonomous Background Watchdog & Network Recovery Listener
+  // 5A. Granular Replace & Delete Handlers (Roster, Assignment, ASAS, Student Slot)
   // -------------------------------------------------------------------------
 
-  const resumeRef = useRef({
-    handleStartGrading,
-    handleAddSupplementalFiles,
-    queuedAssignmentFiles,
-    pendingSupplementalQueue,
-    isGrading,
-    isAddingSupplemental,
-    deferredStatus,
-  });
-
-  useEffect(() => {
-    resumeRef.current = {
-      handleStartGrading,
-      handleAddSupplementalFiles,
-      queuedAssignmentFiles,
-      pendingSupplementalQueue,
-      isGrading,
-      isAddingSupplemental,
-      deferredStatus,
-    };
-  }, [
-    handleStartGrading,
-    handleAddSupplementalFiles,
-    queuedAssignmentFiles,
-    pendingSupplementalQueue,
-    isGrading,
-    isAddingSupplemental,
-    deferredStatus,
-  ]);
-
-  useEffect(() => {
-    const attemptAutoResume = () => {
-      const cur = resumeRef.current;
-      if (!navigator.onLine) return;
-      if (cur.isGrading || cur.isAddingSupplemental) return;
-
-      const hasMainQueue = cur.queuedAssignmentFiles.length > 0;
-      const hasSuppQueue = cur.pendingSupplementalQueue.length > 0;
-      if (!hasMainQueue && !hasSuppQueue) {
-        if (cur.deferredStatus.active) {
-          setDeferredStatus({ active: false, reason: '', nextRetryAt: null });
+  const handleReplaceRosterReport = async (reportId: string, files: File[]) => {
+    if (files.length === 0) return;
+    setErrorMessage(null);
+    setIsUploadingRoster(true);
+    try {
+      const formData = new FormData();
+      for (const f of files) formData.append('files', f);
+      const fresh = await apiPostFormData<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        assessments: Record<string, ClassAssessment>;
+        uploadReports: UploadedFileReport[];
+        unmatchedSubmissions: SubmissionItem[];
+      }>(`/api/rosters/replace/${encodeURIComponent(reportId)}`, formData);
+      applyBootstrapSnapshot(fresh);
+    } catch (err: any) {
+      console.warn('Replace roster ke server gagal, beralih ke ekstraksi client-side:', err);
+      try {
+        const clientData = await parseRosterFilesClientSide(files);
+        if (clientData.rosters.length === 0) {
+          throw new Error(err?.message || 'Gagal membaca file data siswa pengganti.');
         }
-        return;
-      }
-
-      if (cur.deferredStatus.active) {
-        const readyToRetry =
-          !cur.deferredStatus.nextRetryAt || Date.now() >= cur.deferredStatus.nextRetryAt;
-        if (readyToRetry) {
-          if (hasMainQueue) {
-            void cur.handleStartGrading();
-          } else if (hasSuppQueue) {
-            const nextBatch = cur.pendingSupplementalQueue[0];
-            void cur.handleAddSupplementalFiles(nextBatch.className, nextBatch.files);
+        setRosterReports((prev) => [
+          ...prev.filter((r) => r.id !== reportId),
+          ...clientData.reports,
+        ]);
+        setRosters(clientData.rosters);
+        if (clientData.templateMeta) {
+          setTemplateMeta(clientData.templateMeta);
+        }
+        setAssessments((prev) => {
+          const next = { ...prev };
+          for (const r of clientData.rosters) {
+            next[r.className] = {
+              className: r.className,
+              homeroomTeacher: r.homeroomTeacher ?? clientData.templateMeta?.homeroomTeacher,
+              students: r.students.map((st) => ({
+                no: st.no,
+                name: st.name,
+                nis: st.nis,
+                inf1Orig: null,
+                inf1Theme: null,
+                inf2Orig: null,
+                inf2Theme: null,
+                inf3Orig: null,
+                inf3Theme: null,
+                inf1Score: null,
+                inf2Score: null,
+                inf3Score: null,
+                atsScore: null,
+                asasScore: st.initialAsasScore ?? null,
+                raportAverage: st.initialAsasScore ?? null,
+                infographicDescription: '',
+                submissions: [],
+                deadlineSummary: 'Belum ada pengumpulan.',
+              })),
+              templateMeta: clientData.templateMeta ?? r.templateMeta,
+              updatedAtWIB: clientData.reports[0]?.uploadedAtWIB ?? '',
+              sourceDocs: [],
+            };
           }
+          return next;
+        });
+        if (clientData.rosters.length > 0) {
+          setActiveClass(clientData.rosters[0].className);
         }
+      } catch (fallbackErr: any) {
+        setErrorMessage(
+          fallbackErr?.message || err?.message || 'Gagal mengganti file data siswa.'
+        );
       }
-    };
+    } finally {
+      setIsUploadingRoster(false);
+    }
+  };
 
+  const handleRunAiCommand = async (
+    className: string,
+    commandText: string
+  ): Promise<{ message: string }> => {
+    setErrorMessage(null);
+    const targetAssessment = assessments[className];
+    if (!targetAssessment) {
+      throw new Error(`Data penilaian untuk kelas ${className} tidak ditemukan.`);
+    }
+
+    const data = await apiPostJson<{
+      message: string;
+      updatedAssessment: ClassAssessment;
+      modifiedCount: number;
+    }>('/api/ai-command', {
+      commandText,
+      classAssessment: targetAssessment,
+    });
+
+    if (data.updatedAssessment) {
+      setAssessments((prev) => ({
+        ...prev,
+        [data.updatedAssessment.className]: data.updatedAssessment,
+      }));
+    }
+    return { message: data.message || 'Perintah AI berhasil dijalankan.' };
+  };
+
+  const handleReplaceAssignmentReport = async (
+    reportId: string,
+    files: File[],
+    targetClassName?: string
+  ) => {
+    if (files.length === 0) return;
+    setErrorMessage(null);
+    setIsEnqueuingJobs(true);
+    try {
+      const formData = new FormData();
+      for (const f of files) formData.append('files', f);
+      formData.append('isSupplemental', 'true');
+      if (targetClassName) formData.append('targetClassName', targetClassName);
+      if (selectedRubricId) formData.append('rubricId', selectedRubricId);
+
+      const resp = await apiPostFormData<{
+        jobs: GradingJobSummary[];
+        benchmark: GlobalQueueBenchmark;
+        workspace: {
+          rosters: ClassRoster[];
+          templateMeta: TemplateSchema | null;
+          assessments: Record<string, ClassAssessment>;
+          uploadReports: UploadedFileReport[];
+          unmatchedSubmissions: SubmissionItem[];
+        };
+      }>(`/api/assignments/report/${encodeURIComponent(reportId)}/replace`, formData);
+
+      if (resp.workspace) {
+        applyBootstrapSnapshot(resp.workspace);
+      }
+      setBackgroundJobs(resp.jobs || []);
+      setQueueBenchmark(resp.benchmark || null);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal mengganti dan menilai ulang dokumen tugas.');
+    } finally {
+      setIsEnqueuingJobs(false);
+    }
+  };
+
+  const handleReplaceAsasReport = async (reportId: string, files: File[]) => {
+    if (files.length === 0) return;
+    setErrorMessage(null);
+    setIsProcessingAsas(true);
+    try {
+      const formData = new FormData();
+      for (const f of files) formData.append('files', f);
+      const fresh = await apiPostFormData<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        assessments: Record<string, ClassAssessment>;
+        uploadReports: UploadedFileReport[];
+        unmatchedSubmissions: SubmissionItem[];
+      }>(`/api/asas/replace/${encodeURIComponent(reportId)}`, formData);
+      applyBootstrapSnapshot(fresh);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal mengganti file Nilai ASAS.');
+    } finally {
+      setIsProcessingAsas(false);
+    }
+  };
+
+  const handleReplaceSingleSubmission = async (
+    className: string,
+    studentNo: number,
+    studentName: string,
+    submissionId: string,
+    payload: { file?: File; sourceUrl?: string; infographicIndex?: 1 | 2 | 3 }
+  ) => {
+    setErrorMessage(null);
+    const studentKey = `${studentNo}_${studentName}`;
+    const formData = new FormData();
+    if (payload.file) formData.append('file', payload.file);
+    if (payload.sourceUrl) formData.append('sourceUrl', payload.sourceUrl);
+    if (payload.infographicIndex) {
+      formData.append('infographicIndex', String(payload.infographicIndex));
+    }
+    if (selectedRubricId) formData.append('rubricId', selectedRubricId);
+
+    const resp = await apiPostFormData<{
+      mode: 'immediate' | 'queued';
+      assessment?: ClassAssessment;
+      jobs?: GradingJobSummary[];
+      benchmark?: GlobalQueueBenchmark;
+    }>(
+      `/api/assessments/${encodeURIComponent(className)}/students/${encodeURIComponent(studentKey)}/submissions/${encodeURIComponent(submissionId)}/replace`,
+      formData
+    );
+
+    if (resp.mode === 'immediate' && resp.assessment) {
+      setAssessments((prev) => ({
+        ...prev,
+        [resp.assessment!.className]: resp.assessment!,
+      }));
+    } else if (resp.mode === 'queued') {
+      if (resp.jobs) setBackgroundJobs(resp.jobs);
+      if (resp.benchmark) setQueueBenchmark(resp.benchmark);
+    }
+  };
+
+  const handleDeleteSingleSubmission = async (
+    className: string,
+    studentNo: number,
+    studentName: string,
+    submissionId: string
+  ) => {
+    setErrorMessage(null);
+    const studentKey = `${studentNo}_${studentName}`;
+    const resp = await apiDeleteWorkspaceJson<{ assessment: ClassAssessment }>(
+      `/api/assessments/${encodeURIComponent(className)}/students/${encodeURIComponent(studentKey)}/submissions/${encodeURIComponent(submissionId)}`
+    );
+    if (resp.assessment) {
+      setAssessments((prev) => ({
+        ...prev,
+        [resp.assessment.className]: resp.assessment,
+      }));
+    }
+  };
+
+  const handleCancelJob = async (jobId: string) => {
+    try {
+      const resp = await apiPostJson<{
+        jobs: GradingJobSummary[];
+        benchmark: GlobalQueueBenchmark;
+      }>(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, {});
+      setBackgroundJobs(resp.jobs || []);
+      setQueueBenchmark(resp.benchmark || null);
+      void refreshWorkspaceSilently();
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal membatalkan antrean.');
+    }
+  };
+
+  const handleClearCompletedJobs = async () => {
+    try {
+      const resp = await apiDeleteWorkspaceJson<{
+        jobs: GradingJobSummary[];
+        benchmark: GlobalQueueBenchmark;
+      }>('/api/jobs/completed');
+      setBackgroundJobs(resp.jobs || []);
+      setQueueBenchmark(resp.benchmark || null);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal membersihkan riwayat antrean.');
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // 5B. Background Job Polling & Online/Offline Watchers
+  // -------------------------------------------------------------------------
+
+  const hasActiveServerJobs = backgroundJobs.some(
+    (j) =>
+      j.status === 'queued' ||
+      j.status === 'running' ||
+      j.status === 'waiting_quota_reset'
+  );
+
+  useEffect(() => {
+    if (!isAuthReady || !hasActiveServerJobs) return;
+    const pollTimer = window.setInterval(() => {
+      if (navigator.onLine) {
+        void fetchBackgroundJobs(true);
+      }
+    }, 1800);
+    return () => window.clearInterval(pollTimer);
+  }, [fetchBackgroundJobs, hasActiveServerJobs, isAuthReady]);
+
+  useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      const cur = resumeRef.current;
-      if (
-        cur.deferredStatus.active ||
-        cur.queuedAssignmentFiles.length > 0 ||
-        cur.pendingSupplementalQueue.length > 0
-      ) {
-        setDeferredStatus((prev) => ({
-          ...prev,
-          nextRetryAt: Date.now(),
-        }));
-        setTimeout(attemptAutoResume, 1500);
-      }
+      void fetchBackgroundJobs(true);
     };
-
-    const handleOffline = () => {
-      setIsOnline(false);
-      const cur = resumeRef.current;
-      if (
-        cur.isGrading ||
-        cur.isAddingSupplemental ||
-        cur.queuedAssignmentFiles.length > 0 ||
-        cur.pendingSupplementalQueue.length > 0
-      ) {
-        setDeferredStatus({
-          active: true,
-          reason:
-            'Tertunda: Koneksi internet terputus. Penilaian otomatis dilanjutkan begitu internet tersambung kembali.',
-          nextRetryAt: null,
-        });
-      }
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        attemptAutoResume();
-      }
-    };
-
+    const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    const watchdogTimer = window.setInterval(attemptAutoResume, 10000);
-
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      document.removeEventListener('visibilitychange', handleVisibility);
-      window.clearInterval(watchdogTimer);
     };
-  }, []);
+  }, [fetchBackgroundJobs]);
 
   // -------------------------------------------------------------------------
   // 6. Recalculate Student with Optimistic Concurrency & Audit Trail
@@ -976,20 +1289,24 @@ export default function App() {
   };
 
   const assessmentCount = Object.keys(assessments).length;
+  const totalKeys = apiHealth?.geminiRotation?.totalKeys ?? apiHealth?.geminiKeyCount ?? 0;
+  const availableKeys = apiHealth?.geminiRotation?.availableKeys ?? totalKeys;
+  const coolingKeys = apiHealth?.geminiRotation?.coolingKeys ?? 0;
+  const nextRecoverySec = apiHealth?.geminiRotation?.nextRecoverySec ?? null;
 
   // Initial Full-Screen Bootstrap Loading State
   if (isBootstrapping && !isAuthReady) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col justify-center items-center px-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-8 max-w-md w-full shadow-sm text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center mx-auto">
-            <Loader2 className="w-6 h-6 animate-spin" />
+      <div className="min-h-screen text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center px-4">
+        <div className="crystal-panel rounded-2xl p-7 max-w-md w-full text-center space-y-4">
+          <div className="w-11 h-11 rounded-xl bg-teal-50/90 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-700/60 text-teal-700 dark:text-teal-300 flex items-center justify-center mx-auto shadow-xs">
+            <Loader2 className="w-5 h-5 animate-spin" />
           </div>
-          <div className="space-y-1">
-            <h2 className="text-base font-semibold text-slate-900">
+          <div className="space-y-1.5">
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Menghubungkan Ruang Kerja Pribadi...
             </h2>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Mempersiapkan sesi mandiri dan memuat data penilaian Anda secara aman tanpa perlu login.
             </p>
           </div>
@@ -1001,19 +1318,19 @@ export default function App() {
   // Bootstrap Failure State with Retry mechanism
   if (bootstrapError && Object.keys(assessments).length === 0 && rosters.length === 0) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col justify-center items-center px-4">
-        <div className="bg-white border border-rose-200 rounded-2xl p-8 max-w-md w-full shadow-sm text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center mx-auto">
-            <AlertCircle className="w-6 h-6" />
+      <div className="min-h-screen text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center px-4">
+        <div className="crystal-panel rounded-2xl p-7 max-w-md w-full text-center space-y-4 border-rose-200/80 dark:border-rose-800/70">
+          <div className="w-11 h-11 rounded-xl bg-rose-50/90 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-base font-semibold text-slate-900">Gagal Memuat Ruang Kerja</h2>
-            <p className="text-xs text-slate-600 leading-relaxed">{bootstrapError}</p>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Gagal Memuat Ruang Kerja</h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{bootstrapError}</p>
           </div>
           <button
             type="button"
             onClick={() => loadWorkspaceBootstrap()}
-            className="w-full py-2.5 px-4 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Coba Hubungkan Kembali
@@ -1024,109 +1341,244 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col">
-      {/* Strict 3-Zone Top Bar Contract with Workspace Health Pill */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-8">
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
-            <a
-              href="#input-dokumen"
-              className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap"
-            >
-              Siskor SKI
-            </a>
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/80">
-              <ShieldCheck className="w-3 h-3 text-emerald-600" />
-              Ruang Kerja Terisolasi
+    <div className="min-h-screen w-full text-slate-900 dark:text-slate-100 flex flex-col">
+      {/* Full-Width Frosted Crystal Glass Top Bar with Dark/Light Toggle on Top-Right */}
+      <header className="crystal-header sticky top-0 z-30 w-full">
+        <div className="w-full px-3 sm:px-5 lg:px-6 xl:px-8 h-13 sm:h-14 flex items-center justify-between gap-3 sm:gap-6">
+          <a
+            href="#input-dokumen"
+            className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+          >
+            <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-teal-600 to-sky-600 text-white text-xs font-bold inline-flex items-center justify-center shadow-xs">
+              SK
             </span>
-          </div>
+            <span>Siskor SKI</span>
+          </a>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <nav className="hidden md:flex items-center gap-6 text-xs lg:text-sm font-medium text-slate-700 dark:text-slate-300">
             <a
               href="#input-dokumen"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-teal-800 dark:hover:text-teal-300 transition-colors whitespace-nowrap shrink-0"
             >
               Input Dokumen
             </a>
             <a
               href="#ketentuan"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-teal-800 dark:hover:text-teal-300 transition-colors whitespace-nowrap shrink-0"
             >
               Ketentuan WIB
             </a>
             <a
               href="#hasil-penilaian"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-teal-800 dark:hover:text-teal-300 transition-colors whitespace-nowrap shrink-0"
             >
               Hasil Penilaian
             </a>
             <button
               type="button"
               onClick={() => setIsRubricModalOpen(true)}
-              className="text-emerald-700 hover:text-emerald-900 font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-teal-800 dark:text-teal-300 hover:text-teal-950 dark:hover:text-teal-200 font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Kelola Rubrik
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsRubricModalOpen(true)}
-              className="md:hidden px-3 py-2 min-h-[38px] text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg whitespace-nowrap cursor-pointer"
-            >
-              Rubrik
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={assessmentCount === 0 || isExportingZip}
               onClick={() => void handleExportAllZip()}
-              className="px-3 sm:px-4 py-2 min-h-[38px] text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 sm:px-3.5 py-1.5 min-h-[36px] text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:bg-slate-300/80 dark:disabled:bg-slate-700/70 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed rounded-xl transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
               {isExportingZip ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Download className="w-3.5 h-3.5" />
               )}
-              <span className="sm:hidden">Unduh ({assessmentCount || 0})</span>
-              <span className="hidden sm:inline">Unduh Semua Kelas ({assessmentCount || 0}) .zip</span>
+              <span className="sm:hidden whitespace-nowrap">Unduh ({assessmentCount || 0})</span>
+              <span className="hidden sm:inline whitespace-nowrap">
+                Unduh Semua Kelas ({assessmentCount || 0}) .zip
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+              title={theme === 'dark' ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
+              className="crystal-card px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 hover:text-teal-800 dark:hover:text-teal-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5 sm:space-y-6">
-        <div className="space-y-1.5">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 text-balance">
-            Penilaian Tugas Infografis, ASAS &amp; Dokumen Kelas SKI
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-3xl">
-            Proses multi-kelas sekaligus untuk data siswa, tugas infografis (Google Drive, Canva, PDF, gambar, ZIP), dan Nilai ASAS. Data otomatis tersimpan aman di ruang kerja mandiri Anda.
-          </p>
-        </div>
-
-        {/* Status Banner Otomatis untuk Antrean Tertunda & Pemulihan Koneksi */}
-        {(deferredStatus.active || !isOnline) && (
-          <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 sm:p-4 flex items-start gap-3 text-amber-900 shadow-xs">
-            <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5 animate-pulse" />
-            <div className="text-xs sm:text-sm space-y-1">
-              <div className="font-semibold">
-                Status Penilaian: Tertunda (Berjalan Otomatis di Latar Belakang)
+      <main className="flex-1 w-full px-3 sm:px-5 lg:px-6 xl:px-8 py-4 sm:py-5 space-y-4">
+        {/* Hero Overview + Multi-API-Key Rotation Status Surface */}
+        <section className="crystal-panel rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 text-teal-800 dark:text-teal-300 font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                  Ruang Kerja Pribadi Terisolasi
+                </span>
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  {apiHealth?.serverTimeWIB
+                    ? `Server ${apiHealth.serverTimeWIB}`
+                    : 'Zona Waktu Asia/Jakarta (WIB)'}
+                </span>
               </div>
-              <p className="text-amber-800 leading-relaxed">
-                {deferredStatus.reason ||
-                  'Koneksi internet terputus. Sisa antrean tidak dihapus dan otomatis dilanjutkan begitu jaringan tersambung kembali.'}
+              <h1 className="text-lg sm:text-xl lg:text-[22px] font-extrabold tracking-tight text-slate-900 dark:text-white text-balance">
+                Penilaian Tugas Infografis, Gambar, ASAS &amp; Dokumen Kelas SKI
+              </h1>
+              <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 max-w-4xl leading-relaxed">
+                Unggah data siswa, tugas gambar (JPG, PNG, WEBP), dokumen Word/Excel/PDF dengan tautan Google Drive &amp; Canva, serta Nilai ASAS dalam satu alur kerja otomatis.
               </p>
-              <p className="text-[11px] text-amber-700">
-                Sisa dokumen dalam antrean:{' '}
-                <strong>
-                  {queuedAssignmentFiles.length + pendingSupplementalQueue.length} dokumen
-                </strong>
-                . Biarkan tab ini terbuka; nilai siswa yang sudah selesai aman tersimpan dan tidak akan diulang dari awal.
+            </div>
+
+            {/* Live Multi-API-Key Rotation Indicator */}
+            <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRotationDetails((prev) => !prev);
+                  void fetchApiHealth();
+                }}
+                aria-expanded={showRotationDetails}
+                className={`crystal-card rounded-2xl px-3.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                  totalKeys === 0
+                    ? 'border-rose-300/80 dark:border-rose-700/70 bg-rose-50/75 dark:bg-rose-950/45'
+                    : coolingKeys > 0
+                      ? 'border-amber-300/80 dark:border-amber-700/70 bg-amber-50/65 dark:bg-amber-950/45'
+                      : 'border-emerald-200/90 dark:border-teal-700/50 hover:border-teal-400 dark:hover:border-teal-500'
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    totalKeys === 0
+                      ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
+                      : coolingKeys > 0
+                        ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300'
+                        : 'bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-700/60'
+                  }`}
+                >
+                  {loadingHealth ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <KeyRound className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
+                    {apiHealth === null
+                      ? 'Memeriksa Pool API Key...'
+                      : totalKeys === 0
+                        ? 'GEMINI_API_KEY Belum Aktif'
+                        : coolingKeys > 0
+                          ? `Rotasi ${availableKeys}/${totalKeys} Key Siap`
+                          : `Rotasi ${totalKeys} API Key Aktif`}
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">
+                    {totalKeys > 1
+                      ? coolingKeys > 0
+                        ? `${coolingKeys} jeda cooldown · Failover aktif`
+                        : 'Round-robin & failover otomatis siap'
+                      : totalKeys === 1
+                        ? '1 API Key aktif (tambahkan koma untuk rotasi)'
+                        : 'Periksa pengaturan GEMINI_API_KEY server'}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsRubricModalOpen(true)}
+                className="md:hidden px-3.5 py-2 text-xs font-semibold text-teal-800 dark:text-teal-300 crystal-card rounded-xl whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Kelola Rubrik Kustom</span>
+              </button>
+            </div>
+          </div>
+
+          {showRotationDetails && (
+            <div className="crystal-card rounded-2xl p-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="font-semibold text-slate-900 dark:text-slate-100">
+                  Status Rotasi Multi-API-Key Gemini (Server-Side Pool)
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Server membaca daftar key yang dipisahkan koma dari variabel{' '}
+                  <code className="font-mono text-[11px] bg-slate-100/90 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-900 dark:text-slate-100">
+                    GEMINI_API_KEY
+                  </code>{' '}
+                  secara bergilir (round-robin). Bila satu key terkena batas kuota (429), sistem langsung beralih ke key berikutnya tanpa memutus proses penilaian.
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] text-slate-700 dark:text-slate-300 font-medium tabular-nums">
+                  <span>
+                    Total Terkonfigurasi: <strong className="text-slate-900 dark:text-white">{totalKeys} Key</strong>
+                  </span>
+                  <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">·</span>
+                  <span>
+                    Siap Pakai: <strong className="text-emerald-700 dark:text-emerald-400">{availableKeys} Key</strong>
+                  </span>
+                  <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">·</span>
+                  <span>
+                    Cooldown:{' '}
+                    <strong className={coolingKeys > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}>
+                      {coolingKeys} Key{nextRecoverySec ? ` (~${nextRecoverySec} dtk)` : ''}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void fetchApiHealth()}
+                disabled={loadingHealth}
+                className="px-3 py-2 min-h-[36px] text-xs font-semibold text-teal-800 dark:text-teal-200 bg-teal-50/80 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 border border-teal-200 dark:border-teal-700/60 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingHealth ? 'animate-spin' : ''}`} />
+                <span>Segarkan Status</span>
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Peringatan Koneksi Offline */}
+        {!isOnline && (
+          <div className="crystal-panel rounded-2xl p-4 flex items-start gap-3 text-amber-950 dark:text-amber-100 border-amber-300/80 dark:border-amber-700/70 bg-amber-50/75 dark:bg-amber-950/45">
+            <Clock className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs sm:text-sm space-y-1">
+              <div className="font-semibold">Koneksi Internet Terputus</div>
+              <p className="text-amber-900 dark:text-amber-200 leading-relaxed">
+                Antrean di server tetap berjalan di latar belakang. Tampilan nilai akan otomatis tersinkron kembali begitu koneksi internet tersambung.
               </p>
             </div>
           </div>
         )}
+
+        {/* Background Queue Progress, 10-Key Pool & Benchmarking Panel */}
+        <BackgroundQueuePanel
+          jobs={backgroundJobs}
+          benchmark={queueBenchmark}
+          geminiRotation={apiHealth?.geminiRotation}
+          onCancelJob={handleCancelJob}
+          onClearCompleted={handleClearCompletedJobs}
+          onSelectClass={setActiveClass}
+        />
 
         <KetentuanPanel />
 
@@ -1138,7 +1590,7 @@ export default function App() {
           onSelectRubric={setSelectedRubricId}
           onOpenManager={() => setIsRubricModalOpen(true)}
           onRefresh={() => void fetchAvailableRubrics()}
-          disabled={isGrading || isAddingSupplemental}
+          disabled={isEnqueuingJobs}
         />
 
         <ThreeColumnUploadSection
@@ -1147,17 +1599,28 @@ export default function App() {
           rosterReports={rosterReports}
           isUploadingRoster={isUploadingRoster}
           onUploadRosterFiles={handleUploadRosterFiles}
+          onReplaceRosterReport={handleReplaceRosterReport}
           queuedAssignmentFiles={queuedAssignmentFiles}
           onAddAssignmentFiles={handleAddAssignmentFiles}
+          onAddAssignmentLink={handleAddAssignmentLink}
           onRemoveQueuedAssignmentFile={handleRemoveQueuedFile}
+          onReplaceQueuedAssignmentFile={handleReplaceQueuedFile}
+          selectedTargetClass={selectedTargetClass}
+          onSelectTargetClass={setSelectedTargetClass}
           assignmentReports={assignmentReports}
-          isGrading={isGrading}
-          gradingProgress={gradingProgress}
-          onStartGrading={handleStartGrading}
+          onReplaceAssignmentReport={handleReplaceAssignmentReport}
+          isGrading={isEnqueuingJobs}
+          gradingProgress={null}
+          onStartGrading={async () => {
+            await handleStartGrading();
+            void fetchApiHealth();
+          }}
           queuedAsasFiles={queuedAsasFiles}
           onAddAsasFiles={handleAddAsasFiles}
           onRemoveQueuedAsasFile={handleRemoveQueuedAsasFile}
+          onReplaceQueuedAsasFile={handleReplaceQueuedAsasFile}
           asasReports={asasReports}
+          onReplaceAsasReport={handleReplaceAsasReport}
           isProcessingAsas={isProcessingAsas}
           asasProgress={asasProgress}
           onStartAsasUpload={handleStartAsasUpload}
@@ -1179,9 +1642,12 @@ export default function App() {
           onExportAllZip={handleExportAllZip}
           isExportingZip={isExportingZip}
           onRecalculateStudent={handleRecalculateStudent}
+          onReplaceSingleSubmission={handleReplaceSingleSubmission}
+          onDeleteSingleSubmission={handleDeleteSingleSubmission}
           unmatchedSubmissions={unmatchedSubmissions}
           onAssignUnmatched={handleAssignUnmatched}
           onDeleteClass={handleDeleteClass}
+          onRunAiCommand={handleRunAiCommand}
         />
 
         <RubricManagerModal

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import { getAdminFirestore } from '../server/firebaseAdmin.ts';
-import { ClassAssessment, SubmissionItem, StudentGradeRow } from '../shared/types.ts';
+import type { ClassAssessment, SubmissionItem, StudentGradeRow } from '../shared/types.ts';
 import {
   compareSubmissionContents,
   auditAssessmentDesignSimilarity,

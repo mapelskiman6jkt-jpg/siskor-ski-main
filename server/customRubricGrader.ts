@@ -1,46 +1,22 @@
-import { GoogleGenAI, Type } from '@google/genai';
-import {
+import { Type } from '@google/genai';
+import type {
   CriterionScoreResult,
   RubricCriterion,
   RubricDefinition,
 } from '../shared/rubricTypes.ts';
+import {
+  AllKeysExhaustedError,
+  executeGeminiWithRotation,
+  isRateLimitOrQuotaError,
+} from './geminiKeyManager.ts';
 
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
-let cachedAiClient: GoogleGenAI | null = null;
-let cachedApiKey: string | undefined;
-
-function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY belum tersedia di server.');
-  }
-  if (!cachedAiClient || cachedApiKey !== apiKey) {
-    cachedAiClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-    });
-    cachedApiKey = apiKey;
-  }
-  return cachedAiClient;
-}
-
-async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 4): Promise<T> {
-  let lastErr: unknown;
-  for (let i = 0; i < maxAttempts; i++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const isRetryable =
-        /429|500|502|503|504|rate|quota|overloaded|fetch|ECONNRESET|ETIMEDOUT|UNAVAILABLE/i.test(msg);
-      if (!isRetryable || i === maxAttempts - 1) break;
-      const delay = 1000 * Math.pow(2, i) + Math.floor(Math.random() * 500);
-      await new Promise((r) => setTimeout(r, delay));
-    }
-  }
-  throw lastErr;
+function normalizeMediaMimeType(mimeType?: string): string | undefined {
+  if (!mimeType) return undefined;
+  const clean = mimeType.split(';')[0].trim().toLowerCase();
+  if (clean === 'image/jpg') return 'image/jpeg';
+  return clean;
 }
 
 export interface RawCriterionEval {
@@ -179,8 +155,6 @@ export async function gradeSubmissionWithCustomRubric(params: {
   extractedText?: string;
   rubric: RubricDefinition;
 }): Promise<CustomRubricGradingResult> {
-  const ai = getAiClient();
-
   const criteriaPrompt = params.rubric.criteria
     .map((c, idx) => {
       const levelsText =
@@ -226,12 +200,13 @@ ATURAN PENILAIAN KERAS (WAJIB DIPATUHI):
 5. Kembalikan JSON murni sesuai schema tanpa teks di luar JSON.
   `.trim();
 
+  const normalizedMime = normalizeMediaMimeType(params.mediaMimeType);
   const contents: any[] = [];
-  if (params.mediaBuffer && params.mediaMimeType) {
+  if (params.mediaBuffer && normalizedMime) {
     contents.push({
       inlineData: {
         data: params.mediaBuffer.toString('base64'),
-        mimeType: params.mediaMimeType,
+        mimeType: normalizedMime,
       },
     });
   }
@@ -245,11 +220,12 @@ ${params.extractedText || 'Tidak ada teks tambahan.'}
   contents.push(promptText);
 
   try {
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents,
-        config: {
+    const response = await executeGeminiWithRotation(
+      (ai) =>
+        ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents,
+          config: {
           systemInstruction,
           temperature: 0.1,
           responseMimeType: 'application/json',
@@ -279,7 +255,8 @@ ${params.extractedText || 'Tidak ada teks tambahan.'}
             required: ['isReadableWork', 'overallFeedback', 'evidenceSummary', 'scores'],
           },
         },
-      })
+      }),
+      { maxAttempts: 6 }
     );
 
     const rawText = response.text;
@@ -319,6 +296,15 @@ ${params.extractedText || 'Tidak ada teks tambahan.'}
         mathResult.criterionScores.map((c) => `${c.criterionName}: ${c.evidence}`).join(' | '),
     };
   } catch (err: any) {
+    if (isRateLimitOrQuotaError(err)) {
+      throw err instanceof AllKeysExhaustedError
+        ? err
+        : new AllKeysExhaustedError(
+            err?.message || 'Kuota API habis sementara.',
+            Date.now() + 60_000,
+            false
+          );
+    }
     throw new Error(`Gagal menilai tugas dengan rubrik kustom: ${err?.message || 'Error AI'}`);
   }
 }

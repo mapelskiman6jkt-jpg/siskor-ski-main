@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { jsPDF } from 'jspdf';
-import autoTable, { RowInput, Styles } from 'jspdf-autotable';
+import autoTable, { type RowInput, type Styles } from 'jspdf-autotable';
 import {
   AlignmentType,
   BorderStyle,
@@ -19,14 +19,18 @@ import {
   VerticalAlign,
   WidthType,
 } from 'docx';
-import {
+import type {
   ClassAssessment,
   ExportFormat,
   ExportVersion,
   StudentGradeRow,
   SubmissionItem,
 } from '../shared/types.ts';
-import { RubricCriterion, RubricDefinition, CriterionScoreResult } from '../shared/rubricTypes.ts';
+import type {
+  RubricCriterion,
+  RubricDefinition,
+  CriterionScoreResult,
+} from '../shared/rubricTypes.ts';
 import { generateClassAssessmentExcel } from './excelGenerator.ts';
 import { generateClassAssessmentDocx } from './docxGenerator.ts';
 import { generateClassAssessmentPdf } from './pdfGenerator.ts';

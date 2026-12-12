@@ -1,4 +1,4 @@
-import { ClassAssessment, ExportVersion, StudentGradeRow } from '../shared/types.ts';
+import type { ClassAssessment, ExportVersion, StudentGradeRow } from '../shared/types.ts';
 import {
   computeAtsFromInfographics,
   computeMainRaportAverage,

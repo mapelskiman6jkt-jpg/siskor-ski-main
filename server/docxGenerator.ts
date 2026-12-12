@@ -15,7 +15,7 @@ import {
   VerticalAlign,
   WidthType,
 } from 'docx';
-import { ClassAssessment, ExportVersion } from '../shared/types.ts';
+import type { ClassAssessment, ExportVersion } from '../shared/types.ts';
 import {
   buildAssessmentExportModel,
   colIndexToLetter,

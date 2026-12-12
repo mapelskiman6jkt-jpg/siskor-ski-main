@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
-import autoTable, { RowInput, Styles } from 'jspdf-autotable';
-import { ClassAssessment, ExportVersion } from '../shared/types.ts';
+import autoTable, { type RowInput, type Styles } from 'jspdf-autotable';
+import type { ClassAssessment, ExportVersion } from '../shared/types.ts';
 import { buildAssessmentExportModel, formatScoreDisplay } from './exportLayout.ts';
 
 // Indonesian F4 / Folio dimensions in mm: 215 mm x 330 mm (Landscape: 330 mm wide x 215 mm tall)

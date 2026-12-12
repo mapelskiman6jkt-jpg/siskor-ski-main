@@ -1,58 +1,19 @@
-import { GoogleGenAI, Type, GenerateContentResponse } from '@google/genai';
-import { AiStatus, ClassRoster } from '../shared/types.ts';
-import { ExtractedAssignmentUnit } from './parsers.ts';
+import { Type, type GenerateContentResponse } from '@google/genai';
+import type { AiStatus, ClassRoster } from '../shared/types.ts';
+import type { ExtractedAssignmentUnit } from './parsers.ts';
+import {
+  AllKeysExhaustedError,
+  executeGeminiWithRotation,
+  isRateLimitOrQuotaError,
+} from './geminiKeyManager.ts';
 
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
-let cachedAiClient: GoogleGenAI | null = null;
-let cachedApiKey: string | undefined;
-
-function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      'GEMINI_API_KEY belum tersedia di server. Silakan periksa konfigurasi API key pada panel Settings > Secrets.'
-    );
-  }
-  if (!cachedAiClient || cachedApiKey !== apiKey) {
-    cachedAiClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
-    cachedApiKey = apiKey;
-  }
-  return cachedAiClient;
-}
-
-async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await fn();
-    } catch (err: any) {
-      lastError = err;
-      const msg = String(err?.message ?? err ?? '');
-      const status = err?.status ?? err?.code;
-      if (
-        status === 400 ||
-        status === 403 ||
-        status === 404 ||
-        msg.includes('API_KEY_INVALID') ||
-        msg.includes('PERMISSION_DENIED') ||
-        msg.includes('NOT_FOUND')
-      ) {
-        throw err;
-      }
-      if (attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 500 * Math.pow(2, attempt - 1)));
-      }
-    }
-  }
-  throw lastError;
+function normalizeMediaMimeType(mimeType?: string): string | undefined {
+  if (!mimeType) return undefined;
+  const clean = mimeType.split(';')[0].trim().toLowerCase();
+  if (clean === 'image/jpg') return 'image/jpeg';
+  return clean;
 }
 
 export interface InfographicGradeResult {
@@ -209,8 +170,7 @@ export function parseInfographicAiResponseText(
 }
 
 export async function inspectUrlWithUrlContext(url: string): Promise<string> {
-  const ai = getAiClient();
-  const response: GenerateContentResponse = await withRetry(() =>
+  const response: GenerateContentResponse = await executeGeminiWithRotation((ai) =>
     ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: `Buka dan baca secara lengkap isi halaman tautan tugas siswa berikut untuk mata pelajaran Sejarah Kebudayaan Islam (SKI): ${url}. Jelaskan secara objektif judul karya, nama siswa/pembuat bila ada, topik sejarah Islam yang dibahas, elemen visual/teks yang terlihat, struktur infografis/dokumen, dan apakah halaman tersebut benar-benar menampilkan karya infografis/dokumen atau halaman kosong/terkunci.`,
@@ -246,7 +206,6 @@ export async function gradeInfographicSubmission(params: {
 
   let response: GenerateContentResponse;
   try {
-    const ai = getAiClient();
     const criteriaBlock =
       params.extraCriteriaNotes && params.extraCriteriaNotes.length > 0
         ? `\nKriteria tambahan dari dokumen penilaian sebelumnya:\n- ${params.extraCriteriaNotes.join('\n- ')}`
@@ -272,18 +231,19 @@ ${cleanText ? `\nTeks/Metadata yang terbaca dari karya:\n${cleanText.slice(0, 80
 
 Periksa karya yang dilampirkan secara nyata, tentukan workType ('infographic' atau 'document'), catat elemen visual dan materi SKI yang terlihat di "observedVisualElements", berikan nilai Orisinalitas (80–95) dan Kesesuaian Tema (80–95), serta tuliskan kalimat deskripsi pada field "feedback".`;
 
+    const normalizedMime = normalizeMediaMimeType(params.mediaMimeType);
     const parts: any[] = [];
-    if (params.mediaBuffer && params.mediaMimeType) {
+    if (params.mediaBuffer && normalizedMime) {
       parts.push({
         inlineData: {
-          mimeType: params.mediaMimeType,
+          mimeType: normalizedMime,
           data: params.mediaBuffer.toString('base64'),
         },
       });
     }
     parts.push({ text: promptText });
 
-    response = await withRetry(() =>
+    response = await executeGeminiWithRotation((ai) =>
       ai.models.generateContent({
         model: GEMINI_MODEL,
         contents: { parts },
@@ -348,6 +308,15 @@ Periksa karya yang dilampirkan secara nyata, tentukan workType ('infographic' at
       })
     );
   } catch (err) {
+    if (isRateLimitOrQuotaError(err)) {
+      throw err instanceof AllKeysExhaustedError
+        ? err
+        : new AllKeysExhaustedError(
+            err instanceof Error ? err.message : 'Kuota API habis sementara.',
+            Date.now() + 60_000,
+            false
+          );
+    }
     return {
       aiStatus: 'api_error',
       isReadableWork: false,
@@ -387,7 +356,6 @@ export async function resolveAmbiguousDocxMappings(
     );
   if (ambiguousEntries.length === 0) return [];
 
-  const ai = getAiClient();
   const rosterSummary = rosters
     .map((r) => `Kelas "${r.className}": ${r.students.map((s) => s.name).join(', ')}`)
     .join('\n')
@@ -407,7 +375,7 @@ export async function resolveAmbiguousDocxMappings(
       )
       .join('\n');
 
-    const response: GenerateContentResponse = await withRetry(() =>
+    const response: GenerateContentResponse = await executeGeminiWithRotation((ai) =>
       ai.models.generateContent({
         model: GEMINI_MODEL,
         contents: `Cocokkan setiap item tugas berikut ke siswa dan kelas yang tepat pada daftar siswa, serta tentukan Infografis ke-1, ke-2, atau ke-3 dan tanggal/jam pengumpulannya jika tertulis di teks dokumen.
@@ -480,16 +448,16 @@ export async function inspectPdfOrAsasDocument(params: {
   rosters: ClassRoster[];
   forceAsasHint?: boolean;
 }): Promise<PdfOrDocClassificationResult> {
-  const ai = getAiClient();
   const rosterContext = params.rosters
     .map((r) => `Kelas ${r.className}: ${r.students.map((s) => s.name).join(', ')}`)
     .join('\n');
 
+  const normalizedMime = normalizeMediaMimeType(params.mimeType);
   const parts: any[] = [];
-  if (params.buffer && params.mimeType) {
+  if (params.buffer && normalizedMime) {
     parts.push({
       inlineData: {
-        mimeType: params.mimeType,
+        mimeType: normalizedMime,
         data: params.buffer.toString('base64'),
       },
     });
@@ -507,7 +475,7 @@ ${rosterContext ? `\nDaftar Siswa Referensi:\n${rosterContext.slice(0, 12000)}` 
 ${params.rawText ? `\nTeks Dokumen:\n${params.rawText.slice(0, 24000)}` : ''}`,
   });
 
-  const response: GenerateContentResponse = await withRetry(() =>
+  const response: GenerateContentResponse = await executeGeminiWithRotation((ai) =>
     ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: { parts },

@@ -1,19 +1,50 @@
-import {
+import type {
   ClassAssessment,
   ClassRoster,
+  GradingJobSummary,
   ManualSubmissionTimestampPatch,
-  StudentAssessment,
+  StudentGradeRow,
   SubmissionItem,
   TemplateSchema,
   TimestampCandidate,
   UploadedFileReport,
-} from '../shared/types.js';
-import { getAdminFirestore } from './firebaseAdmin.js';
+} from '../shared/types.ts';
+import { getAdminFirestore } from './firebaseAdmin.ts';
 import {
+  computeAtsFromInfographics,
+  computeMainRaportAverage,
   evaluateStudentDeadlineRules,
   formatNowWIB,
-  normalizeDateToWIB,
-} from './wibDeadlineEngine.js';
+  formatTimestampWIB,
+  parseTimestampDetailed,
+} from './deadlineEngine.ts';
+import { canonicalClassKey, isStudentNameMatch } from './parsers.ts';
+
+const classWriteQueues = new Map<string, Promise<unknown>>();
+
+export async function withClassWriteLock<T>(
+  uid: string,
+  className: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const lockKey = `${uid}::${canonicalClassKey(className) || sanitizeDocId(className)}`;
+  const prev = classWriteQueues.get(lockKey) ?? Promise.resolve();
+  let resolveNext!: () => void;
+  const gate = new Promise<void>((res) => {
+    resolveNext = res;
+  });
+  classWriteQueues.set(lockKey, prev.then(() => gate));
+
+  try {
+    await prev;
+    return await fn();
+  } finally {
+    resolveNext();
+    if (classWriteQueues.get(lockKey) === gate) {
+      classWriteQueues.delete(lockKey);
+    }
+  }
+}
 
 export interface WorkspaceBootstrapData {
   uid: string;
@@ -25,11 +56,20 @@ export interface WorkspaceBootstrapData {
 }
 
 export class VersionConflictError extends Error {
+  public readonly statusCode = 409;
   public readonly currentVersion: number;
   constructor(message: string, currentVersion: number) {
     super(message);
     this.name = 'VersionConflictError';
     this.currentVersion = currentVersion;
+  }
+}
+
+export class BadRequestError extends Error {
+  public readonly statusCode = 400;
+  constructor(message: string) {
+    super(message);
+    this.name = 'BadRequestError';
   }
 }
 
@@ -125,17 +165,39 @@ export async function deleteClassFromWorkspace(
   await touchWorkspace(actorUid);
 }
 
+export async function getUploadReportById(
+  actorUid: string,
+  reportId: string
+): Promise<UploadedFileReport | null> {
+  const db = getAdminFirestore();
+  const snap = await db
+    .collection(`workspaces/${actorUid}/uploadReports`)
+    .doc(sanitizeDocId(reportId))
+    .get();
+  if (snap.exists) {
+    return snap.data() as UploadedFileReport;
+  }
+  const exactSnap = await db
+    .collection(`workspaces/${actorUid}/uploadReports`)
+    .doc(reportId)
+    .get();
+  return exactSnap.exists ? (exactSnap.data() as UploadedFileReport) : null;
+}
+
 export async function deleteUploadReportAndReset(
   actorUid: string,
   reportId: string,
   resetMode?: 'roster_template' | 'assignment' | 'asas'
 ): Promise<void> {
   const db = getAdminFirestore();
-  await db
-    .collection(`workspaces/${actorUid}/uploadReports`)
-    .doc(reportId)
-    .delete()
-    .catch(() => {});
+  const safeId = sanitizeDocId(reportId);
+  const reportsCol = db.collection(`workspaces/${actorUid}/uploadReports`);
+  const reportDoc = await getUploadReportById(actorUid, reportId);
+
+  await reportsCol.doc(safeId).delete().catch(() => {});
+  if (safeId !== reportId) {
+    await reportsCol.doc(reportId).delete().catch(() => {});
+  }
 
   if (!resetMode) {
     await touchWorkspace(actorUid);
@@ -143,57 +205,182 @@ export async function deleteUploadReportAndReset(
   }
 
   if (resetMode === 'roster_template') {
+    const remainingReports = (await loadUploadReports(actorUid)).filter(
+      (r) => r.role === 'roster_template'
+    );
+    const remainingClasses = new Set<string>();
+    for (const r of remainingReports) {
+      for (const c of r.classesDetected ?? []) {
+        remainingClasses.add(canonicalClassKey(c));
+      }
+    }
+
+    if (
+      reportDoc?.classesDetected &&
+      reportDoc.classesDetected.length > 0 &&
+      remainingReports.length > 0
+    ) {
+      for (const clsName of reportDoc.classesDetected) {
+        if (!remainingClasses.has(canonicalClassKey(clsName))) {
+          await deleteClassFromWorkspace(actorUid, clsName);
+        }
+      }
+      await touchWorkspace(actorUid);
+      return;
+    }
+
     await deleteCollectionRecursive(db, db.collection(`workspaces/${actorUid}/rosters`));
     await deleteCollectionRecursive(db, db.collection(`workspaces/${actorUid}/assessments`));
     await touchWorkspace(actorUid);
     return;
   }
 
+  const now = formatNowWIB();
   const assessSnap = await db.collection(`workspaces/${actorUid}/assessments`).get();
-  for (const classDoc of assessSnap.docs) {
-    const studentsSnap = await classDoc.ref.collection('students').get();
-    for (const stDoc of studentsSnap.docs) {
-      if (resetMode === 'assignment') {
-        await deleteCollectionRecursive(db, stDoc.ref.collection('submissions'));
-        await stDoc.ref.update({
-          inf1Orig: null,
-          inf1Theme: null,
-          inf2Orig: null,
-          inf2Theme: null,
-          inf3Orig: null,
-          inf3Theme: null,
-          inf1Score: null,
-          inf2Score: null,
-          inf3Score: null,
-          atsScore: null,
-          raportAverage: null,
-          infographicDescription: '',
-          deadlineSummary: 'Belum ada pengumpulan.',
-          primaryLink: '',
-          workTypeSummary: 'Tidak Ada',
-          latestUploadDateWIB: '',
-          zeroReasonSummary: '',
-          verificationNoteSummary: '',
-          updatedAtWIB: formatNowWIB(),
-        });
-      } else if (resetMode === 'asas') {
-        const stData = stDoc.data();
-        const ats = typeof stData.atsScore === 'number' ? stData.atsScore : null;
-        await stDoc.ref.update({
-          asasScore: null,
-          asasSourceFile: '',
-          raportAverage: ats,
-          updatedAtWIB: formatNowWIB(),
-        });
-      }
-    }
-  }
 
   if (resetMode === 'assignment') {
-    await deleteCollectionRecursive(
-      db,
-      db.collection(`workspaces/${actorUid}/unmatchedSubmissions`)
+    const targetFileName = reportDoc?.fileName;
+
+    for (const classDoc of assessSnap.docs) {
+      const clsName = String(classDoc.data().className || classDoc.id);
+      await withClassWriteLock(actorUid, clsName, async () => {
+        const freshClassSnap = await classDoc.ref.get();
+        if (!freshClassSnap.exists) return;
+        const classData = freshClassSnap.data() || {};
+        const studentsSnap = await classDoc.ref.collection('students').get();
+
+        for (const stDoc of studentsSnap.docs) {
+          const stData = stDoc.data() as StudentGradeRow;
+          const subsSnap = await stDoc.ref.collection('submissions').get();
+          const remainingSubs: SubmissionItem[] = [];
+          let deletedCount = 0;
+
+          for (const subDoc of subsSnap.docs) {
+            const sub = subDoc.data() as SubmissionItem;
+            const matchesReport = targetFileName
+              ? sub.sourceReportId === reportId ||
+                sub.sourceReportId === safeId ||
+                (!sub.sourceReportId &&
+                  (sub.sourceFileName === targetFileName ||
+                    sub.sourceFileName.startsWith(`${targetFileName} → `) ||
+                    sub.sourceFileName.startsWith(`${targetFileName} [`)))
+              : true;
+
+            if (matchesReport) {
+              deletedCount += 1;
+              await deleteCollectionRecursive(db, subDoc.ref.collection('timestampCandidates'));
+              await subDoc.ref.delete().catch(() => {});
+            } else {
+              remainingSubs.push({
+                ...sub,
+                id: String(sub.id || subDoc.id),
+              });
+            }
+          }
+
+          if (deletedCount > 0) {
+            const asasVal = typeof stData.asasScore === 'number' ? stData.asasScore : null;
+            const evalResult = evaluateStudentDeadlineRules(remainingSubs, asasVal);
+            const updatedStudent = applyEvaluatedFieldsToStudent(
+              { ...stData, submissions: remainingSubs },
+              evalResult,
+              asasVal
+            );
+            const { submissions: _omit, ...summaryFields } = updatedStudent;
+            await stDoc.ref.set(
+              stripUndefined({
+                ...summaryFields,
+                updatedAtWIB: now,
+              }),
+              { merge: true }
+            );
+          }
+        }
+
+        const existingSourceDocs = Array.isArray(classData.sourceDocs)
+          ? (classData.sourceDocs as UploadedFileReport[])
+          : [];
+        const filteredSourceDocs = targetFileName
+          ? existingSourceDocs.filter(
+              (d) =>
+                d.id !== reportId && d.id !== safeId && d.fileName !== targetFileName
+            )
+          : [];
+        const prevVersion = Number(classData.version ?? 1);
+        await classDoc.ref.set(
+          {
+            sourceDocs: filteredSourceDocs,
+            version: prevVersion + 1,
+            updatedAtWIB: now,
+          },
+          { merge: true }
+        );
+      });
+    }
+
+    const unmatchedCol = db.collection(`workspaces/${actorUid}/unmatchedSubmissions`);
+    if (targetFileName) {
+      const unmatchedSnap = await unmatchedCol.get();
+      for (const uDoc of unmatchedSnap.docs) {
+        const uData = uDoc.data() as SubmissionItem;
+        if (
+          uData.sourceReportId === reportId ||
+          uData.sourceReportId === safeId ||
+          (!uData.sourceReportId &&
+            (uData.sourceFileName === targetFileName ||
+              uData.sourceFileName.startsWith(`${targetFileName} → `)))
+        ) {
+          await uDoc.ref.delete().catch(() => {});
+        }
+      }
+    } else {
+      await deleteCollectionRecursive(db, unmatchedCol);
+    }
+
+    await touchWorkspace(actorUid);
+    return;
+  }
+
+  if (resetMode === 'asas') {
+    const targetFileName = reportDoc?.fileName;
+    const remainingAsasReports = (await loadUploadReports(actorUid)).filter(
+      (r) => r.role === 'asas'
     );
+
+    for (const classDoc of assessSnap.docs) {
+      const clsName = String(classDoc.data().className || classDoc.id);
+      await withClassWriteLock(actorUid, clsName, async () => {
+        const studentsSnap = await classDoc.ref.collection('students').get();
+        for (const stDoc of studentsSnap.docs) {
+          const stData = stDoc.data();
+          const src = String(stData.asasSourceFile || '');
+          const shouldClear =
+            !targetFileName ||
+            src === targetFileName ||
+            src.startsWith(`${targetFileName} → `) ||
+            (remainingAsasReports.length === 0 && !src);
+
+          if (!shouldClear) continue;
+          const inf1 = typeof stData.inf1Score === 'number' ? stData.inf1Score : null;
+          const inf2 = typeof stData.inf2Score === 'number' ? stData.inf2Score : null;
+          const inf3 = typeof stData.inf3Score === 'number' ? stData.inf3Score : null;
+          const nextAts =
+            typeof stData.atsScore === 'number'
+              ? stData.atsScore
+              : computeAtsFromInfographics(inf1, inf2, inf3);
+          const nextRaport = computeMainRaportAverage({
+            atsScore: nextAts,
+            asasScore: null,
+          });
+          await stDoc.ref.update({
+            asasScore: null,
+            asasSourceFile: '',
+            raportAverage: nextRaport,
+            updatedAtWIB: now,
+          });
+        }
+      });
+    }
   }
 
   await touchWorkspace(actorUid);
@@ -226,7 +413,6 @@ export async function clearSubmissionsForClasses(
 // ---------------------------------------------------------------------------
 
 export async function bootstrapWorkspace(uid: string): Promise<WorkspaceBootstrapData> {
-  const db = getAdminFirestore();
   const wsRef = getWorkspaceDocRef(uid);
   const wsSnap = await wsRef.get();
 
@@ -294,7 +480,7 @@ export async function saveRosters(uid: string, rosters: ClassRoster[]): Promise<
       stripUndefined({
         className: roster.className,
         homeroomTeacher: roster.homeroomTeacher ?? null,
-        sourceFileName: roster.sourceFileName,
+        sourceFileName: (roster as any).sourceFileName ?? roster.templateMeta?.sourceFileName ?? '',
         templateMeta: roster.templateMeta ?? null,
         studentCount: roster.students.length,
         updatedAtWIB: now,
@@ -348,7 +534,6 @@ export async function loadAllRosters(uid: string): Promise<ClassRoster[]> {
       className: String(d.className || doc.id),
       ...(d.homeroomTeacher ? { homeroomTeacher: String(d.homeroomTeacher) } : {}),
       students,
-      sourceFileName: String(d.sourceFileName || ''),
       ...(d.templateMeta ? { templateMeta: d.templateMeta as TemplateSchema } : {}),
     });
   }
@@ -478,13 +663,41 @@ export async function loadSingleClassAssessment(
   return hydrateClassDoc(classSnap);
 }
 
+export async function loadSingleStudentDetail(
+  uid: string,
+  classNameOrId: string,
+  studentKey: string
+): Promise<StudentGradeRow | null> {
+  const assessment = await loadSingleClassAssessment(uid, classNameOrId);
+  if (!assessment) return null;
+
+  const sanitizedKey = sanitizeDocId(studentKey);
+  const matched = assessment.students.find((st) => {
+    const docKey = sanitizeDocId(`${st.no}_${st.name}`);
+    const normName = st.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .slice(0, 80);
+    const paddedKey = `${String(st.no || 0).padStart(3, '0')}_${normName}`;
+    return (
+      docKey === studentKey ||
+      docKey === sanitizedKey ||
+      paddedKey === studentKey ||
+      st.name.toLowerCase() === studentKey.toLowerCase()
+    );
+  });
+
+  return matched ?? null;
+}
+
 async function hydrateClassDoc(
   classSnap: FirebaseFirestore.DocumentSnapshot
 ): Promise<ClassAssessment> {
   const d = classSnap.data() || {};
   const studentsSnap = await classSnap.ref.collection('students').orderBy('no', 'asc').get();
 
-  const students: StudentAssessment[] = [];
+  const students: StudentGradeRow[] = [];
   for (const stDoc of studentsSnap.docs) {
     const sd = stDoc.data();
     const subsSnap = await stDoc.ref.collection('submissions').get();
@@ -500,10 +713,13 @@ async function hydrateClassDoc(
       const timestampCandidates: TimestampCandidate[] = candSnap.docs.map((c) => {
         const cd = c.data();
         return {
-          source: cd.source,
-          rawText: String(cd.rawText || ''),
-          normalizedWIB: String(cd.normalizedWIB || ''),
-          confidence: cd.confidence || 'low',
+          source: String(cd.source || 'document_text'),
+          classification: cd.classification || 'UNKNOWN_OR_AMBIGUOUS_TIME',
+          rawValue: String(cd.rawValue ?? cd.rawText ?? ''),
+          normalizedWib: cd.normalizedWib ?? cd.normalizedWIB ?? null,
+          timezone: cd.timezone ?? null,
+          hasTime: Boolean(cd.hasTime ?? (cd.normalizedWib || cd.normalizedWIB)),
+          ...(cd.note ? { note: String(cd.note) } : {}),
         };
       });
 
@@ -516,7 +732,7 @@ async function hydrateClassDoc(
     }
 
     students.push({
-      ...(sd as unknown as StudentAssessment),
+      ...(sd as unknown as StudentGradeRow),
       no: Number(sd.no ?? 0),
       name: String(sd.name ?? ''),
       submissions,
@@ -548,6 +764,8 @@ export async function loadAllAssessments(
 
   return map;
 }
+
+export const loadAssessments = loadAllAssessments;
 
 // ---------------------------------------------------------------------------
 // 4. Upload Reports & Unmatched Submissions
@@ -614,6 +832,53 @@ export async function loadUnmatchedSubmissions(uid: string): Promise<SubmissionI
   return snap.docs.map((d) => d.data() as SubmissionItem);
 }
 
+function applyEvaluatedFieldsToStudent(
+  targetStudent: StudentGradeRow,
+  evalResult: ReturnType<typeof evaluateStudentDeadlineRules>,
+  updatedAsasScore: number | null
+): StudentGradeRow {
+  const syncedSubs = evalResult.updatedSubmissions.map((s) => {
+    if (!s.rubricId) return s;
+    if (
+      s.eligibilityStatus === 'zero_deadline_late' ||
+      s.eligibilityStatus === 'zero_no_link_or_timestamp'
+    ) {
+      return { ...s, finalScore: 0, weightedTotal: 0 };
+    }
+    if (s.eligibilityStatus === 'empty_not_verified') {
+      return { ...s, finalScore: null };
+    }
+    if (s.eligibilityStatus === 'graded' && typeof s.weightedTotal === 'number') {
+      return { ...s, finalScore: s.weightedTotal };
+    }
+    return s;
+  });
+
+  return {
+    ...targetStudent,
+    asasScore: updatedAsasScore,
+    inf1Orig: evalResult.inf1Orig,
+    inf1Theme: evalResult.inf1Theme,
+    inf2Orig: evalResult.inf2Orig,
+    inf2Theme: evalResult.inf2Theme,
+    inf3Orig: evalResult.inf3Orig,
+    inf3Theme: evalResult.inf3Theme,
+    inf1Score: evalResult.inf1Score,
+    inf2Score: evalResult.inf2Score,
+    inf3Score: evalResult.inf3Score,
+    atsScore: evalResult.atsScore,
+    raportAverage: evalResult.raportAverage,
+    infographicDescription: evalResult.infographicDescription,
+    submissions: syncedSubs,
+    deadlineSummary: evalResult.deadlineSummary,
+    primaryLink: evalResult.primaryLink,
+    workTypeSummary: evalResult.workTypeSummary,
+    latestUploadDateWIB: evalResult.latestUploadDateWIB,
+    zeroReasonSummary: evalResult.zeroReasonSummary,
+    verificationNoteSummary: evalResult.verificationNoteSummary,
+  };
+}
+
 export async function assignUnmatchedSubmissionInWorkspace(
   uid: string,
   submissionId: string,
@@ -644,21 +909,24 @@ export async function assignUnmatchedSubmissionInWorkspace(
   }
 
   const targetStudent = classAssessment.students[stIndex];
-  const updatedSubmissions = [
+  const updatedSubmissions: SubmissionItem[] = [
     ...targetStudent.submissions,
     {
       ...subItem,
       matchedStudentName: targetStudent.name,
-      matchedClassName: targetClass,
+      className: targetClass,
     },
   ];
 
-  const recalculated = evaluateStudentDeadlineRules(
-    targetStudent,
+  const evalResult = evaluateStudentDeadlineRules(
     updatedSubmissions,
     targetStudent.asasScore
   );
-  classAssessment.students[stIndex] = recalculated;
+  classAssessment.students[stIndex] = applyEvaluatedFieldsToStudent(
+    targetStudent,
+    evalResult,
+    targetStudent.asasScore
+  );
 
   const savedMap = await saveAssessments(uid, { [targetClass]: classAssessment });
   await subDocRef.delete();
@@ -750,42 +1018,82 @@ export async function recalculateStudentWithAudit(params: {
     const patch = patchMap.get(sub.id);
     if (!patch) return sub;
 
-    let normalizedWIB = sub.uploadDateWIB;
-    let uploadEpochMs = sub.uploadEpochMs;
-    let timestampConfidence = sub.timestampConfidence;
+    const existingCandidates = Array.isArray(sub.timestampCandidates)
+      ? [...sub.timestampCandidates]
+      : [];
+    if (
+      sub.submissionTimestampWIB &&
+      sub.timestampSource !== 'manual' &&
+      !existingCandidates.some(
+        (c) =>
+          c.normalizedWib === sub.submissionTimestampWIB ||
+          (sub.timestampOriginalRaw && c.rawValue === sub.timestampOriginalRaw)
+      )
+    ) {
+      existingCandidates.push({
+        source: sub.timestampSource,
+        classification: sub.timestampClassification ?? 'UNKNOWN_OR_AMBIGUOUS_TIME',
+        rawValue: sub.timestampOriginalRaw ?? sub.submissionTimestampWIB,
+        normalizedWib: sub.submissionTimestampWIB,
+        timezone: sub.timestampOriginalTimezone ?? null,
+        hasTime: true,
+      });
+    }
 
-    if (patch.manualUploadDateWIB && patch.manualUploadDateWIB.trim()) {
-      const parsed = normalizeDateToWIB(patch.manualUploadDateWIB.trim());
-      if (parsed) {
-        normalizedWIB = parsed.formattedWIB;
-        uploadEpochMs = parsed.epochMs;
-        timestampConfidence = 'high';
-      } else {
-        normalizedWIB = patch.manualUploadDateWIB.trim();
-      }
+    if (patch.action === 'clear_timestamp') {
+      return {
+        ...sub,
+        submissionTimestampWIB: null,
+        timestampDisplayWIB: 'Tidak tercantum',
+        timestampSource: 'missing',
+        timestampClassification: 'UNKNOWN_OR_AMBIGUOUS_TIME',
+        timestampConfidence: 'missing',
+        timestampStatusReason:
+          verificationReason || 'Timestamp dihapus oleh guru untuk peninjauan ulang.',
+        timestampCandidates: existingCandidates,
+      };
+    }
+
+    const rawInput =
+      patch.action === 'confirm_existing'
+        ? patch.submissionTimestampWIB ?? sub.submissionTimestampWIB ?? ''
+        : patch.submissionTimestampWIB ?? '';
+    const parsed = parseTimestampDetailed(rawInput);
+
+    if (parsed.hasTime && parsed.normalizedWib) {
+      return {
+        ...sub,
+        submissionTimestampWIB: parsed.normalizedWib,
+        timestampDisplayWIB: formatTimestampWIB(parsed.normalizedWib),
+        timestampSource: 'manual',
+        timestampClassification: 'VERIFIED_SUBMISSION_TIME',
+        timestampConfidence: 'high',
+        timestampOriginalRaw: parsed.originalRaw ?? rawInput,
+        timestampOriginalTimezone: parsed.originalTimezone ?? 'WIB (+07:00)',
+        timestampEvidence: `Verifikasi manual guru (${formatNowWIB()})`,
+        timestampStatusReason:
+          verificationReason || 'Waktu pengumpulan diverifikasi secara manual oleh guru.',
+        timestampCandidates: existingCandidates,
+      };
     }
 
     return {
       ...sub,
-      infographicNumber: patch.infographicNumber ?? sub.infographicNumber,
-      uploadDateWIB: normalizedWIB,
-      uploadEpochMs,
-      timestampConfidence,
-      timestampSource: patch.manualUploadDateWIB
-        ? 'Verifikasi Manual Guru (WIB)'
-        : sub.timestampSource,
-      originalScore:
-        typeof patch.manualOriginalScore === 'number'
-          ? Math.max(0, Math.min(100, patch.manualOriginalScore))
-          : sub.originalScore,
-      manualOverrideNote: patch.manualOverrideNote ?? sub.manualOverrideNote,
-      verificationStatus: 'manual_verified',
+      submissionTimestampWIB: null,
+      timestampDisplayWIB: 'Perlu Verifikasi',
+      timestampSource: 'missing',
+      timestampClassification: 'UNKNOWN_OR_AMBIGUOUS_TIME',
+      timestampConfidence: 'low',
+      timestampStatusReason:
+        verificationReason || 'Input waktu manual tidak lengkap atau tidak valid.',
+      timestampCandidates: existingCandidates,
     };
   });
 
-  const recalculatedStudent = evaluateStudentDeadlineRules(
+  const evalResult = evaluateStudentDeadlineRules(updatedSubmissions, updatedAsasScore);
+  const recalculatedStudent = applyEvaluatedFieldsToStudent(
     targetStudent,
-    updatedSubmissions,
+    evalResult,
     updatedAsasScore
   );
 
@@ -832,3 +1140,340 @@ export async function recalculateStudentWithAudit(params: {
 
   return savedClass;
 }
+
+// ---------------------------------------------------------------------------
+// 6. Real-Time Single-Student Submission Persistence & Single-Slot Mutation
+// ---------------------------------------------------------------------------
+
+export async function saveSingleStudentSubmissionRealtime(params: {
+  uid: string;
+  className: string;
+  roster?: ClassRoster;
+  templateMeta?: TemplateSchema | null;
+  targetStudentName: string;
+  submission: SubmissionItem;
+  replaceSubmissionId?: string;
+  isSupplemental?: boolean;
+}): Promise<{ assessment: ClassAssessment; student: StudentGradeRow }> {
+  const {
+    uid,
+    className,
+    roster,
+    templateMeta,
+    targetStudentName,
+    submission,
+    replaceSubmissionId,
+    isSupplemental,
+  } = params;
+
+  return withClassWriteLock(uid, className, async () => {
+    const db = getAdminFirestore();
+    const now = formatNowWIB();
+    let clsAssessment = await loadSingleClassAssessment(uid, className);
+
+    if (!clsAssessment) {
+      clsAssessment = {
+        className,
+        homeroomTeacher: roster?.homeroomTeacher ?? templateMeta?.homeroomTeacher,
+        students: (roster?.students ?? []).map((st) => ({
+          no: st.no,
+          name: st.name,
+          nis: st.nis,
+          inf1Orig: null,
+          inf1Theme: null,
+          inf2Orig: null,
+          inf2Theme: null,
+          inf3Orig: null,
+          inf3Theme: null,
+          inf1Score: null,
+          inf2Score: null,
+          inf3Score: null,
+          atsScore: null,
+          asasScore: st.initialAsasScore ?? null,
+          raportAverage: st.initialAsasScore ?? null,
+          submissions: [],
+          deadlineSummary: 'Belum ada pengumpulan.',
+        })),
+        templateMeta: templateMeta ?? roster?.templateMeta,
+        updatedAtWIB: now,
+        sourceDocs: [],
+        version: 0,
+      };
+    }
+
+    const effectiveClassName = clsAssessment.className || className;
+    const classId = sanitizeDocId(effectiveClassName);
+    const classDocRef = db.collection(`workspaces/${uid}/assessments`).doc(classId);
+    const nextVersion = Number(clsAssessment.version ?? 0) + 1;
+
+    // Ensure class doc exists (or ensure roster students exist if newly created)
+    const isBrandNewClassDoc = !(await classDocRef.get()).exists;
+    await classDocRef.set(
+      stripUndefined({
+        className: effectiveClassName,
+        homeroomTeacher: clsAssessment.homeroomTeacher ?? null,
+        templateMeta: templateMeta ?? clsAssessment.templateMeta ?? null,
+        sourceDocs: clsAssessment.sourceDocs ?? [],
+        version: nextVersion,
+        updatedAtWIB: now,
+      }),
+      { merge: true }
+    );
+
+    const studentsCol = classDocRef.collection('students');
+    if (isBrandNewClassDoc && clsAssessment.students.length > 0) {
+      const batch = db.batch();
+      for (const st of clsAssessment.students) {
+        const stId = sanitizeDocId(`${st.no}_${st.name}`);
+        const { submissions: _s, ...summary } = st;
+        batch.set(
+          studentsCol.doc(stId),
+          stripUndefined({ ...summary, updatedAtWIB: now }),
+          { merge: true }
+        );
+      }
+      await batch.commit();
+    }
+
+    let stIndex = clsAssessment.students.findIndex((s) =>
+      isStudentNameMatch(s.name, targetStudentName)
+    );
+    let targetStudent: StudentGradeRow;
+
+    if (stIndex === -1) {
+      targetStudent = {
+        no: clsAssessment.students.length + 1,
+        name: targetStudentName,
+        nis: undefined,
+        inf1Orig: null,
+        inf1Theme: null,
+        inf2Orig: null,
+        inf2Theme: null,
+        inf3Orig: null,
+        inf3Theme: null,
+        inf1Score: null,
+        inf2Score: null,
+        inf3Score: null,
+        atsScore: null,
+        asasScore: null,
+        raportAverage: null,
+        infographicDescription: '',
+        submissions: [],
+        deadlineSummary: '',
+      };
+      clsAssessment.students.push(targetStudent);
+      stIndex = clsAssessment.students.length - 1;
+    } else {
+      targetStudent = clsAssessment.students[stIndex];
+    }
+
+    const normalizedSubmission: SubmissionItem = {
+      ...submission,
+      className: effectiveClassName,
+      matchedStudentName: targetStudent.name,
+    };
+
+    const existingSubs = replaceSubmissionId
+      ? targetStudent.submissions.filter((s) => s.id !== replaceSubmissionId)
+      : [...targetStudent.submissions];
+
+    const updatedSubmissions = [...existingSubs, normalizedSubmission];
+    const evalResult = evaluateStudentDeadlineRules(
+      updatedSubmissions,
+      targetStudent.asasScore
+    );
+    const updatedStudent: StudentGradeRow = {
+      ...applyEvaluatedFieldsToStudent(targetStudent, evalResult, targetStudent.asasScore),
+      isSupplementalUpdated: Boolean(isSupplemental),
+    };
+
+    clsAssessment.students[stIndex] = updatedStudent;
+    clsAssessment.version = nextVersion;
+    clsAssessment.updatedAtWIB = now;
+
+    // Write only the affected student doc and the affected submission doc
+    const studentId = sanitizeDocId(`${updatedStudent.no}_${updatedStudent.name}`);
+    const stDocRef = studentsCol.doc(studentId);
+    const { submissions: _subsOmit, ...studentSummaryFields } = updatedStudent;
+    await stDocRef.set(
+      stripUndefined({
+        ...studentSummaryFields,
+        updatedAtWIB: now,
+      }),
+      { merge: true }
+    );
+
+    if (replaceSubmissionId && replaceSubmissionId !== normalizedSubmission.id) {
+      const oldSubRef = stDocRef
+        .collection('submissions')
+        .doc(sanitizeDocId(replaceSubmissionId));
+      await deleteCollectionRecursive(db, oldSubRef.collection('timestampCandidates'));
+      await oldSubRef.delete().catch(() => {});
+    }
+
+    const finalSub =
+      updatedStudent.submissions.find((s) => s.id === normalizedSubmission.id) ??
+      normalizedSubmission;
+    const subId = sanitizeDocId(finalSub.id);
+    const subDocRef = stDocRef.collection('submissions').doc(subId);
+    const { timestampCandidates, visualPreviewDataUrl, ...subCoreFields } = finalSub;
+
+    await subDocRef.set(
+      stripUndefined({
+        ...subCoreFields,
+        ...(visualPreviewDataUrl && visualPreviewDataUrl.length < 400_000
+          ? { visualPreviewDataUrl }
+          : {}),
+        updatedAtWIB: now,
+      }),
+      { merge: true }
+    );
+
+    if (Array.isArray(timestampCandidates) && timestampCandidates.length > 0) {
+      const candCol = subDocRef.collection('timestampCandidates');
+      const batch = db.batch();
+      timestampCandidates.forEach((cand, idx) => {
+        const candId = sanitizeDocId(`cand_${idx}_${cand.source}`);
+        batch.set(
+          candCol.doc(candId),
+          stripUndefined({
+            ...cand,
+            orderIndex: idx,
+          }),
+          { merge: true }
+        );
+      });
+      await batch.commit();
+    }
+
+    await touchWorkspace(uid);
+    return { assessment: clsAssessment, student: updatedStudent };
+  });
+}
+
+export async function deleteSingleSubmissionFromStudent(params: {
+  uid: string;
+  className: string;
+  studentKey: string;
+  submissionId: string;
+}): Promise<ClassAssessment> {
+  const { uid, className, studentKey, submissionId } = params;
+
+  return withClassWriteLock(uid, className, async () => {
+    const db = getAdminFirestore();
+    const now = formatNowWIB();
+    const clsAssessment = await loadSingleClassAssessment(uid, className);
+    if (!clsAssessment) {
+      throw new Error(`Kelas "${className}" tidak ditemukan di ruang kerja.`);
+    }
+
+    const sanitizedKey = sanitizeDocId(studentKey);
+    const stIndex = clsAssessment.students.findIndex((st) => {
+      const docKey = sanitizeDocId(`${st.no}_${st.name}`);
+      const normName = st.name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .slice(0, 80);
+      const paddedKey = `${String(st.no || 0).padStart(3, '0')}_${normName}`;
+      return (
+        docKey === studentKey ||
+        docKey === sanitizedKey ||
+        paddedKey === studentKey ||
+        st.name.toLowerCase() === studentKey.toLowerCase()
+      );
+    });
+
+    if (stIndex === -1) {
+      throw new Error(`Siswa "${studentKey}" tidak ditemukan di kelas ${className}.`);
+    }
+
+    const targetStudent = clsAssessment.students[stIndex];
+    const remainingSubs = targetStudent.submissions.filter((s) => s.id !== submissionId);
+    if (remainingSubs.length === targetStudent.submissions.length) {
+      throw new Error('Dokumen tugas yang ingin dihapus tidak ditemukan pada siswa ini.');
+    }
+
+    const evalResult = evaluateStudentDeadlineRules(
+      remainingSubs,
+      targetStudent.asasScore
+    );
+    const updatedStudent = applyEvaluatedFieldsToStudent(
+      targetStudent,
+      evalResult,
+      targetStudent.asasScore
+    );
+    clsAssessment.students[stIndex] = updatedStudent;
+
+    const classId = sanitizeDocId(clsAssessment.className);
+    const classDocRef = db.collection(`workspaces/${uid}/assessments`).doc(classId);
+    const studentId = sanitizeDocId(`${updatedStudent.no}_${updatedStudent.name}`);
+    const stDocRef = classDocRef.collection('students').doc(studentId);
+    const subDocRef = stDocRef.collection('submissions').doc(sanitizeDocId(submissionId));
+
+    await deleteCollectionRecursive(db, subDocRef.collection('timestampCandidates'));
+    await subDocRef.delete().catch(() => {});
+
+    const { submissions: _omit, ...summaryFields } = updatedStudent;
+    await stDocRef.set(
+      stripUndefined({
+        ...summaryFields,
+        updatedAtWIB: now,
+      }),
+      { merge: true }
+    );
+
+    const nextVersion = Number(clsAssessment.version ?? 1) + 1;
+    clsAssessment.version = nextVersion;
+    clsAssessment.updatedAtWIB = now;
+    await classDocRef.set(
+      {
+        version: nextVersion,
+        updatedAtWIB: now,
+      },
+      { merge: true }
+    );
+
+    await touchWorkspace(uid);
+    return clsAssessment;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 7. Background Grading Job Metadata Persistence
+// ---------------------------------------------------------------------------
+
+export async function saveGradingJobSnapshot(
+  uid: string,
+  job: GradingJobSummary
+): Promise<void> {
+  const db = getAdminFirestore();
+  await db
+    .collection(`workspaces/${uid}/gradingJobs`)
+    .doc(sanitizeDocId(job.jobId))
+    .set(stripUndefined(job), { merge: true });
+}
+
+export async function loadGradingJobsForWorkspace(
+  uid: string
+): Promise<GradingJobSummary[]> {
+  const db = getAdminFirestore();
+  const snap = await db
+    .collection(`workspaces/${uid}/gradingJobs`)
+    .orderBy('createdAtMs', 'desc')
+    .limit(50)
+    .get()
+    .catch(() => null);
+  if (!snap) return [];
+  return snap.docs.map((d) => d.data() as GradingJobSummary);
+}
+
+export async function deleteGradingJobDoc(uid: string, jobId: string): Promise<void> {
+  const db = getAdminFirestore();
+  await db
+    .collection(`workspaces/${uid}/gradingJobs`)
+    .doc(sanitizeDocId(jobId))
+    .delete()
+    .catch(() => {});
+}
+

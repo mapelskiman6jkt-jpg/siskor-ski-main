@@ -1,11 +1,11 @@
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { XMLParser } from 'fast-xml-parser';
-import { ClassRoster, StudentEntry, TemplateSchema, TimestampCandidate } from '../shared/types.ts';
+import type { ClassRoster, StudentEntry, TemplateSchema, TimestampCandidate } from '../shared/types.ts';
 import {
   extractAllTimestampDetailsFromText,
   extractTimestampFromText,
-  ParsedTimestampDetail,
+  type ParsedTimestampDetail,
   parseTimestampDetailed,
   parseWibTimestamp,
 } from './deadlineEngine.ts';
@@ -90,6 +90,51 @@ export type SniffedKind =
   | 'txt'
   | 'unknown';
 
+function normalizeImageMime(mime: string): string {
+  const clean = mime.split(';')[0].trim().toLowerCase();
+  if (clean === 'image/jpg' || clean === 'image/pjpeg') return 'image/jpeg';
+  return clean;
+}
+
+export function detectImageMimeFromBuffer(
+  buffer: Buffer,
+  fallbackExtOrMime = ''
+): string | null {
+  if (buffer.length >= 4) {
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+      return 'image/png';
+    }
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return 'image/jpeg';
+    }
+    if (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return 'image/webp';
+    }
+    if (
+      buffer.length >= 6 &&
+      (buffer.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+        buffer.subarray(0, 6).toString('ascii') === 'GIF89a')
+    ) {
+      return 'image/gif';
+    }
+  }
+
+  const lower = fallbackExtOrMime.trim().toLowerCase();
+  if (lower.startsWith('image/')) {
+    return normalizeImageMime(lower);
+  }
+  const ext = lower.replace(/^\./, '');
+  if (ext === 'png') return 'image/png';
+  if (ext === 'jpg' || ext === 'jpeg' || ext === 'jfif') return 'image/jpeg';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'gif') return 'image/gif';
+  return null;
+}
+
 export async function sniffFileKind(
   fileName: string,
   buffer: Buffer,
@@ -101,18 +146,9 @@ export async function sniffFileKind(
     if (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) {
       return { kind: 'pdf', mimeType: 'application/pdf' };
     }
-    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
-      return { kind: 'image', mimeType: 'image/png' };
-    }
-    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-      return { kind: 'image', mimeType: 'image/jpeg' };
-    }
-    if (
-      buffer.length >= 12 &&
-      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-    ) {
-      return { kind: 'image', mimeType: 'image/webp' };
+    const magicImageMime = detectImageMimeFromBuffer(buffer);
+    if (magicImageMime) {
+      return { kind: 'image', mimeType: magicImageMime };
     }
     if (buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0) {
       return { kind: 'xls', mimeType: 'application/vnd.ms-excel' };
@@ -155,16 +191,11 @@ export async function sniffFileKind(
   }
   if (ext === 'pdf') return { kind: 'pdf', mimeType: 'application/pdf' };
   if (ext === 'zip') return { kind: 'zip', mimeType: 'application/zip' };
-  if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
-    const mime =
-      ext === 'png'
-        ? 'image/png'
-        : ext === 'webp'
-        ? 'image/webp'
-        : ext === 'gif'
-        ? 'image/gif'
-        : 'image/jpeg';
-    return { kind: 'image', mimeType: mime };
+  const extOrMimeImage =
+    detectImageMimeFromBuffer(Buffer.alloc(0), ext) ||
+    (mimetype.toLowerCase().startsWith('image/') ? normalizeImageMime(mimetype) : null);
+  if (extOrMimeImage) {
+    return { kind: 'image', mimeType: extOrMimeImage };
   }
   if (ext === 'txt') return { kind: 'txt', mimeType: 'text/plain' };
 
@@ -206,15 +237,77 @@ function getOrderedChildren(node: any, tagName?: string): any[] {
   return children;
 }
 
+export function normalizeExtractedUrl(raw: string): string | null {
+  let u = String(raw ?? '')
+    .trim()
+    .replace(/&amp;/g, '&')
+    .replace(/^[\s<>"'(\[{]+/, '')
+    .replace(/[.,;:!?<>'"\])}]+$/, '');
+  if (!u) return null;
+
+  if (!/^https?:\/\//i.test(u)) {
+    if (
+      /^(?:www\.)?(?:drive\.google\.com|docs\.google\.com|canva\.com|canva\.link|[a-z0-9-]+\.my\.canva\.site)\//i.test(
+        u
+      )
+    ) {
+      u = `https://${u}`;
+    } else {
+      return null;
+    }
+  }
+
+  try {
+    const parsed = new URL(u);
+    const host = parsed.hostname.toLowerCase();
+    // Unwrap Google redirect wrapper links (e.g. https://www.google.com/url?q=https://drive.google.com/...)
+    if ((host === 'www.google.com' || host === 'google.com') && parsed.pathname === '/url') {
+      const inner = parsed.searchParams.get('q') || parsed.searchParams.get('url');
+      if (inner) {
+        const unwrapped = normalizeExtractedUrl(inner);
+        if (unwrapped) return unwrapped;
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function extractUrlsFromText(text: string): string[] {
+  if (!text) return [];
+  // Separate URLs accidentally glued by commas or semicolons
+  const prepared = text.replace(
+    /[,;](?=(?:https?:\/\/|(?:www\.)?(?:drive\.google\.com|docs\.google\.com|canva\.com|canva\.link|[a-z0-9-]+\.my\.canva\.site)\/))/gi,
+    ' '
+  );
+  const urlPattern =
+    /(?:https?:\/\/[^\s<>"')\]\}]+|(?:^|(?<=[\s(\[{"']))(?:www\.)?(?:drive\.google\.com|docs\.google\.com|canva\.com|canva\.link|[a-z0-9-]+\.my\.canva\.site)\/[^\s<>"')\]\}]+)/gi;
+  const matches = prepared.match(urlPattern) ?? [];
+  const results: string[] = [];
+  const seen = new Set<string>();
+  for (const m of matches) {
+    const normalized = normalizeExtractedUrl(m);
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      results.push(normalized);
+    }
+  }
+  return results;
+}
+
+interface CollectedBlockAcc {
+  texts: string[];
+  instrTexts: string[];
+  links: Array<{ url: string; label: string }>;
+  images: Array<{ rId: string; fileName: string; mimeType: string; buffer: Buffer }>;
+}
+
 function collectTextAndMediaFromOrdered(
   node: any[],
   relsMap: Map<string, string>,
   mediaMap: Map<string, { fileName: string; mimeType: string; buffer: Buffer }>,
-  out: {
-    texts: string[];
-    links: Array<{ url: string; label: string }>;
-    images: Array<{ rId: string; fileName: string; mimeType: string; buffer: Buffer }>;
-  }
+  out: CollectedBlockAcc
 ) {
   if (!Array.isArray(node)) return;
   for (const item of node) {
@@ -226,11 +319,21 @@ function collectTextAndMediaFromOrdered(
         continue;
       }
 
-      if (key === 'w:t' || key === 'w:instrText') {
+      if (key === 'w:t') {
         const inner = item[key];
         if (Array.isArray(inner)) {
           for (const sub of inner) {
             if (sub['#text'] !== undefined) out.texts.push(String(sub['#text']));
+          }
+        }
+        continue;
+      }
+
+      if (key === 'w:instrText') {
+        const inner = item[key];
+        if (Array.isArray(inner)) {
+          for (const sub of inner) {
+            if (sub['#text'] !== undefined) out.instrTexts.push(String(sub['#text']));
           }
         }
         continue;
@@ -243,14 +346,24 @@ function collectTextAndMediaFromOrdered(
 
       if (key === 'w:hyperlink') {
         const rId = item[':@']?.['@_r:id'];
-        const url = rId ? relsMap.get(rId) : undefined;
-        const subOut = { texts: [] as string[], links: [] as any[], images: [] as any[] };
+        const rawUrl = rId ? relsMap.get(rId) : undefined;
+        const normalizedUrl = rawUrl ? normalizeExtractedUrl(rawUrl) : null;
+        const subOut: CollectedBlockAcc = {
+          texts: [],
+          instrTexts: [],
+          links: [],
+          images: [],
+        };
         collectTextAndMediaFromOrdered(item[key], relsMap, mediaMap, subOut);
         const label = subOut.texts.join('').trim();
         if (label) out.texts.push(label);
-        if (url && /^https?:\/\//i.test(url)) {
-          out.links.push({ url, label: label || url });
+        if (subOut.instrTexts.length > 0) {
+          out.instrTexts.push(...subOut.instrTexts);
         }
+        if (normalizedUrl) {
+          out.links.push({ url: normalizedUrl, label: label || normalizedUrl });
+        }
+        out.links.push(...subOut.links);
         out.images.push(...subOut.images);
         continue;
       }
@@ -258,8 +371,9 @@ function collectTextAndMediaFromOrdered(
       if (key === 'w:fldSimple') {
         const instr = item[':@']?.['@_w:instr'] || '';
         const m = instr.match(/HYPERLINK\s+["']?([^"'\s]+)/i);
-        if (m && /^https?:\/\//i.test(m[1])) {
-          out.links.push({ url: m[1], label: m[1] });
+        const normalizedUrl = m ? normalizeExtractedUrl(m[1]) : null;
+        if (normalizedUrl) {
+          out.links.push({ url: normalizedUrl, label: normalizedUrl });
         }
       }
 
@@ -279,9 +393,54 @@ function collectTextAndMediaFromOrdered(
   }
 }
 
-export function extractUrlsFromText(text: string): string[] {
-  const matches = text.match(/https?:\/\/[^\s<>"')\]\}]+/gi) ?? [];
-  return Array.from(new Set(matches.map((u) => u.replace(/[.,;]+$/, ''))));
+function finalizeCollectedBlock(out: CollectedBlockAcc): {
+  text: string;
+  links: Array<{ url: string; label: string }>;
+  images: Array<{ rId: string; fileName: string; mimeType: string; buffer: Buffer }>;
+} {
+  const text = out.texts.join('').replace(/\s+/g, ' ').trim();
+  const dedupedLinks: Array<{ url: string; label: string }> = [];
+  const seenUrls = new Set<string>();
+
+  const pushLink = (url: string, label: string) => {
+    const normalized = normalizeExtractedUrl(url);
+    if (!normalized || seenUrls.has(normalized)) return;
+    seenUrls.add(normalized);
+    dedupedLinks.push({ url: normalized, label: label || normalized });
+  };
+
+  for (const l of out.links) {
+    pushLink(l.url, l.label);
+  }
+  if (out.instrTexts.length > 0) {
+    const instrJoined = out.instrTexts.join('');
+    for (const u of extractUrlsFromText(instrJoined)) {
+      pushLink(u, text || u);
+    }
+  }
+  for (const u of extractUrlsFromText(text)) {
+    pushLink(u, u);
+  }
+
+  return {
+    text,
+    links: dedupedLinks,
+    images: out.images,
+  };
+}
+
+function collectParagraphNodesInCell(nodes: any[]): any[] {
+  const paragraphs: any[] = [];
+  for (const child of getOrderedChildren(nodes)) {
+    if (child.key === 'w:p') {
+      paragraphs.push(child);
+    } else if (child.key === 'w:tbl') {
+      continue;
+    } else if (Array.isArray(child.content)) {
+      paragraphs.push(...collectParagraphNodesInCell(child.content));
+    }
+  }
+  return paragraphs;
 }
 
 export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promise<ParsedDocxContent> {
@@ -306,7 +465,8 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
       const type = rel['@_Type'] ?? '';
       if (!id || !target) continue;
       if (type.includes('/hyperlink') || /^https?:\/\//i.test(target)) {
-        relsMap.set(id, target);
+        const normalizedTarget = normalizeExtractedUrl(target);
+        relsMap.set(id, normalizedTarget ?? target);
       } else if (type.includes('/image')) {
         const cleanPath = target.startsWith('/')
           ? target.slice(1)
@@ -315,14 +475,7 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
         if (mediaEntry) {
           const buf = await mediaEntry.async('nodebuffer');
           const ext = cleanPath.split('.').pop()?.toLowerCase() ?? 'png';
-          const mime =
-            ext === 'jpg' || ext === 'jpeg'
-              ? 'image/jpeg'
-              : ext === 'webp'
-              ? 'image/webp'
-              : ext === 'gif'
-              ? 'image/gif'
-              : 'image/png';
+          const mime = detectImageMimeFromBuffer(buf, ext) ?? 'image/png';
           mediaRelMap.set(id, {
             fileName: cleanPath.split('/').pop() || 'image.png',
             mimeType: mime,
@@ -388,29 +541,28 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
   if (bodyNode) {
     for (const child of flattenBodyElements(bodyNode.content)) {
       if (child.key === 'w:p') {
-        const out = { texts: [] as string[], links: [] as any[], images: [] as any[] };
-        collectTextAndMediaFromOrdered(child.content, relsMap, mediaRelMap, out);
-        const text = out.texts.join('').replace(/\s+/g, ' ').trim();
-        const textUrls = extractUrlsFromText(text);
-        for (const u of textUrls) {
-          if (!out.links.some((l) => l.url === u)) {
-            out.links.push({ url: u, label: u });
-          }
-        }
-        for (const l of out.links) allLinks.add(l.url);
+        const rawOut: CollectedBlockAcc = {
+          texts: [],
+          instrTexts: [],
+          links: [],
+          images: [],
+        };
+        collectTextAndMediaFromOrdered(child.content, relsMap, mediaRelMap, rawOut);
+        const { text, links, images } = finalizeCollectedBlock(rawOut);
+        for (const l of links) allLinks.add(l.url);
         if (text && !/wali\s*kelas/i.test(text)) {
           const clsMatch = text.match(/kelas\s*[:\-]?\s*([A-Za-z0-9\-./\s]{1,22})/i);
           if (clsMatch) {
             runningClassHeading = normalizeClassLabel(clsMatch[1]);
           }
         }
-        if (text || out.links.length > 0 || out.images.length > 0) {
+        if (text || links.length > 0 || images.length > 0) {
           const textDetails = extractAllTimestampDetailsFromText(text);
           blocks.push({
             kind: 'paragraph',
             text,
-            links: out.links,
-            embeddedImages: out.images,
+            links,
+            embeddedImages: images,
             detectedTimestampWIB: textDetails.find((d) => d.hasTime)?.normalizedWib ?? null,
             detectedTimestampDetails: textDetails,
           });
@@ -423,6 +575,7 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
         for (const tr of getOrderedChildren(child.content, 'tr')) {
           const rowCells: string[] = [];
           const rowLinks: Array<{ url: string; label: string; cellIndex?: number }> = [];
+          const seenRowLinkKeys = new Set<string>();
           const rowImages: Array<{
             rId: string;
             fileName: string;
@@ -434,20 +587,25 @@ export async function parseDocxDetailed(buffer: Buffer, fileName: string): Promi
           const tcs = getOrderedChildren(tr.content, 'tc');
           tcs.forEach((tc, cellIdx) => {
             const cellTexts: string[] = [];
-            for (const p of getOrderedChildren(tc.content, 'p')) {
-              const out = { texts: [] as string[], links: [] as any[], images: [] as any[] };
-              collectTextAndMediaFromOrdered(p.content, relsMap, mediaRelMap, out);
-              const pText = out.texts.join('').replace(/\s+/g, ' ').trim();
+            for (const p of collectParagraphNodesInCell(tc.content)) {
+              const rawOut: CollectedBlockAcc = {
+                texts: [],
+                instrTexts: [],
+                links: [],
+                images: [],
+              };
+              collectTextAndMediaFromOrdered(p.content, relsMap, mediaRelMap, rawOut);
+              const { text: pText, links: pLinks, images: pImages } = finalizeCollectedBlock(rawOut);
               if (pText) cellTexts.push(pText);
-              const textUrls = extractUrlsFromText(pText);
-              for (const u of textUrls) {
-                if (!out.links.some((l) => l.url === u)) out.links.push({ url: u, label: u });
-              }
-              for (const l of out.links) {
-                rowLinks.push({ ...l, cellIndex: cellIdx });
+              for (const l of pLinks) {
+                const cellUrlKey = `${cellIdx}::${l.url}`;
+                if (!seenRowLinkKeys.has(cellUrlKey)) {
+                  seenRowLinkKeys.add(cellUrlKey);
+                  rowLinks.push({ ...l, cellIndex: cellIdx });
+                }
                 allLinks.add(l.url);
               }
-              for (const img of out.images) {
+              for (const img of pImages) {
                 rowImages.push({ ...img, cellIndex: cellIdx });
               }
             }
@@ -1469,6 +1627,57 @@ export function extractAsasEntriesFromDocx(
   return entries;
 }
 
+function extractUrlsFromSpreadsheetCell(cell: any, displayVal: string): string[] {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  const addUrl = (raw: string | undefined | null) => {
+    if (!raw) return;
+    const norm = normalizeExtractedUrl(raw);
+    if (norm && !seen.has(norm)) {
+      seen.add(norm);
+      urls.push(norm);
+    }
+  };
+
+  if (cell) {
+    // 1. Excel hidden hyperlink object (cell.l?.Target)
+    if (cell.l && typeof cell.l.Target === 'string') {
+      addUrl(cell.l.Target);
+    }
+    // 2. Formula: =HYPERLINK("https://...", "label") or =HYPERLINK("..."; "label")
+    if (typeof cell.f === 'string' && cell.f) {
+      const m = cell.f.match(/HYPERLINK\s*\(\s*["']([^"']+)["']/i);
+      if (m) addUrl(m[1]);
+      for (const u of extractUrlsFromText(cell.f)) {
+        addUrl(u);
+      }
+    }
+    // 3. HTML anchor attribute in cell.h if present
+    if (typeof cell.h === 'string' && cell.h) {
+      const hrefMatches = cell.h.match(/href\s*=\s*["']([^"']+)["']/gi) ?? [];
+      for (const hm of hrefMatches) {
+        const inner = hm.replace(/^href\s*=\s*["']|["']$/gi, '');
+        addUrl(inner);
+      }
+    }
+    // 4. Raw cell string value (in case cell.w formatted text hid part of cell.v)
+    if (typeof cell.v === 'string' && cell.v) {
+      for (const u of extractUrlsFromText(cell.v)) {
+        addUrl(u);
+      }
+    }
+  }
+
+  // 5. Plain text URLs (Drive, Canva, HTTP/HTTPS, multiple links in one cell)
+  if (displayVal) {
+    for (const u of extractUrlsFromText(displayVal)) {
+      addUrl(u);
+    }
+  }
+
+  return urls;
+}
+
 export function extractAssignmentUnitsFromSpreadsheet(
   buffer: Buffer,
   fileName: string,
@@ -1495,43 +1704,24 @@ export function extractAssignmentUnitsFromSpreadsheet(
 
     const range = XLSX.utils.decode_range(sheet['!ref']);
     const rows: string[][] = [];
-    const cellHyperlinks = new Map<string, string>();
+    const cellHyperlinks = new Map<string, string[]>();
 
     for (let R = range.s.r; R <= range.e.r; ++R) {
       const rowArr: string[] = [];
       for (let C = range.s.c; C <= range.e.c; ++C) {
         const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
         const cell = sheet[cellAddress];
-        let val = '';
-        let linkTarget = '';
-
-        if (cell) {
-          val = String(cell.w ?? cell.v ?? '').trim();
-          // 1. Check cell.l?.Target (Excel hidden hyperlink object)
-          if (cell.l && typeof cell.l.Target === 'string' && /^https?:\/\//i.test(cell.l.Target)) {
-            linkTarget = cell.l.Target.trim();
-          }
-          // 2. Check cell formula: =HYPERLINK("https://...", "text")
-          if (!linkTarget && cell.f && typeof cell.f === 'string') {
-            const m = cell.f.match(/HYPERLINK\s*\(\s*["']([^"']+)["']/i);
-            if (m && /^https?:\/\//i.test(m[1])) {
-              linkTarget = m[1].trim();
-            }
-          }
-          // 3. Check plain text for URL
-          if (!linkTarget && /^https?:\/\//i.test(val)) {
-            linkTarget = val.match(/https?:\/\/[^\s<>"')\]\}]+/i)?.[0] ?? val;
-          }
-        }
-        if (linkTarget) {
-          cellHyperlinks.set(`${R}:${C}`, linkTarget);
+        const val = cell ? String(cell.w ?? cell.v ?? '').trim() : '';
+        const urls = extractUrlsFromSpreadsheetCell(cell, val);
+        if (urls.length > 0) {
+          cellHyperlinks.set(`${R}:${C}`, urls);
         }
         rowArr.push(val);
       }
       rows.push(rowArr);
     }
 
-    if (rows.length < 2) continue;
+    if (rows.length < 1) continue;
 
     let headerIdx = -1;
     let nameCol = -1;
@@ -1539,16 +1729,19 @@ export function extractAssignmentUnitsFromSpreadsheet(
     let timestampCol = -1;
     const taskCols: Array<{ colIdx: number; infIdx: 1 | 2 | 3 }> = [];
 
-    for (let r = 0; r < Math.min(rows.length, 20); r++) {
+    for (let r = 0; r < Math.min(rows.length, 40); r++) {
       const lower = rows[r].map((v) => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' '));
       const nCol = lower.findIndex(
         (c) =>
           c === 'nama' ||
+          c === 'name' ||
+          c === 'siswa' ||
+          c === 'student' ||
           c.includes('nama siswa') ||
           c.includes('nama murid') ||
           c.includes('nama peserta') ||
-          c.includes('nama lengkap') ||
-          c === 'siswa'
+          c.includes('peserta didik') ||
+          c.includes('nama lengkap')
       );
 
       if (nCol !== -1) {
@@ -1564,13 +1757,16 @@ export function extractAssignmentUnitsFromSpreadsheet(
           const inf1 = /infografis\s*1|tugas\s*1|info\s*1/i.test(colHeader);
           const inf2 = /infografis\s*2|tugas\s*2|info\s*2/i.test(colHeader);
           const inf3 = /infografis\s*3|tugas\s*3|info\s*3/i.test(colHeader);
-          const genericLink = /link|tautan|gdrive|drive|canva|tugas|karya|hasil/i.test(colHeader);
+          const genericLink =
+            /infografis|infographic|poster|link|tautan|gdrive|drive|canva|tugas|karya|hasil|url|lampiran|submission|dokumen|file/i.test(
+              colHeader
+            );
 
           if (inf1) taskCols.push({ colIdx: cIdx, infIdx: 1 });
           else if (inf2) taskCols.push({ colIdx: cIdx, infIdx: 2 });
           else if (inf3) taskCols.push({ colIdx: cIdx, infIdx: 3 });
           else if (genericLink) {
-            const idx = (taskCols.length + 1) <= 3 ? ((taskCols.length + 1) as 1 | 2 | 3) : 1;
+            const idx = taskCols.length + 1 <= 3 ? ((taskCols.length + 1) as 1 | 2 | 3) : 1;
             taskCols.push({ colIdx: cIdx, infIdx: idx });
           }
         });
@@ -1578,22 +1774,114 @@ export function extractAssignmentUnitsFromSpreadsheet(
       }
     }
 
-    if (headerIdx === -1 || nameCol === -1) continue;
-
-    const sheetClassHint =
+    let sheetClassHint =
       targetClassName ??
       extractClassFromText(`${sheetName} ${fileName}`, knownClasses) ??
       '';
 
+    if (!sheetClassHint && headerIdx > 0) {
+      for (let r = 0; r < headerIdx; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          const cellTxt = String(rows[r][c] ?? '').trim();
+          if (/^kelas\b/i.test(cellTxt)) {
+            const inline = cellTxt.match(/^kelas\s*[:\-]\s*(.+)$/i);
+            const val = inline ? inline[1] : rows[r][c + 1] ?? '';
+            if (val.trim()) sheetClassHint = normalizeClassLabel(val);
+          }
+        }
+      }
+    }
+
+    // Headerless spreadsheet fallback (e.g. simple 2-column sheet: Nama | Link Drive/Canva)
+    if (headerIdx === -1 || nameCol === -1) {
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        const rowUrls: Array<{ col: number; urls: string[] }> = [];
+        for (let c = 0; c < row.length; c++) {
+          const urls = cellHyperlinks.get(`${r}:${c}`);
+          if (urls && urls.length > 0) {
+            rowUrls.push({ col: c, urls });
+          }
+        }
+        if (rowUrls.length === 0) continue;
+
+        let inferredName = '';
+        for (let c = 0; c < row.length; c++) {
+          if (cellHyperlinks.has(`${r}:${c}`)) continue;
+          const txt = String(row[c] ?? '').trim();
+          if (
+            txt.length >= 2 &&
+            !/^\d+$/.test(txt) &&
+            !/^(nama|kelas|link|tautan|no|nomor)$/i.test(txt)
+          ) {
+            const m = matchStudentInRoster(txt, rosters, sheetClassHint);
+            if (m) {
+              inferredName = m.studentName;
+              break;
+            }
+            if (!inferredName) inferredName = txt;
+          }
+        }
+        const matched = inferredName
+          ? matchStudentInRoster(inferredName, rosters, sheetClassHint)
+          : null;
+        const studentName = matched?.studentName ?? (inferredName || `Baris ${r + 1}`);
+        const className = matched?.className ?? (sheetClassHint || 'Kelas Umum');
+        const rowText = row.map((v) => String(v ?? '').replace(/https?:\/\/\S+/gi, '')).join(' ');
+        const rowDetails = extractAllTimestampDetailsFromText(rowText);
+        const rowTsCandidates = detailsToTimestampCandidates(
+          rowDetails,
+          'document_text (baris spreadsheet)',
+          'VERIFIED_SUBMISSION_TIME'
+        );
+        const rowTs = rowTsCandidates.find((c) => c.hasTime && c.normalizedWib)?.normalizedWib ?? null;
+        const rowTsSource: ExtractedAssignmentUnit['timestampSource'] =
+          rowTsCandidates.length > 0 ? 'document_text' : 'missing';
+
+        rowUrls.forEach(({ col, urls }) => {
+          urls.forEach((targetUrl, uIdx) => {
+            const infIdx =
+              inferInfographicNumber(`${row[col] ?? ''} ${rowText}`) ??
+              ((uIdx + 1 <= 3 ? uIdx + 1 : 1) as 1 | 2 | 3);
+            units.push({
+              sourceFileName: `${fileName} (${sheetName})`,
+              studentNameHint: studentName,
+              classNameHint: className,
+              infographicIndexHint: infIdx,
+              timestampWIB: rowTs,
+              timestampSource: rowTsSource,
+              timestampCandidates: rowTsCandidates,
+              kind: 'url',
+              url: targetUrl,
+              contextText: `Baris ${r + 1}: ${studentName} (${row[col] ?? targetUrl})`,
+            });
+            totalLinks++;
+          });
+        });
+      }
+      continue;
+    }
+
+    let currentSheetClass = sheetClassHint || 'Kelas Umum';
+
     for (let r = headerIdx + 1; r < rows.length; r++) {
       const row = rows[r];
+      const nonEmptyJoined = row.map((v) => String(v ?? '').trim()).filter(Boolean).join(' ');
+      if (nonEmptyJoined && row.filter((v) => String(v ?? '').trim()).length <= 2) {
+        const inlineClassMatch = nonEmptyJoined.match(/^kelas\s*[:\-]?\s*([A-Za-z0-9\-./\s]{1,25})$/i);
+        if (inlineClassMatch) {
+          currentSheetClass = normalizeClassLabel(inlineClassMatch[1]);
+          continue;
+        }
+      }
+
       const rawName = String(row[nameCol] ?? '').trim();
       if (!rawName || /^(jumlah|rata-rata|rata2|total)\b/i.test(rawName)) continue;
 
       const rowClassHint =
         classCol !== -1 && row[classCol]
           ? normalizeClassLabel(String(row[classCol]))
-          : sheetClassHint || 'Kelas Umum';
+          : currentSheetClass;
 
       const matched = matchStudentInRoster(rawName, rosters, rowClassHint);
       const studentName = matched?.studentName ?? rawName;
@@ -1646,28 +1934,32 @@ export function extractAssignmentUnitsFromSpreadsheet(
         rowTsCandidates.length > 0 ? 'document_text' : 'missing';
 
       if (taskCols.length > 0) {
-        for (const tCol of taskCols) {
-          const cellAddress = `${r}:${tCol.colIdx}`;
-          const hiddenUrl = cellHyperlinks.get(cellAddress);
-          const cellVal = String(row[tCol.colIdx] ?? '').trim();
-          const targetUrl = hiddenUrl || (extractUrlsFromText(cellVal)[0] ?? '');
+        let linksFoundInTaskCols = 0;
+        const pendingNoLinkUnits: ExtractedAssignmentUnit[] = [];
 
-          if (targetUrl) {
-            units.push({
-              sourceFileName: `${fileName} (${sheetName})`,
-              studentNameHint: studentName,
-              classNameHint: className,
-              infographicIndexHint: tCol.infIdx,
-              timestampWIB: rowTs,
-              timestampSource: rowTsSource,
-              timestampCandidates: rowTsCandidates,
-              kind: 'url',
-              url: targetUrl,
-              contextText: `Baris ${r + 1}: ${rawName} - Infografis ${tCol.infIdx} (${cellVal})`,
-            });
-            totalLinks++;
+        for (const tCol of taskCols) {
+          const cellUrls = cellHyperlinks.get(`${r}:${tCol.colIdx}`) ?? [];
+          const cellVal = String(row[tCol.colIdx] ?? '').trim();
+
+          if (cellUrls.length > 0) {
+            for (const targetUrl of cellUrls) {
+              units.push({
+                sourceFileName: `${fileName} (${sheetName})`,
+                studentNameHint: studentName,
+                classNameHint: className,
+                infographicIndexHint: tCol.infIdx,
+                timestampWIB: rowTs,
+                timestampSource: rowTsSource,
+                timestampCandidates: rowTsCandidates,
+                kind: 'url',
+                url: targetUrl,
+                contextText: `Baris ${r + 1}: ${rawName} - Infografis ${tCol.infIdx} (${cellVal || targetUrl})`,
+              });
+              totalLinks++;
+              linksFoundInTaskCols++;
+            }
           } else {
-            units.push({
+            pendingNoLinkUnits.push({
               sourceFileName: `${fileName} (${sheetName})`,
               studentNameHint: studentName,
               classNameHint: className,
@@ -1678,32 +1970,69 @@ export function extractAssignmentUnitsFromSpreadsheet(
               kind: 'no_link',
               contextText: `Baris ${r + 1}: ${rawName} - Infografis ${tCol.infIdx} (kolom kosong/tanpa tautan)`,
             });
-            totalNoLinks++;
           }
+        }
+
+        // Fallback: if taskCols had no links in this row, scan other columns in case a Drive/Canva link was pasted outside taskCols
+        if (linksFoundInTaskCols === 0) {
+          const taskColSet = new Set(taskCols.map((t) => t.colIdx));
+          let extraLinksFound = 0;
+          for (let c = 0; c < row.length; c++) {
+            if (c === nameCol || c === classCol || c === timestampCol || taskColSet.has(c)) continue;
+            const cellUrls = cellHyperlinks.get(`${r}:${c}`) ?? [];
+            const cellVal = String(row[c] ?? '').trim();
+            for (const targetUrl of cellUrls) {
+              const infIdx = inferInfographicNumber(cellVal) ?? 1;
+              units.push({
+                sourceFileName: `${fileName} (${sheetName})`,
+                studentNameHint: studentName,
+                classNameHint: className,
+                infographicIndexHint: infIdx,
+                timestampWIB: rowTs,
+                timestampSource: rowTsSource,
+                timestampCandidates: rowTsCandidates,
+                kind: 'url',
+                url: targetUrl,
+                contextText: `Baris ${r + 1}: ${rawName} (${cellVal || targetUrl})`,
+              });
+              totalLinks++;
+              extraLinksFound++;
+            }
+          }
+          if (extraLinksFound === 0) {
+            units.push(...pendingNoLinkUnits);
+            totalNoLinks += pendingNoLinkUnits.length;
+          }
+        } else if (pendingNoLinkUnits.length > 0) {
+          units.push(...pendingNoLinkUnits);
+          totalNoLinks += pendingNoLinkUnits.length;
         }
       } else {
         let foundAnyLink = false;
+        let rowLinkIdx = 0;
         for (let c = 0; c < row.length; c++) {
           if (c === nameCol || c === classCol || c === timestampCol) continue;
-          const cellAddress = `${r}:${c}`;
-          const hiddenUrl = cellHyperlinks.get(cellAddress);
+          const cellUrls = cellHyperlinks.get(`${r}:${c}`) ?? [];
           const cellVal = String(row[c] ?? '').trim();
-          const targetUrl = hiddenUrl || (extractUrlsFromText(cellVal)[0] ?? '');
 
-          if (targetUrl) {
+          for (const targetUrl of cellUrls) {
+            const infIdx =
+              inferInfographicNumber(cellVal) ??
+              ((rowLinkIdx + 1 <= 3 ? rowLinkIdx + 1 : 1) as 1 | 2 | 3);
             units.push({
               sourceFileName: `${fileName} (${sheetName})`,
               studentNameHint: studentName,
               classNameHint: className,
-              infographicIndexHint: 1,
+              infographicIndexHint: infIdx,
               timestampWIB: rowTs,
               timestampSource: rowTsSource,
               timestampCandidates: rowTsCandidates,
               kind: 'url',
               url: targetUrl,
-              contextText: `Baris ${r + 1}: ${rawName} (${cellVal})`,
+              contextText: `Baris ${r + 1}: ${rawName} (${cellVal || targetUrl})`,
             });
             totalLinks++;
+            rowLinkIdx++;
             foundAnyLink = true;
           }
         }
@@ -1882,6 +2211,8 @@ export async function unpackAssignmentFiles(
       };
 
       let unitsInDoc = 0;
+      let linkUnitsInDoc = 0;
+      let embeddedImagesInDoc = 0;
       let noLinkUnitsInDoc = 0;
       let currentStudentContext = '';
       let currentClassContext = docClassHint ?? '';
@@ -1938,7 +2269,12 @@ export async function unpackAssignmentFiles(
             tableInfColMap.clear();
             tableTsColIdx = null;
           }
-          if (block.cells && looksLikeStudentHeaderRow(block.cells)) {
+          if (
+            block.cells &&
+            block.links.length === 0 &&
+            block.embeddedImages.length === 0 &&
+            looksLikeStudentHeaderRow(block.cells)
+          ) {
             tableInfColMap.clear();
             tableTsColIdx = null;
             block.cells.forEach((hdrCell, cIdx) => {
@@ -2064,6 +2400,7 @@ export async function unpackAssignmentFiles(
               contextText: `${block.text} (${link.label})`,
             });
             unitsInDoc++;
+            linkUnitsInDoc++;
           });
 
           for (const img of block.embeddedImages) {
@@ -2094,6 +2431,7 @@ export async function unpackAssignmentFiles(
               contextText: block.text || img.fileName,
             });
             unitsInDoc++;
+            embeddedImagesInDoc++;
           }
           continue;
         }
@@ -2181,6 +2519,7 @@ export async function unpackAssignmentFiles(
             contextText: `${block.text} (${link.label})`,
           });
           unitsInDoc++;
+          linkUnitsInDoc++;
         }
 
         for (const img of block.embeddedImages) {
@@ -2205,16 +2544,16 @@ export async function unpackAssignmentFiles(
             contextText: block.text || img.fileName,
           });
           unitsInDoc++;
+          embeddedImagesInDoc++;
         }
       }
 
-      const embeddedCount = unitsInDoc - parsed.allLinks.length - noLinkUnitsInDoc;
       fileParseReports.push({
         fileName: displayFileName,
         ok: unitsInDoc > 0 || parsed.rawText.length > 0,
         summary:
           unitsInDoc > 0
-            ? `${parsed.allLinks.length} tautan, ${Math.max(0, embeddedCount)} gambar${
+            ? `${linkUnitsInDoc} tautan, ${embeddedImagesInDoc} gambar${
                 noLinkUnitsInDoc > 0 ? `, ${noLinkUnitsInDoc} entri tanpa link (0)` : ''
               } terbaca`
             : 'Dokumen terbaca tanpa tautan/gambar',
@@ -2392,7 +2731,7 @@ export async function unpackAssignmentFiles(
           if (entry.dir) continue;
           if (entryPath.includes('__MACOSX') || entryPath.split('/').pop()?.startsWith('._')) continue;
           const entryExt = entryPath.split('.').pop()?.toLowerCase() ?? '';
-          if (!['docx', 'pdf', 'jpg', 'jpeg', 'png', 'webp', 'txt', 'xlsx', 'xls', 'csv'].includes(entryExt)) {
+          if (!['docx', 'pdf', 'jpg', 'jpeg', 'jfif', 'png', 'webp', 'txt', 'xlsx', 'xls', 'csv'].includes(entryExt)) {
             continue;
           }
           const buf = await entry.async('nodebuffer');

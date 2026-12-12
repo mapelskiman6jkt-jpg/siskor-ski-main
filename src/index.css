@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -7,18 +8,234 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    font-size: 15px;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 14px;
+    }
+  }
+
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
     color: #0f172a;
+    background-color: #eef5f9;
+    background-image:
+      radial-gradient(960px 520px at 8% -6%, rgba(153, 246, 228, 0.42) 0%, rgba(153, 246, 228, 0) 65%),
+      radial-gradient(900px 540px at 94% 4%, rgba(186, 230, 253, 0.55) 0%, rgba(186, 230, 253, 0) 62%),
+      radial-gradient(960px 640px at 50% 100%, rgba(207, 250, 254, 0.45) 0%, rgba(207, 250, 254, 0) 70%),
+      linear-gradient(180deg, #f4f9fc 0%, #eaf2f7 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  .dark body {
+    color: #f1f5f9;
+    background-color: #08111e;
+    background-image:
+      radial-gradient(960px 540px at 10% -5%, rgba(13, 148, 136, 0.18) 0%, rgba(13, 148, 136, 0) 65%),
+      radial-gradient(900px 540px at 92% 4%, rgba(14, 165, 233, 0.16) 0%, rgba(14, 165, 233, 0) 62%),
+      radial-gradient(960px 640px at 50% 100%, rgba(20, 184, 166, 0.12) 0%, rgba(20, 184, 166, 0) 70%),
+      linear-gradient(180deg, #08101c 0%, #0d1829 100%);
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+    text-wrap: balance;
   }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+  }
+
+  .dark button:focus-visible,
+  .dark a:focus-visible,
+  .dark input:focus-visible,
+  .dark select:focus-visible,
+  .dark textarea:focus-visible {
+    outline-color: #2dd4bf;
+  }
+}
+
+/* iOS 27 Crystal Glass Surface System (Light & Dark) */
+.crystal-header {
+  background: rgba(248, 252, 255, 0.78);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 6px 28px -12px rgba(15, 23, 42, 0.1),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.18);
+}
+
+.dark .crystal-header {
+  background: rgba(11, 21, 36, 0.8);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 8px 30px -12px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.crystal-panel {
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 14px 36px -14px rgba(15, 23, 42, 0.08),
+    0 2px 8px -2px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.dark .crystal-panel {
+  background: rgba(16, 28, 46, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 16px 40px -14px rgba(0, 0, 0, 0.5),
+    0 2px 10px -2px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.crystal-card {
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  border: 1px solid rgba(203, 213, 225, 0.58);
+  box-shadow:
+    0 4px 14px -6px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .crystal-card {
+  background: rgba(23, 38, 60, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow:
+    0 6px 16px -6px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.crystal-well {
+  background: rgba(240, 248, 252, 0.72);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  border: 1.5px dashed rgba(15, 118, 110, 0.28);
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.crystal-well:hover {
+  background: rgba(232, 246, 250, 0.9);
+  border-color: rgba(15, 118, 110, 0.55);
+}
+
+.dark .crystal-well {
+  background: rgba(14, 27, 45, 0.68);
+  border-color: rgba(45, 212, 191, 0.3);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.dark .crystal-well:hover {
+  background: rgba(18, 36, 58, 0.85);
+  border-color: rgba(45, 212, 191, 0.55);
+}
+
+.crystal-input {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  color: #0f172a;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.crystal-input:focus {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: #0f766e;
+}
+
+.dark .crystal-input {
+  background: rgba(12, 23, 39, 0.88);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f1f5f9;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.dark .crystal-input:focus {
+  background: rgba(15, 28, 48, 0.98);
+  border-color: #2dd4bf;
+}
+
+.crystal-modal {
+  background: rgba(252, 254, 255, 0.92);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 28px 68px -18px rgba(15, 23, 42, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+.dark .crystal-modal {
+  background: rgba(14, 24, 40, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 32px 72px -18px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.crystal-segmented {
+  background: rgba(226, 238, 245, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.dark .crystal-segmented {
+  background: rgba(10, 19, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.crystal-segmented-active {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 2px 8px -2px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.dark .crystal-segmented-active {
+  background: rgba(30, 48, 74, 0.96);
+  box-shadow:
+    0 2px 10px -2px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.crystal-progress-track {
+  background: rgba(203, 213, 225, 0.45);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.dark .crystal-progress-track {
+  background: rgba(51, 65, 85, 0.6);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,9 +1,12 @@
 {
+  "projectId": "siskor-ski",
+  "appId": "1:509901048088:web:d68ab29ae34baad668766d",
   "apiKey": "AIzaSyB034cYQqbst55NqPLDh56zoyF3l2jlOyA",
   "authDomain": "siskor-ski.firebaseapp.com",
-  "projectId": "siskor-ski",
+  "firestoreDatabaseId": "ai-studio-siskorskimain-e1d62ea7-0f66-45b6-b3a1-3f3729b68549",
   "storageBucket": "siskor-ski.firebasestorage.app",
   "messagingSenderId": "509901048088",
-  "appId": "1:509901048088:web:d68ab29ae34baad668766d",
-  "firestoreDatabaseId": "(default)"
+  "measurementId": "",
+  "oAuthClientId": "509901048088-gf9ubpbs10nc559gjb600njeib7c7snk.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
 }

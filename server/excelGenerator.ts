@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { ClassAssessment, ExportVersion } from '../shared/types.ts';
+import type { ClassAssessment, ExportVersion } from '../shared/types.ts';
 import { buildAssessmentExportModel, colIndexToLetter } from './exportLayout.ts';
 
 const BORDER_THIN: Partial<ExcelJS.Borders> = {

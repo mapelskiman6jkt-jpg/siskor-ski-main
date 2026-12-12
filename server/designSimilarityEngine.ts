@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { SubmissionItem, ClassAssessment } from '../shared/types.ts';
+import type { SubmissionItem, ClassAssessment } from '../shared/types.ts';
 
 export interface SimilarityResult {
   similarityScore: number; // 0 - 100 percentage

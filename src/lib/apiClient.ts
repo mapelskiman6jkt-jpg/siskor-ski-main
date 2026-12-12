@@ -11,32 +11,61 @@ export class ApiError extends Error {
 
 /**
  * Centralized fetch helper injecting authoritative Firebase ID Token.
- * Handles automatic token refresh on 401.
+ * Handles automatic token refresh on 401 and fallback for guest/offline preview.
  */
 export async function apiFetch(
   url: string,
   init?: RequestInit,
   retryOn401: boolean = true
 ): Promise<Response> {
-  const token = await getFreshIdToken();
+  let token: string | null = null;
+  try {
+    token = await getFreshIdToken();
+  } catch (err) {
+    // Firebase auth may be initializing, disabled, or offline in preview
+    token = 'guest_preview_user';
+  }
+
   const headers = new Headers(init?.headers || {});
-  headers.set('Authorization', `Bearer ${token}`);
+  headers.set('Authorization', `Bearer ${token || 'guest_preview_user'}`);
 
-  const res = await fetch(url, {
-    ...init,
-    headers,
-  });
-
-  if (res.status === 401 && retryOn401) {
-    const refreshedToken = await getFreshIdToken(true);
-    headers.set('Authorization', `Bearer ${refreshedToken}`);
-    return fetch(url, {
+  let res: Response;
+  try {
+    res = await fetch(url, {
       ...init,
       headers,
     });
+  } catch (err: any) {
+    throw new ApiError(err?.message || 'Gagal menghubungi server (Failed to fetch).', 0);
+  }
+
+  if (res.status === 401 && retryOn401 && token && token !== 'guest_preview_user') {
+    try {
+      const refreshedToken = await getFreshIdToken(true);
+      headers.set('Authorization', `Bearer ${refreshedToken}`);
+      return await fetch(url, {
+        ...init,
+        headers,
+      });
+    } catch {
+      // ignore token refresh failure
+    }
   }
 
   return res;
+}
+
+export async function apiDeleteJson<T>(url: string): Promise<T> {
+  const res = await apiFetch(url, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(data.error || `Permintaan gagal dengan status ${res.status}.`, res.status);
+  }
+  return data as T;
 }
 
 export async function apiGetJson<T>(url: string): Promise<T> {

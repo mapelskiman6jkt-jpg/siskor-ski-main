@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { RubricDefinition } from '../shared/rubricTypes.ts';
-import {
+import type { RubricDefinition } from '../shared/rubricTypes.ts';
+import type {
   ClassAssessment,
   ClassRoster,
   StudentGradeRow,
@@ -16,7 +16,7 @@ import {
   formatTimestampWIB,
   INF23_DEADLINE_MS,
   parseTimestampDetailed,
-  ResolvedTimestampEvidence,
+  type ResolvedTimestampEvidence,
   resolveSubmissionTimestampEvidence,
 } from './deadlineEngine.ts';
 import {
@@ -31,7 +31,7 @@ import {
 } from './linkFetcher.ts';
 import {
   canonicalClassKey,
-  ExtractedAssignmentUnit,
+  type ExtractedAssignmentUnit,
   extractClassFromText,
   inferInfographicNumber,
   isStudentNameMatch,
@@ -39,13 +39,20 @@ import {
   unpackAssignmentFiles,
 } from './parsers.ts';
 import { gradeSubmissionWithCustomRubric } from './customRubricGrader.ts';
+import { AllKeysExhaustedError } from './geminiKeyManager.ts';
 import { loadSingleRubric, validateRubricInput } from './rubricStore.ts';
-import { BatchProgressInfo } from './assessmentEngine.ts';
+import type { BatchProgressInfo } from './assessmentEngine.ts';
 
 function toDataUrl(buf: Buffer, mime: string): string | undefined {
-  if (!mime.startsWith('image/')) return undefined;
+  const cleanMime = mime.split(';')[0].trim().toLowerCase();
+  const normalizedMime = cleanMime === 'image/jpg' ? 'image/jpeg' : cleanMime;
+  if (!normalizedMime.startsWith('image/')) return undefined;
   if (buf.length > 200 * 1024) return undefined;
-  return `data:${mime};base64,${buf.toString('base64')}`;
+  return `data:${normalizedMime};base64,${buf.toString('base64')}`;
+}
+
+function isDocxEmbeddedSource(sourceFileName: string): boolean {
+  return /\[[^\]]+\.(?:png|jpe?g|jfif|webp|gif|bmp)\]$/i.test(sourceFileName);
 }
 
 function collectUnitCandidates(
@@ -744,6 +751,7 @@ export async function processAssignmentsWithCustomRubric(params: {
               rubric: rubricSnapshot,
             });
           } catch (err: any) {
+            if (err instanceof AllKeysExhaustedError) throw err;
             reportProgress();
             const errNote = `Gagal menilai tautan dengan rubrik kustom: ${err?.message || 'Error AI'}`;
             return {
@@ -854,11 +862,11 @@ export async function processAssignmentsWithCustomRubric(params: {
           };
         }
 
-        // Direct file buffer (image / pdf / docx_embedded)
+        // Direct file buffer (image JPG/PNG/WEBP / pdf / docx_embedded)
         const bufContentType: SubmissionItem['contentType'] =
           unit.mimeType === 'application/pdf'
             ? 'pdf'
-            : unit.sourceFileName.includes('[')
+            : isDocxEmbeddedSource(unit.sourceFileName)
             ? 'docx_embedded'
             : 'image';
 
@@ -914,6 +922,7 @@ export async function processAssignmentsWithCustomRubric(params: {
             rubric: rubricSnapshot,
           });
         } catch (err: any) {
+          if (err instanceof AllKeysExhaustedError) throw err;
           reportProgress();
           const errNote = `Gagal menilai lampiran dengan rubrik kustom: ${err?.message || 'Error AI'}`;
           return {
@@ -1016,6 +1025,7 @@ export async function processAssignmentsWithCustomRubric(params: {
             unit.buffer && unit.mimeType ? toDataUrl(unit.buffer, unit.mimeType) : undefined,
         };
       } catch (err) {
+        if (err instanceof AllKeysExhaustedError) throw err;
         reportProgress();
         const errMsg =
           err instanceof Error
@@ -1036,7 +1046,7 @@ export async function processAssignmentsWithCustomRubric(params: {
               ? 'url'
               : unit.mimeType === 'application/pdf'
               ? 'pdf'
-              : unit.sourceFileName.includes('[')
+              : isDocxEmbeddedSource(unit.sourceFileName)
               ? 'docx_embedded'
               : 'image',
           sourceUrl: unit.url,

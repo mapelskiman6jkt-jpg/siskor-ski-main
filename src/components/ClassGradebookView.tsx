@@ -11,15 +11,17 @@ import {
   Filter,
   Loader2,
   Search,
+  Sparkles,
   Trash2,
   UserCheck,
+  X,
 } from 'lucide-react';
 import {
   ClassAssessment,
   ExportFormat,
   ExportVersion,
   ManualSubmissionTimestampPatch,
-  StudentAssessment,
+  StudentGradeRow,
   SubmissionItem,
 } from '../../shared/types.ts';
 import { StudentDetailDrawer } from './StudentDetailDrawer.tsx';
@@ -45,6 +47,19 @@ interface ClassGradebookViewProps {
     updatedAsasScore: number | null,
     verificationReason?: string
   ) => Promise<void>;
+  onReplaceSingleSubmission: (
+    className: string,
+    studentNo: number,
+    studentName: string,
+    submissionId: string,
+    payload: { file?: File; sourceUrl?: string; infographicIndex?: 1 | 2 | 3 }
+  ) => Promise<void>;
+  onDeleteSingleSubmission: (
+    className: string,
+    studentNo: number,
+    studentName: string,
+    submissionId: string
+  ) => Promise<void>;
   unmatchedSubmissions: SubmissionItem[];
   onAssignUnmatched: (
     submissionId: string,
@@ -52,6 +67,7 @@ interface ClassGradebookViewProps {
     targetStudentName: string
   ) => Promise<void>;
   onDeleteClass: (className: string) => Promise<void>;
+  onRunAiCommand: (className: string, commandText: string) => Promise<{ message: string }>;
 }
 
 type StatusFilter = 'all' | 'graded' | 'missing' | 'late';
@@ -65,16 +81,40 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
   onExportClassFile,
   onExportClassZip,
   onRecalculateStudent,
+  onReplaceSingleSubmission,
+  onDeleteSingleSubmission,
   unmatchedSubmissions,
   onAssignUnmatched,
   onDeleteClass,
+  onRunAiCommand,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [selectedStudent, setSelectedStudent] = useState<StudentAssessment | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<StudentGradeRow | null>(null);
   const [exportVersion, setExportVersion] = useState<ExportVersion>('guru');
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [isDeletingClass, setIsDeletingClass] = useState(false);
+  const [confirmDeleteClass, setConfirmDeleteClass] = useState<string | null>(null);
+
+  const [aiCommandText, setAiCommandText] = useState('');
+  const [isExecutingAiCommand, setIsExecutingAiCommand] = useState(false);
+  const [aiCommandFeedback, setAiCommandFeedback] = useState<string | null>(null);
+
+  const handleRunAiCommand = async () => {
+    const text = aiCommandText.trim();
+    if (!text || isExecutingAiCommand || !current) return;
+    setIsExecutingAiCommand(true);
+    setAiCommandFeedback(null);
+    try {
+      const res = await onRunAiCommand(current.className, text);
+      setAiCommandFeedback(res.message || 'Perintah AI berhasil dijalankan.');
+      setAiCommandText('');
+    } catch (err: any) {
+      setAiCommandFeedback(err?.message || 'Gagal menjalankan perintah AI.');
+    } finally {
+      setIsExecutingAiCommand(false);
+    }
+  };
 
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [selectedAssignClass, setSelectedAssignClass] = useState<Record<string, string>>({});
@@ -107,9 +147,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
       }
       if (statusFilter === 'late') {
         return st.submissions.some(
-          (sub) =>
-            sub.deadlineCategory === 'late_penalty' ||
-            sub.deadlineCategory === 'late_zero'
+          (sub) => sub.eligibilityStatus === 'zero_deadline_late'
         );
       }
       return true;
@@ -139,16 +177,16 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
     return (
       <section
         id="hasil-penilaian"
-        className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2 shadow-2xs"
+        className="crystal-panel rounded-2xl p-8 text-center space-y-2.5"
       >
-        <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+        <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-teal-700 dark:text-teal-300 flex items-center justify-center mx-auto shadow-2xs">
           <FileSpreadsheet className="w-5 h-5" />
         </div>
-        <h3 className="text-sm font-semibold text-slate-800">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
           Belum Ada Hasil Penilaian Kelas
         </h3>
-        <p className="text-xs text-slate-500 max-w-md mx-auto">
-          Unggah file Daftar Nama Siswa atau Dokumen Tugas Infografis di atas untuk melihat daftar nilai per kelas secara otomatis.
+        <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
+          Unggah file Daftar Nama Siswa atau Dokumen/Gambar Tugas Infografis di atas untuk melihat daftar nilai per kelas secara otomatis.
         </p>
       </section>
     );
@@ -174,17 +212,13 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
     }
   };
 
-  const handleDeleteActiveClass = async () => {
-    if (
-      !window.confirm(
-        `Hapus kelas ${current.className} beserta seluruh data siswa dan nilainya?`
-      )
-    ) {
-      return;
-    }
+  const executeDeleteClass = async () => {
+    if (!confirmDeleteClass) return;
+    const targetClass = confirmDeleteClass;
+    setConfirmDeleteClass(null);
     setIsDeletingClass(true);
     try {
-      await onDeleteClass(current.className);
+      await onDeleteClass(targetClass);
     } finally {
       setIsDeletingClass(false);
     }
@@ -198,14 +232,14 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
     <section id="hasil-penilaian" className="space-y-4">
       {/* Unmatched submissions banner if any */}
       {unmatchedSubmissions.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+        <div className="crystal-panel rounded-2xl p-4 border-amber-300/80 dark:border-amber-700/70 bg-amber-50/75 dark:bg-amber-950/45 space-y-3">
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <h3 className="text-xs font-semibold text-amber-900">
+              <h3 className="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
                 {unmatchedSubmissions.length} Kiriman Tugas Belum Cocok Otomatis ke Daftar Kelas
               </h3>
-              <p className="text-[11px] text-amber-800">
+              <p className="text-[11px] sm:text-xs text-amber-900 dark:text-amber-200">
                 Pilih kelas dan nama siswa tujuan agar nilai dan rinciannya langsung dimasukkan ke tabel kelas yang tepat.
               </p>
             </div>
@@ -222,17 +256,23 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
               return (
                 <div
                   key={sub.id}
-                  className="bg-white border border-amber-200/80 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="crystal-card rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-slate-900 truncate">
-                      {sub.rawStudentName || '(Tanpa Nama)'}{' '}
-                      <span className="text-slate-400 font-normal">
-                        ({sub.rawClassName || 'Kelas tidak tertulis'} • Infografis {sub.infographicNumber} • Skor {sub.finalScore})
+                    <div className="font-semibold text-slate-900 dark:text-white truncate">
+                      {sub.studentNameRaw || '(Tanpa Nama)'}{' '}
+                      <span className="text-slate-600 dark:text-slate-300 font-normal tabular-nums">
+                        ({sub.className || 'Kelas tidak tertulis'} · Infografis {sub.infographicIndex} · Skor{' '}
+                        {sub.finalScore ??
+                          (typeof sub.originalityScore === 'number' &&
+                          typeof sub.themeRelevanceScore === 'number'
+                            ? Math.round(((sub.originalityScore + sub.themeRelevanceScore) / 2) * 10) / 10
+                            : '-')}
+                        )
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate">
-                      Sumber: {sub.sourceFileName} • Waktu: {sub.uploadDateWIB || 'Tidak terdeteksi'}
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                      Sumber: {sub.sourceFileName} · Waktu: {sub.timestampDisplayWIB || 'Tidak terdeteksi'}
                     </div>
                   </div>
 
@@ -245,7 +285,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                         const firstSt = assessments[cls]?.students?.[0]?.name || '';
                         setSelectedAssignStudent((prev) => ({ ...prev, [sub.id]: firstSt }));
                       }}
-                      className="text-xs border border-slate-300 rounded-md px-2 py-1 bg-white"
+                      className="crystal-input text-xs rounded-xl px-2.5 py-1.5"
                     >
                       {classList.map((c) => (
                         <option key={c} value={c}>
@@ -262,7 +302,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                           [sub.id]: e.target.value,
                         }))
                       }
-                      className="text-xs border border-slate-300 rounded-md px-2 py-1 bg-white max-w-[200px]"
+                      className="crystal-input text-xs rounded-xl px-2.5 py-1.5 max-w-[200px]"
                     >
                       {targetStudents.map((st) => (
                         <option key={st.name} value={st.name}>
@@ -282,10 +322,10 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                           setAssigningId(null);
                         }
                       }}
-                      className="px-2.5 py-1 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl inline-flex items-center gap-1 cursor-pointer shadow-xs"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
-                      Pasangkan
+                      <span>Pasangkan</span>
                     </button>
                   </div>
                 </div>
@@ -295,11 +335,11 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
         </div>
       )}
 
-      {/* Main Gradebook Card */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-        {/* Top Class Tabs + Supplemental Upload */}
-        <div className="border-b border-slate-200 px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-slate-50/70">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+      {/* Main Gradebook Crystal Panel */}
+      <div className="crystal-panel rounded-2xl overflow-hidden">
+        {/* Top Class Tabs + Supplemental Upload + Delete Class */}
+        <div className="border-b border-slate-200/60 dark:border-slate-700/60 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-white/40 dark:bg-slate-900/35">
+          <div className="crystal-segmented p-1 rounded-xl flex items-center gap-1 overflow-x-auto max-w-full">
             {classList.map((cls) => {
               const active = cls === current.className;
               const clsData = assessments[cls];
@@ -313,16 +353,16 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                   key={cls}
                   type="button"
                   onClick={() => onSelectClass(cls)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
                     active
-                      ? 'bg-teal-700 text-white shadow-2xs'
-                      : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                      ? 'crystal-segmented-active text-teal-900 dark:text-teal-200'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <span>Kelas {cls}</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums ${
-                      active ? 'bg-teal-800 text-teal-100' : 'bg-slate-100 text-slate-600'
+                    className={`text-[11px] tabular-nums ${
+                      active ? 'text-teal-700 dark:text-teal-300 font-bold' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     {gradedCount}/{clsData?.students.length || 0}
@@ -332,7 +372,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               ref={supplementalInputRef}
               type="file"
@@ -349,7 +389,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
               type="button"
               disabled={isAddingSupplemental}
               onClick={() => supplementalInputRef.current?.click()}
-              className="px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="crystal-card px-3 py-1.5 min-h-[34px] text-xs font-semibold text-teal-800 dark:text-teal-300 hover:text-teal-950 dark:hover:text-teal-200 border-teal-200/80 dark:border-teal-700/60 rounded-xl transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               {isAddingSupplemental ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -362,9 +402,9 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
             <button
               type="button"
               disabled={isDeletingClass}
-              onClick={() => void handleDeleteActiveClass()}
+              onClick={() => setConfirmDeleteClass(current.className)}
               title={`Hapus seluruh data kelas ${current.className}`}
-              className="px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 border border-rose-200 rounded-lg transition-colors inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              className="crystal-card px-3 py-1.5 min-h-[34px] text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50/90 dark:hover:bg-rose-950/60 border-rose-200/80 dark:border-rose-800/70 disabled:opacity-50 rounded-xl transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               {isDeletingClass ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -377,36 +417,36 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
         </div>
 
         {/* Class Summary Strip & Export Controls */}
-        <div className="px-3 sm:px-5 py-3.5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/60 dark:border-slate-700/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Daftar Nilai SKI — Kelas {current.className}
               </h2>
               {current.homeroomTeacher && (
-                <span className="text-xs text-slate-500">
-                  • Wali Kelas: <strong className="text-slate-700">{current.homeroomTeacher}</strong>
+                <span className="text-xs text-slate-600 dark:text-slate-300">
+                  · Wali Kelas: <strong className="text-slate-900 dark:text-white">{current.homeroomTeacher}</strong>
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
               <span>
-                Total Siswa: <strong className="tabular-nums text-slate-900">{stats.total}</strong>
+                Total Siswa: <strong className="tabular-nums text-slate-900 dark:text-white">{stats.total}</strong>
               </span>
-              <span>•</span>
+              <span aria-hidden="true">·</span>
               <span>
                 Sudah Mengumpulkan:{' '}
-                <strong className="tabular-nums text-emerald-700">{stats.submitted}</strong>
+                <strong className="tabular-nums text-emerald-700 dark:text-emerald-400">{stats.submitted}</strong>
               </span>
-              <span>•</span>
+              <span aria-hidden="true">·</span>
               <span>
                 Belum Mengumpulkan:{' '}
-                <strong className="tabular-nums text-rose-700">{stats.unsubmitted}</strong>
+                <strong className="tabular-nums text-rose-700 dark:text-rose-400">{stats.unsubmitted}</strong>
               </span>
-              <span>•</span>
+              <span aria-hidden="true">·</span>
               <span>
                 Rata-rata Nilai ATS:{' '}
-                <strong className="tabular-nums text-teal-800">
+                <strong className="tabular-nums text-teal-800 dark:text-teal-300">
                   {stats.averageAts !== null ? stats.averageAts : '-'}
                 </strong>
               </span>
@@ -415,14 +455,14 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
 
           {/* Export Version Switch & Format Buttons */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+            <div className="crystal-segmented inline-flex rounded-xl p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setExportVersion('guru')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   exportVersion === 'guru'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'crystal-segmented-active text-slate-900 dark:text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Versi Guru (Lengkap)
@@ -430,10 +470,10 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
               <button
                 type="button"
                 onClick={() => setExportVersion('siswa')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   exportVersion === 'siswa'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'crystal-segmented-active text-slate-900 dark:text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Versi Siswa (Nilai Saja)
@@ -449,13 +489,13 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                     type="button"
                     disabled={!!exportingKey}
                     onClick={() => void runExport(fmt)}
-                    className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg inline-flex items-center gap-1 uppercase cursor-pointer"
+                    className="crystal-card px-2.5 py-1.5 min-h-[34px] text-xs font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white rounded-xl inline-flex items-center gap-1 uppercase cursor-pointer whitespace-nowrap"
                     title={`Unduh ${fmt.toUpperCase()} (${exportVersion === 'guru' ? 'Versi Guru' : 'Versi Siswa'})`}
                   >
                     {isBusy ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
-                      <Download className="w-3 h-3 text-slate-500" />
+                      <Download className="w-3 h-3 text-teal-700 dark:text-teal-400" />
                     )}
                     {fmt}
                   </button>
@@ -466,7 +506,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                 type="button"
                 disabled={!!exportingKey}
                 onClick={() => void runZip()}
-                className="px-2.5 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-900 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 min-h-[34px] text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
                 title="Unduh paket ZIP berisi semua format (Versi Guru & Versi Siswa) untuk kelas ini"
               >
                 {exportingKey === `${current.className}-zip` ? (
@@ -474,27 +514,69 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                 ) : (
                   <Archive className="w-3 h-3" />
                 )}
-                ZIP Kelas
+                <span>ZIP Kelas</span>
               </button>
             </div>
           </div>
         </div>
 
+        {/* Dynamic AI Command Box */}
+        <div className="px-4 sm:px-5 py-3 bg-teal-50/50 dark:bg-teal-950/30 border-b border-slate-200/60 dark:border-slate-700/60 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
+              <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <span>Dynamic AI Command Box (Perintah Bebas Kelas {current.className})</span>
+            </div>
+            {aiCommandFeedback && (
+              <span className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 truncate max-w-md">
+                {aiCommandFeedback}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={aiCommandText}
+              onChange={(e) => setAiCommandText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !isExecutingAiCommand && aiCommandText.trim()) {
+                  void handleRunAiCommand();
+                }
+              }}
+              placeholder="Ketik instruksi bebas (mis: Berikan catatan motivasi untuk siswa di bawah 75, atau sesuaikan nilai)..."
+              className="crystal-input flex-1 px-3 py-1.5 text-xs rounded-xl focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={isExecutingAiCommand || !aiCommandText.trim()}
+              onClick={handleRunAiCommand}
+              className="px-3.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 shadow-xs"
+            >
+              {isExecutingAiCommand ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>Jalankan AI</span>
+            </button>
+          </div>
+        </div>
+
         {/* Filter & Search Bar */}
-        <div className="px-3 sm:px-5 py-2.5 bg-slate-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-5 py-2.5 bg-white/35 dark:bg-slate-900/25 border-b border-slate-200/60 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-2.5">
           <div className="relative w-full sm:w-72">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama siswa atau NIS..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600"
+              className="crystal-input w-full pl-8 pr-3 py-1.5 text-xs rounded-xl focus:outline-none"
             />
           </div>
 
           <div className="flex items-center gap-1.5 text-xs overflow-x-auto">
-            <Filter className="w-3.5 h-3.5 text-slate-400 mr-0.5 shrink-0" />
+            <Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-0.5 shrink-0" />
             {(
               [
                 { id: 'all', label: 'Semua' },
@@ -507,10 +589,10 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setStatusFilter(f.id)}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
                   statusFilter === f.id
-                    ? 'bg-slate-800 text-white'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                    ? 'bg-slate-900 dark:bg-teal-600 text-white shadow-2xs'
+                    : 'crystal-card text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 {f.label}
@@ -523,40 +605,45 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+              <tr className="bg-white/60 dark:bg-slate-900/55 border-b border-slate-200/70 dark:border-slate-700/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                 <th className="py-2.5 px-3 w-10 text-center">No</th>
                 <th className="py-2.5 px-3 min-w-[200px]">Nama Siswa</th>
                 <th className="py-2.5 px-2.5 text-center w-20">Inf 1</th>
                 <th className="py-2.5 px-2.5 text-center w-20">Inf 2</th>
                 <th className="py-2.5 px-2.5 text-center w-20">Inf 3</th>
-                <th className="py-2.5 px-2.5 text-center w-24 bg-teal-50/60 text-teal-900">
+                <th className="py-2.5 px-2.5 text-center w-24 bg-teal-50/50 dark:bg-teal-950/40 text-teal-900 dark:text-teal-300">
                   Nilai ATS
                 </th>
                 <th className="py-2.5 px-2.5 text-center w-24">Nilai ASAS</th>
-                <th className="py-2.5 px-2.5 text-center w-24 bg-slate-100/70 text-slate-900">
+                <th className="py-2.5 px-2.5 text-center w-24 bg-sky-50/40 dark:bg-sky-950/35 text-slate-900 dark:text-sky-200">
                   Rata-rata
                 </th>
                 <th className="py-2.5 px-3 min-w-[240px]">Ringkasan &amp; Status WIB</th>
                 <th className="py-2.5 px-3 text-center w-24">Detail</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/50 dark:divide-slate-700/50">
               {filteredStudents.map((st) => {
                 const hasLate = st.submissions.some(
-                  (sub) =>
-                    sub.deadlineCategory === 'late_penalty' ||
-                    sub.deadlineCategory === 'late_zero'
+                  (sub) => sub.eligibilityStatus === 'zero_deadline_late'
                 );
                 const isZero = st.atsScore === 0 || st.atsScore === null;
 
                 return (
-                  <tr key={st.name} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-2.5 px-3 text-center tabular-nums text-slate-500">
+                  <tr
+                    key={st.name}
+                    className="hover:bg-white/65 dark:hover:bg-slate-800/45 transition-colors"
+                  >
+                    <td className="py-2 px-3 text-center tabular-nums text-slate-500 dark:text-slate-400 font-medium">
                       {st.no}
                     </td>
-                    <td className="py-2.5 px-3">
-                      <div className="font-medium text-slate-900">{st.name}</div>
-                      {st.nis && <div className="text-[11px] text-slate-400">NIS: {st.nis}</div>}
+                    <td className="py-2 px-3">
+                      <div className="font-semibold text-slate-900 dark:text-white">{st.name}</div>
+                      {st.nis && (
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          NIS: {st.nis}
+                        </div>
+                      )}
                     </td>
 
                     {[
@@ -564,19 +651,21 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                       { score: st.inf2Score, orig: st.inf2Orig },
                       { score: st.inf3Score, orig: st.inf3Orig },
                     ].map((cell, idx) => (
-                      <td key={idx} className="py-2.5 px-2.5 text-center tabular-nums">
+                      <td key={idx} className="py-2 px-2.5 text-center tabular-nums font-mono">
                         {cell.score !== null ? (
                           <div className="inline-flex flex-col items-center">
                             <span
                               className={`font-semibold ${
-                                cell.score === 0 ? 'text-rose-600' : 'text-slate-800'
+                                cell.score === 0
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-slate-900 dark:text-slate-100'
                               }`}
                             >
                               {cell.score}
                             </span>
                             {cell.orig !== null && cell.orig !== cell.score && (
                               <span
-                                className="text-[10px] text-amber-700"
+                                className="text-[10px] text-amber-800 dark:text-amber-300 font-sans"
                                 title="Nilai sebelum penalti keterlambatan"
                               >
                                 (asli {cell.orig})
@@ -584,64 +673,68 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-300">-</span>
+                          <span className="text-slate-300 dark:text-slate-600">-</span>
                         )}
                       </td>
                     ))}
 
-                    <td className="py-2.5 px-2.5 text-center tabular-nums bg-teal-50/30">
+                    <td className="py-2 px-2.5 text-center tabular-nums font-mono bg-teal-50/35 dark:bg-teal-950/25">
                       {st.atsScore !== null ? (
                         <span
-                          className={`inline-block px-2 py-0.5 rounded font-bold ${
+                          className={`inline-block px-2 py-0.5 rounded-lg font-bold ${
                             st.atsScore >= 75
-                              ? 'bg-emerald-50 text-emerald-800'
+                              ? 'bg-emerald-100/80 dark:bg-emerald-950/75 text-emerald-900 dark:text-emerald-300'
                               : st.atsScore > 0
-                                ? 'bg-amber-50 text-amber-800'
-                                : 'bg-rose-50 text-rose-700'
+                                ? 'bg-amber-100/80 dark:bg-amber-950/75 text-amber-900 dark:text-amber-300'
+                                : 'bg-rose-100/80 dark:bg-rose-950/75 text-rose-800 dark:text-rose-300'
                           }`}
                         >
                           {st.atsScore}
                         </span>
                       ) : (
-                        <span className="text-slate-300">-</span>
+                        <span className="text-slate-300 dark:text-slate-600">-</span>
                       )}
                     </td>
 
-                    <td className="py-2.5 px-2.5 text-center tabular-nums font-medium text-slate-700">
-                      {st.asasScore !== null ? st.asasScore : <span className="text-slate-300">-</span>}
+                    <td className="py-2 px-2.5 text-center tabular-nums font-mono font-medium text-slate-800 dark:text-slate-200">
+                      {st.asasScore !== null ? (
+                        st.asasScore
+                      ) : (
+                        <span className="text-slate-300 dark:text-slate-600">-</span>
+                      )}
                     </td>
 
-                    <td className="py-2.5 px-2.5 text-center tabular-nums font-bold text-slate-900 bg-slate-50/70">
+                    <td className="py-2 px-2.5 text-center tabular-nums font-mono font-bold text-slate-900 dark:text-white bg-sky-50/30 dark:bg-sky-950/25">
                       {st.raportAverage !== null ? (
                         st.raportAverage
                       ) : (
-                        <span className="text-slate-300">-</span>
+                        <span className="text-slate-300 dark:text-slate-600">-</span>
                       )}
                     </td>
 
-                    <td className="py-2.5 px-3 text-[11px] text-slate-600 max-w-xs">
+                    <td className="py-2 px-3 text-[11px] text-slate-700 dark:text-slate-300 max-w-xs">
                       <div className="flex items-start gap-1.5">
                         {hasLate ? (
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                         ) : !isZero ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                         ) : (
-                          <FileText className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+                          <FileText className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 shrink-0 mt-0.5" />
                         )}
-                        <div className="line-clamp-2">
+                        <div className="line-clamp-2 leading-relaxed">
                           {st.infographicDescription || st.deadlineSummary || 'Belum ada pengumpulan.'}
                         </div>
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-2 px-3 text-center">
                       <button
                         type="button"
                         onClick={() => setSelectedStudent(st)}
-                        className="px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md inline-flex items-center gap-1 cursor-pointer"
+                        className="crystal-card px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-slate-100 hover:text-teal-900 dark:hover:text-teal-300 rounded-xl inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
-                        <Eye className="w-3 h-3 text-teal-700" />
-                        Periksa
+                        <Eye className="w-3 h-3 text-teal-700 dark:text-teal-400" />
+                        <span>Periksa</span>
                       </button>
                     </td>
                   </tr>
@@ -650,7 +743,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
 
               {filteredStudents.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="py-8 text-center text-xs text-slate-500">
+                  <td colSpan={10} className="py-8 text-center text-xs text-slate-600 dark:text-slate-400">
                     Tidak ada siswa yang sesuai dengan filter pencarian.
                   </td>
                 </tr>
@@ -660,13 +753,94 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
         </div>
       </div>
 
+      {/* Crystal Glass Confirmation Modal for Hapus Kelas */}
+      {confirmDeleteClass && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Hapus Kelas"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
+        >
+          <div className="crystal-modal rounded-2xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  Hapus Kelas {confirmDeleteClass}?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteClass(null)}
+                aria-label="Tutup konfirmasi"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              Seluruh data siswa, kiriman tugas, nilai ATS, dan nilai ASAS pada{' '}
+              <strong className="text-slate-900 dark:text-white">Kelas {confirmDeleteClass}</strong> akan dihapus permanen.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteClass(null)}
+                className="crystal-card px-4 py-2 min-h-[36px] rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void executeDeleteClass()}
+                className="px-4 py-2 min-h-[36px] rounded-xl text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer shadow-xs"
+              >
+                Ya, Hapus Kelas
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Student Detail & Manual WIB Verification Modal */}
       {liveSelectedStudent && (
         <StudentDetailDrawer
           className={current.className}
           student={liveSelectedStudent}
           onClose={() => setSelectedStudent(null)}
-          onRecalculate={onRecalculateStudent}
+          onSaveStudentUpdates={(
+            studentName,
+            submissionUpdates,
+            updatedAsasScore,
+            verificationReason
+          ) =>
+            onRecalculateStudent(
+              current.className,
+              studentName,
+              submissionUpdates,
+              updatedAsasScore,
+              verificationReason
+            )
+          }
+          onReplaceSingleSubmission={(studentNo, studentName, submissionId, payload) =>
+            onReplaceSingleSubmission(
+              current.className,
+              studentNo,
+              studentName,
+              submissionId,
+              payload
+            )
+          }
+          onDeleteSingleSubmission={(studentNo, studentName, submissionId) =>
+            onDeleteSingleSubmission(
+              current.className,
+              studentNo,
+              studentName,
+              submissionId
+            )
+          }
         />
       )}
     </section>

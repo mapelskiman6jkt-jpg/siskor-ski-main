@@ -126,6 +126,7 @@ export interface SubmissionItem {
   similarityMatchWith?: string | null;
   similarityDetails?: string;
   isDesignPlagiarism?: boolean;
+  sourceReportId?: string;
 }
 
 export interface StudentGradeRow {
@@ -176,3 +177,79 @@ export interface ClassAssessment {
   sourceDocs: UploadedFileReport[];
   version?: number;
 }
+
+export type GeminiKeyStatus = 'ready' | 'cooldown_minute' | 'daily_exhausted' | 'invalid';
+
+export interface GeminiKeyPoolEntry {
+  index: number;
+  label: string;
+  status: GeminiKeyStatus;
+  remainingCooldownSec: number | null;
+  successCount: number;
+  consecutiveRateLimits: number;
+  lastErrorReason?: string;
+}
+
+export interface GeminiRotationStats {
+  totalKeys: number;
+  availableKeys: number;
+  coolingKeys: number;
+  dailyExhaustedKeys: number;
+  invalidKeys: number;
+  nextRecoverySec: number | null;
+  keys: GeminiKeyPoolEntry[];
+}
+
+export type GradingJobStatus =
+  | 'queued'
+  | 'running'
+  | 'waiting_quota_reset'
+  | 'completed'
+  | 'cancelled';
+
+export interface GradingJobSummary {
+  jobId: string;
+  className: string;
+  isSupplemental: boolean;
+  replaceExisting: boolean;
+  rubricId?: string;
+  rubricTitle?: string;
+  fileNames: string[];
+  status: GradingJobStatus;
+  statusMessage: string;
+  totalItems: number;
+  completedItems: number;
+  successCount: number;
+  needReviewCount: number;
+  zeroCount: number;
+  startedAtMs: number | null;
+  pausedAtMs: number | null;
+  totalPausedMs: number;
+  completedAtMs: number | null;
+  netDurationMs: number;
+  grossDurationMs: number;
+  nextAutoResumeAtMs: number | null;
+  createdAtMs: number;
+  createdAtWIB: string;
+  startedAtWIB?: string;
+  completedAtWIB?: string;
+  lastUpdatedEpochMs: number;
+}
+
+export interface GlobalQueueBenchmark {
+  totalJobs: number;
+  queuedJobs: number;
+  runningJobs: number;
+  pausedJobs: number;
+  completedJobs: number;
+  totalItems: number;
+  completedItems: number;
+  overallStatus: 'idle' | 'running' | 'waiting_quota_reset' | 'completed';
+  startedAtMs: number | null;
+  completedAtMs: number | null;
+  totalPausedMs: number;
+  netDurationMs: number;
+  grossDurationMs: number;
+  nextAutoResumeAtMs: number | null;
+}
+

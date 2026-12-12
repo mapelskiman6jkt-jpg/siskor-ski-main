@@ -1,5 +1,5 @@
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import { RubricDefinition, RubricCriterion, RubricLevel } from '../shared/rubricTypes.ts';
+import type { RubricDefinition, RubricCriterion, RubricLevel } from '../shared/rubricTypes.ts';
 import { formatNowWIB } from './deadlineEngine.ts';
 
 export class ConflictError extends Error {

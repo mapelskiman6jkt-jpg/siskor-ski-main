@@ -97,6 +97,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
+        "sourceReportId": { "type": "string", "maxLength": 128 },
         "sourceFileName": { "type": "string", "maxLength": 255 },
         "studentNameRaw": { "type": "string", "maxLength": 150 },
         "matchedStudentName": { "type": "string", "maxLength": 150 },
@@ -256,6 +257,31 @@
         "version": { "type": "integer" }
       },
       "required": ["rubricId", "title", "targetWorkType", "criteriaJson", "minScore", "maxScore", "isDefault", "createdAtWIB", "version"]
+    },
+    "GradingJobRecord": {
+      "title": "GradingJobRecord",
+      "description": "Status antrean pekerjaan penilaian latar belakang dan durasi benchmarking per kelas.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["queued", "running", "waiting_quota_reset", "completed", "cancelled"] },
+        "statusMessage": { "type": "string", "maxLength": 500 },
+        "totalItems": { "type": "integer" },
+        "completedItems": { "type": "integer" },
+        "successCount": { "type": "integer" },
+        "needReviewCount": { "type": "integer" },
+        "zeroCount": { "type": "integer" },
+        "startedAtMs": { "type": "integer" },
+        "pausedAtMs": { "type": "integer" },
+        "totalPausedMs": { "type": "integer" },
+        "completedAtMs": { "type": "integer" },
+        "netDurationMs": { "type": "integer" },
+        "grossDurationMs": { "type": "integer" },
+        "createdAtWIB": { "type": "string", "maxLength": 64 },
+        "lastUpdatedEpochMs": { "type": "integer" }
+      },
+      "required": ["jobId", "className", "status", "totalItems", "completedItems", "createdAtWIB", "lastUpdatedEpochMs"]
     }
   },
   "firestore": {
@@ -306,6 +332,10 @@
     "/workspaces/{uid}/rubrics/{rubricId}": {
       "schema": { "$ref": "#/entities/DynamicRubricRecord" },
       "description": "Definisi rubrik penilaian dinamis yang dapat dikustomisasi guru per workspace."
+    },
+    "/workspaces/{uid}/gradingJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/GradingJobRecord" },
+      "description": "Metadata antrean pekerjaan penilaian latar belakang per kelas."
     }
   }
 }

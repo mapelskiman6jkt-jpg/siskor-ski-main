@@ -2,6 +2,11 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import JSZip from 'jszip';
 import { parseWibTimestamp } from './deadlineEngine.ts';
+import {
+  getRotatedReadyGeminiKeys,
+  markGeminiKeyInvalid,
+  markGeminiKeyRateLimited,
+} from './geminiKeyManager.ts';
 
 export interface FetchedLinkContent {
   status: 'verified' | 'restricted' | 'broken' | 'unverified';
@@ -259,6 +264,8 @@ export function getCanonicalLinkKey(url: string): string {
   if (doc) return `gdrive:${doc.kind}:${doc.id}`;
   const canvaMatch = trimmed.match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i);
   if (canvaMatch) return `canva:${canvaMatch[1]}`;
+  const canvaSiteMatch = trimmed.match(/(canva\.link\/[a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+\.my\.canva\.site\/[^\s?#]*)/i);
+  if (canvaSiteMatch) return `canva:${canvaSiteMatch[1].toLowerCase()}`;
 
   try {
     const u = new URL(trimmed);
@@ -289,24 +296,47 @@ async function fetchGoogleDriveViaApi(
   apiKey: string
 ): Promise<{
   handled: boolean;
+  retryNextKey?: boolean;
   result?: FetchedLinkContent;
 }> {
   try {
-    const metaUrl = `https://www.googleapis.com/drive/v3/files/${id}?key=${apiKey}&fields=id,name,mimeType,createdTime,modifiedTime,size,trashed`;
+    const metaUrl = `https://www.googleapis.com/drive/v3/files/${id}?key=${encodeURIComponent(apiKey)}&fields=id,name,mimeType,createdTime,modifiedTime,size,trashed`;
     const res = await fetch(metaUrl, {
       headers: {
         'User-Agent': 'aistudio-build',
       },
     });
 
-    if (res.status === 403 || res.status === 401) {
+    if (res.status === 429) {
+      markGeminiKeyRateLimited(apiKey);
+      return { handled: false, retryNextKey: true };
+    }
+
+    if (res.status === 400 || res.status === 403 || res.status === 401) {
       const errText = await res.text();
       if (
-        errText.includes('accessNotConfigured') ||
-        errText.includes('API has not been used') ||
+        errText.includes('API_KEY_INVALID') ||
+        errText.includes('keyInvalid') ||
+        errText.includes('API key not valid') ||
+        errText.includes('keyExpired') ||
         errText.includes('API_KEY_SERVICE_BLOCKED') ||
-        errText.includes('SERVICE_DISABLED')
+        errText.includes('SERVICE_DISABLED') ||
+        errText.includes('accessNotConfigured') ||
+        errText.includes('API has not been used')
       ) {
+        markGeminiKeyInvalid(apiKey);
+        return { handled: false, retryNextKey: true };
+      }
+      if (
+        errText.includes('quotaExceeded') ||
+        errText.includes('rateLimitExceeded') ||
+        errText.includes('userRateLimitExceeded') ||
+        errText.includes('dailyLimitExceeded')
+      ) {
+        markGeminiKeyRateLimited(apiKey);
+        return { handled: false, retryNextKey: true };
+      }
+      if (res.status === 400) {
         return { handled: false };
       }
       return {
@@ -337,7 +367,7 @@ async function fetchGoogleDriveViaApi(
     }
 
     if (!res.ok) {
-      return { handled: false };
+      return { handled: false, retryNextKey: res.status >= 500 };
     }
 
     const data = (await res.json()) as {
@@ -612,16 +642,33 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
 
   const lower = rawUrl.toLowerCase();
   const isGdrive = lower.includes('drive.google.com') || lower.includes('docs.google.com');
-  const isCanva = lower.includes('canva.com');
-  const apiKey = process.env.GEMINI_API_KEY;
+  const isCanva =
+    lower.includes('canva.com') || lower.includes('canva.link') || lower.includes('canva.site');
+  const rotatedApiKeys = getRotatedReadyGeminiKeys();
+
+  const tryGoogleDriveAcrossKeys = async (
+    id: string,
+    isFolder: boolean
+  ): Promise<{ handled: boolean; result?: FetchedLinkContent }> => {
+    for (const key of rotatedApiKeys) {
+      const apiRes = await fetchGoogleDriveViaApi(id, isFolder, key);
+      if (apiRes.handled && apiRes.result) {
+        return apiRes;
+      }
+      if (!apiRes.retryNextKey) {
+        break;
+      }
+    }
+    return { handled: false };
+  };
 
   try {
     // 1. Google Docs / Slides -> export PDF (while preserving Drive API / header timestamps)
     const gDoc = extractGoogleDocsOrSlides(rawUrl);
     if (gDoc) {
       let gdocMeta: FetchedLinkContent | undefined;
-      if (apiKey) {
-        const apiRes = await fetchGoogleDriveViaApi(gDoc.id, false, apiKey);
+      if (rotatedApiKeys.length > 0) {
+        const apiRes = await tryGoogleDriveAcrossKeys(gDoc.id, false);
         if (apiRes.handled && apiRes.result) {
           if (apiRes.result.status !== 'verified') {
             return apiRes.result;
@@ -671,8 +718,8 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
     // 2. Google Drive Folder
     const gdriveFolderId = extractGoogleDriveFolderId(rawUrl);
     if (gdriveFolderId) {
-      if (apiKey) {
-        const apiRes = await fetchGoogleDriveViaApi(gdriveFolderId, true, apiKey);
+      if (rotatedApiKeys.length > 0) {
+        const apiRes = await tryGoogleDriveAcrossKeys(gdriveFolderId, true);
         if (apiRes.handled && apiRes.result) {
           return apiRes.result;
         }
@@ -683,8 +730,8 @@ export async function fetchExternalLinkContent(rawUrl: string): Promise<FetchedL
     const gdriveFileId = extractGoogleDriveFileId(rawUrl);
     if (gdriveFileId) {
       let apiMetadataResult: FetchedLinkContent | undefined;
-      if (apiKey) {
-        const apiRes = await fetchGoogleDriveViaApi(gdriveFileId, false, apiKey);
+      if (rotatedApiKeys.length > 0) {
+        const apiRes = await tryGoogleDriveAcrossKeys(gdriveFileId, false);
         if (apiRes.handled && apiRes.result) {
           if (apiRes.result.status !== 'verified' || apiRes.result.buffer || apiRes.result.extractedText) {
             return apiRes.result;
