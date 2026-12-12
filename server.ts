@@ -6,14 +6,12 @@ import JSZip from 'jszip';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-
 import type {
   ClassAssessment,
   ClassRoster,
   ExportFormat,
   ExportVersion,
   ManualSubmissionTimestampPatch,
-  SubmissionItem,
   TemplateSchema,
   UploadedFileReport,
 } from './shared/types.ts';
@@ -77,10 +75,8 @@ import {
 } from './server/jobQueueManager.ts';
 
 dotenv.config();
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -131,7 +127,6 @@ app.use('/api', requireAuth);
 // ---------------------------------------------------------------------------
 // Workspace State & Bootstrap Endpoints
 // ---------------------------------------------------------------------------
-
 app.get('/api/workspace/bootstrap', async (req, res) => {
   try {
     const uid = req.actorUid!;
@@ -192,7 +187,6 @@ app.delete('/api/workspace/reports/:reportId', async (req, res) => {
 // ---------------------------------------------------------------------------
 // Background Job Queue & 10-Key Rotation Monitoring Endpoints
 // ---------------------------------------------------------------------------
-
 app.get('/api/jobs', async (req, res) => {
   try {
     const uid = req.actorUid!;
@@ -211,14 +205,12 @@ app.post('/api/jobs/assignments', upload.array('files'), async (req, res) => {
       res.status(400).json({ error: 'Tidak ada file tugas yang diunggah ke antrean.' });
       return;
     }
-
     const isSupplemental = String(req.body.isSupplemental || 'false') === 'true';
     const targetClassName = req.body.targetClassName
       ? String(req.body.targetClassName).trim()
       : undefined;
     const replaceExisting = String(req.body.replaceExisting || '').toLowerCase() === 'true';
     const requestedRubricId = req.body.rubricId ? String(req.body.rubricId).trim() : undefined;
-
     let rosters: ClassRoster[] | undefined;
     if (req.body.rostersJson) {
       try {
@@ -227,7 +219,6 @@ app.post('/api/jobs/assignments', upload.array('files'), async (req, res) => {
         rosters = undefined;
       }
     }
-
     let templateMeta: TemplateSchema | null = null;
     if (req.body.templateMetaJson) {
       try {
@@ -236,7 +227,6 @@ app.post('/api/jobs/assignments', upload.array('files'), async (req, res) => {
         templateMeta = null;
       }
     }
-
     const enqueued = await enqueueAssignmentJobs({
       uid,
       files: rawFiles.map((f) => ({
@@ -251,7 +241,6 @@ app.post('/api/jobs/assignments', upload.array('files'), async (req, res) => {
       replaceExisting,
       rubricId: requestedRubricId,
     });
-
     res.status(202).json(enqueued);
   } catch (err: any) {
     const status =
@@ -287,7 +276,6 @@ app.delete('/api/jobs/completed', async (req, res) => {
 // ---------------------------------------------------------------------------
 // Rubric Management Endpoints (Workspace-Scoped)
 // ---------------------------------------------------------------------------
-
 app.get('/api/rubrics', async (req, res) => {
   try {
     const uid = req.actorUid!;
@@ -319,8 +307,7 @@ app.post('/api/rubrics', async (req, res) => {
       res.status(409).json({ error: err.message });
       return;
     }
-    const status = err instanceof RubricBadRequestError ? 400 : 400;
-    res.status(status).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
+    res.status(400).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
   }
 });
 
@@ -370,14 +357,12 @@ app.post('/api/rosters/upload', upload.array('files'), async (req, res) => {
     });
     return;
   }
-
   try {
     const files = (req.files as Express.Multer.File[]) || [];
     if (files.length === 0) {
       res.status(400).json({ error: 'Tidak ada file daftar siswa yang diunggah.' });
       return;
     }
-
     const parsed = await parseRosterAndTemplateFiles(
       files.map((f) => ({
         originalname: f.originalname,
@@ -385,7 +370,6 @@ app.post('/api/rosters/upload', upload.array('files'), async (req, res) => {
         mimetype: f.mimetype,
       }))
     );
-
     const now = formatNowWIB();
     const uploadReports: UploadedFileReport[] = parsed.reports.map((r, idx) => {
       const f = files[idx];
@@ -405,15 +389,12 @@ app.post('/api/rosters/upload', upload.array('files'), async (req, res) => {
         uploadedAtWIB: now,
       };
     });
-
     await saveRosters(uid, parsed.rosters);
     await saveTemplateMeta(uid, parsed.templateMeta);
     await saveUploadReports(uid, uploadReports);
-
     if (parsed.rosters.length > 0) {
       const existingAssessments = await loadAllAssessments(uid);
       const toCreate: Record<string, ClassAssessment> = {};
-
       for (const r of parsed.rosters) {
         if (!existingAssessments[r.className]) {
           toCreate[r.className] = {
@@ -445,12 +426,10 @@ app.post('/api/rosters/upload', upload.array('files'), async (req, res) => {
           };
         }
       }
-
       if (Object.keys(toCreate).length > 0) {
         await saveAssessments(uid, toCreate);
       }
     }
-
     const allRosters = await loadAllRosters(uid);
     res.json({
       rosters: allRosters,
@@ -473,9 +452,7 @@ app.post('/api/rosters/replace/:reportId', upload.array('files'), async (req, re
       res.status(400).json({ error: 'Tidak ada file pengganti data siswa yang diunggah.' });
       return;
     }
-
     await deleteUploadReportAndReset(uid, req.params.reportId, 'roster_template');
-
     const parsed = await parseRosterAndTemplateFiles(
       files.map((f) => ({
         originalname: f.originalname,
@@ -483,7 +460,6 @@ app.post('/api/rosters/replace/:reportId', upload.array('files'), async (req, re
         mimetype: f.mimetype,
       }))
     );
-
     const now = formatNowWIB();
     const uploadReports: UploadedFileReport[] = parsed.reports.map((r, idx) => {
       const f = files[idx];
@@ -503,15 +479,12 @@ app.post('/api/rosters/replace/:reportId', upload.array('files'), async (req, re
         uploadedAtWIB: now,
       };
     });
-
     await saveRosters(uid, parsed.rosters);
     await saveTemplateMeta(uid, parsed.templateMeta);
     await saveUploadReports(uid, uploadReports);
-
     if (parsed.rosters.length > 0) {
       const existingAssessments = await loadAllAssessments(uid);
       const toCreate: Record<string, ClassAssessment> = {};
-
       for (const r of parsed.rosters) {
         if (!existingAssessments[r.className]) {
           toCreate[r.className] = {
@@ -543,12 +516,10 @@ app.post('/api/rosters/replace/:reportId', upload.array('files'), async (req, re
           };
         }
       }
-
       if (Object.keys(toCreate).length > 0) {
         await saveAssessments(uid, toCreate);
       }
     }
-
     const freshWorkspace = await bootstrapWorkspace(uid);
     res.json(freshWorkspace);
   } catch (err: any) {
@@ -564,15 +535,12 @@ app.post('/api/assignments/report/:reportId/replace', upload.array('files'), asy
       res.status(400).json({ error: 'Tidak ada file pengganti tugas yang diunggah.' });
       return;
     }
-
     await deleteUploadReportAndReset(uid, req.params.reportId, 'assignment');
-
     const isSupplemental = String(req.body.isSupplemental || 'true') === 'true';
     const targetClassName = req.body.targetClassName
       ? String(req.body.targetClassName).trim()
       : undefined;
     const requestedRubricId = req.body.rubricId ? String(req.body.rubricId).trim() : undefined;
-
     const enqueued = await enqueueAssignmentJobs({
       uid,
       files: rawFiles.map((f) => ({
@@ -585,7 +553,6 @@ app.post('/api/assignments/report/:reportId/replace', upload.array('files'), asy
       replaceExisting: false,
       rubricId: requestedRubricId,
     });
-
     const workspace = await bootstrapWorkspace(uid);
     res.status(202).json({
       ...enqueued,
@@ -608,27 +575,23 @@ app.post('/api/assignments/report/:reportId/replace', upload.array('files'), asy
 app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
   const uid = req.actorUid!;
   const isStream = req.query.stream === '1';
-
   if (!acquireGradingLock(uid)) {
     res.status(429).json({
       error: 'Operasi penilaian sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.',
     });
     return;
   }
-
   const sendEvent = (payload: Record<string, any>) => {
     if (isStream && !res.writableEnded) {
       res.write(JSON.stringify(payload) + '\n');
     }
   };
-
   if (isStream) {
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
   }
-
   const heartbeat = isStream
     ? setInterval(() => {
         sendEvent({
@@ -639,7 +602,6 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
         });
       }, 8000)
     : null;
-
   try {
     const rawFiles = (req.files as Express.Multer.File[]) || [];
     if (rawFiles.length === 0) {
@@ -652,12 +614,10 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
       }
       return;
     }
-
     const isSupplemental = String(req.body.isSupplemental || 'false') === 'true';
     const targetClassName = req.body.targetClassName ? String(req.body.targetClassName) : undefined;
     const replaceExisting = String(req.body.replaceExisting || '').toLowerCase() === 'true';
     const requestedRubricId = req.body.rubricId ? String(req.body.rubricId).trim() : '';
-
     const preprocessedFiles = await preprocessFilesForPptx(
       rawFiles.map((f) => ({
         originalname: f.originalname,
@@ -665,17 +625,14 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
         mimetype: f.mimetype,
       }))
     );
-
     if (replaceExisting) {
       await clearSubmissionsForClasses(
         uid,
         targetClassName ? [targetClassName] : undefined
       );
     }
-
     const storedRosters = await loadAllRosters(uid);
     const storedAssessments = replaceExisting ? {} : await loadAllAssessments(uid);
-
     let rosters: ClassRoster[] = storedRosters;
     if (rosters.length === 0 && req.body.rostersJson) {
       try {
@@ -684,7 +641,6 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
         rosters = [];
       }
     }
-
     let templateMeta: TemplateSchema | null = null;
     if (req.body.templateMetaJson) {
       try {
@@ -693,7 +649,6 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
         templateMeta = null;
       }
     }
-
     const result = requestedRubricId
       ? await processAssignmentsWithCustomRubric({
           actorUid: uid,
@@ -729,17 +684,14 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
             });
           },
         });
-
     for (const [clsKey, clsAssessment] of Object.entries(result.assessments)) {
       result.assessments[clsKey] = auditAssessmentDesignSimilarity(clsAssessment);
     }
-
     const savedAssessments = await saveAssessments(uid, result.assessments);
     await saveUploadReports(uid, result.fileReports);
     if (result.unmatchedSubmissions.length > 0) {
       await saveUnmatchedSubmissions(uid, result.unmatchedSubmissions);
     }
-
     const fullWorkspaceAssessments = await loadAllAssessments(uid);
     const finalPayload = {
       assessments:
@@ -749,9 +701,7 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
       fileReports: result.fileReports,
       unmatchedSubmissions: result.unmatchedSubmissions,
     };
-
     if (heartbeat) clearInterval(heartbeat);
-
     if (isStream) {
       sendEvent({ type: 'result', data: finalPayload });
       res.end();
@@ -785,27 +735,23 @@ app.post('/api/assignments/grade', upload.array('files'), async (req, res) => {
 app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
   const uid = req.actorUid!;
   const isStream = req.query.stream === '1';
-
   if (!acquireGradingLock(uid)) {
     res.status(429).json({
       error: 'Operasi pemrosesan file sedang berjalan pada sesi Anda. Harap tunggu hingga selesai.',
     });
     return;
   }
-
   const sendEvent = (payload: Record<string, any>) => {
     if (isStream && !res.writableEnded) {
       res.write(JSON.stringify(payload) + '\n');
     }
   };
-
   if (isStream) {
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
   }
-
   const heartbeat = isStream
     ? setInterval(() => {
         sendEvent({
@@ -816,7 +762,6 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
         });
       }, 6000)
     : null;
-
   try {
     const files = (req.files as Express.Multer.File[]) || [];
     if (files.length === 0) {
@@ -829,10 +774,8 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
       }
       return;
     }
-
     const storedRosters = await loadAllRosters(uid);
     const storedAssessments = await loadAllAssessments(uid);
-
     let rosters: ClassRoster[] = storedRosters;
     if (rosters.length === 0 && req.body.rostersJson) {
       try {
@@ -841,7 +784,6 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
         rosters = [];
       }
     }
-
     let templateMeta: TemplateSchema | null = null;
     if (req.body.templateMetaJson) {
       try {
@@ -850,7 +792,6 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
         templateMeta = null;
       }
     }
-
     const result = await processAsasFiles({
       files: files.map((f) => ({
         originalname: f.originalname,
@@ -869,10 +810,8 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
         });
       },
     });
-
     await saveAssessments(uid, result.assessments);
     await saveUploadReports(uid, result.fileReports);
-
     const fullWorkspaceAssessments = await loadAllAssessments(uid);
     const finalPayload = {
       assessments:
@@ -881,9 +820,7 @@ app.post('/api/asas/upload', upload.array('files'), async (req, res) => {
           : result.assessments,
       fileReports: result.fileReports,
     };
-
     if (heartbeat) clearInterval(heartbeat);
-
     if (isStream) {
       sendEvent({ type: 'result', data: finalPayload });
       res.end();
@@ -913,12 +850,9 @@ app.post('/api/asas/replace/:reportId', upload.array('files'), async (req, res) 
       res.status(400).json({ error: 'Tidak ada file pengganti Nilai ASAS yang diunggah.' });
       return;
     }
-
     await deleteUploadReportAndReset(uid, req.params.reportId, 'asas');
-
     const rosters = await loadAllRosters(uid);
     const existingAssessments = await loadAllAssessments(uid);
-
     const result = await processAsasFiles({
       files: files.map((f) => ({
         originalname: f.originalname,
@@ -929,10 +863,8 @@ app.post('/api/asas/replace/:reportId', upload.array('files'), async (req, res) 
       templateMeta: null,
       existingAssessments,
     });
-
     await saveAssessments(uid, result.assessments);
     await saveUploadReports(uid, result.fileReports);
-
     const freshWorkspace = await bootstrapWorkspace(uid);
     res.json(freshWorkspace);
   } catch (err: any) {
@@ -943,7 +875,6 @@ app.post('/api/asas/replace/:reportId', upload.array('files'), async (req, res) 
 // ---------------------------------------------------------------------------
 // 3b. Granular Single Student Submission Replace & Delete Endpoints
 // ---------------------------------------------------------------------------
-
 app.post(
   '/api/assessments/:className/students/:studentKey/submissions/:submissionId/replace',
   upload.single('file'),
@@ -956,18 +887,15 @@ app.post(
         typeof req.body?.rubricId === 'string' && req.body.rubricId.trim()
           ? req.body.rubricId.trim()
           : undefined;
-
       const rawInf = req.body?.infographicIndex ? Number(req.body.infographicIndex) : undefined;
       const infographicIndex: 1 | 2 | 3 | undefined =
         rawInf === 1 || rawInf === 2 || rawInf === 3 ? rawInf : undefined;
-
       if (!file && !rawUrl) {
         res
           .status(400)
           .json({ error: 'Lampirkan file pengganti atau masukkan tautan Drive/Canva baru.' });
         return;
       }
-
       if (rawUrl) {
         let parsedUrl: URL;
         try {
@@ -983,7 +911,6 @@ app.post(
           return;
         }
       }
-
       const result = await runSingleSubmissionReplacement({
         uid,
         className: req.params.className,
@@ -1000,7 +927,6 @@ app.post(
         infographicIndex,
         rubricId,
       });
-
       res.json(result);
     } catch (err: any) {
       res.status(500).json({ error: err?.message || 'Gagal memperbarui dokumen tugas siswa.' });
@@ -1048,12 +974,10 @@ app.post('/api/assessments/recalculate', async (req, res) => {
     const idempotencyKey = req.body.idempotencyKey
       ? String(req.body.idempotencyKey)
       : undefined;
-
     if (!className || !studentName) {
       res.status(400).json({ error: 'Parameter className dan studentName wajib disertakan.' });
       return;
     }
-
     const updatedClass = await recalculateStudentWithAudit({
       uid,
       className,
@@ -1064,7 +988,6 @@ app.post('/api/assessments/recalculate', async (req, res) => {
       expectedVersion,
       idempotencyKey,
     });
-
     res.json(updatedClass);
   } catch (err: any) {
     if (err instanceof VersionConflictError) {
@@ -1086,7 +1009,6 @@ app.post('/api/ai-command', async (req, res) => {
   try {
     const commandText = String(req.body.commandText || '').trim();
     const classAssessment = req.body.classAssessment as ClassAssessment | undefined;
-
     if (!commandText) {
       res.status(400).json({ error: 'Instruksi perintah AI wajib diisi.' });
       return;
@@ -1095,17 +1017,13 @@ app.post('/api/ai-command', async (req, res) => {
       res.status(400).json({ error: 'Data penilaian kelas tidak valid.' });
       return;
     }
-
     const result = await processTeacherAiCommand({
       commandText,
       classAssessment,
     });
-
-    // Save updated assessment to workspace store
     const maps = await loadAllAssessments(uid);
     maps[result.updatedAssessment.className] = result.updatedAssessment;
     await saveAssessments(uid, maps);
-
     res.json(result);
   } catch (err: any) {
     const status = err instanceof AllKeysExhaustedError ? 429 : 500;
@@ -1114,20 +1032,19 @@ app.post('/api/ai-command', async (req, res) => {
     });
   }
 });
+
 app.post('/api/assessments/unmatched/assign', async (req, res) => {
   const uid = req.actorUid!;
   try {
     const submissionId = String(req.body.submissionId || '');
     const targetClass = String(req.body.targetClass || '');
     const targetStudentName = String(req.body.targetStudentName || '');
-
     if (!submissionId || !targetClass || !targetStudentName) {
       res.status(400).json({
         error: 'Parameter submissionId, targetClass, dan targetStudentName wajib diisi.',
       });
       return;
     }
-
     const updatedClassAssessment = await assignUnmatchedSubmissionInWorkspace(
       uid,
       submissionId,
@@ -1155,12 +1072,10 @@ async function handleSingleExport(
     );
     const version = (req.body.version || 'guru') as ExportVersion;
     const format = (forcedFormat || req.body.format || 'docx') as ExportFormat;
-
     if (!classId) {
       res.status(400).json({ error: 'Identitas kelas (classId) tidak valid.' });
       return;
     }
-
     const assessment = await loadSingleClassAssessment(uid, classId);
     if (!assessment) {
       res.status(404).json({
@@ -1168,13 +1083,11 @@ async function handleSingleExport(
       });
       return;
     }
-
     const { buffer, mimeType, filename } = await buildEnhancedExportPayload(
       assessment,
       version,
       format
     );
-
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
@@ -1199,9 +1112,7 @@ app.post('/api/export/all-zip', async (req, res) => {
       : [];
     const version = (req.body.version || 'both') as ExportVersion | 'both';
     const format = (req.body.format || 'all') as ExportFormat | 'all';
-
     let assessments: ClassAssessment[] = [];
-
     if (requestedClassId) {
       const single = await loadSingleClassAssessment(uid, String(requestedClassId));
       if (single) assessments = [single];
@@ -1216,17 +1127,14 @@ app.post('/api/export/all-zip', async (req, res) => {
       const allMap = await loadAllAssessments(uid);
       assessments = Object.values(allMap);
     }
-
     if (assessments.length === 0) {
       res.status(404).json({ error: 'Tidak ada data penilaian kelas untuk diunduh.' });
       return;
     }
-
     const versionsToExport: ExportVersion[] =
       version === 'both' ? ['guru', 'siswa'] : [version];
     const formatsToExport: ExportFormat[] =
       format === 'all' ? ['docx', 'xlsx', 'pdf'] : [format];
-
     const zip = new JSZip();
     for (const assessment of assessments) {
       const safeCls = assessment.className.replace(/[^a-zA-Z0-9_-]+/g, '_');
@@ -1238,13 +1146,11 @@ app.post('/api/export/all-zip', async (req, res) => {
         }
       }
     }
-
     const zipBuffer = await zip.generateAsync({ type: 'nodebuffer' });
     const zipName =
       assessments.length === 1
         ? `Penilaian_SKI_Kelas_${assessments[0].className.replace(/[^a-zA-Z0-9_-]+/g, '_')}.zip`
         : 'Penilaian_SKI_Semua_Kelas.zip';
-
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${zipName}"`);
     res.send(zipBuffer);
@@ -1272,49 +1178,51 @@ app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: 
 // Static Production Serving & Dev Vite Middleware (Immediate Port Binding)
 // ---------------------------------------------------------------------------
 const isProduction = process.env.NODE_ENV === 'production';
-
-if (isProduction) {
-  const distPath = path.resolve(__dirname, 'dist');
-  const indexHtmlPath = path.join(distPath, 'index.html');
-  app.use(express.static(distPath));
-  app.get('*', (_req, res) => {
-    if (fs.existsSync(indexHtmlPath)) {
-      res.sendFile(indexHtmlPath);
-    } else {
-      res.status(503).type('text/plain').send('Application build not found.');
-    }
-  });
-} else {
-  let viteMiddlewares: express.RequestHandler | null = null;
-  let viteInitError: unknown = null;
-  const viteInitPromise: Promise<express.RequestHandler | null> = import('vite')
-    .then(({ createServer: createViteServer }) =>
-      createViteServer({
-        server: { middlewareMode: true },
-        appType: 'spa',
-      })
-    )
-    .then((vite) => {
-      viteMiddlewares = vite.middlewares;
-      return vite.middlewares;
-    })
-    .catch((err) => {
-      viteInitError = err;
-      console.error('Failed to initialize Vite dev middleware:', err);
-      return null;
+if (!process.env.NETLIFY) {
+  if (isProduction) {
+    const distPath = path.resolve(__dirname, 'dist');
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      if (fs.existsSync(indexHtmlPath)) {
+        res.sendFile(indexHtmlPath);
+      } else {
+        res.status(503).type('text/plain').send('Application build not found.');
+      }
     });
+  } else {
+    let viteMiddlewares: express.RequestHandler | null = null;
+    let viteInitError: unknown = null;
+    const viteInitPromise: Promise<express.RequestHandler | null> = import('vite')
+      .then(({ createServer: createViteServer }) =>
+        createViteServer({
+          server: { middlewareMode: true },
+          appType: 'spa',
+        })
+      )
+      .then((vite) => {
+        viteMiddlewares = vite.middlewares;
+        return vite.middlewares;
+      })
+      .catch((err) => {
+        viteInitError = err;
+        console.error('Failed to initialize Vite dev middleware:', err);
+        return null;
+      });
+    app.use(async (req, res, next) => {
+      const mw = viteMiddlewares || (await viteInitPromise);
+      if (mw) {
+        return mw(req, res, next);
+      }
+      next(viteInitError || new Error('Vite dev middleware unavailable.'));
+    });
+  }
 
-  app.use(async (req, res, next) => {
-    const mw = viteMiddlewares || (await viteInitPromise);
-    if (mw) {
-      return mw(req, res, next);
-    }
-    next(viteInitError || new Error('Vite dev middleware unavailable.'));
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `Siskor SKI server (${isProduction ? 'production' : 'development'}) listening on http://0.0.0.0:${PORT}`
+    );
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(
-    `Siskor SKI server (${isProduction ? 'production' : 'development'}) listening on http://0.0.0.0:${PORT}`
-  );
-});
+export { app };
