@@ -1,4 +1,3 @@
-// Helper hapus seluruh dokumen dalam subkoleksi secara bertahap
 async function deleteCollectionRecursive(
   db: FirebaseFirestore.Firestore,
   collectionRef: FirebaseFirestore.CollectionReference,
@@ -9,7 +8,6 @@ async function deleteCollectionRecursive(
 
   const batch = db.batch();
   for (const doc of snap.docs) {
-    // Cek subkoleksi umum jika ada
     const subCols = await doc.ref.listCollections();
     for (const subCol of subCols) {
       await deleteCollectionRecursive(db, subCol, batchSize);
@@ -23,7 +21,6 @@ async function deleteCollectionRecursive(
   }
 }
 
-// 1. Hapus satu kelas (dari rosters & assessments)
 export async function deleteClassFromWorkspace(
   actorUid: string,
   className: string
@@ -48,20 +45,20 @@ export async function deleteClassFromWorkspace(
   await touchWorkspace(actorUid);
 }
 
-// 2. Hapus laporan upload tertentu (dan opsional reset submission tugas/ASAS)
 export async function deleteUploadReportAndReset(
   actorUid: string,
   reportId: string,
   resetMode?: 'roster_template' | 'assignment' | 'asas'
 ): Promise<void> {
   const db = getAdminFirestore();
-  await db.collection(`workspaces/${actorUid}/uploadReports`).doc(reportId).delete();
+  await db.collection(`workspaces/${actorUid}/uploadReports`).doc(reportId).delete().catch(() => {});
 
   if (!resetMode) return;
 
   if (resetMode === 'roster_template') {
     await deleteCollectionRecursive(db, db.collection(`workspaces/${actorUid}/rosters`));
     await deleteCollectionRecursive(db, db.collection(`workspaces/${actorUid}/assessments`));
+    await touchWorkspace(actorUid);
     return;
   }
 
@@ -98,7 +95,7 @@ export async function deleteUploadReportAndReset(
         await stDoc.ref.update({
           asasScore: null,
           asasSourceFile: '',
-          raportAverage: ats, // jika ASAS dihapus, kembalikan rata-rata ke ATS atau null sesuai aturan
+          raportAverage: ats,
           updatedAtWIB: formatNowWIB(),
         });
       }
@@ -108,9 +105,9 @@ export async function deleteUploadReportAndReset(
   if (resetMode === 'assignment') {
     await deleteCollectionRecursive(db, db.collection(`workspaces/${actorUid}/unmatchedSubmissions`));
   }
+  await touchWorkspace(actorUid);
 }
 
-// 3. Hapus semua submission lama milik siswa/kelas sebelum mengganti dengan tugas baru
 export async function clearSubmissionsForClasses(
   actorUid: string,
   targetClassNames?: string[]
