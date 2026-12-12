@@ -19,12 +19,12 @@ import { RubricSelectorPanel } from './components/RubricSelectorPanel.tsx';
 import { ensureAnonymousAuth, subscribeAuthState } from './lib/firebaseClient.ts';
 import {
   apiDownloadBlob,
-  ApiError,
   apiGetJson,
   apiPostFormData,
   apiPostFormDataNdjson,
   apiPostJson,
 } from './lib/apiClient.ts';
+import { getAuth } from 'firebase/auth';
 
 function triggerBlobDownload(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -107,6 +107,27 @@ function isQuotaOrNetworkError(err: any): boolean {
   );
 }
 
+async function apiDeleteWorkspaceJson<T>(url: string): Promise<T> {
+  await ensureAnonymousAuth();
+  const token = await getAuth().currentUser?.getIdToken();
+  const resp = await fetch(url, {
+    method: 'DELETE',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!resp.ok) {
+    let errMsg = `HTTP ${resp.status}`;
+    try {
+      const parsed = await resp.json();
+      if (parsed?.error) errMsg = parsed.error;
+    } catch {
+      const txt = await resp.text();
+      if (txt) errMsg = txt;
+    }
+    throw new Error(errMsg);
+  }
+  return resp.json() as Promise<T>;
+}
+
 interface PendingSupplementalBatch {
   className: string;
   files: File[];
@@ -126,6 +147,7 @@ export default function App() {
 
   const [queuedAssignmentFiles, setQueuedAssignmentFiles] = useState<File[]>([]);
   const [assignmentReports, setAssignmentReports] = useState<UploadedFileReport[]>([]);
+  const [replaceAssignmentMode, setReplaceAssignmentMode] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
   const [gradingProgress, setGradingProgress] = useState<{
     done: number;
@@ -186,23 +208,14 @@ export default function App() {
     }
   }, []);
 
-  // -------------------------------------------------------------------------
-  // 1. Initial Authentication & Workspace Bootstrap
-  // -------------------------------------------------------------------------
-
-  const loadWorkspaceBootstrap = useCallback(async () => {
-    setBootstrapError(null);
-    setIsBootstrapping(true);
-    try {
-      await ensureAnonymousAuth();
-      const data = await apiGetJson<{
-        rosters: ClassRoster[];
-        templateMeta: TemplateSchema | null;
-        assessments: Record<string, ClassAssessment>;
-        uploadReports: UploadedFileReport[];
-        unmatchedSubmissions: SubmissionItem[];
-      }>('/api/workspace/bootstrap');
-
+  const applyBootstrapSnapshot = useCallback(
+    (data: {
+      rosters: ClassRoster[];
+      templateMeta: TemplateSchema | null;
+      assessments: Record<string, ClassAssessment>;
+      uploadReports: UploadedFileReport[];
+      unmatchedSubmissions: SubmissionItem[];
+    }) => {
       setRosters(data.rosters || []);
       setTemplateMeta(data.templateMeta || null);
       setAssessments(data.assessments || {});
@@ -220,8 +233,31 @@ export default function App() {
         setActiveClass((prev) => (prev && data.assessments[prev] ? prev : assessKeys[0]));
       } else if (data.rosters && data.rosters.length > 0) {
         setActiveClass((prev) => prev || data.rosters[0].className);
+      } else {
+        setActiveClass('');
       }
+    },
+    []
+  );
 
+  // -------------------------------------------------------------------------
+  // 1. Initial Authentication & Workspace Bootstrap
+  // -------------------------------------------------------------------------
+
+  const loadWorkspaceBootstrap = useCallback(async () => {
+    setBootstrapError(null);
+    setIsBootstrapping(true);
+    try {
+      await ensureAnonymousAuth();
+      const data = await apiGetJson<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        assessments: Record<string, ClassAssessment>;
+        uploadReports: UploadedFileReport[];
+        unmatchedSubmissions: SubmissionItem[];
+      }>('/api/workspace/bootstrap');
+
+      applyBootstrapSnapshot(data);
       void fetchAvailableRubrics();
     } catch (err: any) {
       setBootstrapError(
@@ -230,7 +266,7 @@ export default function App() {
     } finally {
       setIsBootstrapping(false);
     }
-  }, [fetchAvailableRubrics]);
+  }, [applyBootstrapSnapshot, fetchAvailableRubrics]);
 
   useEffect(() => {
     let isMounted = true;
@@ -262,6 +298,46 @@ export default function App() {
       unsubscribe();
     };
   }, [loadWorkspaceBootstrap]);
+
+  // -------------------------------------------------------------------------
+  // 1B. Delete Class / Delete Uploaded File Report & Reset Values
+  // -------------------------------------------------------------------------
+
+  const handleDeleteClass = async (className: string) => {
+    setErrorMessage(null);
+    try {
+      const fresh = await apiDeleteWorkspaceJson<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        assessments: Record<string, ClassAssessment>;
+        uploadReports: UploadedFileReport[];
+        unmatchedSubmissions: SubmissionItem[];
+      }>(`/api/workspace/classes/${encodeURIComponent(className)}`);
+      applyBootstrapSnapshot(fresh);
+    } catch (err: any) {
+      setErrorMessage(err?.message || `Gagal menghapus kelas ${className}.`);
+    }
+  };
+
+  const handleDeleteReport = async (
+    reportId: string,
+    resetMode?: 'roster_template' | 'assignment' | 'asas'
+  ) => {
+    setErrorMessage(null);
+    try {
+      const qs = resetMode ? `?resetMode=${encodeURIComponent(resetMode)}` : '';
+      const fresh = await apiDeleteWorkspaceJson<{
+        rosters: ClassRoster[];
+        templateMeta: TemplateSchema | null;
+        assessments: Record<string, ClassAssessment>;
+        uploadReports: UploadedFileReport[];
+        unmatchedSubmissions: SubmissionItem[];
+      }>(`/api/workspace/reports/${encodeURIComponent(reportId)}${qs}`);
+      applyBootstrapSnapshot(fresh);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal menghapus dokumen dan mereset nilai.');
+    }
+  };
 
   // -------------------------------------------------------------------------
   // 2. Upload Roster Files (Persisted via Backend Workspace)
@@ -363,13 +439,12 @@ export default function App() {
     setDeferredStatus({ active: false, reason: '', nextRetryAt: null });
     setIsGrading(true);
 
-    // Proses 1 dokumen/batch secara bertahap agar checkpoint langsung terkunci di database
-    // dan tidak pernah mengulang dokumen yang sudah berhasil dinilai jika kuota habis di tengah jalan.
     const batchSize = 1;
     const filesToProcess = [...queuedAssignmentFiles];
     const totalFiles = filesToProcess.length;
     let processedCount = 0;
     let runningAssessments = assessments;
+    const shouldReplaceFirstBatch = replaceAssignmentMode;
 
     setGradingProgress({
       done: 0,
@@ -385,6 +460,7 @@ export default function App() {
 
         const currentBatch = filesToProcess.slice(i, i + batchSize);
         const currentFileName = currentBatch[0]?.name || `Dokumen #${i + 1}`;
+        const isFirstAndReplace = shouldReplaceFirstBatch && i === 0;
 
         const formData = new FormData();
         for (const f of currentBatch) {
@@ -392,13 +468,14 @@ export default function App() {
         }
         formData.append('rostersJson', JSON.stringify(rosters));
         formData.append('templateMetaJson', JSON.stringify(templateMeta));
-        if (Object.keys(runningAssessments).length > 0) {
+        if (Object.keys(runningAssessments).length > 0 && !isFirstAndReplace) {
           formData.append(
             'existingAssessmentsJson',
             JSON.stringify(stripHeavyPreviewsForTransfer(runningAssessments))
           );
         }
         formData.append('isSupplemental', 'false');
+        formData.append('replaceExisting', isFirstAndReplace ? 'true' : 'false');
         if (selectedRubricId) {
           formData.append('rubricId', selectedRubricId);
         }
@@ -415,17 +492,24 @@ export default function App() {
           });
         });
 
+        if (isFirstAndReplace) {
+          setReplaceAssignmentMode(false);
+        }
+
         runningAssessments = mergePreservedPreviews(
-          runningAssessments,
+          isFirstAndReplace ? {} : runningAssessments,
           data.assessments ?? {}
         );
         const reports = (data.fileReports ?? []) as UploadedFileReport[];
         const unmatched = (data.unmatchedSubmissions ?? []) as SubmissionItem[];
 
-        // Checkpoint permanen: simpan hasil yang sudah beres & keluarkan file ini dari antrean
         setAssessments(runningAssessments);
-        setAssignmentReports((prev) => [...prev, ...reports]);
-        setUnmatchedSubmissions((prev) => [...prev, ...unmatched]);
+        setAssignmentReports((prev) =>
+          isFirstAndReplace ? [...reports] : [...prev, ...reports]
+        );
+        setUnmatchedSubmissions((prev) =>
+          isFirstAndReplace ? [...unmatched] : [...prev, ...unmatched]
+        );
         setQueuedAssignmentFiles((prev) => prev.filter((f) => !currentBatch.includes(f)));
 
         processedCount += currentBatch.length;
@@ -465,7 +549,6 @@ export default function App() {
       }
     } catch (err: any) {
       if (isQuotaOrNetworkError(err)) {
-        // JANGAN nyatakan Gagal & JANGAN hapus sisa antrean: ubah menjadi TERTUNDA & lanjut otomatis
         const isOfflineNow = !navigator.onLine;
         const retryCooldownMs = isOfflineNow ? 10000 : 65000;
         setErrorMessage(null);
@@ -487,6 +570,7 @@ export default function App() {
     assessments,
     isGrading,
     queuedAssignmentFiles,
+    replaceAssignmentMode,
     rosters,
     selectedRubricId,
     templateMeta,
@@ -690,7 +774,6 @@ export default function App() {
         return;
       }
 
-      // Lanjutkan otomatis jika dalam status Tertunda dan waktu tunggu sudah tercapai
       if (cur.deferredStatus.active) {
         const readyToRetry =
           !cur.deferredStatus.nextRetryAt || Date.now() >= cur.deferredStatus.nextRetryAt;
@@ -749,7 +832,6 @@ export default function App() {
     window.addEventListener('offline', handleOffline);
     document.addEventListener('visibilitychange', handleVisibility);
 
-    // Pemeriksaan latar belakang setiap 10 detik untuk otomatis melanjutkan antrean Tertunda
     const watchdogTimer = window.setInterval(attemptAutoResume, 10000);
 
     return () => {
@@ -1080,6 +1162,10 @@ export default function App() {
           asasProgress={asasProgress}
           onStartAsasUpload={handleStartAsasUpload}
           errorMessage={errorMessage}
+          onDeleteClass={handleDeleteClass}
+          onDeleteReport={handleDeleteReport}
+          replaceAssignmentMode={replaceAssignmentMode}
+          onToggleReplaceAssignmentMode={setReplaceAssignmentMode}
         />
 
         <ClassGradebookView
@@ -1095,6 +1181,7 @@ export default function App() {
           onRecalculateStudent={handleRecalculateStudent}
           unmatchedSubmissions={unmatchedSubmissions}
           onAssignUnmatched={handleAssignUnmatched}
+          onDeleteClass={handleDeleteClass}
         />
 
         <RubricManagerModal
