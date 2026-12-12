@@ -46,6 +46,36 @@ function toDataUrl(buf: Buffer, mime: string): string | undefined {
   return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
+function isConfirmedRestrictedOrDeleted(
+  fetched: Awaited<ReturnType<typeof fetchExternalLinkCached>>
+): boolean {
+  const rawAccess = String(fetched.accessStatus ?? '').toLowerCase();
+  const noteLower = String(fetched.note ?? '').toLowerCase();
+
+  // Tolak jika sebenarnya merupakan folder atau gagal muat sementara / rate limit
+  if (
+    noteLower.includes('429') ||
+    noteLower.includes('rate limit') ||
+    noteLower.includes('timeout') ||
+    noteLower.includes('jaringan') ||
+    noteLower.includes('network') ||
+    noteLower.includes('quota')
+  ) {
+    return false;
+  }
+
+  // Hanya konfirmasi terkunci/terhapus jika status eksplisit restricted atau deleted (404)
+  if (
+    rawAccess === 'restricted' ||
+    rawAccess === 'broken_deleted' ||
+    fetched.status === 'restricted'
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 function collectUnitCandidates(
   unit: ExtractedAssignmentUnit,
   fetched?: Awaited<ReturnType<typeof fetchExternalLinkCached>>
@@ -223,7 +253,8 @@ export async function processAndGradeAssignments(params: {
     }
   }
 
-  // Expand units pointing to external URLs/ZIPs with shared cache & concurrency 12
+  // Expand units pointing to external URLs/ZIPs with shared cache & concurrency 8
+  // (Concurrency 8 mencegah Google Drive memblokir sementara / rate limit yang memicu false-restricted)
   const expandedUnits: Array<
     ExtractedAssignmentUnit & {
       preFetched?: Awaited<ReturnType<typeof fetchExternalLinkCached>>;
@@ -242,7 +273,7 @@ export async function processAndGradeAssignments(params: {
     });
   }
 
-  await runWithConcurrency(units, 12, async (unit) => {
+  await runWithConcurrency(units, 8, async (unit) => {
     if (unit.kind === 'url' && unit.url) {
       let fetched: Awaited<ReturnType<typeof fetchExternalLinkCached>>;
       try {
@@ -301,7 +332,7 @@ export async function processAndGradeAssignments(params: {
             kind: 'buffer',
             buffer: nf.buffer,
             mimeType: nf.mimeType,
-            contextText: `${unit.contextText} | ZIP entry: ${nf.name}`,
+            contextText: `${unit.contextText} | Folder/Arsip entry: ${nf.name}`,
           });
         }
         return;
@@ -343,7 +374,7 @@ export async function processAndGradeAssignments(params: {
     }
   }
 
-  // Grade each infographic submission via Gemini (high concurrency: 10)
+  // Grade each infographic submission via Gemini (concurrency: 8)
   const totalToGrade = expandedUnits.length;
   let gradedDone = 0;
   params.onProgress?.({
@@ -355,7 +386,7 @@ export async function processAndGradeAssignments(params: {
 
   const gradedItems: SubmissionItem[] = await runWithConcurrency(
     expandedUnits,
-    10,
+    8,
     async (unit): Promise<SubmissionItem> => {
       let progressReported = false;
       const reportProgress = () => {
@@ -466,38 +497,43 @@ export async function processAndGradeAssignments(params: {
             };
           }
 
-          // Technical fetch/network/5xx error -> empty_not_verified & null (NEVER score 0)
-          if (fetched.status === 'unverified') {
-            reportProgress();
-            return {
-              id: crypto.randomUUID(),
-              sourceFileName: unit.sourceFileName,
-              studentNameRaw: unit.studentNameHint,
-              matchedStudentName: rosterMatch?.studentName ?? null,
-              className: resolvedClass,
-              infographicIndex: infIndex,
-              ...timestampFieldsFromResolved(resolvedTs),
-              contentType: fetched.contentType,
-              sourceUrl: unit.url,
-              cleanCanonicalUrl: canonicalKey,
-              gdriveFileId: fetched.gdriveFileId,
-              accessibilityStatus: 'unverified',
-              accessibilityNote: fetched.note,
-              aiStatus: 'api_error',
-              originalityScore: null,
-              themeRelevanceScore: null,
-              rawAiOriginalityScore: null,
-              rawAiThemeRelevanceScore: null,
-              eligibilityStatus: 'empty_not_verified',
-              verificationNote: fetched.note,
-              deadlineNote: 'Perlu pemeriksaan: terjadi kendala jaringan/server saat membuka tautan.',
-              aiFeedback: fetched.note,
-            };
-          }
-
-          // Restricted (403), Deleted (404), or Broken Link -> Score 0 with specific reason
+          // Perlindungan Anti-Salah-Vonis:
+          // Jika status bukan 'verified', hanya beri nilai 0 apabila BENAR-BENAR terbukti Restricted (403) atau Deleted (404).
+          // Jika folder tidak terbaca otomatis, rate-limit sementara, atau gagal muat -> biarkan kosong (empty_not_verified), JANGAN beri nilai 0!
           if (fetched.status !== 'verified') {
             reportProgress();
+            const confirmedLockedOrDeleted = isConfirmedRestrictedOrDeleted(fetched);
+            if (!confirmedLockedOrDeleted) {
+              const safeNote =
+                fetched.note ||
+                'Tautan/folder belum terbaca otomatis oleh sistem (bukan restricted). Nilai dikosongkan sementara untuk pemeriksaan.';
+              return {
+                id: crypto.randomUUID(),
+                sourceFileName: unit.sourceFileName,
+                studentNameRaw: unit.studentNameHint,
+                matchedStudentName: rosterMatch?.studentName ?? null,
+                className: resolvedClass,
+                infographicIndex: infIndex,
+                ...timestampFieldsFromResolved(resolvedTs),
+                contentType: fetched.contentType,
+                sourceUrl: unit.url,
+                cleanCanonicalUrl: canonicalKey,
+                gdriveFileId: fetched.gdriveFileId,
+                accessibilityStatus: 'unverified',
+                accessibilityNote: safeNote,
+                aiStatus: 'api_error',
+                originalityScore: null,
+                themeRelevanceScore: null,
+                rawAiOriginalityScore: null,
+                rawAiThemeRelevanceScore: null,
+                eligibilityStatus: 'empty_not_verified',
+                verificationNote: safeNote,
+                deadlineNote: 'Perlu pemeriksaan: tautan/folder belum dapat diambil otomatis (tidak diberi 0).',
+                aiFeedback: safeNote,
+              };
+            }
+
+            // Benar-benar Restricted (403) atau Deleted (404) -> Score 0 dengan alasan spesifik
             return {
               id: crypto.randomUUID(),
               sourceFileName: unit.sourceFileName,
