@@ -5,7 +5,11 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const isGitHubPages = process.env.GITHUB_ACTIONS === 'true';
+  const basePath = process.env.VITE_BASE_PATH || (isGitHubPages ? '/siskor-ski-main/' : '/');
+
   return {
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
