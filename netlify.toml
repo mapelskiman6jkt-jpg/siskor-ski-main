@@ -5,7 +5,19 @@
 
 [functions]
   node_bundler = "esbuild"
-  included_files = ["server/**", "shared/**"]
+  external_node_modules = [
+    "@google/genai",
+    "exceljs",
+    "docx",
+    "jspdf",
+    "jspdf-autotable",
+    "pdfjs-dist",
+    "mammoth",
+    "xlsx",
+    "jszip",
+    "firebase-admin",
+    "vite"
+  ]
 
 [[redirects]]
   from = "/api/*"
