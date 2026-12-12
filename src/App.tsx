@@ -108,6 +108,20 @@ function mergePreservedPreviews(
   return merged;
 }
 
+function isStaticOrMissingApiError(err: any): boolean {
+  const status = Number(err?.status ?? 0);
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    status === 404 ||
+    status === 0 ||
+    msg.includes('404') ||
+    msg.includes('not found') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('unexpected token') ||
+    msg.includes('json')
+  );
+}
+
 async function apiDeleteWorkspaceJson<T>(url: string): Promise<T> {
   return apiDeleteJson<T>(url);
 }
@@ -205,12 +219,13 @@ export default function App() {
     setLoadingHealth(true);
     try {
       const resp = await fetch('/api/health', { cache: 'no-store' });
-      if (resp.ok) {
+      const contentType = resp.headers.get('content-type') || '';
+      if (resp.ok && contentType.includes('application/json')) {
         const data = (await resp.json()) as ApiHealthStatus;
         setApiHealth(data);
       }
     } catch {
-      // Ignore transient offline health probe failure
+      // Ignore transient offline or static-hosting health probe failure
     } finally {
       setLoadingHealth(false);
     }
@@ -237,7 +252,12 @@ export default function App() {
         prev && !normalized.some((r) => r.rubricId === prev) ? '' : prev
       );
     } catch (err: any) {
-      setRubricLoadError(err?.message || 'Gagal memuat daftar rubrik kustom.');
+      if (isStaticOrMissingApiError(err)) {
+        setRubrics([]);
+        setRubricLoadError(null);
+      } else {
+        setRubricLoadError(err?.message || 'Gagal memuat daftar rubrik kustom.');
+      }
     } finally {
       setLoadingRubrics(false);
     }
@@ -353,6 +373,11 @@ export default function App() {
     setIsBootstrapping(true);
     try {
       await ensureAnonymousAuth();
+    } catch {
+      // Continue into workspace even if anonymous auth is pending or not enabled on static host
+    }
+
+    try {
       const data = await apiGetJson<{
         rosters: ClassRoster[];
         templateMeta: TemplateSchema | null;
@@ -365,9 +390,22 @@ export default function App() {
       void fetchAvailableRubrics();
       void fetchBackgroundJobs(false);
     } catch (err: any) {
-      setBootstrapError(
-        err?.message || 'Gagal memuat ruang kerja. Periksa koneksi internet Anda.'
-      );
+      if (isStaticOrMissingApiError(err)) {
+        // GitHub Pages hosts static frontend without Express /api endpoints;
+        // initialize an empty/client-ready workspace instead of blocking with 404.
+        applyBootstrapSnapshot({
+          rosters: [],
+          templateMeta: null,
+          assessments: {},
+          uploadReports: [],
+          unmatchedSubmissions: [],
+        });
+        void fetchAvailableRubrics();
+      } else {
+        setBootstrapError(
+          err?.message || 'Gagal memuat ruang kerja. Periksa koneksi internet Anda.'
+        );
+      }
     } finally {
       setIsBootstrapping(false);
     }
@@ -386,15 +424,13 @@ export default function App() {
       .then(() => {
         if (isMounted) {
           setIsAuthReady(true);
-          loadWorkspaceBootstrap();
+          void loadWorkspaceBootstrap();
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (isMounted) {
-          setBootstrapError(
-            err instanceof Error ? err.message : 'Gagal menghubungkan sesi anonim Firebase.'
-          );
-          setIsBootstrapping(false);
+          setIsAuthReady(true);
+          void loadWorkspaceBootstrap();
         }
       });
 
@@ -420,7 +456,17 @@ export default function App() {
       }>(`/api/workspace/classes/${encodeURIComponent(className)}`);
       applyBootstrapSnapshot(fresh);
     } catch (err: any) {
-      setErrorMessage(err?.message || `Gagal menghapus kelas ${className}.`);
+      if (isStaticOrMissingApiError(err)) {
+        setRosters((prev) => prev.filter((r) => r.className !== className));
+        setAssessments((prev) => {
+          const next = { ...prev };
+          delete next[className];
+          return next;
+        });
+        setActiveClass((prev) => (prev === className ? '' : prev));
+      } else {
+        setErrorMessage(err?.message || `Gagal menghapus kelas ${className}.`);
+      }
     }
   };
 
@@ -440,12 +486,25 @@ export default function App() {
       }>(`/api/workspace/reports/${encodeURIComponent(reportId)}${qs}`);
       applyBootstrapSnapshot(fresh);
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Gagal menghapus dokumen dan mereset nilai.');
+      if (isStaticOrMissingApiError(err)) {
+        if (resetMode === 'roster_template') {
+          setRosterReports((prev) => prev.filter((r) => r.id !== reportId));
+          setRosters([]);
+          setAssessments({});
+          setActiveClass('');
+        } else if (resetMode === 'asas') {
+          setAsasReports((prev) => prev.filter((r) => r.id !== reportId));
+        } else {
+          setAssignmentReports((prev) => prev.filter((r) => r.id !== reportId));
+        }
+      } else {
+        setErrorMessage(err?.message || 'Gagal menghapus dokumen dan mereset nilai.');
+      }
     }
   };
 
   // -------------------------------------------------------------------------
-  // 2. Upload Roster Files (Persisted via Backend Workspace)
+  // 2. Upload Roster Files (Persisted via Backend Workspace + Client Fallback)
   // -------------------------------------------------------------------------
 
   const handleUploadRosterFiles = async (files: File[]) => {
@@ -522,7 +581,10 @@ export default function App() {
       console.warn('Upload roster ke server gagal, beralih ke ekstraksi client-side:', err);
       try {
         const clientData = await parseRosterFilesClientSide(files);
-        if (clientData.rosters.length === 0 && clientData.reports.every((r) => r.status === 'error')) {
+        if (
+          clientData.rosters.length === 0 &&
+          clientData.reports.every((r) => r.status === 'error')
+        ) {
           throw new Error(
             clientData.reports[0]?.summary || err?.message || 'Gagal membaca file data siswa.'
           );
@@ -672,7 +734,13 @@ export default function App() {
         }));
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Gagal memasukkan tugas ke antrean latar belakang.');
+      if (isStaticOrMissingApiError(err)) {
+        setErrorMessage(
+          'Endpoint backend /api/jobs/assignments tidak tersedia di GitHub Pages statis. Hubungkan VITE_API_BASE_URL ke server API atau jalankan bersama backend.'
+        );
+      } else {
+        setErrorMessage(err?.message || 'Gagal memasukkan tugas ke antrean latar belakang.');
+      }
     } finally {
       setIsEnqueuingJobs(false);
     }
@@ -703,7 +771,7 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // 4. Upload ASAS Files (Streaming NDJSON with ID Token)
+  // 4. Upload ASAS Files (Streaming NDJSON + Client Fallback)
   // -------------------------------------------------------------------------
 
   const handleStartAsasUpload = async () => {
@@ -868,7 +936,7 @@ export default function App() {
   );
 
   // -------------------------------------------------------------------------
-  // 5A. Granular Replace & Delete Handlers (Roster, Assignment, ASAS, Student Slot)
+  // 5A. Granular Replace & Delete Handlers
   // -------------------------------------------------------------------------
 
   const handleReplaceRosterReport = async (reportId: string, files: File[]) => {
@@ -1192,7 +1260,7 @@ export default function App() {
         setErrorMessage(
           'Konflik versi: Data penilaian telah diperbarui di sesi lain. Muat ulang untuk melihat data terbaru.'
         );
-        loadWorkspaceBootstrap();
+        void loadWorkspaceBootstrap();
       } else {
         setErrorMessage(err?.message || 'Gagal menghitung ulang batas waktu WIB.');
       }
@@ -1200,7 +1268,7 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // 7. Assign Unmatched Submissions (Directly Scoped to Workspace)
+  // 7. Assign Unmatched Submissions
   // -------------------------------------------------------------------------
 
   const handleAssignUnmatched = async (
@@ -1329,7 +1397,7 @@ export default function App() {
           </div>
           <button
             type="button"
-            onClick={() => loadWorkspaceBootstrap()}
+            onClick={() => void loadWorkspaceBootstrap()}
             className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
