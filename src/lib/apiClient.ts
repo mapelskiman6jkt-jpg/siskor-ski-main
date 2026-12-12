@@ -1,4 +1,4 @@
-import { getFreshIdToken } from './firebaseClient.ts';
+import { getFreshIdToken } from './firebaseClient';
 
 export class ApiError extends Error {
   status: number;
@@ -9,20 +9,30 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Centralized fetch helper injecting authoritative Firebase ID Token.
- * Handles automatic token refresh on 401 and fallback for guest/offline preview.
- */
+const RAW_API_BASE = (import.meta as any)?.env?.VITE_API_BASE_URL || '';
+const API_BASE = String(RAW_API_BASE).replace(/\/+$/, '');
+
+function resolveApiUrl(url: string): string {
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+  if (url.startsWith('/api') && API_BASE) {
+    return `${API_BASE}${url}`;
+  }
+  return url;
+}
+
 export async function apiFetch(
   url: string,
   init?: RequestInit,
   retryOn401: boolean = true
 ): Promise<Response> {
+  const targetUrl = resolveApiUrl(url);
+
   let token: string | null = null;
   try {
     token = await getFreshIdToken();
-  } catch (err) {
-    // Firebase auth may be initializing, disabled, or offline in preview
+  } catch {
     token = 'guest_preview_user';
   }
 
@@ -31,7 +41,7 @@ export async function apiFetch(
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetch(targetUrl, {
       ...init,
       headers,
     });
@@ -43,7 +53,7 @@ export async function apiFetch(
     try {
       const refreshedToken = await getFreshIdToken(true);
       headers.set('Authorization', `Bearer ${refreshedToken}`);
-      return await fetch(url, {
+      return await fetch(targetUrl, {
         ...init,
         headers,
       });
@@ -116,7 +126,6 @@ export async function apiPutJson<T>(url: string, payload: unknown): Promise<T> {
 }
 
 export async function apiPostFormData<T>(url: string, formData: FormData): Promise<T> {
-  // Do NOT set Content-Type header so the browser automatically sets multipart/form-data boundary
   const res = await apiFetch(url, {
     method: 'POST',
     headers: { Accept: 'application/json' },
