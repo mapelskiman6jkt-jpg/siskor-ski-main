@@ -1,12 +1,24 @@
+import express from 'express';
 import serverless from 'serverless-http';
-import { app } from '../../server.ts';
 
-export const handler = serverless(app, {
-  binary: [
-    'application/zip',
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'application/octet-stream',
-  ],
+const app = express();
+
+app.use(express.json({ limit: '4mb' }));
+
+app.get('/api/health', (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    platform: 'netlify-functions',
+    timezone: 'Asia/Jakarta (WIB / UTC+7)',
+  });
 });
+
+app.use('/api', (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    clientSideMode: true,
+    message: 'Endpoint aktif pada mode klien/Firebase.',
+  });
+});
+
+export const handler = serverless(app);
