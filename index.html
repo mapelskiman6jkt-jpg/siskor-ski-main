@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>SISKOR-SKI v46 — Full IndexedDB Storage, Gemini 3.5, Multi-File/Kolase & Batch Instan</title>
+  <title>SISKOR-SKI v46.1 — Full IndexedDB, Drive Bridge 120s Auto-Retry, Smart Ulang & Gemini 3.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -61,10 +61,10 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46</span>
-            <span id="storageModeTag" class="text-[10px] font-mono bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">IndexedDB Lega</span>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46.1</span>
+            <span id="storageModeTag" class="text-[10px] font-mono bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">IndexedDB + Auto-Retry</span>
           </div>
-          <p class="text-[11px] text-slate-500">Gemini 3.5 · Multi-File & Kolase 1 Link (Unlimited Lampiran) · Pembulatan Rapor · Batch Instan</p>
+          <p class="text-[11px] text-slate-500">Gemini 3.5 · Drive Bridge 120s Auto-Retry · Smart Ulang Kosong/Gagal · Batch Instan</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -231,7 +231,7 @@
             <span class="text-[10px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-medium">Multi-File/Kolase</span>
           </div>
           <select id="activeTaskSelect" class="w-full text-[11px] border border-teal-300 rounded-lg px-2 py-1 bg-white font-semibold text-teal-900"></select>
-          <p class="text-[11px] text-slate-600">Baca otomatis <strong>semua file/kolase</strong> dalam 1 link maupun link terpisah tanpa batas jumlah gambar.</p>
+          <p class="text-[11px] text-slate-600">Baca otomatis <strong>semua file/kolase</strong> dalam 1 link maupun link terpisah (timeout 120s + auto-retry).</p>
           <label class="w-full py-2 px-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
             <span id="uploadTaskLabel">📦 Unggah Dokumen Tugas</span>
             <input type="file" multiple accept=".zip,.docx,.xlsx,.xls,.pdf,.jpg,.jpeg,.png,.webp" onchange="handleMultiTaskUpload(event)" class="hidden" />
@@ -266,8 +266,8 @@
             <button type="button" onclick="stopAiGradingBatch()" id="btnStopAi" class="hidden py-2 px-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold shadow-sm">
               ⏹️ Stop
             </button>
-            <button type="button" onclick="requeueFailedOrAll()" title="Masukkan ulang antrean gagal/nol" class="py-2 px-2 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
-              🔄 Ulang
+            <button type="button" onclick="requeueFailedOrAll(true)" title="Masukkan ulang siswa yang gagal atau nilainya masih kosong/nol lalu langsung jalankan AI" class="py-2 px-2 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
+              🔄 Ulang & Nilai
             </button>
           </div>
         </div>
@@ -327,7 +327,7 @@
           </table>
         </div>
         <p class="text-[10.5px] text-slate-500">
-          * <strong>Penyimpanan IndexedDB Lega, Proteksi Nilai & Pembulatan Aktif:</strong> Seluruh data kelas, nilai, catatan AI, dan antrean tersimpan aman di IndexedDB (kapasitas besar). Nilai tugas yang sudah terisi (&gt; 0) terlindungi dari timpaan otomatis. Kotak rapor kuning menandakan hasil penyesuaian / <em>artificial interval</em> aktif.
+          * <strong>Penyimpanan IndexedDB + Auto-Retry Drive 120s:</strong> Seluruh data tersimpan langsung di IndexedDB. Timeout Drive otomatis diulang 2x (hingga 120 detik) tanpa menghentikan antrean siswa lain. Tombol <strong>🔄 Ulang & Nilai</strong> otomatis mengulang siswa yang gagal atau nilainya masih kosong/nol.
         </p>
       </div>
     </section>
@@ -403,7 +403,7 @@
         <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
       <p class="text-[11.5px] text-slate-600 leading-relaxed">
-        Tempel Gemini API Key dari <strong>aistudio.google.com/apikey</strong> (<strong>1 key per baris</strong>). Setiap key otomatis memiliki jalur cadangan <code>gemini-3.5-flash</code> → <code>gemini-3.5-flash-lite</code> → <code>gemini-3.5-pro</code>. Batas kuota harian reset pukul <strong>15.00 WIB</strong>.
+        Tempel Gemini API Key dari <strong>aistudio.google.com/apikey</strong> (<strong>1 key per baris</strong>). Setiap key otomatis memiliki jalur cadangan <code>gemini-3.5-flash</code> → <code>gemini-3.5-flash-lite</code> → <code>gemini-3.5-pro</code>. Batas kuota harian reset otomatis pukul <strong>15.00 WIB</strong>.
       </p>
       <div>
         <div class="flex items-center justify-between mb-1">
@@ -568,7 +568,7 @@
     </div>
   </div>
 <script>
-  const APP_BUILD_VERSION = "v46";
+  const APP_BUILD_VERSION = "v46.1";
   const DB_KEY = "siskor_ski_allinapp_v46";
   const PREV_DB_KEYS = [
     "siskor_ski_allinapp_v45",
@@ -631,7 +631,7 @@
     return obj;
   }
 
-  // ==================== INDEXEDDB UTAMA (STATE + FILE PAYLOADS) ====================
+  // ==================== INDEXEDDB UTAMA (STATE + FILE PAYLOADS + FLUSH SAAT TUTUP TAB) ====================
   function openFilesDb() {
     if (idbInstance) return Promise.resolve(idbInstance);
     return new Promise((resolve) => {
@@ -694,7 +694,6 @@
           removedCount++;
         }
       });
-      // Hapus juga sisa key siskor_ski_allinapp_* versi lain jika ada
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -718,7 +717,6 @@
     return removedCount;
   }
 
-  // Simpan salinan ringan ke localStorage sebagai cadangan darurat tanpa teks dokumen besar
   function buildCompactBackupForLocalStorage(fullState) {
     return {
       tables: fullState.tables || [],
@@ -751,12 +749,13 @@
   }
 
   async function saveStateNow() {
+    clearTimeout(saveStateTimer);
+    saveStateTimer = null;
     const idbSaved = await writeStateToIdb(state);
     try {
       const compact = buildCompactBackupForLocalStorage(state);
       localStorage.setItem(DB_KEY, JSON.stringify(compact));
     } catch (_) {
-      // Jika localStorage tetap penuh karena domain lain, IndexedDB sudah menyimpan data lengkap dengan aman
       purgeLegacyLocalStorage(false);
       try {
         const compact = buildCompactBackupForLocalStorage(state);
@@ -773,19 +772,51 @@
     clearTimeout(saveStateTimer);
     saveStateTimer = setTimeout(() => {
       saveStateNow();
-    }, 80);
+    }, 50);
+  }
+
+  window.addEventListener("beforeunload", () => {
+    if (saveStateTimer) {
+      saveStateNow();
+    }
+  });
+
+  function isStudentMissingOrZeroScore(st, table) {
+    if (!st || !table) return false;
+    const tasksCfg = table.tasksConfig || [];
+    if (!tasksCfg.length) return false;
+    let totalSlots = 0;
+    let validPositiveSlots = 0;
+    tasksCfg.forEach(tc => {
+      const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+      aspects.forEach((_, aIdx) => {
+        totalSlots++;
+        const v = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
+        if (v !== null && v > 0) validPositiveSlots++;
+      });
+    });
+    return totalSlots > 0 && validPositiveSlots < totalSlots;
   }
 
   async function initializeAppStorage() {
-    // 1. Cek apakah sudah ada data lengkap di IndexedDB v46
     const fromIdb = await readStateFromIdb();
     if (fromIdb && Array.isArray(fromIdb.tables)) {
       state = normalizeStateStructure(fromIdb);
+      let recoveredErrors = 0;
+      state.queue.forEach(q => {
+        if (q.status === "error") {
+          q.status = "pending";
+          q.error = null;
+          recoveredErrors++;
+        }
+      });
       purgeLegacyLocalStorage(false);
+      if (recoveredErrors > 0) {
+        await saveStateNow();
+      }
       return;
     }
 
-    // 2. Jika belum ada di IndexedDB v46, migrasi otomatis dari localStorage (v46 -> v45 -> v44 ... v30)
     let raw = null;
     let migratedFromKey = null;
     try {
@@ -813,7 +844,13 @@
       state = normalizeStateStructure({});
     }
 
-    // Pindahkan teks antrean lama ke store blobs IndexedDB agar state utama tetap ramping
+    state.queue.forEach(q => {
+      if (q.status === "error") {
+        q.status = "pending";
+        q.error = null;
+      }
+    });
+
     for (const q of state.queue) {
       if (q.text || (q.driveUrls && q.driveUrls.length)) {
         const existingBlob = await loadPersistedFilePayload(q);
@@ -828,14 +865,13 @@
       }
     }
 
-    // Simpan ke IndexedDB v46 dan bersihkan sisa versi lama di localStorage
     const okIdb = await writeStateToIdb(state);
     if (okIdb) {
       const cleaned = purgeLegacyLocalStorage(false);
       await saveStateNow();
       if (migratedFromKey && migratedFromKey !== DB_KEY) {
         showNotice(
-          `✅ Migrasi otomatis ke v46 (IndexedDB) berhasil! Seluruh data kelas (${state.tables.length} kelas, ${state.students.length} baris), API Key, dan Drive Bridge aman terjaga${cleaned > 0 ? `, serta ${cleaned} cache lama telah dibersihkan` : ""}.`,
+          `✅ Migrasi otomatis ke v46.1 (IndexedDB) berhasil! Seluruh data kelas (${state.tables.length} kelas, ${state.students.length} baris), API Key, dan Drive Bridge aman terjaga${cleaned > 0 ? `, serta ${cleaned} cache lama telah dibersihkan` : ""}.`,
           "success"
         );
       }
@@ -1856,7 +1892,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     }
   }
 
-  // ==================== DRIVE BRIDGE & PARSING (TANPA BATAS JUMLAH FILE/GAMBAR) ====================
+  // ==================== DRIVE BRIDGE (120 DETIK + AUTO-RETRY 2X) ====================
   function toggleOptionalComponent(field, checked) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
@@ -1906,7 +1942,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
       files: normFiles
     };
   }
-  async function queryDriveBridgeJsonp(bridgeUrl, targetUrl, timeoutMs = 60000) {
+  async function queryDriveBridgeJsonpSingleAttempt(bridgeUrl, targetUrl, timeoutMs = 120000) {
     const cleanBridge = String(bridgeUrl || "").trim();
     if (!cleanBridge) return { ok: false, bridgeNetworkError: true, error: "URL Drive Bridge belum dipasang." };
     if (cleanBridge.endsWith("/dev")) return { ok: false, bridgeNetworkError: true, error: "Gunakan URL publik berakhiran /exec (bukan /dev)." };
@@ -1927,15 +1963,32 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         resolve(normalizeBridgeJson(payload));
       };
       const timer = setTimeout(() => {
-        finish({ ok: false, bridgeNetworkError: true, error: `Drive Bridge tidak merespons dalam ${Math.round(timeoutMs / 1000)} detik.` });
+        finish({ ok: false, bridgeTimeout: true, error: `Google Drive tidak merespons dalam ${Math.round(timeoutMs / 1000)} detik.` });
       }, timeoutMs);
-      window[cbName] = (res) => finish(res || { ok: false, bridgeNetworkError: true, error: "Respons kosong dari Bridge." });
+      window[cbName] = (res) => finish(res || { ok: false, bridgeTimeout: true, error: "Respons kosong dari Bridge." });
       script.src = `${cleanBridge}${sep}url=${encodeURIComponent(targetUrl)}&lite=1&callback=${encodeURIComponent(cbName)}`;
       script.onerror = () => {
         finish({ ok: false, bridgeNetworkError: true, error: "Terdapat kesalahan status Drive Bridge (pastikan URL /exec aktif & akses disetel 'Siapa saja / Anyone')." });
       };
       document.body.appendChild(script);
     });
+  }
+  async function queryDriveBridgeJsonp(bridgeUrl, targetUrl, timeoutMs = 120000, maxRetries = 2) {
+    let lastRes = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (abortBatchFlag) return { ok: false, error: "Dihentikan pengguna." };
+      lastRes = await queryDriveBridgeJsonpSingleAttempt(bridgeUrl, targetUrl, timeoutMs);
+      if (lastRes && lastRes.ok) return lastRes;
+      if (lastRes && !lastRes.bridgeTimeout && !lastRes.bridgeNetworkError) {
+        return lastRes;
+      }
+      if (attempt < maxRetries && !abortBatchFlag) {
+        const badge = document.getElementById("aiProgressBadge");
+        if (badge) badge.textContent = `⏳ Ulang Drive (${attempt + 1}/${maxRetries})...`;
+        await sleep(3000);
+      }
+    }
+    return lastRes;
   }
   async function testBridgeConnection() {
     const url = valOrEmpty("bridgeUrlInput");
@@ -1949,7 +2002,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     }
     btn.disabled = true;
     btn.textContent = "⏳ Memeriksa...";
-    const res = await queryDriveBridgeJsonp(url, "PING", 15000);
+    const res = await queryDriveBridgeJsonp(url, "PING", 20000, 1);
     btn.disabled = false;
     btn.textContent = "🧪 Periksa Status Bridge";
     box.classList.remove("hidden");
@@ -1957,7 +2010,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
       localStorage.setItem("drive_bridge_url", url);
       updateHeaderBadges();
       box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium";
-      box.textContent = "✅ Status Drive Bridge Normal! " + (res.message || "Siap membaca folder & file siswa tanpa batas jumlah gambar.");
+      box.textContent = "✅ Status Drive Bridge Normal! " + (res.message || "Siap membaca folder & file siswa (timeout 120 detik + auto-retry).");
     } else {
       box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
       box.textContent = "❌ " + (res?.error || "Terdapat kesalahan status Drive Bridge.");
@@ -1977,8 +2030,12 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     if (!driveOnly.length) return { infoText: collectedInfo.join("; "), files: [], hasBridgeError: false };
     if (!bridgeUrl) throw new Error("Drive Bridge belum dipasang. Klik 'Pasang Drive Bridge' di kanan atas.");
     for (const u of driveOnly) {
-      const resJson = await queryDriveBridgeJsonp(bridgeUrl, u, 60000);
-      if (resJson && resJson.bridgeNetworkError) throw new Error(resJson.error);
+      const resJson = await queryDriveBridgeJsonp(bridgeUrl, u, 120000, 2);
+      if (resJson && (resJson.bridgeNetworkError || resJson.bridgeTimeout)) {
+        const timeoutErr = new Error(resJson.error);
+        timeoutErr.isTransientTimeout = Boolean(resJson.bridgeTimeout);
+        throw timeoutErr;
+      }
       if (resJson && resJson.ok) {
         const filesArr = resJson.files || [];
         const fileSummaryHeader = filesArr.length > 0
@@ -3131,17 +3188,30 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     saveState();
     renderDetail();
   }
-  function requeueFailedOrAll() {
+  function requeueFailedOrAll(autoStartAi = true) {
+    const table = state.tables.find(x => x.id === activeTableId);
     const items = state.queue.filter(q => q.tableId === activeTableId);
     if (!items.length) {
-      return showNotice("Belum ada item di antrean kelas ini. Unggah dokumen tugas di panel nomor 2.", "info");
+      return showNotice("Belum ada file/link tugas yang tersimpan di antrean kelas ini. Silakan unggah ulang dokumen tugas di Panel 2 (📦 Unggah Dokumen Tugas).", "info");
     }
-    const failedOnly = items.filter(q => q.status === "error");
-    const targetList = failedOnly.length ? failedOnly : items;
-    targetList.forEach(q => { q.status = "pending"; q.error = null; });
+    const targetList = items.filter(q => {
+      if (q.status === "error" || q.status === "pending") return true;
+      const st = state.students.find(s => s.id === q.studentId);
+      return isStudentMissingOrZeroScore(st, table);
+    });
+    const finalTargets = targetList.length ? targetList : items;
+    finalTargets.forEach(q => {
+      q.status = "pending";
+      q.error = null;
+    });
     saveState();
     renderDetail();
-    showNotice(`${targetList.length} item dipindahkan ke Antre (nilai > 0 yang sudah ada tetap terlindungi). Klik '✨ Nilai Antrean AI'.`, "success");
+    if (autoStartAi) {
+      showNotice(`Memulai ulang penilaian otomatis untuk ${finalTargets.length} item yang belum lengkap/gagal...`, "info");
+      runAiGradingBatch();
+    } else {
+      showNotice(`${finalTargets.length} item dimasukkan ke Antre. Klik '✨ Nilai Antrean AI'.`, "success");
+    }
   }
   function stopAiGradingBatch() {
     abortBatchFlag = true;
@@ -3160,14 +3230,14 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     const paceSec = Number(document.getElementById("paceDelaySelect")?.value || localStorage.getItem("siskor_pace_sec") || 4);
     const table = state.tables.find(x => x.id === activeTableId);
     state.queue.forEach(q => {
-      if (q.tableId === activeTableId && q.status === "error" && isQuotaOrRateLimitError(q.error || "", 0)) {
+      if (q.tableId === activeTableId && q.status === "error" && (isQuotaOrRateLimitError(q.error || "", 0) || /tidak merespons|timeout/i.test(q.error || ""))) {
         q.status = "pending";
         q.error = null;
       }
     });
     const pendingList = state.queue.filter(q => q.tableId === activeTableId && q.status === "pending");
     if (!pendingList.length) {
-      return showNotice("Tidak ada antrean baru (status Antre = 0). Klik '🔄 Ulang' jika ingin mengulang yang gagal.", "info");
+      return showNotice("Tidak ada antrean baru (0 antre). Klik '🔄 Ulang & Nilai' untuk menilai ulang siswa yang nilainya masih kosong/nol, atau unggah dokumen di Panel 2.", "info");
     }
     const needsDriveBridge = pendingList.some(q => (q.driveUrls && q.driveUrls.some(u => /drive\.google\.com|docs\.google\.com/i.test(u))));
     if (needsDriveBridge) {
@@ -3176,7 +3246,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         openBridgeModal();
         return showNotice("Drive Bridge belum dipasang. Pasang URL Drive Bridge terlebih dahulu agar nilai tidak nol.", "error");
       }
-      const pingCheck = await queryDriveBridgeJsonp(bridgeUrl, "PING", 12000);
+      const pingCheck = await queryDriveBridgeJsonp(bridgeUrl, "PING", 20000, 1);
       if (!pingCheck || !pingCheck.ok) {
         openBridgeModal();
         return showNotice("❌ " + (pingCheck?.error || "Terdapat kesalahan status Drive Bridge. Proses dihentikan agar nilai tidak nol."), "error");
@@ -3427,7 +3497,8 @@ Balas HANYA JSON valid:
             .trim();
           st.notes = `[Gagal Teknis — Belum Dinilai] ${err.message}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
         }
-        if (/Drive Bridge/i.test(err.message) || /API Key tidak valid/i.test(err.message)) {
+        // Jangan hentikan seluruh kelas jika hanya 1 folder siswa yang timeout lambat; hanya hentikan jika Bridge mati total (PING gagal) atau API Key invalid
+        if (/API Key tidak valid|Drive Bridge belum dipasang|URL publik berakhiran \/exec/i.test(err.message)) {
           saveState();
           renderDetail();
           showNotice("❌ Proses dihentikan otomatis: " + err.message, "error");
@@ -3911,76 +3982,107 @@ Balas HANYA JSON valid:
     let curCol = 2;
     tasksCfg.forEach(tc => {
       const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
-      const span = aspects.length;
-      row7.push(tc.deadline ? `${tc.name} (${tc.deadline})` : tc.name);
-      for (let i = 1; i < span; i++) row7.push(null);
-      if (span > 1) merges.push({ s: { r: 6, c: curCol }, e: { r: 6, c: curCol + span - 1 } });
+      row7.push(tc.name);
+      for (let i = 1; i < aspects.length; i++) row7.push(null);
       aspects.forEach(asp => row8.push(asp));
-      curCol += span;
+      if (aspects.length > 1) merges.push({ s: { r: 6, c: curCol }, e: { r: 6, c: curCol + aspects.length - 1 } });
+      curCol += aspects.length;
     });
     const letters = {
-      firstTask: "C",
-      lastTask: colToLetter(Math.max(3, 2 + totalAspectCols))
+      firstTask: totalAspectCols > 0 ? colToLetter(3) : null,
+      lastTask: totalAspectCols > 0 ? colToLetter(2 + totalAspectCols) : null
     };
     colDefs.forEach(cd => {
+      letters[cd.key] = colToLetter(curCol + 1);
       row7.push(cd.label);
       row8.push(null);
       merges.push({ s: { r: 6, c: curCol }, e: { r: 7, c: curCol } });
-      letters[cd.key] = colToLetter(curCol + 1);
       curCol++;
     });
-    const aoa = [
-      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : (isSiswa ? "DAFTAR NAMA DAN NILAI MURID (VERSI SISWA)" : "DAFTAR NAMA DAN NILAI MURID")],
-      [t.madrasah || "MADRASAH ALIYAH NEGERI 6 JAKARTA"],
-      [`TAHUN AJARAN ${t.tahun || "2026/2027"}`],
+    const wsData = [
+      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : (isSiswa ? "DAFTAR NILAI TUGAS MURID" : "DAFTAR NAMA DAN NILAI MURID")],
+      [t.madrasah],
+      [`TAHUN AJARAN ${t.tahun}`],
       [],
-      ["Kelas", `: ${t.kelas}`, null, null, "Wali Kelas", null, `: ${t.wali || "-"}`],
+      [`Kelas : ${t.kelas}`, null, null, null, `Wali Kelas : ${t.wali || "-"}`],
       [],
       row7,
       row8
     ];
-    const startRow = 9;
     students.forEach((st, idx) => {
-      const r = startRow + idx;
-      const taskVals = [];
+      const row = [idx + 1, st.name];
       tasksCfg.forEach(tc => {
         const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
         aspects.forEach((_, aIdx) => {
-          taskVals.push(parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null));
+          const p = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
+          row.push(p === null ? null : p);
         });
       });
-      const extraVals = colDefs.map(cd => {
-        if (cd.isTextCol) return cd.textValue(st);
-        if (cd.direct) return parseScore(st[cd.direct]);
-        const resF = cd.formula(r, letters, st);
-        return typeof resF === "number" ? resF : { f: resF };
+      colDefs.forEach(cd => {
+        if (cd.isTextCol) {
+          row.push(cd.textValue(st));
+        } else if (cd.direct) {
+          const p = parseScore(st[cd.direct]);
+          row.push(p === null ? null : p);
+        } else {
+          row.push(null);
+        }
       });
-      aoa.push([idx + 1, st.name, ...taskVals, ...extraVals]);
+      wsData.push(row);
     });
-    const endRow = startRow + students.length - 1;
-    const footerRowIdx = aoa.length;
-    merges.push({ s: { r: footerRowIdx, c: 0 }, e: { r: footerRowIdx, c: 1 } });
-    const footer = ["RATA-RATA KELAS", null];
-    const numericEndColIdx = isSiswa ? (lastColIdx - 1) : lastColIdx;
-    for (let c = 3; c <= numericEndColIdx; c++) {
-      const letC = colToLetter(c);
-      footer.push({ f: `IFERROR(AVERAGE(${letC}${startRow}:${letC}${endRow}),"")` });
+    const endRow = 8 + students.length;
+    const footerRow = ["RATA-RATA KELAS", null];
+    for (let c = 3; c <= lastColIdx; c++) {
+      const colDefForIdx = colDefs[c - (3 + totalAspectCols)];
+      if (colDefForIdx && colDefForIdx.isTextCol) {
+        footerRow.push("-");
+      } else {
+        footerRow.push(null);
+      }
     }
-    if (isSiswa) footer.push("-");
-    aoa.push(footer);
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    wsData.push(footerRow);
+    merges.push({ s: { r: endRow, c: 0 }, e: { r: endRow, c: 1 } });
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
     ws["!merges"] = merges;
-    const colsConfig = [{ wch: 7 }, { wch: 30 }, ...Array(Math.max(0, lastColIdx - 2)).fill({ wch: 13 })];
-    if (isSiswa) colsConfig[colsConfig.length - 1] = { wch: 52 };
-    ws["!cols"] = colsConfig;
+    const colsWidth = [{ wch: 6 }, { wch: 30 }];
+    for (let i = 0; i < totalAspectCols; i++) colsWidth.push({ wch: 13 });
+    colDefs.forEach(cd => colsWidth.push({ wch: cd.isTextCol ? 55 : 14 }));
+    ws["!cols"] = colsWidth;
+    students.forEach((st, idx) => {
+      const r = 9 + idx;
+      colDefs.forEach(cd => {
+        if (cd.formula) {
+          const res = cd.formula(r, letters, st);
+          const cellAddr = `${letters[cd.key]}${r}`;
+          if (typeof res === "number") {
+            ws[cellAddr] = { t: "n", v: res };
+          } else {
+            ws[cellAddr] = { t: "n", f: res };
+          }
+        }
+      });
+    });
+    const fRow = endRow + 1;
+    for (let c = 3; c <= lastColIdx; c++) {
+      const colDefForIdx = colDefs[c - (3 + totalAspectCols)];
+      if (colDefForIdx && colDefForIdx.isTextCol) continue;
+      const L = colToLetter(c);
+      ws[`${L}${fRow}`] = { t: "n", f: `IFERROR(AVERAGE(${L}9:${L}${endRow}),"")` };
+    }
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, isSiswa ? "Rekap Siswa" : "Nilai SKI");
-    const prefix = isSiswa ? "Rekap_Siswa" : "Daftar_Nilai_Guru";
-    XLSX.writeFile(wb, `${prefix}_${t.kelas.replace(/[^a-zA-Z0-9]/g, "_")}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, (t.kelas || "Nilai").replace(/[\\/?*[\]:]/g, "_").slice(0, 31));
+    const filePrefix = isSiswa ? "Daftar_Nilai_Siswa_SKI" : "Daftar_Nilai_Guru_SKI";
+    XLSX.writeFile(wb, `${filePrefix}_${(t.kelas || "Kelas").replace(/\s+/g, "_")}.xlsx`);
+    showNotice(
+      isSiswa
+        ? "File Excel versi Siswa (tanpa ASAS/ATS/LKS/Resume/Rapor, dilengkapi alasan penilaian) berhasil diunduh."
+        : "File Excel versi Guru (lengkap dengan rumus & nilai rapor) berhasil diunduh.",
+      "success"
+    );
   }
 
-  // ==================== INISIALISASI APLIKASI ASYNC ====================
-  (async function bootApp() {
+  // ==================== INISIALISASI HALAMAN ====================
+  (async function boot() {
     await initializeAppStorage();
     updateHeaderBadges();
     renderTablesList();
