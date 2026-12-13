@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>SISKOR-SKI v46.2 — Full IndexedDB, Drive Bridge 120s Auto-Retry, Smart Ulang & Gemini 3.5</title>
+  <title>SISKOR-SKI v46.3 — Smart Initials & Phonetic Name Matcher, IndexedDB & Gemini 3.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -61,10 +61,10 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46.2</span>
-            <span id="storageModeTag" class="text-[10px] font-mono bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">IndexedDB + Auto-Retry</span>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46.3</span>
+            <span id="storageModeTag" class="text-[10px] font-mono bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">IndexedDB + Smart Name</span>
           </div>
-          <p class="text-[11px] text-slate-500">Gemini 3.5 · Drive Bridge 120s Auto-Retry · Smart Ulang Kosong/Gagal · Batch Instan</p>
+          <p class="text-[11px] text-slate-500">Gemini 3.5 · Drive Bridge 120s · Pencocokan Inisial & Fonetik · Batch Instan</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -335,7 +335,7 @@
           </table>
         </div>
         <p class="text-[10.5px] text-slate-500">
-          * <strong>Penyimpanan IndexedDB + Auto-Retry Drive 120s:</strong> Seluruh data tersimpan langsung di IndexedDB. Timeout Drive otomatis diulang 2x (hingga 120 detik) tanpa menghentikan antrean siswa lain. Tombol <strong>🔄 Ulang & Nilai</strong> otomatis mengulang siswa yang gagal atau nilainya masih kosong/nol.
+          * <strong>Penyimpanan IndexedDB + Smart Name Matcher:</strong> Pencocokan nama otomatis mengenali singkatan inisial (seperti <em>M.</em> = <em>Muhammad/Mochammad</em>), variasi ejaan (<em>Alief</em> = <em>Alif</em>), dan tanda apostrof.
         </p>
       </div>
     </section>
@@ -576,7 +576,7 @@
     </div>
   </div>
 <script>
-  const APP_BUILD_VERSION = "v46.2";
+  const APP_BUILD_VERSION = "v46.3";
   const DB_KEY = "siskor_ski_allinapp_v46";
   const PREV_DB_KEYS = [
     "siskor_ski_allinapp_v45",
@@ -879,7 +879,7 @@
       await saveStateNow();
       if (migratedFromKey && migratedFromKey !== DB_KEY) {
         showNotice(
-          `✅ Migrasi otomatis ke v46.2 (IndexedDB) berhasil! Seluruh data kelas (${state.tables.length} kelas, ${state.students.length} baris), API Key, dan Drive Bridge aman terjaga${cleaned > 0 ? `, serta ${cleaned} cache lama telah dibersihkan` : ""}.`,
+          `✅ Migrasi otomatis ke v46.3 (IndexedDB) berhasil! Seluruh data kelas (${state.tables.length} kelas, ${state.students.length} baris), API Key, dan Drive Bridge aman terjaga${cleaned > 0 ? `, serta ${cleaned} cache lama telah dibersihkan` : ""}.`,
           "success"
         );
       }
@@ -1065,7 +1065,46 @@
     return t.optionalCols;
   }
 
-  // ==================== PENCOCOKAN NAMA ADAPTIF ====================
+  // ==================== PENCOCOKAN NAMA ADAPTIF (SMART INISIAL + FONETIK EJAAN) ====================
+  const NAME_ABBREVIATION_MAP = {
+    m: ["muhammad", "mohammad", "mohamad", "muhamad", "mochammad", "mochamad", "mochammat"],
+    moh: ["mohammad", "mohamad", "muhammad", "muhamad"],
+    muh: ["muhammad", "muhamad", "mohammad", "mohamad"],
+    moch: ["mochammad", "mochamad", "mochammat", "muhammad"],
+    ach: ["achmad", "ahmad", "akhmad"],
+    ahm: ["ahmad", "achmad", "akhmad"],
+    abd: ["abdul", "abdurrahman", "abdullah", "abdur"],
+    s: ["siti", "sri", "syarif", "syarifah", "salma", "safira"],
+    n: ["nur", "nurul", "nabila", "nadia", "nayla"],
+    r: ["raden", "rahmad", "rahmat", "rizki", "rizky", "reza"],
+    f: ["fatimah", "fathimah", "farhan", "fajar", "fauzan"],
+    a: ["ahmad", "achmad", "abdul", "andi", "alif", "aisyah"],
+    d: ["devi", "dewi", "dimas", "dinda", "dzikri"]
+  };
+
+  function phoneticTokenNormalize(tok) {
+    return String(tok || "")
+      .toLowerCase()
+      .replace(/oe/g, "u")
+      .replace(/dj/g, "j")
+      .replace(/tj/g, "c")
+      .replace(/ie/g, "i")
+      .replace(/ee/g, "i")
+      .replace(/oo/g, "u")
+      .replace(/sy/g, "s")
+      .replace(/sh/g, "s")
+      .replace(/kh/g, "k")
+      .replace(/ch/g, "k")
+      .replace(/dh/g, "d")
+      .replace(/th/g, "t")
+      .replace(/dz/g, "z")
+      .replace(/z/g, "j")
+      .replace(/q/g, "k")
+      .replace(/v/g, "f")
+      .replace(/y$/g, "i")
+      .replace(/(.)\1+/g, "$1");
+  }
+
   function normalizePersonNameAdvanced(raw) {
     return String(raw || "")
       .replace(/\.[^/.]+$/, "")
@@ -1079,6 +1118,7 @@
       .replace(/\s+/g, " ")
       .trim();
   }
+
   function levenshteinDistance(a, b) {
     if (a === b) return 0;
     if (!a.length) return b.length;
@@ -1093,15 +1133,37 @@
     }
     return dp[a.length][b.length];
   }
+
   function tokenSimilarity(t1, t2) {
+    if (!t1 || !t2) return 0;
     if (t1 === t2) return 1;
+
+    // 1. Cek singkatan/inisial (misal: "m" vs "muhammad", "moh" vs "mohammad", "s" vs "siti")
+    if (NAME_ABBREVIATION_MAP[t1] && NAME_ABBREVIATION_MAP[t1].includes(t2)) return 0.96;
+    if (NAME_ABBREVIATION_MAP[t2] && NAME_ABBREVIATION_MAP[t2].includes(t1)) return 0.96;
+    if (t1.length === 1 && t2.length >= 3 && t2.startsWith(t1)) return 0.92;
+    if (t2.length === 1 && t1.length >= 3 && t1.startsWith(t2)) return 0.92;
+
+    // 2. Cek kesamaan fonetik ejaan Indonesia/Arab (misal: "alief" == "alif", "faizah" == "faiza", "achmad" == "ahmad")
+    const p1 = phoneticTokenNormalize(t1);
+    const p2 = phoneticTokenNormalize(t2);
+    if (p1.length >= 2 && p1 === p2) return 0.97;
+
+    // 3. Cek awalan sama
     const minLen = Math.min(t1.length, t2.length);
     const maxLen = Math.max(t1.length, t2.length);
-    if (minLen >= 3 && (t1.startsWith(t2) || t2.startsWith(t1))) return 0.9;
-    const dist = levenshteinDistance(t1, t2);
-    const sim = 1 - (dist / maxLen);
-    return sim >= 0.72 ? sim : 0;
+    if (minLen >= 3 && (t1.startsWith(t2) || t2.startsWith(t1))) return 0.90;
+    if (Math.min(p1.length, p2.length) >= 3 && (p1.startsWith(p2) || p2.startsWith(p1))) return 0.88;
+
+    // 4. Cek jarak edit pada teks asli maupun fonetik
+    const distRaw = levenshteinDistance(t1, t2);
+    const simRaw = 1 - (distRaw / maxLen);
+    const distPhon = levenshteinDistance(p1, p2);
+    const simPhon = 1 - (distPhon / Math.max(p1.length, p2.length));
+    const bestSim = Math.max(simRaw, simPhon);
+    return bestSim >= 0.72 ? bestSim : 0;
   }
+
   function matchStudentNameAdaptive(queryName, students) {
     if (!Array.isArray(students) || !students.length) return null;
     const qNorm = normalizePersonNameAdvanced(queryName);
@@ -1120,22 +1182,30 @@
     }
     const tokenFreq = {};
     students.forEach(st => {
-      const toks = [...new Set(normalizePersonNameAdvanced(st.name).split(" ").filter(t => t.length >= 2))];
-      toks.forEach(tk => { tokenFreq[tk] = (tokenFreq[tk] || 0) + 1; });
+      const toks = [...new Set(normalizePersonNameAdvanced(st.name).split(" ").filter(t => t.length >= 1))];
+      toks.forEach(tk => {
+        tokenFreq[tk] = (tokenFreq[tk] || 0) + 1;
+        const pTk = phoneticTokenNormalize(tk);
+        if (pTk !== tk) tokenFreq[pTk] = (tokenFreq[pTk] || 0) + 1;
+      });
     });
-    const qTokens = qNorm.split(" ").filter(t => t.length >= 2);
+    const qTokens = qNorm.split(" ").filter(t => t.length >= 1);
     if (!qTokens.length) return null;
     let bestSt = null;
     let bestScore = 0;
     for (const st of students) {
       const sNorm = normalizePersonNameAdvanced(st.name);
-      const sTokens = sNorm.split(" ").filter(t => t.length >= 2);
+      const sTokens = sNorm.split(" ").filter(t => t.length >= 1);
       if (!sTokens.length) continue;
       let matchedWeight = 0;
       let totalQueryWeight = 0;
       let matchedCount = 0;
+      let strongSubstantiveMatches = 0;
       qTokens.forEach(qt => {
-        const rarityWeight = 1 / Math.sqrt(tokenFreq[qt] || 1);
+        const isInitial = qt.length === 1 || Boolean(NAME_ABBREVIATION_MAP[qt]);
+        const pQt = phoneticTokenNormalize(qt);
+        const freq = Math.max(tokenFreq[qt] || 1, tokenFreq[pQt] || 1);
+        const rarityWeight = isInitial ? 0.55 : (1 / Math.sqrt(freq));
         totalQueryWeight += rarityWeight;
         let maxSim = 0;
         sTokens.forEach(stTok => {
@@ -1145,11 +1215,15 @@
         if (maxSim > 0) {
           matchedWeight += maxSim * rarityWeight;
           matchedCount++;
+          if (!isInitial && maxSim >= 0.85) strongSubstantiveMatches++;
         }
       });
       const weightedRatio = totalQueryWeight > 0 ? (matchedWeight / totalQueryWeight) : 0;
       const countRatio = matchedCount / Math.max(qTokens.length, sTokens.length);
-      const combinedScore = (weightedRatio * 0.75) + (countRatio * 0.25);
+      let combinedScore = (weightedRatio * 0.78) + (countRatio * 0.22);
+      if (strongSubstantiveMatches >= 2) {
+        combinedScore = Math.max(combinedScore, 0.88);
+      }
       if (matchedCount >= 1 && combinedScore > bestScore) {
         bestScore = combinedScore;
         bestSt = st;
@@ -3901,186 +3975,226 @@ Balas HANYA JSON valid:
     tasksCfg.forEach(tc => {
       const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
       aspects.forEach((_, aIdx) => {
-        footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB(`${tc.id}_${aIdx}`)}</td>`;
+        footerCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${avgB(`${tc.id}_${aIdx}`)}</td>`;
       });
     });
-    footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("rataTugas")}</td>`;
-    if (opts.lks) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("lks")}</td>`;
-    if (opts.resume) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("resume")}</td>`;
-    if (opts.ats) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("ats")}</td>`;
-    if (opts.asas) footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("asas")}</td>`;
-    footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("jumlahNilai")}</td>`;
-    footerCells += `<td class="border border-slate-300 px-1 py-2 text-center">${avgB("nilaiRata2")}</td>`;
+    let optFooterCells = "";
+    if (opts.lks) optFooterCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${avgB("lks")}</td>`;
+    if (opts.resume) optFooterCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${avgB("resume")}</td>`;
+    if (opts.ats) optFooterCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${avgB("ats")}</td>`;
+    if (opts.asas) optFooterCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${avgB("asas")}</td>`;
     tfoot.innerHTML = `<tr>
-      <td colspan="2" class="border border-slate-300 px-3 py-2 text-center">RATA-RATA KELAS</td>
+      <td colspan="2" class="border border-slate-300 px-2.5 py-2 text-right">RATA-RATA</td>
       ${footerCells}
-      <td class="border border-slate-300"></td>
+      <td class="border border-slate-300 px-1 py-1.5 text-center bg-emerald-100/70">${avgB("rataTugas")}</td>
+      ${optFooterCells}
+      <td class="border border-slate-300 px-1 py-1.5 text-center bg-blue-100/70">${avgB("jumlahNilai")}</td>
+      <td class="border border-slate-300 px-1 py-1.5 text-center bg-slate-200">${avgB("nilaiRata2")}</td>
+      <td class="border border-slate-300 px-1 py-1.5 text-center">-</td>
     </tr>`;
   }
 
-  // ==================== EKSPOR EXCEL ====================
-  function colToLetter(col) {
-    let temp, letter = "";
-    while (col > 0) {
-      temp = (col - 1) % 26;
-      letter = String.fromCharCode(temp + 65) + letter;
-      col = (col - temp - 1) / 26;
+  // ==================== EKSPOR EXCEL TERPISAH: MODE GURU VS MODE SISWA ====================
+  function colIndexToLetter(idx) {
+    let s = "";
+    let n = idx + 1;
+    while (n > 0) {
+      const rem = (n - 1) % 26;
+      s = String.fromCharCode(65 + rem) + s;
+      n = Math.floor((n - 1) / 26);
     }
-    return letter;
+    return s;
   }
-  function exportExcelWithFormulas(mode = "guru") {
-    const isSiswa = mode === "siswa";
+  function exportExcelWithFormulas(exportMode = "guru") {
     const t = state.tables.find(x => x.id === activeTableId);
-    const students = state.students.filter(s => s.tableId === activeTableId);
-    if (!students.length) return showNotice("Belum ada data untuk diekspor.", "info");
+    if (!t) return;
+    const isStudentEdition = exportMode === "siswa";
     const opts = ensureTableOpts(t);
-    const isClassEntity = t.entityType === "kelas";
+    const students = state.students.filter(s => s.tableId === t.id);
+    if (!students.length) return showNotice("Belum ada data untuk diekspor.", "error");
     const tasksCfg = t.tasksConfig || [];
     const totalAspectCols = tasksCfg.reduce((sum, tc) => sum + ((tc.aspects && tc.aspects.length) || 1), 0);
-    const colDefs = [];
-    if (totalAspectCols > 0) {
-      colDefs.push({ key: "rataTugas", label: "Rata2 Nilai Tugas", formula: (r, letters) => `IFERROR(AVERAGE(${letters.firstTask}${r}:${letters.lastTask}${r}),"")` });
-    }
-    if (opts.lks) colDefs.push({ key: "lks", label: "Nilai LKS / Buku Paket", direct: "lks" });
-    if (opts.resume) colDefs.push({ key: "resume", label: "Nilai Resume", direct: "resume" });
-    if (opts.ats) {
-      if (opts.atsAutoFromTask) {
-        colDefs.push({
-          key: "ats",
-          label: "Nilai ATS",
-          formula: (r, letters, st) => {
-            const manual = parseScore(st.ats);
-            if (manual !== null) return manual;
-            return letters.rataTugas ? `IF(${letters.rataTugas}${r}="","",${letters.rataTugas}${r})` : "";
-          }
-        });
-      } else {
-        colDefs.push({ key: "ats", label: "Nilai ATS", direct: "ats" });
-      }
-    }
-    if (opts.asas) colDefs.push({ key: "asas", label: "Nilai ASAS", direct: "asas" });
-    if (!isSiswa) {
-      colDefs.push({
-        key: "jumlahNilai",
-        label: "Jumlah Nilai",
-        formula: (r, letters) => {
-          const refs = [];
-          if (letters.rataTugas) refs.push(letters.rataTugas + r);
-          if (letters.lks) refs.push(letters.lks + r);
-          if (letters.resume) refs.push(letters.resume + r);
-          if (letters.ats) refs.push(letters.ats + r);
-          if (letters.asas) refs.push(letters.asas + r);
-          return refs.length ? `IF(COUNT(${refs.join(",")})=0,"",SUM(${refs.join(",")}))` : 0;
-        }
-      });
-      colDefs.push({
-        key: "nilaiRata2",
-        label: "Rata2 Nilai Raport",
-        formula: (r, letters, st) => {
-          const ov = parseScore(st.raportOverride);
-          if (ov !== null) return opts.roundRaport ? roundSchoolHalfUp(ov) : ov;
-          const refs = [];
-          if (letters.rataTugas) refs.push(letters.rataTugas + r);
-          if (letters.lks) refs.push(letters.lks + r);
-          if (letters.resume) refs.push(letters.resume + r);
-          if (letters.ats) refs.push(letters.ats + r);
-          if (letters.asas) refs.push(letters.asas + r);
-          if (!refs.length) return 0;
-          const avgExpr = `AVERAGE(${refs.join(",")})`;
-          return opts.roundRaport ? `IF(COUNT(${refs.join(",")})=0,"",ROUND(${avgExpr},0))` : `IF(COUNT(${refs.join(",")})=0,"",${avgExpr})`;
-        }
-      });
-    }
-    const headerRow1 = ["No", isClassEntity ? "Kelas" : "Nama"];
-    const headerRow2 = ["", ""];
+    const activeOptKeys = [];
+    if (opts.lks) activeOptKeys.push("lks");
+    if (opts.resume) activeOptKeys.push("resume");
+    if (opts.ats) activeOptKeys.push("ats");
+    if (opts.asas) activeOptKeys.push("asas");
+    const totalCols = isStudentEdition
+      ? (4 + totalAspectCols + activeOptKeys.length)
+      : (5 + totalAspectCols + activeOptKeys.length);
+    const isClassEntity = t.entityType === "kelas";
+    const aoa = [
+      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : "DAFTAR NAMA DAN NILAI MURID"],
+      [t.madrasah],
+      [`TAHUN AJARAN ${t.tahun}`],
+      [`Kelas : ${t.kelas}`, "", "", `Wali Kelas : ${t.wali || "-"}`]
+    ];
+    const row5 = ["No", isClassEntity ? "Kelas" : "Nama"];
+    const row6 = ["", ""];
     const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: totalCols - 1 } },
       { s: { r: 4, c: 0 }, e: { r: 5, c: 0 } },
       { s: { r: 4, c: 1 }, e: { r: 5, c: 1 } }
     ];
-    let curColIdx = 2;
+    let curCol = 2;
     tasksCfg.forEach(tc => {
       const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
-      headerRow1.push(tc.name);
-      for (let k = 1; k < aspects.length; k++) headerRow1.push("");
-      if (aspects.length > 1) merges.push({ s: { r: 4, c: curColIdx }, e: { r: 4, c: curColIdx + aspects.length - 1 } });
-      aspects.forEach(asp => {
-        headerRow2.push(asp);
-        curColIdx++;
-      });
+      row5.push(tc.name);
+      for (let i = 1; i < aspects.length; i++) row5.push("");
+      merges.push({ s: { r: 4, c: curCol }, e: { r: 4, c: curCol + aspects.length - 1 } });
+      aspects.forEach(asp => row6.push(asp));
+      curCol += aspects.length;
     });
-    const letters = {
-      firstTask: colToLetter(3),
-      lastTask: colToLetter(2 + totalAspectCols)
-    };
-    colDefs.forEach(cd => {
-      headerRow1.push(cd.label);
-      headerRow2.push("");
-      merges.push({ s: { r: 4, c: curColIdx }, e: { r: 5, c: curColIdx } });
-      letters[cd.key] = colToLetter(curColIdx + 1);
-      curColIdx++;
-    });
-    if (!isSiswa) {
-      headerRow1.push("Catatan");
-      headerRow2.push("");
-      merges.push({ s: { r: 4, c: curColIdx }, e: { r: 5, c: curColIdx } });
+    const firstAspectColIdx = 2;
+    const lastAspectColIdx = curCol - 1;
+    const rataTugasColIdx = curCol;
+    row5.push("Rata2 Nilai Tugas");
+    row6.push("");
+    merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+    curCol++;
+    const optColIndices = {};
+    if (opts.lks) {
+      optColIndices.lks = curCol;
+      row5.push("Nilai LKS / Buku Paket");
+      row6.push("");
+      merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+      curCol++;
     }
-    const aoa = [
-      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : (isSiswa ? "REKAP NILAI TUGAS & PTS SISWA" : "DAFTAR NAMA DAN NILAI MURID")],
-      [t.madrasah],
-      [`TAHUN AJARAN ${t.tahun}`],
-      [`Kelas : ${t.kelas}`, "", "", `Wali Kelas : ${t.wali || "-"}`],
-      headerRow1,
-      headerRow2
-    ];
-    const startExcelRow = 7;
+    if (opts.resume) {
+      optColIndices.resume = curCol;
+      row5.push("Nilai Resume");
+      row6.push("");
+      merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+      curCol++;
+    }
+    if (opts.ats) {
+      optColIndices.ats = curCol;
+      row5.push("Nilai ATS");
+      row6.push("");
+      merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+      curCol++;
+    }
+    if (opts.asas) {
+      optColIndices.asas = curCol;
+      row5.push("Nilai ASAS");
+      row6.push("");
+      merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+      curCol++;
+    }
+    const jumlahColIdx = curCol;
+    row5.push("Jumlah Nilai");
+    row6.push("");
+    merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+    curCol++;
+    const rataAkhirColIdx = curCol;
+    row5.push("Rata2 Nilai");
+    row6.push("");
+    merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+    curCol++;
+    let catatanColIdx = -1;
+    if (!isStudentEdition) {
+      catatanColIdx = curCol;
+      row5.push("Catatan Penilaian");
+      row6.push("");
+      merges.push({ s: { r: 4, c: curCol }, e: { r: 5, c: curCol } });
+    }
+    aoa.push(row5, row6);
+    const startDataRow = 7;
+    const firstAspectLet = colIndexToLetter(firstAspectColIdx);
+    const lastAspectLet = colIndexToLetter(lastAspectColIdx);
+    const rataTugasLet = colIndexToLetter(rataTugasColIdx);
     students.forEach((st, idx) => {
-      const r = startExcelRow + idx;
+      const rNum = startDataRow + idx;
+      const metrics = calcRowMetrics(st, tasksCfg, opts);
       const rowData = [idx + 1, st.name];
       tasksCfg.forEach(tc => {
         const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
         aspects.forEach((_, aIdx) => {
-          const val = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
-          rowData.push(val === null ? "" : val);
+          const p = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
+          rowData.push(p !== null ? p : "");
         });
       });
-      colDefs.forEach(cd => {
-        if (cd.direct) {
-          const val = parseScore(st[cd.direct]);
-          rowData.push(val === null ? "" : val);
+      rowData.push({ f: `IF(COUNT(${firstAspectLet}${rNum}:${lastAspectLet}${rNum})=0,"",AVERAGE(${firstAspectLet}${rNum}:${lastAspectLet}${rNum}))` });
+      if (opts.lks) {
+        const pLks = parseScore(st.lks);
+        rowData.push(pLks !== null ? pLks : "");
+      }
+      if (opts.resume) {
+        const pRes = parseScore(st.resume);
+        rowData.push(pRes !== null ? pRes : "");
+      }
+      if (opts.ats) {
+        const effAts = metrics.effectiveAts;
+        if (opts.atsAutoFromTask && parseScore(st.ats) === null) {
+          rowData.push({ f: `IF(${rataTugasLet}${rNum}="","",${rataTugasLet}${rNum})` });
         } else {
-          const fRes = cd.formula(r, letters, st);
-          if (typeof fRes === "number") rowData.push(fRes);
-          else if (fRes) rowData.push({ f: fRes });
-          else rowData.push("");
+          rowData.push(effAts !== null ? effAts : "");
         }
-      });
-      if (!isSiswa) rowData.push(st.notes || "");
+      }
+      if (opts.asas) {
+        const pAsas = parseScore(st.asas);
+        rowData.push(pAsas !== null ? pAsas : "");
+      }
+      const componentRefs = [`${rataTugasLet}${rNum}`];
+      activeOptKeys.forEach(k => componentRefs.push(`${colIndexToLetter(optColIndices[k])}${rNum}`));
+      const refRangeStr = componentRefs.join(",");
+      rowData.push({ f: `IF(COUNT(${refRangeStr})=0,"",SUM(${refRangeStr}))` });
+      if (metrics.isOverridden && metrics.nilaiRata2 !== null) {
+        rowData.push(metrics.nilaiRata2);
+      } else if (opts.roundRaport) {
+        rowData.push({ f: `IF(COUNT(${refRangeStr})=0,"",ROUND(AVERAGE(${refRangeStr}),0))` });
+      } else {
+        rowData.push({ f: `IF(COUNT(${refRangeStr})=0,"",AVERAGE(${refRangeStr}))` });
+      }
+      if (!isStudentEdition) {
+        rowData.push(st.notes || "");
+      }
       aoa.push(rowData);
     });
-    const endExcelRow = startExcelRow + students.length - 1;
-    const footerRow = ["RATA-RATA KELAS", ""];
-    merges.push({ s: { r: endExcelRow, c: 0 }, e: { r: endExcelRow, c: 1 } });
-    const numericColsTotal = totalAspectCols + colDefs.length;
-    for (let c = 0; c < numericColsTotal; c++) {
-      const colLet = colToLetter(3 + c);
-      footerRow.push({ f: `IFERROR(AVERAGE(${colLet}${startExcelRow}:${colLet}${endExcelRow}),"")` });
+    const endDataRow = startDataRow + students.length - 1;
+    const footerRow = ["RATA-RATA", ""];
+    merges.push({ s: { r: endDataRow, c: 0 }, e: { r: endDataRow, c: 1 } });
+    for (let c = 2; c <= rataAkhirColIdx; c++) {
+      const letCol = colIndexToLetter(c);
+      footerRow.push({ f: `IF(COUNT(${letCol}${startDataRow}:${letCol}${endDataRow})=0,"",AVERAGE(${letCol}${startDataRow}:${letCol}${endDataRow}))` });
     }
-    if (!isSiswa) footerRow.push("");
+    if (!isStudentEdition) {
+      footerRow.push("");
+    }
     aoa.push(footerRow);
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws["!merges"] = merges;
+    const colsConfig = [{ wch: 5 }, { wch: 30 }];
+    for (let i = 0; i < totalAspectCols; i++) colsConfig.push({ wch: 13 });
+    colsConfig.push({ wch: 16 });
+    activeOptKeys.forEach(() => colsConfig.push({ wch: 15 }));
+    colsConfig.push({ wch: 14 }, { wch: 14 });
+    if (!isStudentEdition) {
+      colsConfig.push({ wch: 48 });
+    }
+    ws["!cols"] = colsConfig;
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, isSiswa ? "Rekap Siswa" : "Rekap Nilai");
-    const suffix = isSiswa ? "Siswa" : "Guru";
-    XLSX.writeFile(wb, `Nilai_${suffix}_${t.kelas.replace(/[^a-zA-Z0-9]/g, "_")}.xlsx`);
+    const safeSheetName = String(t.kelas || "Nilai").replace(/[\\/?*[\]:]/g, "-").slice(0, 31) || "Nilai";
+    XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+    const cleanKelas = String(t.kelas || "Kelas").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const fileName = isStudentEdition
+      ? `Nilai_Siswa_${cleanKelas}.xlsx`
+      : `Rekap_Guru_SKI_${cleanKelas}.xlsx`;
+    XLSX.writeFile(wb, fileName);
   }
 
-  // ==================== INISIALISASI SAAT HALAMAN DIBUKA ====================
   document.addEventListener("DOMContentLoaded", async () => {
-    sanitizeModelName(localStorage.getItem("gemini_primary_flash_model"));
-    await initializeAppStorage();
-    updateHeaderBadges();
-    renderTablesList();
+    try {
+      await initializeAppStorage();
+      updateHeaderBadges();
+      renderTablesList();
+    } catch (err) {
+      console.error("Init error:", err);
+      updateHeaderBadges();
+      renderTablesList();
+    }
   });
 </script>
 </body>
