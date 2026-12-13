@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>SISKOR-SKI v46.1 — Full IndexedDB, Drive Bridge 120s Auto-Retry, Smart Ulang & Gemini 3.5</title>
+  <title>SISKOR-SKI v46.2 — Full IndexedDB, Drive Bridge 120s Auto-Retry, Smart Ulang & Gemini 3.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -61,7 +61,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46.1</span>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46.2</span>
             <span id="storageModeTag" class="text-[10px] font-mono bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">IndexedDB + Auto-Retry</span>
           </div>
           <p class="text-[11px] text-slate-500">Gemini 3.5 · Drive Bridge 120s Auto-Retry · Smart Ulang Kosong/Gagal · Batch Instan</p>
@@ -168,6 +168,14 @@
               🔁 Terapkan Ulang Aturan
             </button>
           </div>
+        </div>
+        <!-- LAPORAN HASIL EKSEKUSI PERINTAH LANGSUNG DI DALAM KOTAK -->
+        <div id="cmdExecutionResultBox" class="hidden rounded-xl border p-2.5 text-[11px] space-y-1">
+          <div class="flex items-center justify-between">
+            <span id="cmdExecutionResultTitle" class="font-bold"></span>
+            <button type="button" onclick="document.getElementById('cmdExecutionResultBox').classList.add('hidden')" class="text-xs font-bold px-1.5 rounded hover:bg-black/5">×</button>
+          </div>
+          <div id="cmdExecutionResultBody" class="whitespace-pre-line leading-relaxed"></div>
         </div>
         <div id="activeCommandRulesBox" class="hidden rounded-xl bg-white/90 border border-violet-200 p-2.5 space-y-1 text-[11px]">
           <div class="font-bold text-violet-950">📜 Aturan Penyesuaian / Artificial Aktif pada Kelas Ini:</div>
@@ -568,7 +576,7 @@
     </div>
   </div>
 <script>
-  const APP_BUILD_VERSION = "v46.1";
+  const APP_BUILD_VERSION = "v46.2";
   const DB_KEY = "siskor_ski_allinapp_v46";
   const PREV_DB_KEYS = [
     "siskor_ski_allinapp_v45",
@@ -871,7 +879,7 @@
       await saveStateNow();
       if (migratedFromKey && migratedFromKey !== DB_KEY) {
         showNotice(
-          `✅ Migrasi otomatis ke v46.1 (IndexedDB) berhasil! Seluruh data kelas (${state.tables.length} kelas, ${state.students.length} baris), API Key, dan Drive Bridge aman terjaga${cleaned > 0 ? `, serta ${cleaned} cache lama telah dibersihkan` : ""}.`,
+          `✅ Migrasi otomatis ke v46.2 (IndexedDB) berhasil! Seluruh data kelas (${state.tables.length} kelas, ${state.students.length} baris), API Key, dan Drive Bridge aman terjaga${cleaned > 0 ? `, serta ${cleaned} cache lama telah dibersihkan` : ""}.`,
           "success"
         );
       }
@@ -907,6 +915,21 @@
   function hideNotice() {
     const box = document.getElementById("globalNotice");
     if (box) box.classList.add("hidden");
+  }
+  function showCommandResult(title, bodyLines, type = "success") {
+    const box = document.getElementById("cmdExecutionResultBox");
+    const titleEl = document.getElementById("cmdExecutionResultTitle");
+    const bodyEl = document.getElementById("cmdExecutionResultBody");
+    if (!box || !titleEl || !bodyEl) return;
+    const cls = type === "error"
+      ? "rounded-xl border border-red-300 bg-red-50 text-red-900 p-2.5 text-[11px] space-y-1"
+      : type === "warning"
+      ? "rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-2.5 text-[11px] space-y-1"
+      : "rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 p-2.5 text-[11px] space-y-1";
+    box.className = cls;
+    titleEl.textContent = title;
+    bodyEl.textContent = Array.isArray(bodyLines) ? bodyLines.join("\n") : String(bodyLines || "");
+    box.classList.remove("hidden");
   }
 
   function exportSettingsBackup() {
@@ -1535,12 +1558,14 @@
     });
     saveState();
     renderDetail();
-    showNotice("Riwayat aturan perintah & penyesuaian artificial rapor dibersihkan.", "info");
+    showCommandResult("♻️ Aturan Penyesuaian Direset", ["Seluruh aturan artificial/pembulatan perintah telah dihapus dan nilai kembali ke perhitungan murni."], "warning");
   }
   function deleteSingleCommandRule(ruleId) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t || !Array.isArray(t.commandRules)) return;
     t.commandRules = t.commandRules.filter(r => r.id !== ruleId);
+    const students = state.students.filter(s => s.tableId === t.id);
+    students.forEach(st => delete st.raportOverride);
     saveState();
     reapplyAllSavedRulesNow(true);
     renderDetail();
@@ -1708,7 +1733,7 @@
       if (actType === "set_round_raport") {
         opts.roundRaport = Boolean(act.enabled);
         summaryNotes.push(opts.roundRaport
-          ? "Pembulatan bilangan bulat Rapor aktif (≥ 0,5 naik ke atas, < 0,5 turun)"
+          ? "Pembulatan bilangan bulat Rapor AKTIF (≥ 0,5 naik ke atas, < 0,5 turun)"
           : "Pembulatan bilangan bulat dimatikan (tampil 1 desimal)");
         persistentRulesToSave.push(act);
       } else if (actType === "disable_ats_auto") {
@@ -1734,7 +1759,7 @@
             touchedStudentIds.add(st.id);
           });
           if (isAllStudents) {
-            summaryNotes.push(`Nilai ${targetCol.toUpperCase()} semua siswa = ${numVal}`);
+            summaryNotes.push(`Kolom ${targetCol.toUpperCase()} diaktifkan & diisi nilai ${numVal} untuk semua siswa (${targetList.length} siswa)`);
             persistentRulesToSave.push(act);
           }
         } else {
@@ -1837,7 +1862,7 @@
     saveState();
     renderDetail();
     if (!silent) {
-      showNotice(`Aturan aktif diterapkan ulang: ${totalNotes.join(" · ")}`, "success");
+      showCommandResult("🔁 Aturan Aktif Diterapkan Ulang:", totalNotes.map(n => `• ${n}`), "success");
     }
   }
   async function executeAiTableCommand() {
@@ -1846,7 +1871,7 @@
     const inputEl = document.getElementById("aiTableCommandInput");
     const cmdText = (inputEl?.value || "").trim();
     if (!cmdText) {
-      return showNotice("Ketik atau tempel perintah penilaian terlebih dahulu pada kotak perintah.", "info");
+      return showCommandResult("⚠️ Kotak Perintah Kosong", ["Ketik atau tempel perintah penilaian terlebih dahulu pada kotak di atas."], "warning");
     }
     const btn = document.getElementById("btnExecTableCmd");
     btn.disabled = true;
@@ -1868,7 +1893,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         actions = Array.isArray(parsed.actions) ? parsed.actions : [];
       }
       if (!actions.length && !localParsed.unmatchedNames.length) {
-        showNotice("Perintah belum terdeteksi angkanya. Pastikan menuliskan nama kolom (misal LKS, ATS, Raport) atau kata 'bulatkan nilai raport'.", "error");
+        showCommandResult("❌ Perintah Belum Terbaca", ["Pastikan menuliskan nama kolom (misal: LKS, ATS, ASAS, Resume, Raport) beserta angkanya, atau kata 'bulatkan nilai raport'."], "error");
         return;
       }
       const result = applyCommandActionsToTable(t, actions, true, cmdText);
@@ -1878,14 +1903,18 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
       saveState();
       renderDetail();
       if (inputEl) inputEl.value = "";
-      let msg = `✅ Berhasil diterapkan (${result.affectedStudents} siswa diperbarui):\n• ${result.summaryNotes.join("\n• ")}`;
+      const bulletLines = result.summaryNotes.map(n => `• ${n}`);
       if (localParsed.unmatchedNames.length > 0) {
         const unmList = localParsed.unmatchedNames.map(u => `${u.rawName} (${u.score})`).join(", ");
-        msg += `\n⚠️ ${localParsed.unmatchedNames.length} nama belum ada di daftar kelas ini: ${unmList}`;
+        bulletLines.push(`⚠️ ${localParsed.unmatchedNames.length} nama belum ada di daftar kelas ini: ${unmList}`);
       }
-      showNotice(msg, localParsed.unmatchedNames.length ? "info" : "success");
+      showCommandResult(
+        `✅ Perintah Berhasil Dijalankan (${result.affectedStudents} siswa diperbarui):`,
+        bulletLines.length ? bulletLines : ["• Pengaturan tabel diperbarui."],
+        localParsed.unmatchedNames.length ? "warning" : "success"
+      );
     } catch (err) {
-      showNotice("Gagal menjalankan perintah: " + err.message, "error");
+      showCommandResult("❌ Gagal Menjalankan Perintah", [err.message], "error");
     } finally {
       btn.disabled = false;
       btn.textContent = "🚀 Jalankan Perintah";
@@ -1907,6 +1936,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     renderDetail();
   }
   function openBridgeModal() {
+    abortBatchFlag = false;
     document.getElementById("bridgeUrlInput").value = localStorage.getItem("drive_bridge_url") || "";
     const resBox = document.getElementById("bridgeTestResult");
     resBox.classList.add("hidden");
@@ -1973,24 +2003,25 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
       document.body.appendChild(script);
     });
   }
-  async function queryDriveBridgeJsonp(bridgeUrl, targetUrl, timeoutMs = 120000, maxRetries = 2) {
+  async function queryDriveBridgeJsonp(bridgeUrl, targetUrl, timeoutMs = 120000, maxRetries = 2, ignoreAbort = false) {
     let lastRes = null;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      if (abortBatchFlag) return { ok: false, error: "Dihentikan pengguna." };
+      if (!ignoreAbort && abortBatchFlag) return { ok: false, error: "Dihentikan pengguna." };
       lastRes = await queryDriveBridgeJsonpSingleAttempt(bridgeUrl, targetUrl, timeoutMs);
       if (lastRes && lastRes.ok) return lastRes;
       if (lastRes && !lastRes.bridgeTimeout && !lastRes.bridgeNetworkError) {
         return lastRes;
       }
-      if (attempt < maxRetries && !abortBatchFlag) {
+      if (attempt < maxRetries && (ignoreAbort || !abortBatchFlag)) {
         const badge = document.getElementById("aiProgressBadge");
-        if (badge) badge.textContent = `⏳ Ulang Drive (${attempt + 1}/${maxRetries})...`;
+        if (badge && isBatchRunning) badge.textContent = `⏳ Ulang Drive (${attempt + 1}/${maxRetries})...`;
         await sleep(3000);
       }
     }
     return lastRes;
   }
   async function testBridgeConnection() {
+    abortBatchFlag = false;
     const url = valOrEmpty("bridgeUrlInput");
     const box = document.getElementById("bridgeTestResult");
     const btn = document.getElementById("btnTestBridge");
@@ -2002,7 +2033,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     }
     btn.disabled = true;
     btn.textContent = "⏳ Memeriksa...";
-    const res = await queryDriveBridgeJsonp(url, "PING", 20000, 1);
+    const res = await queryDriveBridgeJsonp(url, "PING", 20000, 1, true);
     btn.disabled = false;
     btn.textContent = "🧪 Periksa Status Bridge";
     box.classList.remove("hidden");
@@ -2030,7 +2061,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     if (!driveOnly.length) return { infoText: collectedInfo.join("; "), files: [], hasBridgeError: false };
     if (!bridgeUrl) throw new Error("Drive Bridge belum dipasang. Klik 'Pasang Drive Bridge' di kanan atas.");
     for (const u of driveOnly) {
-      const resJson = await queryDriveBridgeJsonp(bridgeUrl, u, 120000, 2);
+      const resJson = await queryDriveBridgeJsonp(bridgeUrl, u, 120000, 2, false);
       if (resJson && (resJson.bridgeNetworkError || resJson.bridgeTimeout)) {
         const timeoutErr = new Error(resJson.error);
         timeoutErr.isTransientTimeout = Boolean(resJson.bridgeTimeout);
@@ -2295,6 +2326,8 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
   function showView(view, tid = null) {
     pendingDeleteTableArm = false;
     hideNotice();
+    const cmdRes = document.getElementById("cmdExecutionResultBox");
+    if (cmdRes) cmdRes.classList.add("hidden");
     document.getElementById("view-list").classList.toggle("hidden", view !== "list");
     document.getElementById("view-detail").classList.toggle("hidden", view !== "detail");
     if (view === "list") renderTablesList();
@@ -3189,6 +3222,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     renderDetail();
   }
   function requeueFailedOrAll(autoStartAi = true) {
+    abortBatchFlag = false;
     const table = state.tables.find(x => x.id === activeTableId);
     const items = state.queue.filter(q => q.tableId === activeTableId);
     if (!items.length) {
@@ -3224,6 +3258,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
   // ==================== EKSEKUSI PENILAIAN AI (MENDUKUNG MULTI-FILE & KOLASE DALAM 1 LINK) ====================
   async function runAiGradingBatch() {
     if (isBatchRunning) return;
+    abortBatchFlag = false;
     const pool = getApiKeyPool();
     if (!pool.length) return openApiModal();
     const primaryModel = getSelectedFlashModel();
@@ -3246,7 +3281,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         openBridgeModal();
         return showNotice("Drive Bridge belum dipasang. Pasang URL Drive Bridge terlebih dahulu agar nilai tidak nol.", "error");
       }
-      const pingCheck = await queryDriveBridgeJsonp(bridgeUrl, "PING", 20000, 1);
+      const pingCheck = await queryDriveBridgeJsonp(bridgeUrl, "PING", 20000, 1, true);
       if (!pingCheck || !pingCheck.ok) {
         openBridgeModal();
         return showNotice("❌ " + (pingCheck?.error || "Terdapat kesalahan status Drive Bridge. Proses dihentikan agar nilai tidak nol."), "error");
@@ -3497,7 +3532,6 @@ Balas HANYA JSON valid:
             .trim();
           st.notes = `[Gagal Teknis — Belum Dinilai] ${err.message}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
         }
-        // Jangan hentikan seluruh kelas jika hanya 1 folder siswa yang timeout lambat; hanya hentikan jika Bridge mati total (PING gagal) atau API Key invalid
         if (/API Key tidak valid|Drive Bridge belum dipasang|URL publik berakhiran \/exec/i.test(err.message)) {
           saveState();
           renderDetail();
@@ -3510,6 +3544,7 @@ Balas HANYA JSON valid:
       if (i < pendingList.length - 1 && !abortBatchFlag) await sleep(paceSec * 1000);
     }
     isBatchRunning = false;
+    abortBatchFlag = false;
     btn.disabled = false;
     if (btnStop) btnStop.classList.add("hidden");
     if (waitBanner) waitBanner.classList.add("hidden");
@@ -3951,142 +3986,102 @@ Balas HANYA JSON valid:
           if (letters.ats) refs.push(letters.ats + r);
           if (letters.asas) refs.push(letters.asas + r);
           if (!refs.length) return 0;
-          const avgFormula = `AVERAGE(${refs.join(",")})`;
-          return opts.roundRaport ? `IFERROR(ROUND(${avgFormula},0),"")` : `IFERROR(${avgFormula},"")`;
-        }
-      });
-    } else {
-      colDefs.push({
-        key: "keteranganSiswa",
-        label: "Keterangan / Alasan Penilaian",
-        isTextCol: true,
-        textValue: (st) => {
-          const cleanNote = String(st.notes || "")
-            .replace(/\[Gagal Teknis — Belum Dinilai\][^\n]*\n?/g, "")
-            .replace(/\r?\n+/g, " | ")
-            .trim();
-          return cleanNote || "-";
+          const avgExpr = `AVERAGE(${refs.join(",")})`;
+          return opts.roundRaport ? `IF(COUNT(${refs.join(",")})=0,"",ROUND(${avgExpr},0))` : `IF(COUNT(${refs.join(",")})=0,"",${avgExpr})`;
         }
       });
     }
-    const lastColIdx = 2 + totalAspectCols + colDefs.length;
-    const row7 = ["Nomor", isClassEntity ? "Kelas" : "Nama"];
-    const row8 = [null, null];
+    const headerRow1 = ["No", isClassEntity ? "Kelas" : "Nama"];
+    const headerRow2 = ["", ""];
     const merges = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: lastColIdx - 1 } },
-      { s: { r: 1, c: 0 }, e: { r: 1, c: lastColIdx - 1 } },
-      { s: { r: 2, c: 0 }, e: { r: 2, c: lastColIdx - 1 } },
-      { s: { r: 6, c: 0 }, e: { r: 7, c: 0 } },
-      { s: { r: 6, c: 1 }, e: { r: 7, c: 1 } }
+      { s: { r: 4, c: 0 }, e: { r: 5, c: 0 } },
+      { s: { r: 4, c: 1 }, e: { r: 5, c: 1 } }
     ];
-    let curCol = 2;
+    let curColIdx = 2;
     tasksCfg.forEach(tc => {
       const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
-      row7.push(tc.name);
-      for (let i = 1; i < aspects.length; i++) row7.push(null);
-      aspects.forEach(asp => row8.push(asp));
-      if (aspects.length > 1) merges.push({ s: { r: 6, c: curCol }, e: { r: 6, c: curCol + aspects.length - 1 } });
-      curCol += aspects.length;
+      headerRow1.push(tc.name);
+      for (let k = 1; k < aspects.length; k++) headerRow1.push("");
+      if (aspects.length > 1) merges.push({ s: { r: 4, c: curColIdx }, e: { r: 4, c: curColIdx + aspects.length - 1 } });
+      aspects.forEach(asp => {
+        headerRow2.push(asp);
+        curColIdx++;
+      });
     });
     const letters = {
-      firstTask: totalAspectCols > 0 ? colToLetter(3) : null,
-      lastTask: totalAspectCols > 0 ? colToLetter(2 + totalAspectCols) : null
+      firstTask: colToLetter(3),
+      lastTask: colToLetter(2 + totalAspectCols)
     };
     colDefs.forEach(cd => {
-      letters[cd.key] = colToLetter(curCol + 1);
-      row7.push(cd.label);
-      row8.push(null);
-      merges.push({ s: { r: 6, c: curCol }, e: { r: 7, c: curCol } });
-      curCol++;
+      headerRow1.push(cd.label);
+      headerRow2.push("");
+      merges.push({ s: { r: 4, c: curColIdx }, e: { r: 5, c: curColIdx } });
+      letters[cd.key] = colToLetter(curColIdx + 1);
+      curColIdx++;
     });
-    const wsData = [
-      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : (isSiswa ? "DAFTAR NILAI TUGAS MURID" : "DAFTAR NAMA DAN NILAI MURID")],
+    if (!isSiswa) {
+      headerRow1.push("Catatan");
+      headerRow2.push("");
+      merges.push({ s: { r: 4, c: curColIdx }, e: { r: 5, c: curColIdx } });
+    }
+    const aoa = [
+      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : (isSiswa ? "REKAP NILAI TUGAS & PTS SISWA" : "DAFTAR NAMA DAN NILAI MURID")],
       [t.madrasah],
       [`TAHUN AJARAN ${t.tahun}`],
-      [],
-      [`Kelas : ${t.kelas}`, null, null, null, `Wali Kelas : ${t.wali || "-"}`],
-      [],
-      row7,
-      row8
+      [`Kelas : ${t.kelas}`, "", "", `Wali Kelas : ${t.wali || "-"}`],
+      headerRow1,
+      headerRow2
     ];
+    const startExcelRow = 7;
     students.forEach((st, idx) => {
-      const row = [idx + 1, st.name];
+      const r = startExcelRow + idx;
+      const rowData = [idx + 1, st.name];
       tasksCfg.forEach(tc => {
         const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
         aspects.forEach((_, aIdx) => {
-          const p = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
-          row.push(p === null ? null : p);
+          const val = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
+          rowData.push(val === null ? "" : val);
         });
       });
       colDefs.forEach(cd => {
-        if (cd.isTextCol) {
-          row.push(cd.textValue(st));
-        } else if (cd.direct) {
-          const p = parseScore(st[cd.direct]);
-          row.push(p === null ? null : p);
+        if (cd.direct) {
+          const val = parseScore(st[cd.direct]);
+          rowData.push(val === null ? "" : val);
         } else {
-          row.push(null);
+          const fRes = cd.formula(r, letters, st);
+          if (typeof fRes === "number") rowData.push(fRes);
+          else if (fRes) rowData.push({ f: fRes });
+          else rowData.push("");
         }
       });
-      wsData.push(row);
+      if (!isSiswa) rowData.push(st.notes || "");
+      aoa.push(rowData);
     });
-    const endRow = 8 + students.length;
-    const footerRow = ["RATA-RATA KELAS", null];
-    for (let c = 3; c <= lastColIdx; c++) {
-      const colDefForIdx = colDefs[c - (3 + totalAspectCols)];
-      if (colDefForIdx && colDefForIdx.isTextCol) {
-        footerRow.push("-");
-      } else {
-        footerRow.push(null);
-      }
+    const endExcelRow = startExcelRow + students.length - 1;
+    const footerRow = ["RATA-RATA KELAS", ""];
+    merges.push({ s: { r: endExcelRow, c: 0 }, e: { r: endExcelRow, c: 1 } });
+    const numericColsTotal = totalAspectCols + colDefs.length;
+    for (let c = 0; c < numericColsTotal; c++) {
+      const colLet = colToLetter(3 + c);
+      footerRow.push({ f: `IFERROR(AVERAGE(${colLet}${startExcelRow}:${colLet}${endExcelRow}),"")` });
     }
-    wsData.push(footerRow);
-    merges.push({ s: { r: endRow, c: 0 }, e: { r: endRow, c: 1 } });
-    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    if (!isSiswa) footerRow.push("");
+    aoa.push(footerRow);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws["!merges"] = merges;
-    const colsWidth = [{ wch: 6 }, { wch: 30 }];
-    for (let i = 0; i < totalAspectCols; i++) colsWidth.push({ wch: 13 });
-    colDefs.forEach(cd => colsWidth.push({ wch: cd.isTextCol ? 55 : 14 }));
-    ws["!cols"] = colsWidth;
-    students.forEach((st, idx) => {
-      const r = 9 + idx;
-      colDefs.forEach(cd => {
-        if (cd.formula) {
-          const res = cd.formula(r, letters, st);
-          const cellAddr = `${letters[cd.key]}${r}`;
-          if (typeof res === "number") {
-            ws[cellAddr] = { t: "n", v: res };
-          } else {
-            ws[cellAddr] = { t: "n", f: res };
-          }
-        }
-      });
-    });
-    const fRow = endRow + 1;
-    for (let c = 3; c <= lastColIdx; c++) {
-      const colDefForIdx = colDefs[c - (3 + totalAspectCols)];
-      if (colDefForIdx && colDefForIdx.isTextCol) continue;
-      const L = colToLetter(c);
-      ws[`${L}${fRow}`] = { t: "n", f: `IFERROR(AVERAGE(${L}9:${L}${endRow}),"")` };
-    }
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, (t.kelas || "Nilai").replace(/[\\/?*[\]:]/g, "_").slice(0, 31));
-    const filePrefix = isSiswa ? "Daftar_Nilai_Siswa_SKI" : "Daftar_Nilai_Guru_SKI";
-    XLSX.writeFile(wb, `${filePrefix}_${(t.kelas || "Kelas").replace(/\s+/g, "_")}.xlsx`);
-    showNotice(
-      isSiswa
-        ? "File Excel versi Siswa (tanpa ASAS/ATS/LKS/Resume/Rapor, dilengkapi alasan penilaian) berhasil diunduh."
-        : "File Excel versi Guru (lengkap dengan rumus & nilai rapor) berhasil diunduh.",
-      "success"
-    );
+    XLSX.utils.book_append_sheet(wb, ws, isSiswa ? "Rekap Siswa" : "Rekap Nilai");
+    const suffix = isSiswa ? "Siswa" : "Guru";
+    XLSX.writeFile(wb, `Nilai_${suffix}_${t.kelas.replace(/[^a-zA-Z0-9]/g, "_")}.xlsx`);
   }
 
-  // ==================== INISIALISASI HALAMAN ====================
-  (async function boot() {
+  // ==================== INISIALISASI SAAT HALAMAN DIBUKA ====================
+  document.addEventListener("DOMContentLoaded", async () => {
+    sanitizeModelName(localStorage.getItem("gemini_primary_flash_model"));
     await initializeAppStorage();
     updateHeaderBadges();
     renderTablesList();
-  })();
+  });
 </script>
 </body>
 </html>
