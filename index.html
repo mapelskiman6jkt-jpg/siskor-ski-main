@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>SISKOR-SKI v43 — Gemini 3.5 Engine (Flash / Lite / Pro), Anti-Loop Kuota & Batch Instan</title>
+  <title>SISKOR-SKI v45 — Gemini 3.5, Multi-File/Kolase 1 Link, Pembulatan Rapor & Batch Instan</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -61,9 +61,9 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v43</span>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v45</span>
           </div>
-          <p class="text-[11px] text-slate-500">Gemini 3.5 (Flash · Lite · Pro) · Anti-Loop Kuota Harian · Batch Instan · Artificial Rescaling</p>
+          <p class="text-[11px] text-slate-500">Gemini 3.5 · Multi-File & Kolase 1 Link (Unlimited Lampiran) · Pembulatan Rapor · Batch Instan</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -160,7 +160,7 @@
           </div>
         </div>
         <div class="flex flex-col md:flex-row gap-2">
-          <textarea id="aiTableCommandInput" rows="4" placeholder="Tempel perintah massal atau daftar nilai Anda di sini (diproses langsung di browser tanpa memakan kuota API Key)...&#10;Contoh:&#10;Nilai LKS isi rata2 semua siswa 78&#10;Nilai ATS tidak sama dengan nilai rata2 tugas lagi. Masukkan daftar nilai ATS:&#10;Adelia Nasya Nabila   88.0&#10;Faaza Fauzan ‘Aziiza  88.0&#10;Nilai raport minimal 78 maksimal 88. Nilai di atas 78 sampai dengan 98 buat ulang dengan interval 79-87" class="flex-1 px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-violet-600 leading-relaxed font-mono"></textarea>
+          <textarea id="aiTableCommandInput" rows="4" placeholder="Tempel perintah massal atau daftar nilai Anda di sini (diproses langsung di browser tanpa memakan kuota API Key)...&#10;Contoh:&#10;Nilai LKS isi rata2 semua siswa 78&#10;Bulatkan nilai raport (87,8 jadi 88, 86,4 jadi 86)&#10;Nilai raport minimal 78 maksimal 88. Nilai di atas 78 sampai dengan 98 buat ulang dengan interval 79-87" class="flex-1 px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-violet-600 leading-relaxed font-mono"></textarea>
           <div class="flex md:flex-col justify-end gap-1.5 shrink-0">
             <button type="button" id="btnExecTableCmd" onclick="executeAiTableCommand()" class="px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">
               🚀 Jalankan Perintah
@@ -176,13 +176,13 @@
         </div>
       </div>
 
-      <!-- TOGGLE KOMPONEN OPSIONAL -->
+      <!-- TOGGLE KOMPONEN OPSIONAL & PEMBULATAN RAPOR -->
       <div class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="space-y-0.5">
-          <span class="font-bold text-slate-800">Komponen Opsional Tabel (centang untuk menampilkan):</span>
+          <span class="font-bold text-slate-800">Komponen Opsional & Pembulatan Tabel (klik untuk aktif/nonaktif seketika):</span>
           <p id="atsPolicyInfo" class="text-[11px] text-slate-500"></p>
         </div>
-        <div class="flex flex-wrap items-center gap-4">
+        <div class="flex flex-wrap items-center gap-3.5">
           <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-amber-900 select-none">
             <input type="checkbox" id="optChkLks" onchange="toggleOptionalComponent('lks', this.checked)" class="rounded border-slate-300 text-teal-700 cursor-pointer" />
             <span>LKS / Buku Paket</span>
@@ -202,6 +202,10 @@
           <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-purple-900 select-none">
             <input type="checkbox" id="optChkAsas" onchange="toggleOptionalComponent('asas', this.checked)" class="rounded border-slate-300 text-teal-700 cursor-pointer" />
             <span>ASAS</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-emerald-900 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-300 select-none" title="Contoh: 87,8 menjadi 88 dan 86,4 menjadi 86">
+            <input type="checkbox" id="optChkRoundRaport" onchange="toggleOptionalComponent('roundRaport', this.checked)" class="rounded border-emerald-400 text-emerald-700 cursor-pointer" />
+            <span>Bulatkan Rapor (≥0,5 ke atas)</span>
           </label>
         </div>
       </div>
@@ -228,10 +232,10 @@
         <div class="glass-card rounded-2xl p-3.5 space-y-2 border-teal-200 bg-teal-50/40">
           <div class="flex items-center justify-between gap-1">
             <h3 class="font-bold text-xs text-teal-900">2. Dokumen Tugas</h3>
-            <span class="text-[10px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-medium">Auto-Isolasi</span>
+            <span class="text-[10px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-medium">Multi-File/Kolase</span>
           </div>
           <select id="activeTaskSelect" class="w-full text-[11px] border border-teal-300 rounded-lg px-2 py-1 bg-white font-semibold text-teal-900"></select>
-          <p class="text-[11px] text-slate-600">Baca otomatis isi dokumen <strong>per siswa</strong>, <strong>link Drive/Canva</strong>, maupun <strong>rekap per kelas</strong>.</p>
+          <p class="text-[11px] text-slate-600">Baca otomatis <strong>semua file/kolase</strong> dalam 1 link maupun link terpisah tanpa batas jumlah gambar.</p>
           <label class="w-full py-2 px-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
             <span id="uploadTaskLabel">📦 Unggah Dokumen Tugas</span>
             <input type="file" multiple accept=".zip,.docx,.xlsx,.xls,.pdf,.jpg,.jpeg,.png,.webp" onchange="handleMultiTaskUpload(event)" class="hidden" />
@@ -334,7 +338,7 @@
           </table>
         </div>
         <p class="text-[10.5px] text-slate-500">
-          * <strong>Proteksi Nilai & Artificial Rescaling Aktif:</strong> Nilai tugas yang sudah terisi (&gt; 0) terlindungi dari timpaan otomatis. Kotak rapor berwarna kuning menandakan nilai hasil penyesuaian / <em>artificial interval</em> aktif.
+          * <strong>Proteksi Nilai, Multi-File/Kolase 1 Link & Pembulatan Aktif:</strong> Nilai tugas yang sudah terisi (&gt; 0) terlindungi dari timpaan otomatis. Kotak rapor berwarna kuning menandakan nilai hasil penyesuaian / <em>artificial interval</em> aktif.
         </p>
       </div>
     </section>
@@ -540,13 +544,14 @@
         </div>
       </div>
       <div class="pt-1 border-t border-slate-100 space-y-1.5">
-        <p class="text-[11px] font-bold text-slate-700">Kolom Opsional:</p>
+        <p class="text-[11px] font-bold text-slate-700">Kolom Opsional & Pembulatan:</p>
         <div class="flex flex-wrap gap-3 text-xs">
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptLks" /> LKS / Buku Paket</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptResume" /> Resume</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAts" /> ATS</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAtsAuto" /> ATS = Rata2 Tugas</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAsas" /> ASAS</label>
+          <label class="inline-flex items-center gap-1 font-semibold text-emerald-800"><input type="checkbox" id="cmOptRoundRaport" /> Bulatkan Rapor (≥0,5 ke atas)</label>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
@@ -581,9 +586,11 @@
   </div>
 
 <script>
-  const APP_BUILD_VERSION = "v43";
-  const DB_KEY = "siskor_ski_allinapp_v43";
+  const APP_BUILD_VERSION = "v45";
+  const DB_KEY = "siskor_ski_allinapp_v45";
   const PREV_DB_KEYS = [
+    "siskor_ski_allinapp_v44",
+    "siskor_ski_allinapp_v43",
     "siskor_ski_allinapp_v42",
     "siskor_ski_allinapp_v41",
     "siskor_ski_allinapp_v40",
@@ -601,7 +608,6 @@
   const IDB_NAME = "siskor_ski_files_db";
   const IDB_STORE = "blobs";
 
-  // KONFIGURASI ENGINE GEMINI 3.5 (FLASH -> FLASH-LITE -> PRO -> 3.0-FLASH)
   const DEFAULT_PRIMARY_FLASH = "gemini-3.5-flash";
   const SAFE_FALLBACK_FLASH = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-pro", "gemini-3.0-flash"];
   const BLOCKED_LEGACY_MODELS = [
@@ -618,7 +624,6 @@
   const API_POOL_INDEX_KEY = "gemini_api_pool_active_idx";
   const API_ROTATION_MODE_KEY = "gemini_api_rotation_mode";
 
-  // Cooldown dipisah per pasangan "key::model" agar jika 3.5-flash limit, 3.5-flash-lite pada key yang sama tetap bisa dipakai!
   let keyModelCooldownUntil = {};
   let keyModelDailyExhausted = {};
   let abortBatchFlag = false;
@@ -824,6 +829,11 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  function roundSchoolHalfUp(num) {
+    if (num === null || num === undefined || !Number.isFinite(num)) return num;
+    return Math.floor(num + 0.5 + 1e-9);
+  }
+
   function avgOnlyFilled(arr) {
     const valid = (arr || []).map(parseScore).filter(v => v !== null);
     if (!valid.length) return null;
@@ -833,16 +843,17 @@
 
   function ensureTableOpts(t) {
     if (!t.optionalCols || typeof t.optionalCols !== "object") {
-      t.optionalCols = { lks: false, resume: false, ats: false, atsAutoFromTask: false, asas: false };
+      t.optionalCols = { lks: false, resume: false, ats: false, atsAutoFromTask: false, asas: false, roundRaport: false };
     }
     if (typeof t.optionalCols.ats !== "boolean") t.optionalCols.ats = false;
     if (typeof t.optionalCols.atsAutoFromTask !== "boolean") t.optionalCols.atsAutoFromTask = false;
+    if (typeof t.optionalCols.roundRaport !== "boolean") t.optionalCols.roundRaport = false;
     if (!Array.isArray(t.commandRules)) t.commandRules = [];
     if (typeof t.autoReapplyRules !== "boolean") t.autoReapplyRules = true;
     return t.optionalCols;
   }
 
-  // ==================== PENCOCOKAN NAMA ADAPTIF (FUZZY + SUKU KATA + ANTI PETIK) ====================
+  // ==================== PENCOCOKAN NAMA ADAPTIF ====================
   function normalizePersonNameAdvanced(raw) {
     return String(raw || "")
       .replace(/\.[^/.]+$/, "")
@@ -949,7 +960,7 @@
     return bestScore >= 0.48 ? bestSt : null;
   }
 
-  // ==================== MULTI-API KEY POOL & GEMINI 3.5 ENGINE (ANTI-LOOP KUOTA) ====================
+  // ==================== MULTI-API KEY POOL & GEMINI 3.5 ENGINE ====================
   function parseApiKeysFromRawText(rawText) {
     const lines = String(rawText || "").split(/\r?\n/);
     const seen = new Set();
@@ -1260,7 +1271,6 @@
       let totalActiveSlots = 0;
       let lastErrorMsg = "Kuota API Key habis.";
 
-      // Bangun daftar pasangan (keyIdx, model) yang belum habis kuota hariannya
       for (let mIdx = 0; mIdx < modelCandidates.length; mIdx++) {
         const model = modelCandidates[mIdx];
 
@@ -1352,7 +1362,6 @@
         }
       }
 
-      // Jika seluruh kombinasi (10 Key x semua model 3.5) sudah habis kuota hariannya -> BERHENTI & BERITAHU JELAS!
       if (totalActiveSlots === 0) {
         const dryErr = new Error(
           `Kuota HARIAN seluruh ${pool.length} API Key Anda pada seri Gemini 3.5 (Flash, Flash-Lite, Pro) sudah habis total. Kuota harian Google AI Studio akan reset otomatis pukul 15.00 WIB (atau tambahkan API Key dari akun Google lain).`
@@ -1361,7 +1370,6 @@
         throw dryErr;
       }
 
-      // Hanya tunggu jika yang habis adalah kuota PER MENIT (RPM) pada semua jalur yang tersisa
       if (sawMinuteRateLimit && waitUntilQuotaAvailable && !abortBatchFlag) {
         waitCycleCount++;
         const waitSec = Math.max(15, Math.min(60, minRemainingCooldownSec < 999 ? minRemainingCooldownSec : suggestedRetrySec));
@@ -1373,7 +1381,7 @@
     }
   }
 
-  // ==================== EKSEKUTOR PERINTAH BATCH LOKAL & ARTIFICIAL RESCALING ====================
+  // ==================== EKSEKUTOR PERINTAH BATCH LOKAL, PEMBULATAN & ARTIFICIAL RESCALING ====================
   function toggleAutoReapplyRules(checked) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
@@ -1450,6 +1458,12 @@
       actions.push({ action: "copy_task_avg_to_ats" });
     }
 
+    if (/\b(jangan|tidak|hapus|matikan|nonaktif(?:kan)?)\s*(?:di)?bulat(?:kan)?\b/i.test(fullLow) || /\bdesimal|pakai\s*koma\b/i.test(fullLow)) {
+      actions.push({ action: "set_round_raport", enabled: false });
+    } else if (/\bbulat(?:kan|in)?\b|pembulatan|tanpa\s*koma|bilangan\s*bulat|0[.,]5\s*(?:ke\s*atas|naik)|>=\s*0[.,]5/i.test(fullLow)) {
+      actions.push({ action: "set_round_raport", enabled: true });
+    }
+
     const regexMassalList = [
       /(?:nilai\s*)?(lks|buku\s*paket|resume|ats|asas)\s*(?:isi|diisi|set|buat|ubah|kasih)?\s*(?:rata2|rata-rata)?\s*(?:semua|seluruh)?\s*(?:siswa|murid|kelas)?\s*(?:dengan\s*nilai|menjadi|jadi|=|:)?\s*(\d+(?:[.,]\d+)?)\b/gi,
       /(?:berikan|isi|kasih|set|buat|ubah)\s*(?:nilai\s*)?(lks|buku\s*paket|resume|ats|asas)\s*(?:di\s*|untuk\s*)?(?:semua|seluruh)\s*(?:siswa|murid|kelas)?\s*(?:dengan\s*nilai|menjadi|jadi|=|:)?\s*(\d+(?:[.,]\d+)?)\b/gi
@@ -1478,7 +1492,7 @@
       const candName = pairMatch[1].replace(/^\d+[\s.)-]+/, "").trim();
       const candScore = Number(pairMatch[2].replace(",", "."));
       if (!Number.isFinite(candScore) || candScore < 0 || candScore > 100) return;
-      if (/\b(nilai|raport|rapor|minimal|maksimal|interval|buat|jadi|semua|siswa|rata2|rata-rata|sampai|dengan|atas|bawah|dibawah|diatas)\b/i.test(candName)) {
+      if (/\b(nilai|raport|rapor|minimal|maksimal|interval|buat|jadi|semua|siswa|rata2|rata-rata|sampai|dengan|atas|bawah|dibawah|diatas|bulat|bulatkan|koma)\b/i.test(candName)) {
         return;
       }
       if (candName.length < 3) return;
@@ -1534,7 +1548,7 @@
     return { actions, unmatchedNames, hasBatchNameValuePairs };
   }
 
-  function computeArtificialRaport(rawRaport, policy) {
+  function computeArtificialRaport(rawRaport, policy, roundToInt = false) {
     if (rawRaport === null || !policy) return rawRaport;
     if (policy.skip_zero !== false && rawRaport === 0) return 0;
     let val = rawRaport;
@@ -1542,8 +1556,7 @@
     if (hasInterval && val > policy.src_min && val <= policy.src_max) {
       const spanSrc = Math.max(0.0001, policy.src_max - policy.src_min);
       const ratio = Math.min(1, Math.max(0, (val - policy.src_min) / spanSrc));
-      const mapped = policy.dst_min + ratio * (policy.dst_max - policy.dst_min);
-      val = Math.round(mapped * 10) / 10;
+      val = policy.dst_min + ratio * (policy.dst_max - policy.dst_min);
     }
     if (policy.clamp_min !== null && val < policy.clamp_min) {
       val = policy.clamp_min;
@@ -1551,7 +1564,7 @@
     if (policy.clamp_max !== null && val > policy.clamp_max) {
       val = policy.clamp_max;
     }
-    return Math.round(val * 10) / 10;
+    return roundToInt ? roundSchoolHalfUp(val) : (Math.round(val * 10) / 10);
   }
 
   function applyCommandActionsToTable(t, actions, recordAsRule = false, rawCommandText = "") {
@@ -1574,7 +1587,13 @@
             matchStudentNameAdaptive(targetStudentName, students)
           ].filter(Boolean);
 
-      if (actType === "disable_ats_auto") {
+      if (actType === "set_round_raport") {
+        opts.roundRaport = Boolean(act.enabled);
+        summaryNotes.push(opts.roundRaport
+          ? "Pembulatan bilangan bulat Rapor aktif (≥ 0,5 naik ke atas, < 0,5 turun)"
+          : "Pembulatan bilangan bulat dimatikan (tampil 1 desimal)");
+        persistentRulesToSave.push(act);
+      } else if (actType === "disable_ats_auto") {
         opts.ats = true;
         opts.atsAutoFromTask = false;
         summaryNotes.push("ATS dilepas dari Rata2 Tugas (mode input mandiri aktif)");
@@ -1618,8 +1637,8 @@
         let adjustedCount = 0;
         students.forEach(st => {
           const metrics = calcRowMetrics(st, t.tasksConfig || [], opts, true);
-          if (metrics.computedRata2 === null) return;
-          const artificialVal = computeArtificialRaport(metrics.computedRata2, act);
+          if (metrics.rawUnroundedRata2 === null) return;
+          const artificialVal = computeArtificialRaport(metrics.rawUnroundedRata2, act, opts.roundRaport);
           if (artificialVal !== null && artificialVal !== metrics.computedRata2) {
             st.raportOverride = artificialVal;
             touchedStudentIds.add(st.id);
@@ -1644,7 +1663,7 @@
           const curRapor = metrics.computedRata2;
           if (curRapor === null || (act.skip_zero !== false && curRapor === 0)) return;
           if (curRapor < threshold) {
-            st.raportOverride = setTo;
+            st.raportOverride = opts.roundRaport ? roundSchoolHalfUp(setTo) : setTo;
             touchedStudentIds.add(st.id);
             countRaised++;
           }
@@ -1655,7 +1674,7 @@
         const setTo = parseScore(act.set_to);
         if (setTo === null) return;
         targetList.forEach(st => {
-          st.raportOverride = setTo;
+          st.raportOverride = opts.roundRaport ? roundSchoolHalfUp(setTo) : setTo;
           touchedStudentIds.add(st.id);
         });
         summaryNotes.push(`Override Rapor (${isAllStudents ? "Semua" : targetList[0].name}) = ${setTo}`);
@@ -1738,7 +1757,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
       }
 
       if (!actions.length && !localParsed.unmatchedNames.length) {
-        showNotice("Perintah belum terdeteksi angkanya. Pastikan menuliskan nama kolom (misal LKS, ATS, Raport) dan angkanya.", "error");
+        showNotice("Perintah belum terdeteksi angkanya. Pastikan menuliskan nama kolom (misal LKS, ATS, Raport) atau kata 'bulatkan nilai raport'.", "error");
         return;
       }
 
@@ -1764,7 +1783,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     }
   }
 
-  // ==================== DRIVE BRIDGE & PARSING ====================
+  // ==================== DRIVE BRIDGE & PARSING (TANPA BATAS JUMLAH FILE/GAMBAR) ====================
   function toggleOptionalComponent(field, checked) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
@@ -1819,7 +1838,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     };
   }
 
-  async function queryDriveBridgeJsonp(bridgeUrl, targetUrl, timeoutMs = 45000) {
+  async function queryDriveBridgeJsonp(bridgeUrl, targetUrl, timeoutMs = 60000) {
     const cleanBridge = String(bridgeUrl || "").trim();
     if (!cleanBridge) return { ok: false, bridgeNetworkError: true, error: "URL Drive Bridge belum dipasang." };
     if (cleanBridge.endsWith("/dev")) return { ok: false, bridgeNetworkError: true, error: "Gunakan URL publik berakhiran /exec (bukan /dev)." };
@@ -1871,17 +1890,18 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
       localStorage.setItem("drive_bridge_url", url);
       updateHeaderBadges();
       box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium";
-      box.textContent = "✅ Status Drive Bridge Normal! " + (res.message || "Siap membaca folder & file siswa.");
+      box.textContent = "✅ Status Drive Bridge Normal! " + (res.message || "Siap membaca folder & file siswa tanpa batas jumlah gambar.");
     } else {
       box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
       box.textContent = "❌ " + (res?.error || "Terdapat kesalahan status Drive Bridge.");
     }
   }
 
+  // Ambil SELURUH file/gambar dari seluruh tautan tanpa batas jumlah (unbounded blobs)
   async function fetchDriveFolderViaBridge(urls) {
-    const cleanList = (urls || [])
+    const cleanList = [...new Set((urls || [])
       .map(u => cleanUrlString(u))
-      .filter(u => /^https?:\/\//i.test(u));
+      .filter(u => /^https?:\/\//i.test(u)))];
     const driveOnly = cleanList.filter(u => /drive\.google\.com|docs\.google\.com/i.test(u));
     const otherLinks = cleanList.filter(u => !/drive\.google\.com|docs\.google\.com/i.test(u));
     const bridgeUrl = (localStorage.getItem("drive_bridge_url") || "").trim();
@@ -1891,22 +1911,35 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     if (otherLinks.length) collectedInfo.push(`Tautan non-Drive: ${otherLinks.join(", ")}`);
     if (!driveOnly.length) return { infoText: collectedInfo.join("; "), files: [], hasBridgeError: false };
     if (!bridgeUrl) throw new Error("Drive Bridge belum dipasang. Klik 'Pasang Drive Bridge' di kanan atas.");
-    for (const u of driveOnly.slice(0, 3)) {
-      const resJson = await queryDriveBridgeJsonp(bridgeUrl, u, 45000);
+
+    for (const u of driveOnly) {
+      const resJson = await queryDriveBridgeJsonp(bridgeUrl, u, 60000);
       if (resJson && resJson.bridgeNetworkError) throw new Error(resJson.error);
       if (resJson && resJson.ok) {
-        if (resJson.infoText) collectedInfo.push(String(resJson.infoText).slice(0, 1800));
-        else if (resJson.fileName) {
-          collectedInfo.push(`File: ${resJson.fileName} | Dibuat: ${resJson.createdTime || "-"} | Diubah: ${resJson.lastUpdated || "-"} ${resJson.textContent ? `\nIsi: ${String(resJson.textContent).slice(0, 900)}` : ""}`);
+        const filesArr = resJson.files || [];
+        const fileSummaryHeader = filesArr.length > 0
+          ? `Link: ${u} (Berisi ${filesArr.length} file: ${filesArr.map(x => x.name || "file").join(", ")})`
+          : `Link: ${u}`;
+        if (resJson.infoText) {
+          collectedInfo.push(`${fileSummaryHeader}\n${String(resJson.infoText).slice(0, 3500)}`);
+        } else if (resJson.fileName) {
+          collectedInfo.push(`File: ${resJson.fileName} | Dibuat: ${resJson.createdTime || "-"} | Diubah: ${resJson.lastUpdated || "-"} ${resJson.textContent ? `\nIsi: ${String(resJson.textContent).slice(0, 1500)}` : ""}`);
+        } else {
+          collectedInfo.push(fileSummaryHeader);
         }
-        (resJson.files || []).forEach(f => {
+
+        // Ambil SEMUA lampiran gambar/PDF tanpa batas maksimal 2 file lagi
+        filesArr.forEach((f, idx) => {
           const b64 = f.base64 || "";
-          if (collectedBlobs.length < 2 && b64 && f.mime && b64.length < 2200000) {
+          if (b64 && f.mime && b64.length < 6500000) {
             collectedBlobs.push({
-              name: f.name || "file",
+              name: f.name || `file_${idx + 1}`,
               mime: f.mime,
               base64: b64
             });
+          }
+          if (f.textContent) {
+            collectedInfo.push(`[Isi File ${f.name || idx + 1}]: ${String(f.textContent).slice(0, 1200)}`);
           }
         });
       } else {
@@ -2011,12 +2044,14 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     const hasResume = !noResume && (Boolean(currentOpts.resume) || /\b(nilai\s*)?resume\b/.test(low));
     const noAsas = /\b(tidak\s+ada|ga\s*ada|gak\s*ada|gada|tanpa|non[\s-]?)\s*(nilai\s*)?asas\b/.test(low);
     const hasAsas = !noAsas && (Boolean(currentOpts.asas) || /\b(nilai\s*)?asas\b/.test(low));
+    const hasRound = Boolean(currentOpts.roundRaport) || /\bbulat(?:kan|in)?\b|pembulatan|tanpa\s*koma|bilangan\s*bulat/i.test(low);
     return {
       lks: hasLks,
       resume: hasResume,
       ats: noAts ? false : (hasPositiveAts || atsEqualsAvg || Boolean(currentOpts.ats)),
       atsAutoFromTask: noAts ? false : (atsEqualsAvg || Boolean(currentOpts.atsAutoFromTask)),
-      asas: hasAsas
+      asas: hasAsas,
+      roundRaport: hasRound
     };
   }
 
@@ -2253,7 +2288,8 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
           resume: curOpts.resume || detectedOpts.resume,
           ats: hasExplicitNoAts(combinedRubric) ? false : (curOpts.ats || detectedOpts.ats),
           atsAutoFromTask: hasExplicitNoAts(combinedRubric) ? false : (curOpts.atsAutoFromTask || detectedOpts.atsAutoFromTask),
-          asas: curOpts.asas || detectedOpts.asas
+          asas: curOpts.asas || detectedOpts.asas,
+          roundRaport: curOpts.roundRaport || detectedOpts.roundRaport
         };
         saveState();
         closeModal("tambahPenilaianModal");
@@ -2306,6 +2342,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     document.getElementById("cmOptAts").checked = false;
     document.getElementById("cmOptAtsAuto").checked = false;
     document.getElementById("cmOptAsas").checked = false;
+    document.getElementById("cmOptRoundRaport").checked = false;
     document.getElementById("classModal").classList.remove("hidden");
   }
 
@@ -2343,6 +2380,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     document.getElementById("cmOptAts").checked = Boolean(opts.ats);
     document.getElementById("cmOptAtsAuto").checked = Boolean(opts.atsAutoFromTask);
     document.getElementById("cmOptAsas").checked = Boolean(opts.asas);
+    document.getElementById("cmOptRoundRaport").checked = Boolean(opts.roundRaport);
     document.getElementById("classModal").classList.remove("hidden");
   }
 
@@ -2358,11 +2396,13 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         resume: document.getElementById("cmOptResume").checked,
         ats: document.getElementById("cmOptAts").checked || document.getElementById("cmOptAtsAuto").checked,
         atsAutoFromTask: document.getElementById("cmOptAtsAuto").checked,
-        asas: document.getElementById("cmOptAsas").checked
+        asas: document.getElementById("cmOptAsas").checked,
+        roundRaport: document.getElementById("cmOptRoundRaport").checked
       };
       const optCols = detectOptionalColsFromAcuan(`${namaTugasInput} ${rubrikText}`, manualOpts);
       if (manualOpts.ats) optCols.ats = true;
       if (manualOpts.atsAutoFromTask) { optCols.ats = true; optCols.atsAutoFromTask = true; }
+      optCols.roundRaport = manualOpts.roundRaport;
 
       const promptParsed = buildGroupsFromInputs({ namaTugas: "", rentang: "80-95", deadlineRules, aspekRaw, rubrikText });
       const manualList = namaTugasInput.replace(/\b(infografis|tugas|proyek|praktik)\s*,\s*(\d+)\b/gi, "$1 $2")
@@ -3136,7 +3176,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     showNotice("Menghentikan antrean penilaian AI...", "info");
   }
 
-  // ==================== EKSEKUSI PENILAIAN AI (GEMINI 3.5 ENGINE) ====================
+  // ==================== EKSEKUSI PENILAIAN AI (MENDUKUNG MULTI-FILE & KOLASE DALAM 1 LINK) ====================
   async function runAiGradingBatch() {
     if (isBatchRunning) return;
     const pool = getApiKeyPool();
@@ -3219,32 +3259,86 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
           ? fileObj.linksByTask
           : (item.linksByTask || {});
         const hasTaskIsolatedLinks = Object.keys(linksMap).length > 0;
+        const allStudentUrls = [...new Set((fileObj.driveUrls || item.driveUrls || []).filter(Boolean))];
+        const hasAnySubmissionUrl = allStudentUrls.length > 0 || Boolean(fileObj.base64);
 
         let driveBlobs = [];
         let driveInfoText = "";
         const perGroupNotes = [];
-        const missingGroups = [];
+        const groupsWithOwnLinks = [];
+        const groupsWithoutOwnLinks = [];
 
         if (hasTaskIsolatedLinks) {
           for (const g of targetGroups) {
             const gUrls = (linksMap[g.id] || []).filter(Boolean);
-            if (!gUrls.length) {
-              missingGroups.push(g);
-              perGroupNotes.push(`[${g.name}]: TIDAK ADA TAUTAN DIUNGGAH (Otomatis 0).`);
-            } else {
+            if (gUrls.length > 0) {
+              groupsWithOwnLinks.push(g);
               const gDriveRes = await fetchDriveFolderViaBridge(gUrls);
               if (gDriveRes.hasBridgeError && (gDriveRes.files || []).length === 0) {
                 throw new Error("Terdapat kesalahan status Drive Bridge.");
               }
-              perGroupNotes.push(`[${g.name}]: Tautan = ${gUrls.join(", ")}\n${gDriveRes.infoText || "Tautan terbaca."}`);
+              perGroupNotes.push(`[${g.name}]: Tautan khusus kolom ini = ${gUrls.join(", ")} (Total ${gDriveRes.files.length} file terlampir)\n${gDriveRes.infoText || "Tautan terbaca."}`);
+              // Masukkan SELURUH file/gambar dari link ini tanpa batas maksimal 2
               (gDriveRes.files || []).forEach(b => {
-                if (driveBlobs.length < 3) driveBlobs.push({ ...b, name: `[${g.name}] ${b.name}` });
+                driveBlobs.push({ ...b, name: `[${g.name}] ${b.name}` });
               });
+            } else {
+              groupsWithoutOwnLinks.push(g);
             }
           }
+
+          // Cek apakah ada link tambahan siswa di luar kolom spesifik yang belum diambil
+          const alreadyFetchedUrls = new Set(
+            groupsWithOwnLinks.flatMap(g => (linksMap[g.id] || []).map(u => cleanUrlString(u).toLowerCase()))
+          );
+          const extraUnmappedUrls = allStudentUrls.filter(u => !alreadyFetchedUrls.has(cleanUrlString(u).toLowerCase()));
+          if (extraUnmappedUrls.length > 0) {
+            const extraRes = await fetchDriveFolderViaBridge(extraUnmappedUrls);
+            perGroupNotes.push(`[Tautan Tambahan Siswa]: ${extraUnmappedUrls.join(", ")}\n${extraRes.infoText || ""}`);
+            (extraRes.files || []).forEach(b => {
+              driveBlobs.push({ ...b, name: `[Tautan Tambahan] ${b.name}` });
+            });
+          }
+
+          // Penanganan cerdas: Jika siswa tidak kirim link SAMA SEKALI, semua kolom 0.
+          // Namun jika siswa mengirim 1 atau 2 link berisi BANYAK file atau KOLASE untuk 3 tugas, JANGAN otomatis 0-kan kolom tanpa link terpisah—biarkan AI memetakan dari multi-file/kolase!
+          if (!hasAnySubmissionUrl && groupsWithoutOwnLinks.length === targetGroups.length && targetGroups.length > 0) {
+            if (st) {
+              if (!st.scores) st.scores = {};
+              targetGroups.forEach(g => {
+                const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
+                aspects.forEach((_, aIdx) => {
+                  const ck = `${g.id}_${aIdx}`;
+                  const existingVal = parseScore(st.scores[ck]);
+                  if (existingVal === null || existingVal <= 0) st.scores[ck] = 0;
+                });
+              });
+              const labelTag = targetGroups.map(g => g.name).join(" & ");
+              const cleanedOldNotes = (st.notes || "")
+                .replace(/^\[Gagal Teknis — Belum Dinilai\][^\n]*\n?/gm, "")
+                .replace(new RegExp(`^\\[${labelTag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\][^\\n]*\\n?`, "gm"), "")
+                .trim();
+              st.notes = `[${labelTag}] Tidak ada link/file yang diunggah untuk seluruh kelompok tugas ini (Nilai 0).` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
+            }
+            item.status = "graded";
+            item.error = null;
+            if (table && table.autoReapplyRules && Array.isArray(table.commandRules) && table.commandRules.length) {
+              table.commandRules.forEach(rule => applyCommandActionsToTable(table, rule.actions, false, ""));
+            }
+            saveState();
+            renderDetail();
+            continue;
+          }
+
+          if (groupsWithoutOwnLinks.length > 0 && (driveBlobs.length > 0 || hasAnySubmissionUrl)) {
+            groupsWithoutOwnLinks.forEach(g => {
+              perGroupNotes.push(`[${g.name}]: Tidak ada tautan terpisah di kolom ini — PERIKSA seluruh ${driveBlobs.length} lampiran file/kolase pada tautan siswa lainnya; jika karya untuk ${g.name} ada di dalam folder/kolase tersebut, NILAI secara objektif; jika benar-benar hanya ada ${driveBlobs.length} karya dan tidak ada karya untuk ${g.name}, beri 0.`);
+            });
+          }
+
           driveInfoText = perGroupNotes.join("\n===\n");
-        } else if (fileObj.driveUrls && fileObj.driveUrls.length > 0) {
-          const driveRes = await fetchDriveFolderViaBridge(fileObj.driveUrls);
+        } else if (allStudentUrls.length > 0) {
+          const driveRes = await fetchDriveFolderViaBridge(allStudentUrls);
           driveInfoText = driveRes.infoText;
           driveBlobs = driveRes.files || [];
           if (driveRes.hasBridgeError && driveBlobs.length === 0) {
@@ -3252,60 +3346,32 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
           }
         }
 
-        if (hasTaskIsolatedLinks && missingGroups.length === targetGroups.length && targetGroups.length > 0) {
-          if (st) {
-            if (!st.scores) st.scores = {};
-            targetGroups.forEach(g => {
-              const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
-              aspects.forEach((_, aIdx) => {
-                const ck = `${g.id}_${aIdx}`;
-                const existingVal = parseScore(st.scores[ck]);
-                if (existingVal === null || existingVal <= 0) st.scores[ck] = 0;
-              });
-            });
-            const labelTag = targetGroups.map(g => g.name).join(" & ");
-            const cleanedOldNotes = (st.notes || "")
-              .replace(/^\[Gagal Teknis — Belum Dinilai\][^\n]*\n?/gm, "")
-              .replace(new RegExp(`^\\[${labelTag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\][^\\n]*\\n?`, "gm"), "")
-              .trim();
-            st.notes = `[${labelTag}] Tidak ada link/file yang diunggah untuk seluruh kelompok tugas ini (Nilai 0).` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
-          }
-          item.status = "graded";
-          item.error = null;
-          if (table && table.autoReapplyRules && Array.isArray(table.commandRules) && table.commandRules.length) {
-            table.commandRules.forEach(rule => applyCommandActionsToTable(table, rule.actions, false, ""));
-          }
-          saveState();
-          renderDetail();
-          continue;
-        }
-
         const templateObj = {};
         const groupSpecsLines = [];
         targetGroups.forEach((g, gIdx) => {
           const gKey = `group_${gIdx}`;
           const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
-          const isExplicitlyMissing = missingGroups.some(mg => mg.id === g.id);
           templateObj[gKey] = {};
           const aspDesc = [];
           aspects.forEach((asp, aIdx) => {
             const aKey = `aspect_${aIdx}`;
-            templateObj[gKey][aKey] = isExplicitlyMissing ? 0 : "<angka>";
+            templateObj[gKey][aKey] = "<angka>";
             aspDesc.push(`${aKey} = "${asp}"`);
           });
           groupSpecsLines.push(
-            isExplicitlyMissing
-              ? `• ${gKey} ("${g.name}" | STATUS: KOSONG / TIDAK ADA LINK -> WAJIB ISI 0 UNTUK SEMUA UNSUR)`
-              : `• ${gKey} ("${g.name}" | Rentang: ${g.range || "80-95"} | Batas Waktu Pengumpulan: ${g.deadline || "Tidak dibatasi"}) -> WAJIB isi semua kunci: { ${aspDesc.join(", ")} }`
+            `• ${gKey} ("${g.name}" | Rentang: ${g.range || "80-95"} | Batas Waktu Pengumpulan: ${g.deadline || "Tidak dibatasi"}) -> WAJIB isi semua kunci: { ${aspDesc.join(", ")} }`
           );
         });
+
+        const totalAttachedVisuals = driveBlobs.length + (fileObj.base64 ? 1 : 0);
 
         const prompt = `Anda adalah guru mata pelajaran Sejarah Kebudayaan Islam (SKI) di ${table.madrasah} yang melakukan penilaian secara OBJEKTIF dan AKUNTABEL.
 
 IDENTITAS SUBJEK:
 - Nama / Kelas: ${st?.name || item.studentName} (Tabel: ${table.kelas})
 - File / Sumber: ${item.filename}
-- Metadata Waktu & Akses Drive/Tautan Per Kelompok Tugas:
+- Total Lampiran Visual/Dokumen Terbaca: ${totalAttachedVisuals} file
+- Metadata Waktu & Akses Drive/Tautan:
 ${driveInfoText || item.modified_at || "Tidak tersedia"}
 ${duplicateNotes.length ? `- TEMUAN SISTEM: ${duplicateNotes.join(" | ")}` : ""}
 
@@ -3315,25 +3381,30 @@ ${table.rubric || "Evaluasi setiap unsur berdasarkan kualitas nyata karya dalam 
 DAFTAR KELOMPOK TUGAS, BATAS WAKTU & UNSUR YANG HARUS DIISI PENUH:
 ${groupSpecsLines.join("\n")}
 
-${fileObj.text ? `\nISI TAUTAN / DATA DOKUMEN:\n${String(fileObj.text).slice(0, 2500)}` : ""}
+${fileObj.text ? `\nISI TAUTAN / DATA DOKUMEN:\n${String(fileObj.text).slice(0, 3000)}` : ""}
 
-PEDOMAN PENILAIAN OBJEKTIF (WAJIB DIPATUHI):
-1. EVALUASI TERPISAH PER KELOMPOK TUGAS: Nilai setiap kelompok tugas HANYA berdasarkan bukti tautan/file milik kelompok tugas tersebut saja. Jika "TIDAK ADA TAUTAN DIUNGGAH" atau "KOSONG", wajib beri nilai 0.
-2. CEK BATAS WAKTU PENGUMPULAN: Jika melewati batas waktu, isi seluruh unsur pada kelompok tersebut dengan angka 0.
-3. SKOR OBJEKTIF BERVARIASI: Berikan skor objektif dalam rentang yang ditetapkan sesuai bukti visual/metadata yang tersedia.
-4. ATURAN NILAI NOL (0): Berikan nilai 0 apabila tugas tidak dikumpulkan, folder Google Drive terkunci/private/kosong, link duplikat/plagiat, atau melewati tenggat waktu.
+PEDOMAN PENILAIAN MULTI-FILE & KOLASE (WAJIB DIPATUHI):
+1. SATU LINK BERISI BANYAK FILE / KOLASE: Siswa sering mengunggah beberapa file dalam 1 link folder Google Drive, atau menggabungkan 2–3 infografis/karya menjadi 1 gambar kolase. Periksa SELURUH ${totalAttachedVisuals} lampiran yang tersedia dan seluruh bagian di dalam gambar kolase!
+2. PEMETAAN KARYA KE KELOMPOK TUGAS: Jika dari tautan siswa ditemukan karya yang memenuhi seluruh kelompok tugas (${targetGroups.map(g => g.name).join(", ")})—baik dari file terpisah dalam satu folder maupun dari panel kolase—berikan nilai objektif untuk MASING-MASING kelompok tugas tersebut! Sebaliknya, jika total karya/panel yang ditemukan memang kurang dari jumlah tugas (misal hanya mengumpulkan 1 karya tunggal bukan kolase dan tidak ada file lain), maka kelompok tugas yang tidak ada karyanya diberi nilai 0.
+3. CEK BATAS WAKTU PENGUMPULAN: Jika melewati batas waktu masing-masing kelompok, isi seluruh unsur pada kelompok tersebut dengan angka 0.
+4. SKOR OBJEKTIF BERVARIASI: Berikan skor objektif dalam rentang yang ditetapkan sesuai kualitas tiap unsur.
+5. ATURAN NILAI NOL (0): Berikan nilai 0 apabila tidak ada karya sama sekali, folder Google Drive terkunci/private/kosong, link duplikat/plagiat, atau melewati tenggat waktu.
 
 Balas HANYA JSON valid:
-{"results": ${JSON.stringify(templateObj)}, "catatan": "Alasan objektif per kelompok & unsur"}`;
+{"results": ${JSON.stringify(templateObj)}, "catatan": "Jelaskan jumlah file/kolase yang ditemukan & alasan skor tiap kelompok tugas"}`;
 
         const parts = [{ text: prompt }];
-        if (fileObj.base64 && fileObj.mime && fileObj.base64.length < 2200000) {
+        if (fileObj.base64 && fileObj.mime && fileObj.base64.length < 6500000) {
           parts.push({ inline_data: { mime_type: fileObj.mime, data: fileObj.base64 } });
         }
-        driveBlobs.forEach(db => {
+        // Lampirkan SELURUH file/gambar dari Drive Bridge tanpa batasan jumlah 2 file
+        driveBlobs.forEach((db, bIdx) => {
           const m = db.mime || db.mimeType;
           const b = db.base64 || db.base64Data;
-          if (m && b) parts.push({ inline_data: { mime_type: m, data: b } });
+          if (m && b) {
+            parts.push({ text: `[Lampiran #${bIdx + 1}: ${db.name || "file"}]` });
+            parts.push({ inline_data: { mime_type: m, data: b } });
+          }
         });
 
         const parsed = await callGeminiWithKeyLoop(primaryModel, parts, true, { waitUntilQuotaAvailable: true });
@@ -3343,20 +3414,19 @@ Balas HANYA JSON valid:
           if (!st.scores) st.scores = {};
           targetGroups.forEach((g, gIdx) => {
             const gKey = `group_${gIdx}`;
-            const isExplicitlyMissing = missingGroups.some(mg => mg.id === g.id);
             const gScores = resMap[gKey] || resMap[g.name] || (targetGroups.length === 1 ? resMap : null);
             const aspects = (g.aspects && g.aspects.length) ? g.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
             const numericValues = [];
             aspects.forEach((asp, aIdx) => {
               const aKey = `aspect_${aIdx}`;
               const cellKey = `${g.id}_${aIdx}`;
-              let val = isExplicitlyMissing ? 0 : (gScores ? gScores[aKey] : undefined);
-              if (!isExplicitlyMissing && val === undefined && gScores && typeof gScores === "object") val = gScores[asp];
-              if (!isExplicitlyMissing && val === undefined && gScores && typeof gScores === "object") {
+              let val = gScores ? gScores[aKey] : undefined;
+              if (val === undefined && gScores && typeof gScores === "object") val = gScores[asp];
+              if (val === undefined && gScores && typeof gScores === "object") {
                 const foundKey = Object.keys(gScores).find(k => k.toLowerCase().trim() === asp.toLowerCase().trim());
                 val = foundKey ? gScores[foundKey] : undefined;
               }
-              const pVal = isExplicitlyMissing ? 0 : parseScore(val);
+              const pVal = parseScore(val);
               const existingVal = parseScore(st.scores[cellKey]);
               if (existingVal !== null && existingVal > 0) {
                 numericValues.push(existingVal);
@@ -3461,9 +3531,16 @@ Balas HANYA JSON valid:
     if (opts.asas && parseScore(st.asas) !== null) components.push(parseScore(st.asas));
 
     const jumlahNilai = components.length ? components.reduce((acc, v) => acc + v, 0) : null;
-    const computedRata2 = avgOnlyFilled(components);
+    const rawUnroundedRata2 = avgOnlyFilled(components);
+    const computedRata2 = rawUnroundedRata2 === null
+      ? null
+      : (opts.roundRaport ? roundSchoolHalfUp(rawUnroundedRata2) : rawUnroundedRata2);
+
     const overrideVal = ignoreOverride ? null : parseScore(st.raportOverride);
-    const nilaiRata2 = overrideVal !== null ? overrideVal : computedRata2;
+    const finalOverride = overrideVal === null
+      ? null
+      : (opts.roundRaport ? roundSchoolHalfUp(overrideVal) : overrideVal);
+    const nilaiRata2 = finalOverride !== null ? finalOverride : computedRata2;
 
     return {
       rataTugas,
@@ -3471,7 +3548,8 @@ Balas HANYA JSON valid:
       jumlahNilai,
       nilaiRata2,
       computedRata2,
-      isOverridden: overrideVal !== null && computedRata2 !== null && overrideVal !== computedRata2
+      rawUnroundedRata2,
+      isOverridden: finalOverride !== null && computedRata2 !== null && finalOverride !== computedRata2
     };
   }
 
@@ -3584,12 +3662,17 @@ Balas HANYA JSON valid:
     document.getElementById("optChkAts").checked = Boolean(opts.ats);
     document.getElementById("optChkAtsAuto").checked = Boolean(opts.atsAutoFromTask);
     document.getElementById("optChkAsas").checked = Boolean(opts.asas);
+    document.getElementById("optChkRoundRaport").checked = Boolean(opts.roundRaport);
 
-    document.getElementById("atsPolicyInfo").textContent = opts.ats
+    const roundInfo = opts.roundRaport
+      ? " · Pembulatan Rapor AKTIF (≥0,5 naik ke atas, <0,5 turun; contoh 87,8 → 88, 86,4 → 86)."
+      : " · Pembulatan Rapor NONAKTIF (tampil 1 angka desimal).";
+
+    document.getElementById("atsPolicyInfo").textContent = (opts.ats
       ? (opts.atsAutoFromTask
-          ? "Kolom ATS aktif: nilai otomatis terisi dari Rata2 Nilai Tugas (dan masuk ke Jumlah & Rata2 Raport)."
-          : "Kolom ATS aktif: terpisah dari Rata2 Tugas (dapat diimpor via perintah massal, file, atau diketik langsung).")
-      : "Centang 'ATS' untuk menampilkan kolom Nilai ATS, atau centang 'ATS = Rata2 Tugas' agar terisi otomatis.";
+          ? "Kolom ATS aktif: nilai otomatis terisi dari Rata2 Nilai Tugas."
+          : "Kolom ATS aktif: terpisah dari Rata2 Tugas.")
+      : "Centang 'ATS' untuk menampilkan kolom Nilai ATS.") + roundInfo;
 
     document.getElementById("optionalUploadButtons").innerHTML = `
       <label class="py-1.5 px-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-[10px] font-semibold text-center cursor-pointer">
@@ -3686,7 +3769,7 @@ Balas HANYA JSON valid:
     if (opts.asas) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-purple-50/80 w-20">Nilai ASAS</th>`;
     topHeaders += `
       <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-blue-50/80 w-20">Jumlah Nilai</th>
-      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-slate-200 w-20">Rata2 Nilai<br><span class="font-normal text-[9px] text-slate-600">(Raport)</span></th>
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-slate-200 w-20">Rata2 Nilai<br><span class="font-normal text-[9px] text-slate-600">${opts.roundRaport ? "(Bulat Rapor)" : "(Raport)"}</span></th>
       <th rowspan="2" class="border border-slate-300 px-2 py-2 w-20">Catatan</th>
     `;
 
@@ -3715,9 +3798,14 @@ Balas HANYA JSON valid:
       const p = parseScore(v);
       return p === null ? "-" : p.toFixed(1).replace(/\.0$/, "");
     };
+    const fmtRapor = (v) => {
+      const p = parseScore(v);
+      if (p === null) return "-";
+      return opts.roundRaport ? String(roundSchoolHalfUp(p)) : p.toFixed(1).replace(/\.0$/, "");
+    };
 
     tbody.innerHTML = students.map((st, idx) => {
-      const { rataTugas, effectiveAts, jumlahNilai, nilaiRata2, computedRata2, isOverridden } = calcRowMetrics(st, tasksCfg, opts);
+      const { rataTugas, effectiveAts, jumlahNilai, nilaiRata2, computedRata2, rawUnroundedRata2, isOverridden } = calcRowMetrics(st, tasksCfg, opts);
       const stQueue = state.queue.filter(q => q.tableId === activeTableId && q.studentId === st.id);
       const hasPending = stQueue.some(q => q.status === "pending");
       const hasError = stQueue.some(q => q.status === "error");
@@ -3779,8 +3867,8 @@ Balas HANYA JSON valid:
         ? "border border-slate-300 px-2 py-1.5 text-center font-bold bg-yellow-100 text-amber-950"
         : "border border-slate-300 px-2 py-1.5 text-center font-bold bg-slate-100 text-slate-950";
       const raporTooltip = isOverridden
-        ? `Nilai asli: ${fmt(computedRata2)} → Disesuaikan menjadi: ${fmt(nilaiRata2)}`
-        : "Rata-rata otomatis";
+        ? `Nilai asli: ${fmt(rawUnroundedRata2)} → Disesuaikan menjadi: ${fmtRapor(nilaiRata2)}`
+        : (opts.roundRaport ? `Rata-rata asli: ${fmt(rawUnroundedRata2)} → Dibulatkan: ${fmtRapor(nilaiRata2)}` : "Rata-rata otomatis");
 
       return `<tr class="hover:bg-slate-50">
         <td class="border border-slate-300 px-2 py-1.5 text-center text-slate-600">${idx + 1}</td>
@@ -3789,7 +3877,7 @@ Balas HANYA JSON valid:
         <td class="border border-slate-300 px-2 py-1.5 text-center font-bold bg-emerald-50/50 text-emerald-900">${fmt(rataTugas)}</td>
         ${optCells}
         <td class="border border-slate-300 px-2 py-1.5 text-center font-bold bg-blue-50/50 text-blue-950">${fmt(jumlahNilai)}</td>
-        <td class="${raporCellClass}" title="${esc(raporTooltip)}">${fmt(nilaiRata2)}${isOverridden ? "*" : ""}</td>
+        <td class="${raporCellClass}" title="${esc(raporTooltip)}">${fmtRapor(nilaiRata2)}${isOverridden ? "*" : ""}</td>
         <td class="border border-slate-300 px-2 py-1 text-center">
           <button type="button" onclick="openStudentModal('${st.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-medium">Detail</button>
         </td>
@@ -3886,14 +3974,16 @@ Balas HANYA JSON valid:
         label: "Rata2 Nilai Raport",
         formula: (r, letters, st) => {
           const ov = parseScore(st.raportOverride);
-          if (ov !== null) return ov;
+          if (ov !== null) return opts.roundRaport ? roundSchoolHalfUp(ov) : ov;
           const refs = [];
           if (letters.rataTugas) refs.push(letters.rataTugas + r);
           if (letters.lks) refs.push(letters.lks + r);
           if (letters.resume) refs.push(letters.resume + r);
           if (letters.ats) refs.push(letters.ats + r);
           if (letters.asas) refs.push(letters.asas + r);
-          return refs.length ? `IFERROR(AVERAGE(${refs.join(",")}),"")` : 0;
+          if (!refs.length) return 0;
+          const avgFormula = `AVERAGE(${refs.join(",")})`;
+          return opts.roundRaport ? `IFERROR(ROUND(${avgFormula},0),"")` : `IFERROR(${avgFormula},"")`;
         }
       });
     } else {
