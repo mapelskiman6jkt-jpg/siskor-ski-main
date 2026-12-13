@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>SISKOR-SKI v40 — Perintah Tabel Dinamis & Antrean Auto-Resume Anti-Gagal</title>
+  <title>SISKOR-SKI v41 — Perintah Batch Instan, Fuzzy Name & Artificial Rescaling</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -64,9 +64,9 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v40</span>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v41</span>
           </div>
-          <p class="text-[11px] text-slate-500">Perintah Tabel Otomatis · Auto-Resume Anti-Gagal Kuota · Multi-Tugas</p>
+          <p class="text-[11px] text-slate-500">Perintah Batch Lokal Instan · Fuzzy Nama Adaptif · Artificial Rescaling</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -88,7 +88,7 @@
 
   <main class="max-w-7xl mx-auto px-4 py-5">
     <div id="globalNotice" class="hidden mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border flex items-center justify-between gap-2">
-      <span id="globalNoticeText"></span>
+      <span id="globalNoticeText" class="whitespace-pre-line"></span>
       <button type="button" onclick="hideNotice()" class="text-xs font-bold px-2 py-0.5 rounded hover:bg-black/5">×</button>
     </div>
 
@@ -143,17 +143,17 @@
         <p id="acuanSummaryText" class="text-slate-700 whitespace-pre-line text-[11px]"></p>
       </div>
 
-      <!-- PANEL BARU V40: KOTAK PERINTAH PENILAIAN & OVERRIDE OTOMATIS -->
+      <!-- PANEL V41: KOTAK PERINTAH PENILAIAN BATCH INSTAN & ARTIFICIAL RESCALING -->
       <div class="glass-card rounded-2xl p-3.5 border-violet-300 bg-gradient-to-r from-violet-50/80 via-indigo-50/60 to-sky-50/70 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-lg bg-violet-700 text-white text-[10px] font-bold">BARU V40</span>
-            <h3 class="font-bold text-xs text-violet-950">⚡ Kotak Perintah Penilaian & Override Massal (Bisa Dijalankan di Awal, Tengah, maupun Akhir)</h3>
+            <span class="px-2 py-0.5 rounded-lg bg-violet-700 text-white text-[10px] font-bold">V41 INSTAN</span>
+            <h3 class="font-bold text-xs text-violet-950">⚡ Kotak Perintah Penilaian, Impor Daftar Nilai & Penyesuaian Artificial Rapor</h3>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-violet-900 cursor-pointer select-none bg-white/80 px-2.5 py-1 rounded-lg border border-violet-200">
               <input type="checkbox" id="autoReapplyRulesChk" onchange="toggleAutoReapplyRules(this.checked)" class="rounded border-violet-400 text-violet-700 cursor-pointer" />
-              <span>Terapkan ulang aturan aktif otomatis tiap siswa selesai dinilai</span>
+              <span>Terapkan ulang aturan otomatis saat nilai berubah</span>
             </label>
             <button type="button" onclick="clearSavedCommandRules()" id="btnClearCmdRules" class="hidden px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10.5px] font-semibold">
               Reset Aturan
@@ -162,19 +162,19 @@
         </div>
 
         <div class="flex flex-col md:flex-row gap-2">
-          <textarea id="aiTableCommandInput" rows="2" placeholder="Ketik perintah bebas Anda di sini... Contoh:&#10;• Berikan nilai LKS semua siswa 85, kecuali Ahmad Fikri 90&#10;• Nilai rapor yang di bawah 80 buat jadi 80 (atau: bulatkan nilai rapor yang kurang dari 82 menjadi 82)" class="flex-1 px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-violet-600 leading-relaxed"></textarea>
+          <textarea id="aiTableCommandInput" rows="4" placeholder="Tempel perintah massal atau daftar nilai Anda di sini (diproses langsung di browser tanpa menunggu kuota API Key)...&#10;Contoh:&#10;Nilai LKS isi rata2 semua siswa 78&#10;Nilai ATS tidak sama dengan nilai rata2 tugas lagi. Masukkan daftar nilai ATS:&#10;Adelia Nasya Nabila   88.0&#10;Faaza Fauzan ‘Aziiza  88.0&#10;Nilai raport minimal 78 maksimal 88. Nilai di atas 78 sampai dengan 98 buat ulang dengan interval 79-87" class="flex-1 px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-violet-600 leading-relaxed font-mono"></textarea>
           <div class="flex md:flex-col justify-end gap-1.5 shrink-0">
-            <button type="button" id="btnExecTableCmd" onclick="executeAiTableCommand()" class="px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+            <button type="button" id="btnExecTableCmd" onclick="executeAiTableCommand()" class="px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">
               🚀 Jalankan Perintah
             </button>
             <button type="button" onclick="reapplyAllSavedRulesNow()" id="btnReapplyRulesNow" class="hidden px-3 py-1.5 rounded-xl bg-white hover:bg-violet-100 text-violet-900 border border-violet-300 text-[11px] font-semibold">
-              🔁 Jalankan Ulang Aturan Tersimpan
+              🔁 Terapkan Ulang Aturan
             </button>
           </div>
         </div>
 
         <div id="activeCommandRulesBox" class="hidden rounded-xl bg-white/90 border border-violet-200 p-2.5 space-y-1 text-[11px]">
-          <div class="font-bold text-violet-950">📜 Riwayat Perintah & Aturan Aktif pada Kelas Ini:</div>
+          <div class="font-bold text-violet-950">📜 Aturan Penyesuaian / Artificial Aktif pada Kelas Ini:</div>
           <div id="activeCommandRulesList" class="space-y-1 text-slate-700"></div>
         </div>
       </div>
@@ -281,13 +281,18 @@
         <div class="flex items-center gap-2">
           <span class="text-base">⏳</span>
           <div>
-            <p id="quotaWaitTitle" class="font-bold text-amber-950">Semua API Key sedang mencapai batas kuota (Rate Limit). Siswa tetap dalam antrean (TIDAK gagal).</p>
+            <p id="quotaWaitTitle" class="font-bold text-amber-950">Semua API Key di daftar Anda sedang dalam jeda kuota (Rate Limit). Siswa tetap aman di antrean.</p>
             <p id="quotaWaitDesc" class="text-[11px] text-amber-800">Menunggu pemulihan kuota otomatis...</p>
           </div>
         </div>
-        <button type="button" onclick="skipQuotaWaitNow()" class="px-3 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-semibold">
-          ⚡ Coba Sekarang
-        </button>
+        <div class="flex gap-1.5">
+          <button type="button" onclick="skipQuotaWaitNow()" class="px-3 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-semibold">
+            ⚡ Coba Sekarang
+          </button>
+          <button type="button" onclick="stopAiGradingBatch()" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold">
+            ⏹️ Hentikan
+          </button>
+        </div>
       </div>
 
       <div id="classNotesBox" class="hidden glass-card rounded-2xl p-3.5 border-sky-200 bg-sky-50/60 space-y-1.5">
@@ -329,7 +334,7 @@
           </table>
         </div>
         <p class="text-[10.5px] text-slate-500">
-          * <strong>Proteksi Nilai & Override Aktif:</strong> Nilai yang sudah terisi (&gt; 0) terlindungi dari timpaan otomatis, kecuali diubah manual atau melalui <strong>Kotak Perintah Penilaian V40</strong>. Kotak berwarna kuning menandakan nilai hasil penyesuaian/override rapor.
+          * <strong>Proteksi Nilai & Artificial Rescaling Aktif:</strong> Nilai tugas yang sudah terisi (&gt; 0) terlindungi dari timpaan otomatis. Kotak rapor berwarna kuning menandakan nilai hasil penyesuaian / <em>artificial interval</em> aktif.
         </p>
       </div>
     </section>
@@ -403,11 +408,11 @@
   <div id="apiModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-        <h3 class="font-bold text-base text-slate-900">🔑 Multi-API Key (Auto-Loop Antar Akun Gmail)</h3>
+        <h3 class="font-bold text-base text-slate-900">🔑 Multi-API Key (Google AI Studio)</h3>
         <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
       <p class="text-[11.5px] text-slate-600 leading-relaxed">
-        Tempel beberapa Gemini API Key dari Google AI Studio (<strong>1 API key per baris</strong>). Saat seluruh key habis kuota (<code>429</code>/limit), sistem <strong>menahan antrean tanpa gagal</strong> dan otomatis melanjutkan penilaian begitu kuota pulih.
+        Tempel Gemini API Key dari <strong>aistudio.google.com/apikey</strong> (berawalan <code>AIzaSy...</code>, <strong>1 key per baris</strong>). Hindari key Vertex/Cloud berawalan <code>AQ.</code> karena akan ditolak oleh endpoint AI Studio.
       </p>
       <div>
         <div class="flex items-center justify-between mb-1">
@@ -415,12 +420,11 @@
           <span id="keyCountPreview" class="text-[11px] font-bold text-teal-700">0 key</span>
         </div>
         <textarea id="apiKeysMultiInput" rows="5" oninput="updateKeyCountPreview()" placeholder="AIzaSy... #akun1&#10;AIzaSy... #akun2&#10;AIzaSy... #akun3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono leading-relaxed"></textarea>
-        <p class="text-[10.5px] text-slate-500 mt-1">Gunakan API key dari <strong>aistudio.google.com/apikey</strong> (berawalan <code>AIzaSy...</code>).</p>
       </div>
       <div class="grid grid-cols-2 gap-2.5">
         <div>
           <label class="text-xs font-semibold text-slate-700">Model Flash Utama</label>
-          <input type="text" id="apiModelInput" placeholder="gemini-3.6-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          <input type="text" id="apiModelInput" placeholder="gemini-2.5-flash" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
         </div>
         <div>
           <label class="text-xs font-semibold text-slate-700">Mode Rotasi Key</label>
@@ -572,9 +576,10 @@
   </div>
 
 <script>
-  const APP_BUILD_VERSION = "v40";
-  const DB_KEY = "siskor_ski_allinapp_v40";
+  const APP_BUILD_VERSION = "v41";
+  const DB_KEY = "siskor_ski_allinapp_v41";
   const PREV_DB_KEYS = [
+    "siskor_ski_allinapp_v40",
     "siskor_ski_allinapp_v39",
     "siskor_ski_allinapp_v38",
     "siskor_ski_allinapp_v37",
@@ -590,9 +595,9 @@
   ];
   const IDB_NAME = "siskor_ski_files_db";
   const IDB_STORE = "blobs";
-  const DEFAULT_PRIMARY_FLASH = "gemini-3.6-flash";
-  const SAFE_FALLBACK_FLASH = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
-  const DEPRECATED_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-1.5-flash"];
+  const DEFAULT_PRIMARY_FLASH = "gemini-2.5-flash";
+  const SAFE_FALLBACK_FLASH = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  const DEPRECATED_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-1.5-flash"];
   const API_POOL_STORAGE_KEY = "gemini_api_keys_pool_v1";
   const API_POOL_INDEX_KEY = "gemini_api_pool_active_idx";
   const API_ROTATION_MODE_KEY = "gemini_api_rotation_mode";
@@ -650,6 +655,7 @@
       showNotice("Penyimpanan lokal browser penuh: " + e.message, "error");
     }
   }
+
   function exportSettingsBackup() {
     const backupPayload = {
       app: "SISKOR-SKI",
@@ -669,6 +675,7 @@
     a.click();
     showNotice("File backup pengaturan & nilai berhasil diunduh.", "success");
   }
+
   async function importSettingsBackup(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -695,6 +702,7 @@
       e.target.value = "";
     }
   }
+
   function openFilesDb() {
     return new Promise((resolve) => {
       if (!window.indexedDB) return resolve(null);
@@ -767,7 +775,7 @@
   }
   function parseScore(v) {
     if (v === null || v === undefined) return null;
-    const str = String(v).trim();
+    const str = String(v).trim().replace(",", ".");
     if (str === "") return null;
     const n = Number(str);
     return Number.isFinite(n) ? n : null;
@@ -787,6 +795,117 @@
     if (!Array.isArray(t.commandRules)) t.commandRules = [];
     if (typeof t.autoReapplyRules !== "boolean") t.autoReapplyRules = true;
     return t.optionalCols;
+  }
+
+  // ==================== PENCOCOKAN NAMA ADAPTIF (FUZZY + SUKU KATA + ANTI PETIK) ====================
+  function normalizePersonNameAdvanced(raw) {
+    return String(raw || "")
+      .replace(/\.[^/.]+$/, "")
+      // Hilangkan semua variasi petik atas/bawah, diakritik, dan simbol non-alfabet
+      .replace(/[\u2018\u2019\u201B\u2032\u02BC'`´‘’]/g, "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/^\d+[\s._-]+/, "")
+      .replace(/\b(infografis|video|tugas|ski|revisi|final|selasa|kamis|senin|rabu|jumat)\b/g, " ")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function levenshteinDistance(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      }
+    }
+    return dp[a.length][b.length];
+  }
+
+  function tokenSimilarity(t1, t2) {
+    if (t1 === t2) return 1;
+    const minLen = Math.min(t1.length, t2.length);
+    const maxLen = Math.max(t1.length, t2.length);
+    if (minLen >= 3 && (t1.startsWith(t2) || t2.startsWith(t1))) return 0.9;
+    const dist = levenshteinDistance(t1, t2);
+    const sim = 1 - (dist / maxLen);
+    return sim >= 0.72 ? sim : 0;
+  }
+
+  function matchStudentNameAdaptive(queryName, students) {
+    if (!Array.isArray(students) || !students.length) return null;
+    const qNorm = normalizePersonNameAdvanced(queryName);
+    if (!qNorm) return null;
+    const qCompact = qNorm.replace(/\s+/g, "");
+
+    // 1. Cek kecocokan persis setelah normalisasi petik atas & tanda baca
+    for (const st of students) {
+      const sNorm = normalizePersonNameAdvanced(st.name);
+      const sCompact = sNorm.replace(/\s+/g, "");
+      if (sNorm === qNorm || (sCompact.length >= 4 && sCompact === qCompact)) return st;
+    }
+
+    // 2. Cek substring utuh (nama lengkap vs panggilan)
+    for (const st of students) {
+      const sNorm = normalizePersonNameAdvanced(st.name);
+      if (sNorm.length >= 5 && qNorm.length >= 5 && (sNorm.includes(qNorm) || qNorm.includes(sNorm))) {
+        return st;
+      }
+    }
+
+    // 3. Hitung frekuensi suku kata/token di kelas untuk membobot kata unik (bukan cuma "muhammad")
+    const tokenFreq = {};
+    students.forEach(st => {
+      const toks = [...new Set(normalizePersonNameAdvanced(st.name).split(" ").filter(t => t.length >= 2))];
+      toks.forEach(tk => { tokenFreq[tk] = (tokenFreq[tk] || 0) + 1; });
+    });
+
+    const qTokens = qNorm.split(" ").filter(t => t.length >= 2);
+    if (!qTokens.length) return null;
+
+    let bestSt = null;
+    let bestScore = 0;
+
+    for (const st of students) {
+      const sNorm = normalizePersonNameAdvanced(st.name);
+      const sTokens = sNorm.split(" ").filter(t => t.length >= 2);
+      if (!sTokens.length) continue;
+
+      let matchedWeight = 0;
+      let totalQueryWeight = 0;
+      let matchedCount = 0;
+
+      qTokens.forEach(qt => {
+        const rarityWeight = 1 / Math.sqrt(tokenFreq[qt] || 1);
+        totalQueryWeight += rarityWeight;
+        let maxSim = 0;
+        sTokens.forEach(stTok => {
+          const sim = tokenSimilarity(qt, stTok);
+          if (sim > maxSim) maxSim = sim;
+        });
+        if (maxSim > 0) {
+          matchedWeight += maxSim * rarityWeight;
+          matchedCount++;
+        }
+      });
+
+      const weightedRatio = totalQueryWeight > 0 ? (matchedWeight / totalQueryWeight) : 0;
+      const countRatio = matchedCount / Math.max(qTokens.length, sTokens.length);
+      const combinedScore = (weightedRatio * 0.75) + (countRatio * 0.25);
+
+      if (matchedCount >= 1 && combinedScore > bestScore) {
+        bestScore = combinedScore;
+        bestSt = st;
+      }
+    }
+
+    return bestScore >= 0.48 ? bestSt : null;
   }
 
   // ==================== MULTI-API KEY POOL & AUTO-WAIT ANTI-GAGAL ====================
@@ -904,11 +1023,14 @@
     const activeIdx = getActivePoolIndex(pool.length);
     const now = Date.now();
     box.classList.remove("hidden");
-    box.innerHTML = `<div class="font-bold text-slate-700 mb-1">Status Daftar API Key Saat Ini:</div>` + pool.map((item, idx) => {
+    box.innerHTML = `<div class="font-bold text-slate-700 mb-1">Status Daftar API Key Anda (${pool.length} Key):</div>` + pool.map((item, idx) => {
       const cd = keyCooldownUntil[item.key] || 0;
       const isCool = cd > now;
       const isActive = idx === activeIdx;
-      const statusBadge = isCool
+      const isVertexFormat = item.key.startsWith("AQ.");
+      const statusBadge = isVertexFormat
+        ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Format AQ. (Ganti AIzaSy...)</span>`
+        : isCool
         ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">Limit/Jeda (${Math.ceil((cd - now) / 1000)}d)</span>`
         : (isActive
           ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Aktif Sekarang</span>`
@@ -977,12 +1099,12 @@
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(item.key)}`);
         const data = await res.json();
         if (res.ok && Array.isArray(data.models)) {
-          resultsHtml.push(`<div>✅ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: Valid & siap pakai</div>`);
+          resultsHtml.push(`<div>✅ <strong>Key #${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: Valid & siap pakai</div>`);
         } else {
-          resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: ${esc(data.error?.message || "HTTP " + res.status)}</div>`);
+          resultsHtml.push(`<div>❌ <strong>Key #${i + 1} (${esc(item.label)})</strong> [<code>${maskKey(item.key)}</code>]: ${esc(data.error?.message || "HTTP " + res.status)}</div>`);
         }
       } catch (e) {
-        resultsHtml.push(`<div>❌ <strong>#${i + 1} (${esc(item.label)})</strong>: Gagal koneksi (${esc(e.message)})</div>`);
+        resultsHtml.push(`<div>❌ <strong>Key #${i + 1} (${esc(item.label)})</strong>: Gagal koneksi (${esc(e.message)})</div>`);
       }
     }
     btnTest.disabled = false;
@@ -997,7 +1119,7 @@
   }
   function isInvalidKeyError(errText, status) {
     const txt = String(errText || "");
-    return status === 401 || (status === 403 && /api key not valid|invalid api key|permission_denied|api_key_invalid/i.test(txt));
+    return status === 400 || status === 401 || (status === 403 && /api key not valid|invalid api key|permission_denied|api_key_invalid/i.test(txt));
   }
   function isFallbackModelError(errText, status) {
     return status === 503 || status === 404 ||
@@ -1015,7 +1137,6 @@
     skipWaitFlag = true;
     keyCooldownUntil = {};
   }
-
   async function waitWithCountdown(seconds, reasonLabel) {
     const banner = document.getElementById("quotaWaitBanner");
     const desc = document.getElementById("quotaWaitDesc");
@@ -1024,8 +1145,8 @@
     if (banner) banner.classList.remove("hidden");
     for (let s = seconds; s > 0; s--) {
       if (abortBatchFlag || skipWaitFlag) break;
-      if (desc) desc.textContent = `${reasonLabel} — Otomatis melanjutkan penilaian dalam ${s} detik tanpa klik ulang...`;
-      if (badge) badge.textContent = `⏳ Antri Kuota (${s}d)`;
+      if (desc) desc.textContent = `${reasonLabel} — Otomatis melanjutkan dalam ${s} detik...`;
+      if (badge) badge.textContent = `⏳ Jeda (${s}d)`;
       await sleep(1000);
     }
     if (banner) banner.classList.add("hidden");
@@ -1043,8 +1164,8 @@
     const modelCandidates = [primaryModel, ...SAFE_FALLBACK_FLASH]
       .filter(m => m && !DEPRECATED_MODELS.includes(m))
       .filter((m, idx, arr) => arr.indexOf(m) === idx);
+    let waitCycleCount = 0;
 
-    let waitRound = 0;
     while (true) {
       if (abortBatchFlag) {
         const abortErr = new Error("Proses dihentikan oleh pengguna.");
@@ -1069,26 +1190,25 @@
 
       if (!readyIndices.length) {
         if (!waitUntilQuotaAvailable) {
-          const qErr = new Error("Semua API Key sedang limit kuota.");
+          const qErr = new Error("Semua API Key di pool sedang limit kuota.");
           qErr.isQuotaExhausted = true;
           throw qErr;
         }
-        waitRound++;
+        waitCycleCount++;
         const waitSec = Math.max(10, Math.min(65, minRemainingCooldownSec));
-        await waitWithCountdown(waitSec, `Putaran tunggu #${waitRound} (${pool.length} API Key sedang limit kuota)`);
+        await waitWithCountdown(waitSec, `Siklus tunggu ke-${waitCycleCount} (seluruh ${pool.length} key Anda sedang cooldown)`);
         continue;
       }
 
       let sawQuotaLimitThisSweep = false;
       let suggestedRetrySec = 45;
       let lastNonQuotaError = "Gagal menghubungi Gemini API.";
-      let validKeyCount = 0;
+      let validKeyAttempted = 0;
 
       for (let kStep = 0; kStep < readyIndices.length; kStep++) {
         if (abortBatchFlag) break;
         const keyIdx = readyIndices[kStep];
         const keyObj = pool[keyIdx];
-        let moveToNextKey = false;
 
         for (let mIdx = 0; mIdx < modelCandidates.length; mIdx++) {
           const model = modelCandidates[mIdx];
@@ -1115,17 +1235,15 @@
             const errMsg = data.error?.message || `HTTP ${res.status}`;
             if (isInvalidKeyError(errMsg, res.status)) {
               keyCooldownUntil[keyObj.key] = Date.now() + 3600000;
-              lastNonQuotaError = `[Key #${keyIdx + 1} - ${keyObj.label}] API Key tidak valid: ${errMsg}`;
-              moveToNextKey = true;
+              lastNonQuotaError = `[Key #${keyIdx + 1} - ${keyObj.label}] API Key tidak valid di AI Studio: ${errMsg}`;
               break;
             }
-            validKeyCount++;
+            validKeyAttempted++;
             if (isQuotaOrRateLimitError(errMsg, res.status)) {
               sawQuotaLimitThisSweep = true;
               const delaySec = extractRetryDelaySec(errMsg);
               suggestedRetrySec = Math.min(suggestedRetrySec, delaySec);
               keyCooldownUntil[keyObj.key] = Date.now() + (delaySec * 1000);
-              moveToNextKey = true;
               break;
             }
             if (isFallbackModelError(errMsg, res.status)) {
@@ -1134,26 +1252,29 @@
             }
             lastNonQuotaError = `[Key #${keyIdx + 1} - ${keyObj.label}] ${model}: ${errMsg}`;
             keyCooldownUntil[keyObj.key] = Date.now() + 25000;
-            moveToNextKey = true;
             break;
           } catch (err) {
             if (err instanceof SyntaxError) {
               lastNonQuotaError = "Respons AI bukan JSON valid.";
               break;
             }
-            validKeyCount++;
+            validKeyAttempted++;
             sawQuotaLimitThisSweep = true;
             lastNonQuotaError = err.message || lastNonQuotaError;
             keyCooldownUntil[keyObj.key] = Date.now() + 20000;
-            moveToNextKey = true;
             break;
           }
         }
       }
 
+      // Jika semua key tidak valid (misal seluruhnya AQ. bukan AIzaSy), langsung lempar error jelas tanpa loop menunggu!
+      if (validKeyAttempted === 0 && !sawQuotaLimitThisSweep) {
+        throw new Error(lastNonQuotaError);
+      }
+
       if (sawQuotaLimitThisSweep && waitUntilQuotaAvailable && !abortBatchFlag) {
-        waitRound++;
-        await waitWithCountdown(Math.max(12, Math.min(60, suggestedRetrySec)), `Putaran tunggu #${waitRound} (Kuota/token API Key habis sementara)`);
+        waitCycleCount++;
+        await waitWithCountdown(Math.max(12, Math.min(60, suggestedRetrySec)), `Siklus tunggu ke-${waitCycleCount} (kuota ${pool.length} key Anda habis sementara)`);
         continue;
       }
 
@@ -1163,7 +1284,7 @@
     }
   }
 
-  // ==================== FITUR BARU V40: KOTAK PERINTAH TABEL DINAMIS ====================
+  // ==================== FITUR V41: EKSEKUTOR PERINTAH BATCH LOKAL & ARTIFICIAL RESCALING ====================
   function toggleAutoReapplyRules(checked) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
@@ -1176,19 +1297,23 @@
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
     t.commandRules = [];
+    const students = state.students.filter(s => s.tableId === t.id);
+    students.forEach(st => {
+      delete st.raportOverride;
+      delete st.artificialReason;
+    });
     saveState();
     renderDetail();
-    showNotice("Riwayat aturan perintah dinamis pada kelas ini dibersihkan.", "info");
+    showNotice("Riwayat aturan perintah & penyesuaian artificial rapor dibersihkan.", "info");
   }
 
-  function matchStudentNameFlexible(queryName, students) {
-    const qLow = String(queryName || "").toLowerCase().trim();
-    if (!qLow) return null;
-    let exact = students.find(s => s.name.toLowerCase().trim() === qLow);
-    if (exact) return exact;
-    let partial = students.find(s => s.name.toLowerCase().includes(qLow) || qLow.includes(s.name.toLowerCase()));
-    if (partial) return partial;
-    return matchStudentByName(queryName, students);
+  function deleteSingleCommandRule(ruleId) {
+    const t = state.tables.find(x => x.id === activeTableId);
+    if (!t || !Array.isArray(t.commandRules)) return;
+    t.commandRules = t.commandRules.filter(r => r.id !== ruleId);
+    saveState();
+    reapplyAllSavedRulesNow(true);
+    renderDetail();
   }
 
   function resolveTaskSlotKeys(t, taskQuery) {
@@ -1210,32 +1335,198 @@
     return matchedKeys;
   }
 
+  /**
+   * Parser Lokal Cerdas untuk Multi-Perintah Guru:
+   * - Nilai LKS/Resume/ATS/ASAS massal ("Nilai LKS isi rata2 semua siswa 78")
+   * - Pelepasan ATS otomatis ("Nilai ATS tidak sama dengan nilai rata2 tugas lagi")
+   * - Daftar pasangan Nama & Nilai (baik tab-separated dari Excel maupun spasi dari Word/WA, termasuk petik atas ‘Aziiza)
+   * - Batasan minimal/maksimal rapor ("Nilai raport minimal 78 maksimal 88", "nilai d atas 88 buat jadi 88, nilai dibawah 78 buat jadi 78")
+   * - Pemetaan artificial interval ("nilai d atas 78 sampai dengan 98 buat ulang dengan interval 79-87")
+   */
+  function parseMultiCommandLocally(rawText, t) {
+    const lines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const actions = [];
+    const unmatchedNames = [];
+    const students = state.students.filter(s => s.tableId === t.id);
+
+    let activeBatchTargetCol = null; // 'ats' | 'asas' | 'lks' | 'resume'
+    let hasBatchNameValuePairs = false;
+
+    // Deteksi kolom target dari konteks kalimat secara keseluruhan
+    const fullLow = rawText.toLowerCase();
+    if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?ats\b/.test(fullLow)) {
+      activeBatchTargetCol = "ats";
+    } else if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?asas\b/.test(fullLow)) {
+      activeBatchTargetCol = "asas";
+    } else if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?(?:lks|buku\s*paket)\b/.test(fullLow)) {
+      activeBatchTargetCol = "lks";
+    } else if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?resume\b/.test(fullLow)) {
+      activeBatchTargetCol = "resume";
+    }
+
+    // 1. Cek pelepasan ATS = Rata2 Tugas
+    if (/(?:nilai\s*)?ats\s*(?:tidak\s*sama\s*dengan|bukan|lepas\s*dari|tidak\s*mengikuti)\s*(?:nilai\s*)?(?:rata2|rata-rata|rata)\s*(?:nilai\s*)?tugas/i.test(fullLow)) {
+      actions.push({ action: "disable_ats_auto" });
+      if (!activeBatchTargetCol) activeBatchTargetCol = "ats";
+    } else if (/(?:nilai\s*)?ats\s*(?:=|sama\s*dengan|mengikuti)\s*(?:nilai\s*)?(?:rata2|rata-rata|rata)\s*(?:nilai\s*)?tugas/i.test(fullLow)) {
+      actions.push({ action: "copy_task_avg_to_ats" });
+    }
+
+    // 2. Cek pengisian massal komponen (LKS / Resume / ATS / ASAS)
+    const regexMassalList = [
+      /(?:nilai\s*)?(lks|buku\s*paket|resume|ats|asas)\s*(?:isi|diisi|set|buat|ubah|kasih)?\s*(?:rata2|rata-rata)?\s*(?:semua|seluruh)?\s*(?:siswa|murid|kelas)?\s*(?:dengan\s*nilai|menjadi|jadi|=|:)?\s*(\d+(?:[.,]\d+)?)\b/gi,
+      /(?:berikan|isi|kasih|set|buat|ubah)\s*(?:nilai\s*)?(lks|buku\s*paket|resume|ats|asas)\s*(?:di\s*|untuk\s*)?(?:semua|seluruh)\s*(?:siswa|murid|kelas)?\s*(?:dengan\s*nilai|menjadi|jadi|=|:)?\s*(\d+(?:[.,]\d+)?)\b/gi
+    ];
+    regexMassalList.forEach(rx => {
+      let m;
+      while ((m = rx.exec(fullLow)) !== null) {
+        const colRaw = m[1];
+        const colKey = (colRaw.includes("lks") || colRaw.includes("buku")) ? "lks" : colRaw;
+        const val = Number(m[2].replace(",", "."));
+        if (Number.isFinite(val) && val >= 0 && val <= 100) {
+          actions.push({
+            action: "set_column_value",
+            column: colKey,
+            student_name: "ALL",
+            value: val,
+            only_if_empty: false
+          });
+        }
+      }
+    });
+
+    // 3. Ekstrak baris pasangan Nama + Nilai (contoh: "Adelia Nasya Nabila   88.0" atau "Faaza Fauzan ‘Aziiza\t88.0")
+    lines.forEach(line => {
+      // Abaikan baris instruksi panjang yang tidak berakhiran angka nilai standalone
+      const pairMatch = line.match(/^(.+?)(?:\t+|\s{2,}|\s*[:=|-]\s*|\s+)(\d{1,3}(?:[.,]\d+)?)\s*$/);
+      if (!pairMatch) return;
+      const candName = pairMatch[1].replace(/^\d+[\s.)-]+/, "").trim();
+      const candScore = Number(pairMatch[2].replace(",", "."));
+      if (!Number.isFinite(candScore) || candScore < 0 || candScore > 100) return;
+      // Pastikan candName adalah nama orang (bukan kalimat aturan seperti "nilai dibawah 78 buat jadi 78")
+      if (/\b(nilai|raport|rapor|minimal|maksimal|interval|buat|jadi|semua|siswa|rata2|rata-rata|sampai|dengan|atas|bawah|dibawah|diatas)\b/i.test(candName)) {
+        return;
+      }
+      if (candName.length < 3) return;
+
+      hasBatchNameValuePairs = true;
+      const colToFill = activeBatchTargetCol || "ats";
+      const matchedSt = matchStudentNameAdaptive(candName, students);
+      if (matchedSt) {
+        actions.push({
+          action: "set_column_value",
+          column: colToFill,
+          student_name: matchedSt.name,
+          student_id: matchedSt.id,
+          value: candScore,
+          only_if_empty: false
+        });
+      } else {
+        unmatchedNames.push({ rawName: candName, score: candScore, col: colToFill });
+      }
+    });
+
+    // 4. Cek aturan Artificial Rescaling & Clamp Nilai Rapor
+    // Contoh: "nilai d atas 78 sampai dengan 98 buat ulang dengan interval 79-87"
+    const mRescale = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)?\s*(?:di\s*atas|diatas|>)\s*(\d+(?:[.,]\d+)?)\s*(?:sampai\s*(?:dengan)?|s\/d|-|–|hingga)\s*(\d+(?:[.,]\d+)?)\s*(?:buat\s*ulang|ubah|petakan|konversi|sesuaikan|jadikan)?\s*(?:dengan|ke|menjadi)?\s*(?:interval|rentang)\s*(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)/i);
+    // Cek minimal / maksimal rapor
+    const mMinMax = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)\s*minimal\s*(\d+(?:[.,]\d+)?)\s*maksimal\s*(\d+(?:[.,]\d+)?)/i);
+    const mBelow = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)?\s*(?:di\s*bawah|dibawah|kurang\s*dari|<)\s*(\d+(?:[.,]\d+)?)\s*(?:buat\s*jadi|jadikan|jadi|ubah\s*menjadi|menjadi|=)\s*(\d+(?:[.,]\d+)?)/i);
+    const mAbove = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)?\s*(?:di\s*atas|diatas|lebih\s*dari|>)\s*(\d+(?:[.,]\d+)?)\s*(?:buat\s*jadi|jadikan|jadi|ubah\s*menjadi|menjadi|=)\s*(\d+(?:[.,]\d+)?)/i);
+
+    let minClamp = mMinMax ? Number(mMinMax[1].replace(",", ".")) : (mBelow ? Number(mBelow[2].replace(",", ".")) : null);
+    let maxClamp = mMinMax ? Number(mMinMax[2].replace(",", ".")) : (mAbove ? Number(mAbove[2].replace(",", ".")) : null);
+
+    if (mRescale) {
+      actions.push({
+        action: "artificial_raport_policy",
+        src_min: Number(mRescale[1].replace(",", ".")),
+        src_max: Number(mRescale[2].replace(",", ".")),
+        dst_min: Number(mRescale[3].replace(",", ".")),
+        dst_max: Number(mRescale[4].replace(",", ".")),
+        clamp_min: minClamp !== null ? minClamp : 78,
+        clamp_max: maxClamp !== null ? maxClamp : 88,
+        skip_zero: true
+      });
+    } else if (minClamp !== null || maxClamp !== null) {
+      actions.push({
+        action: "artificial_raport_policy",
+        src_min: null,
+        src_max: null,
+        dst_min: null,
+        dst_max: null,
+        clamp_min: minClamp,
+        clamp_max: maxClamp,
+        skip_zero: true
+      });
+    }
+
+    return { actions, unmatchedNames, hasBatchNameValuePairs };
+  }
+
+  /**
+   * Menghitung nilai rapor akhir setelah menerapkan aturan artificial (clamp & interval mapping)
+   */
+  function computeArtificialRaport(rawRaport, policy) {
+    if (rawRaport === null || !policy) return rawRaport;
+    if (policy.skip_zero !== false && rawRaport === 0) return 0;
+
+    let val = rawRaport;
+    const hasInterval = policy.src_min !== null && policy.src_max !== null && policy.dst_min !== null && policy.dst_max !== null;
+
+    if (hasInterval && val > policy.src_min && val <= policy.src_max) {
+      // Pemetaan linear proporsional dari (src_min .. src_max] ke [dst_min .. dst_max]
+      const spanSrc = Math.max(0.0001, policy.src_max - policy.src_min);
+      const ratio = Math.min(1, Math.max(0, (val - policy.src_min) / spanSrc));
+      const mapped = policy.dst_min + ratio * (policy.dst_max - policy.dst_min);
+      // Bulatkan 1 desimal (atau bulat utuh jika dekat) agar rapi & realistis
+      val = Math.round(mapped * 10) / 10;
+    }
+
+    if (policy.clamp_min !== null && val < policy.clamp_min) {
+      val = policy.clamp_min;
+    }
+    if (policy.clamp_max !== null && val > policy.clamp_max) {
+      val = policy.clamp_max;
+    }
+    return Math.round(val * 10) / 10;
+  }
+
   function applyCommandActionsToTable(t, actions, recordAsRule = false, rawCommandText = "") {
     if (!t || !Array.isArray(actions) || !actions.length) return { affectedStudents: 0, summaryNotes: [] };
     const opts = ensureTableOpts(t);
     const students = state.students.filter(s => s.tableId === t.id);
     const touchedStudentIds = new Set();
     const summaryNotes = [];
+    const persistentRulesToSave = [];
 
     actions.forEach(act => {
       const actType = String(act.action || "").toLowerCase();
       const targetCol = String(act.column || "").toLowerCase().trim();
       const targetStudentName = String(act.student_name || "ALL").trim();
       const isAllStudents = !targetStudentName || /^(all|semua|seluruh|semua\s*siswa)$/i.test(targetStudentName);
+
       const targetList = isAllStudents
         ? students
-        : [matchStudentNameFlexible(targetStudentName, students)].filter(Boolean);
+        : [
+            (act.student_id ? students.find(s => s.id === act.student_id) : null) ||
+            matchStudentNameAdaptive(targetStudentName, students)
+          ].filter(Boolean);
 
-      if (!targetList.length) {
-        summaryNotes.push(`Siswa "${targetStudentName}" tidak ditemukan di tabel.`);
-        return;
-      }
-
-      if (actType === "set_column_value") {
+      if (actType === "disable_ats_auto") {
+        opts.ats = true;
+        opts.atsAutoFromTask = false;
+        summaryNotes.push("ATS dilepas dari Rata2 Tugas (mode input mandiri aktif)");
+        persistentRulesToSave.push(act);
+      } else if (actType === "copy_task_avg_to_ats") {
+        opts.ats = true;
+        opts.atsAutoFromTask = true;
+        summaryNotes.push("ATS diatur otomatis mengikuti Rata2 Nilai Tugas");
+        persistentRulesToSave.push(act);
+      } else if (actType === "set_column_value") {
         const numVal = parseScore(act.value);
-        if (numVal === null) return;
+        if (numVal === null || !targetList.length) return;
         const onlyIfEmpty = Boolean(act.only_if_empty);
-
         if (["lks", "resume", "ats", "asas"].includes(targetCol)) {
           opts[targetCol] = true;
           if (targetCol === "ats") opts.atsAutoFromTask = false;
@@ -1244,7 +1535,10 @@
             st[targetCol] = numVal;
             touchedStudentIds.add(st.id);
           });
-          summaryNotes.push(`Nilai ${targetCol.toUpperCase()} (${isAllStudents ? "Semua Siswa" : targetList[0].name}) = ${numVal}`);
+          if (isAllStudents) {
+            summaryNotes.push(`Nilai ${targetCol.toUpperCase()} semua siswa = ${numVal}`);
+            persistentRulesToSave.push(act);
+          }
         } else {
           const slotKeys = resolveTaskSlotKeys(t, targetCol);
           if (slotKeys.length) {
@@ -1256,28 +1550,46 @@
               });
               touchedStudentIds.add(st.id);
             });
-            summaryNotes.push(`Nilai kolom "${act.column}" (${isAllStudents ? "Semua Siswa" : targetList[0].name}) = ${numVal}`);
+            if (isAllStudents) persistentRulesToSave.push(act);
           }
         }
+      } else if (actType === "artificial_raport_policy") {
+        let adjustedCount = 0;
+        students.forEach(st => {
+          const metrics = calcRowMetrics(st, t.tasksConfig || [], opts, true);
+          if (metrics.computedRata2 === null) return;
+          const artificialVal = computeArtificialRaport(metrics.computedRata2, act);
+          if (artificialVal !== null && artificialVal !== metrics.computedRata2) {
+            st.raportOverride = artificialVal;
+            touchedStudentIds.add(st.id);
+            adjustedCount++;
+          } else {
+            delete st.raportOverride;
+          }
+        });
+        const intervalInfo = (act.src_min !== null && act.dst_min !== null)
+          ? `interval >${act.src_min}–${act.src_max} → ${act.dst_min}–${act.dst_max}`
+          : "";
+        const clampInfo = `min ${act.clamp_min ?? "-"}, maks ${act.clamp_max ?? "-"}`;
+        summaryNotes.push(`Artificial Rapor (${[clampInfo, intervalInfo].filter(Boolean).join("; ")}) diterapkan pada ${adjustedCount} siswa`);
+        persistentRulesToSave.push(act);
       } else if (actType === "override_raport_below") {
         const threshold = parseScore(act.threshold);
         const setTo = parseScore(act.set_to);
         if (threshold === null || setTo === null) return;
-        const skipZero = act.skip_zero !== false; // Default: siswa yang memang 0 total (tidak mengumpulkan sama sekali) tidak ikut dinaikkan kecuali diminta
         let countRaised = 0;
-
         targetList.forEach(st => {
-          const metrics = calcRowMetrics(st, t.tasksConfig || [], opts);
-          const curRapor = metrics.nilaiRata2;
-          if (curRapor === null) return;
-          if (skipZero && curRapor === 0) return;
+          const metrics = calcRowMetrics(st, t.tasksConfig || [], opts, true);
+          const curRapor = metrics.computedRata2;
+          if (curRapor === null || (act.skip_zero !== false && curRapor === 0)) return;
           if (curRapor < threshold) {
             st.raportOverride = setTo;
             touchedStudentIds.add(st.id);
             countRaised++;
           }
         });
-        summaryNotes.push(`Override Rapor < ${threshold} menjadi ${setTo} (${countRaised} siswa disesuaikan)`);
+        summaryNotes.push(`Rapor < ${threshold} → ${setTo} (${countRaised} siswa)`);
+        persistentRulesToSave.push(act);
       } else if (actType === "override_raport_exact") {
         const setTo = parseScore(act.set_to);
         if (setTo === null) return;
@@ -1285,26 +1597,36 @@
           st.raportOverride = setTo;
           touchedStudentIds.add(st.id);
         });
-        summaryNotes.push(`Override Rapor (${isAllStudents ? "Semua Siswa" : targetList[0].name}) = ${setTo}`);
+        summaryNotes.push(`Override Rapor (${isAllStudents ? "Semua" : targetList[0].name}) = ${setTo}`);
+        persistentRulesToSave.push(act);
       } else if (actType === "clear_raport_override") {
         targetList.forEach(st => {
           delete st.raportOverride;
           touchedStudentIds.add(st.id);
         });
-        summaryNotes.push(`Override Rapor dihapus untuk ${isAllStudents ? "Semua Siswa" : targetList[0].name}`);
-      } else if (actType === "copy_task_avg_to_ats") {
-        opts.ats = true;
-        opts.atsAutoFromTask = true;
-        summaryNotes.push(`ATS diatur otomatis mengikuti Rata2 Nilai Tugas`);
+        summaryNotes.push("Override Rapor dihapus");
       }
     });
 
-    if (recordAsRule && rawCommandText) {
+    // Hitung ringkasan jumlah nilai individual yang masuk (seperti 31 nilai ATS)
+    const individualScoreActions = actions.filter(a => a.action === "set_column_value" && a.student_name !== "ALL");
+    if (individualScoreActions.length > 0) {
+      const colName = individualScoreActions[0].column.toUpperCase();
+      summaryNotes.unshift(`${individualScoreActions.length} nilai ${colName} berhasil dicocokkan & dimasukkan ke tabel`);
+    }
+
+    if (recordAsRule && persistentRulesToSave.length > 0) {
       if (!Array.isArray(t.commandRules)) t.commandRules = [];
+      // Ganti aturan lama yang bertipe sama agar tidak menumpuk konflik
+      const newTypes = new Set(persistentRulesToSave.map(r => r.action + "_" + (r.column || "")));
+      t.commandRules = t.commandRules.filter(existing =>
+        !existing.actions.some(ea => newTypes.has(ea.action + "_" + (ea.column || "")))
+      );
+      const compactLabel = summaryNotes.join(" · ") || rawCommandText.slice(0, 90);
       t.commandRules.push({
         id: "cmd_" + uid(),
-        text: rawCommandText,
-        actions,
+        text: compactLabel,
+        actions: persistentRulesToSave,
         createdAt: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
       });
     }
@@ -1323,47 +1645,8 @@
     saveState();
     renderDetail();
     if (!silent) {
-      showNotice(`Aturan tersimpan diterapkan ulang: ${totalNotes.join(" · ")}`, "success");
+      showNotice(`Aturan aktif diterapkan ulang: ${totalNotes.join(" · ")}`, "success");
     }
-  }
-
-  function parseCommandLocallyIfSimple(cmdText) {
-    const raw = String(cmdText || "").trim();
-    const low = raw.toLowerCase();
-    const actions = [];
-
-    // Pola 1: "nilai rapor yang di bawah X buat jadi Y" / "raport < X jadi Y"
-    const mRaporBelow = low.match(/(?:nilai\s*)?(?:rapor|raport|rata2|rata-rata)\s*(?:yang|yg)?\s*(?:di\s*bawah|dibawah|kurang\s*dari|<)\s*(\d+(?:[.,]\d+)?)\s*(?:buat\s*jadi|jadikan|jadi|diubah\s*jadi|ubah\s*menjadi|menjadi|=)\s*(\d+(?:[.,]\d+)?)/i);
-    if (mRaporBelow && !/kecuali|selain|khusus/i.test(low)) {
-      const thr = Number(mRaporBelow[1].replace(",", "."));
-      const targetVal = Number(mRaporBelow[2].replace(",", "."));
-      const includeZero = /termasuk\s*(?:yang\s*)?(?:0|nol)/i.test(low);
-      actions.push({
-        action: "override_raport_below",
-        student_name: "ALL",
-        threshold: thr,
-        set_to: targetVal,
-        skip_zero: !includeZero
-      });
-      return actions;
-    }
-
-    // Pola 2: "berikan nilai LKS/Resume/ATS/ASAS semua siswa sekian" (tanpa pengecualian kompleks)
-    const mColAll = low.match(/(?:berikan|isi|kasih|set|buat|ubah)\s*(?:nilai\s*)?(lks|buku\s*paket|resume|ats|asas)\s*(?:di\s*|untuk\s*)?(?:semua|seluruh)\s*(?:siswa|murid|kelas)?\s*(?:dengan\s*nilai|menjadi|jadi|=|:)?\s*(\d+(?:[.,]\d+)?)\s*$/i);
-    if (mColAll) {
-      let colKey = mColAll[1].includes("lks") || mColAll[1].includes("buku") ? "lks" : mColAll[1];
-      const val = Number(mColAll[2].replace(",", "."));
-      actions.push({
-        action: "set_column_value",
-        column: colKey,
-        student_name: "ALL",
-        value: val,
-        only_if_empty: /yang\s*kosong|belum\s*diisi/i.test(low)
-      });
-      return actions;
-    }
-
-    return null;
   }
 
   async function executeAiTableCommand() {
@@ -1372,72 +1655,52 @@
     const inputEl = document.getElementById("aiTableCommandInput");
     const cmdText = (inputEl?.value || "").trim();
     if (!cmdText) {
-      return showNotice("Ketik perintah penilaian terlebih dahulu pada kotak perintah V40.", "info");
+      return showNotice("Ketik atau tempel perintah penilaian terlebih dahulu pada kotak perintah V41.", "info");
     }
-
     const btn = document.getElementById("btnExecTableCmd");
     btn.disabled = true;
     btn.textContent = "⏳ Memproses...";
-
     try {
-      let actions = parseCommandLocallyIfSimple(cmdText);
+      // 1. Proses secara lokal & instan terlebih dahulu (100% bebas kuota API Key)
+      const localParsed = parseMultiCommandLocally(cmdText, t);
+      let actions = localParsed.actions;
 
-      if (!actions) {
+      // 2. Hanya panggil AI jika perintah benar-benar bahasa bebas tanpa pola angka/daftar lokal
+      if (!actions.length && !localParsed.hasBatchNameValuePairs) {
         const pool = getApiKeyPool();
         if (!pool.length) {
-          openApiModal();
-          throw new Error("Pasang API Key terlebih dahulu untuk menjalankan perintah bahasa bebas.");
+          throw new Error("Perintah tidak dikenali secara lokal dan belum ada API Key terpasang.");
         }
         const students = state.students.filter(s => s.tableId === t.id);
-        const studentNames = students.map(s => s.name);
-        const taskNames = (t.tasksConfig || []).map(tc => tc.name);
-
-        const parserPrompt = `Anda adalah parser perintah manipulasi tabel nilai sekolah (SISKOR-SKI).
-Terjemahkan perintah guru berikut menjadi daftar aksi JSON yang presisi.
-
-DAFTAR NAMA SISWA DI KELAS INI:
-${studentNames.length ? studentNames.join(", ") : "(Belum ada siswa)"}
-
-DAFTAR KOLOM TUGAS DI KELAS INI:
-${taskNames.length ? taskNames.join(", ") : "(Belum ada kolom tugas)"}
-KOLOM OPSIONAL STANDAR: lks, resume, ats, asas
-
-PERINTAH GURU:
-"${cmdText}"
-
-ATURAN OUTPUT JSON:
-Balas HANYA JSON valid dengan format:
-{
-  "actions": [
-    // Pilih tipe aksi yang sesuai:
-    // 1. Mengisi nilai kolom (lks, resume, ats, asas, atau nama kolom tugas):
-    //    {"action": "set_column_value", "column": "lks", "student_name": "ALL", "value": 85, "only_if_empty": false}
-    //    (Jika ada pengecualian untuk siswa tertentu, keluarkan aksi "ALL" terlebih dahulu lalu aksi khusus untuk nama siswa tersebut di urutan berikutnya!)
-    // 2. Menaikkan / override nilai rapor yang di bawah batas tertentu:
-    //    {"action": "override_raport_below", "student_name": "ALL", "threshold": 80, "set_to": 80, "skip_zero": true}
-    // 3. Mengatur nilai rapor siswa tertentu secara langsung:
-    //    {"action": "override_raport_exact", "student_name": "NAMA SISWA", "set_to": 85}
-    // 4. Menghapus override rapor:
-    //    {"action": "clear_raport_override", "student_name": "ALL"}
-    // 5. Membuat ATS otomatis mengikuti Rata2 Tugas:
-    //    {"action": "copy_task_avg_to_ats"}
-  ]
-}`;
-
+        const parserPrompt = `Terjemahkan perintah tabel nilai sekolah berikut ke JSON valid.
+SISWA: ${students.map(s => s.name).join(", ")}
+PERINTAH: "${cmdText}"
+Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|resume|ats|asas", "student_name": "ALL", "value": 80}]}`;
         const parsed = await callGeminiWithKeyLoop(getSelectedFlashModel(), [{ text: parserPrompt }], true, { waitUntilQuotaAvailable: false });
         actions = Array.isArray(parsed.actions) ? parsed.actions : [];
       }
 
-      if (!actions.length) {
-        showNotice("Perintah belum dapat diterjemahkan ke aksi tabel. Coba tuliskan lebih spesifik (misal nama kolom & angkanya).", "error");
+      if (!actions.length && !localParsed.unmatchedNames.length) {
+        showNotice("Perintah belum terdeteksi angkanya. Pastikan menuliskan nama kolom (misal LKS, ATS, Raport) dan angkanya.", "error");
         return;
       }
 
       const result = applyCommandActionsToTable(t, actions, true, cmdText);
+      // Jalankan ulang seluruh aturan aktif agar urutan (LKS -> ATS -> Artificial Rapor) konsisten 100%
+      if (Array.isArray(t.commandRules) && t.commandRules.length) {
+        t.commandRules.forEach(rule => applyCommandActionsToTable(t, rule.actions, false, ""));
+      }
+
       saveState();
       renderDetail();
       if (inputEl) inputEl.value = "";
-      showNotice(`✅ Perintah dijalankan (${result.affectedStudents} baris diperbarui): ${result.summaryNotes.join(" · ")}`, "success");
+
+      let msg = `✅ Berhasil diterapkan (${result.affectedStudents} siswa diperbarui):\n• ${result.summaryNotes.join("\n• ")}`;
+      if (localParsed.unmatchedNames.length > 0) {
+        const unmList = localParsed.unmatchedNames.map(u => `${u.rawName} (${u.score})`).join(", ");
+        msg += `\n⚠️ ${localParsed.unmatchedNames.length} nama belum ada di daftar kelas ini: ${unmList}`;
+      }
+      showNotice(msg, localParsed.unmatchedNames.length ? "info" : "success");
     } catch (err) {
       showNotice("Gagal menjalankan perintah: " + err.message, "error");
     } finally {
@@ -1454,6 +1717,9 @@ Balas HANYA JSON valid dengan format:
     opts[field] = Boolean(checked);
     if (field === "ats" && !checked) opts.atsAutoFromTask = false;
     if (field === "atsAutoFromTask" && checked) opts.ats = true;
+    if (t.autoReapplyRules && Array.isArray(t.commandRules) && t.commandRules.length) {
+      t.commandRules.forEach(rule => applyCommandActionsToTable(t, rule.actions, false, ""));
+    }
     saveState();
     renderDetail();
   }
@@ -2118,7 +2384,7 @@ Balas HANYA JSON valid dengan format:
               let cText = "";
               tc.querySelectorAll("t").forEach(tNode => { cText += tNode.textContent || ""; });
               tc.querySelectorAll("hyperlink").forEach(hNode => {
-                const rId = hNode.getAttribute("r:id") || hNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+                const rId = hNode.getAttribute("r:id") || hNode.getAttributeNS("[http://schemas.openxmlformats.org/officeDocument/2006/relationships](http://schemas.openxmlformats.org/officeDocument/2006/relationships)", "id");
                 if (rId && relMap[rId]) rowUrls.push(relMap[rId]);
               });
               const inlineUrls = [...cText.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0]));
@@ -2138,7 +2404,7 @@ Balas HANYA JSON valid dengan format:
           const foundUrls = [];
           p.querySelectorAll("t").forEach(tNode => { textBuf += tNode.textContent || ""; });
           p.querySelectorAll("hyperlink").forEach(hNode => {
-            const rId = hNode.getAttribute("r:id") || hNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+            const rId = hNode.getAttribute("r:id") || hNode.getAttributeNS("[http://schemas.openxmlformats.org/officeDocument/2006/relationships](http://schemas.openxmlformats.org/officeDocument/2006/relationships)", "id");
             if (rId && relMap[rId]) foundUrls.push(relMap[rId]);
           });
           const inlineUrls = [...textBuf.matchAll(/https?:\/\/[^\s\]>)"']+/gi)].map(m => cleanUrlString(m[0]));
@@ -2180,7 +2446,7 @@ Balas HANYA JSON valid dengan format:
     rows.forEach(item => {
       const cleanName = String(item.nama || item.name || "").replace(/^\d+[\s.)-]+/, "").replace(/\s+/g, " ").trim();
       if (!cleanName || /^(nama|nomor|no|rata|jumlah|wali|kelas|daftar|madrasah|tahun|orisinalitas)/i.test(cleanName)) return;
-      let st = state.students.find(s => s.tableId === activeTableId && s.name.toLowerCase() === cleanName.toLowerCase());
+      let st = state.students.find(s => s.tableId === activeTableId && normalizePersonNameAdvanced(s.name) === normalizePersonNameAdvanced(cleanName));
       if (!st) {
         st = { id: "st_" + uid(), tableId: activeTableId, name: cleanName, scores: {}, lks: null, resume: null, asas: null, ats: null, notes: "" };
         state.students.push(st);
@@ -2285,8 +2551,15 @@ Balas HANYA JSON valid dengan format:
         });
       } else if (ext === "docx") {
         const txt = await extractDocxWithLinks(await file.arrayBuffer());
-        const res = await callGeminiWithKeyLoop(primaryModel, [{ text: `Ambil pasangan nama siswa dan nilai (0-100) dari teks berikut. Balas JSON: [{"nama": "...", "nilai": 85}]\n\n${txt}` }]);
-        extracted = Array.isArray(res) ? res : (res.students || []);
+        // Coba parse lokal dulu dari teks Word
+        txt.split(/\r?\n/).forEach(line => {
+          const m = line.replace(/\|/g, " ").match(/^(.+?)\s+(\d{1,3}(?:[.,]\d+)?)\s*$/);
+          if (m) extracted.push({ nama: m[1].replace(/^\d+[\s.)-]+/, "").trim(), nilai: Number(m[2].replace(",", ".")) });
+        });
+        if (!extracted.length) {
+          const res = await callGeminiWithKeyLoop(primaryModel, [{ text: `Ambil pasangan nama siswa dan nilai (0-100) dari teks berikut. Balas JSON: [{"nama": "...", "nilai": 85}]\n\n${txt}` }]);
+          extracted = Array.isArray(res) ? res : (res.students || []);
+        }
       } else if (ext === "pdf") {
         const b64 = arrayBufferToBase64(await file.arrayBuffer());
         const res = await callGeminiWithKeyLoop(primaryModel, [
@@ -2297,7 +2570,7 @@ Balas HANYA JSON valid dengan format:
       }
       let matched = 0;
       extracted.forEach(item => {
-        const st = matchStudentByName(item.nama, students);
+        const st = matchStudentNameAdaptive(item.nama, students);
         const pVal = parseScore(item.nilai);
         if (st && pVal !== null) { st[targetField] = pVal; matched++; }
       });
@@ -2310,39 +2583,7 @@ Balas HANYA JSON valid dengan format:
       showNotice("Gagal mengimpor nilai: " + err.message, "error");
     } finally { e.target.value = ""; }
   }
-  function normName(str) {
-    return String(str || "")
-      .replace(/\.[^/.]+$/, "")
-      .toLowerCase()
-      .replace(/^\d+[\s._-]+/, "")
-      .replace(/\b(infografis|video|tugas|ski|revisi|final|selasa|kamis|senin|rabu|jumat)\b/g, " ")
-      .replace(/[^a-z0-9\s-]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-  function matchStudentByName(filenameOrName, students) {
-    const clean = normName(filenameOrName);
-    if (!clean) return null;
-    const cleanCompact = clean.replace(/[\s-]+/g, "");
-    for (const st of students) {
-      const sClean = normName(st.name);
-      const sCompact = sClean.replace(/[\s-]+/g, "");
-      if (sCompact && (cleanCompact === sCompact || clean.includes(sClean) || sClean.includes(clean))) return st;
-    }
-    const fileTokens = clean.split(/[\s-]+/).filter(t => t.length >= 2);
-    if (!fileTokens.length) return null;
-    let best = null, bestScore = 0;
-    for (const st of students) {
-      const sClean = normName(st.name);
-      if (!sClean) continue;
-      const sTokens = sClean.split(/[\s-]+/).filter(t => t.length >= 2);
-      if (!sTokens.length) continue;
-      const hits = fileTokens.filter(ft => sTokens.some(stTok => stTok === ft || (ft.length >= 4 && stTok.startsWith(ft)))).length;
-      const ratio = hits / Math.min(fileTokens.length, sTokens.length);
-      if (hits >= 1 && ratio > bestScore) { bestScore = ratio; best = st; }
-    }
-    return bestScore >= 0.5 ? best : null;
-  }
+
   function mapColumnHeaderToTaskId(headerLabel, tasksCfg) {
     const hLow = String(headerLabel || "").toLowerCase().trim();
     if (!hLow || !Array.isArray(tasksCfg) || !tasksCfg.length) return null;
@@ -2365,6 +2606,7 @@ Balas HANYA JSON valid dengan format:
     xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     xls: "application/vnd.ms-excel"
   };
+
   async function parseStructuredSpreadsheetLinks(wb, activeTable, existingStudents, selectedTaskId, filename, modStr) {
     let matchedCount = 0;
     let autoCreatedRows = 0;
@@ -2414,7 +2656,7 @@ Balas HANYA JSON valid dengan format:
           colEntries.push({ colLabel, rawVal: cellVal || "-", urls: urlsInCell });
         }
         if (colEntries.length === 0) continue;
-        let targetEntity = matchStudentByName(rawSubject, existingStudents);
+        let targetEntity = matchStudentNameAdaptive(rawSubject, existingStudents);
         if (!targetEntity) {
           targetEntity = { id: "st_" + uid(), tableId: activeTableId, name: rawSubject, scores: {}, lks: null, resume: null, asas: null, ats: null, notes: "" };
           state.students.push(targetEntity);
@@ -2455,6 +2697,7 @@ Balas HANYA JSON valid dengan format:
     }
     return { matchedCount, autoCreatedRows };
   }
+
   async function handleMultiTaskUpload(e) {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -2493,7 +2736,7 @@ Balas HANYA JSON valid dengan format:
             continue;
           }
         }
-        const singleSt = matchStudentByName(f.name, students);
+        const singleSt = matchStudentNameAdaptive(f.name, students);
         if (!singleSt && ["docx", "pdf"].includes(ext)) {
           let docText = "";
           if (ext === "docx") docText = await extractDocxWithLinks(await f.arrayBuffer());
@@ -2527,7 +2770,7 @@ Balas HANYA JSON valid dengan format:
                 .replace(/\|/g, " ")
                 .replace(/\s+/g, " ")
                 .trim();
-              let foundSt = cleanText ? matchStudentByName(cleanText, students) : null;
+              let foundSt = cleanText ? matchStudentNameAdaptive(cleanText, students) : null;
               if (!foundSt && urls.length > 0 && cleanText.length >= 2 && cleanText.length <= 60 && !/^(link|http|tugas|video|infografis|no\b|nama\b)/i.test(cleanText)) {
                 foundSt = { id: "st_" + uid(), tableId: activeTableId, name: cleanText, scores: {}, lks: null, resume: null, asas: null, ats: null, notes: "" };
                 state.students.push(foundSt);
@@ -2652,7 +2895,7 @@ Balas HANYA JSON valid dengan format:
       addClassNote(baseName, `Diunggah (${modStr || "waktu tidak tercatat"}) sebagai dokumen tugas kolektif kelas.`);
       return "class";
     }
-    const st = matchStudentByName(entryPath, students);
+    const st = matchStudentNameAdaptive(entryPath, students);
     if (!st) {
       const uidUnm = "unm_" + uid();
       await persistFilePayload(uidUnm, { base64: base64Data, text: textContent, driveUrls: extractedUrls, mime });
@@ -2734,7 +2977,9 @@ Balas HANYA JSON valid dengan format:
   function stopAiGradingBatch() {
     abortBatchFlag = true;
     skipWaitFlag = true;
-    showNotice("Menghentikan antrean setelah item saat ini selesai...", "info");
+    const waitBanner = document.getElementById("quotaWaitBanner");
+    if (waitBanner) waitBanner.classList.add("hidden");
+    showNotice("Menghentikan antrean penilaian AI...", "info");
   }
 
   // ==================== EKSEKUSI PENILAIAN AI (AUTO-QUEUE & AUTO-RESUME) ====================
@@ -2746,14 +2991,12 @@ Balas HANYA JSON valid dengan format:
     const paceSec = Number(document.getElementById("paceDelaySelect")?.value || localStorage.getItem("siskor_pace_sec") || 5);
     const table = state.tables.find(x => x.id === activeTableId);
 
-    // Otomatis ikutkan item yang sebelumnya gagal akibat limit kuota agar tidak tertinggal
     state.queue.forEach(q => {
       if (q.tableId === activeTableId && q.status === "error" && isQuotaOrRateLimitError(q.error || "", 0)) {
         q.status = "pending";
         q.error = null;
       }
     });
-
     const pendingList = state.queue.filter(q => q.tableId === activeTableId && q.status === "pending");
     if (!pendingList.length) {
       return showNotice("Tidak ada antrean baru (status Antre = 0). Klik '🔄 Ulang' jika ingin mengulang yang gagal.", "info");
@@ -2799,7 +3042,6 @@ Balas HANYA JSON valid dengan format:
       const item = pendingList[i];
       const st = state.students.find(s => s.id === item.studentId);
       badge.textContent = `Menilai ${i + 1}/${pendingList.length}...`;
-
       try {
         const fileObj = await loadPersistedFilePayload(item);
         if (!fileObj) throw new Error("Data file tidak ditemukan di browser. Silakan unggah ulang file tugas.");
@@ -2846,7 +3088,6 @@ Balas HANYA JSON valid dengan format:
             throw new Error("Terdapat kesalahan status Drive Bridge.");
           }
         }
-
         if (hasTaskIsolatedLinks && missingGroups.length === targetGroups.length && targetGroups.length > 0) {
           if (st) {
             if (!st.scores) st.scores = {};
@@ -2874,7 +3115,6 @@ Balas HANYA JSON valid dengan format:
           renderDetail();
           continue;
         }
-
         const templateObj = {};
         const groupSpecsLines = [];
         targetGroups.forEach((g, gIdx) => {
@@ -2894,7 +3134,6 @@ Balas HANYA JSON valid dengan format:
               : `• ${gKey} ("${g.name}" | Rentang: ${g.range || "80-95"} | Batas Waktu Pengumpulan: ${g.deadline || "Tidak dibatasi"}) -> WAJIB isi semua kunci: { ${aspDesc.join(", ")} }`
           );
         });
-
         const prompt = `Anda adalah guru mata pelajaran Sejarah Kebudayaan Islam (SKI) di ${table.madrasah} yang melakukan penilaian secara OBJEKTIF dan AKUNTABEL.
 IDENTITAS SUBJEK:
 - Nama / Kelas: ${st?.name || item.studentName} (Tabel: ${table.kelas})
@@ -2908,19 +3147,12 @@ DAFTAR KELOMPOK TUGAS, BATAS WAKTU & UNSUR YANG HARUS DIISI PENUH:
 ${groupSpecsLines.join("\n")}
 ${fileObj.text ? `\nISI TAUTAN / DATA DOKUMEN:\n${String(fileObj.text).slice(0, 2500)}` : ""}
 PEDOMAN PENILAIAN OBJEKTIF (WAJIB DIPATUHI):
-1. EVALUASI TERPISAH PER KELOMPOK TUGAS (DILARANG MENYALIN NILAI ANTAR KELOMPOK):
-   - Nilai setiap kelompok tugas HANYA berdasarkan bukti tautan/file milik kelompok tugas tersebut saja.
-   - Jika suatu kelompok tugas tertulis "TIDAK ADA TAUTAN DIUNGGAH" atau "KOSONG", maka kelompok tugas tersebut WAJIB diberi nilai 0 meskipun kelompok tugas lainnya ada dan bagus.
-2. CEK BATAS WAKTU PENGUMPULAN MASING-MASING KELOMPOK TUGAS:
-   - Bandingkan waktu unggah/modifikasi file di metadata dengan "Batas Waktu Pengumpulan" kelompok tugas tersebut. Jika melewati batas waktu, isi seluruh unsur pada kelompok tersebut dengan angka 0.
-3. DILARANG MENEBAK SKOR DEFAULT (SEPERTI 88) TANPA BUKTI FILE KARYA:
-   - Periksa seluruh lampiran gambar/PDF yang dikirim Drive Bridge MAUPUN daftar nama file & tanggal modifikasi di Metadata Drive. Apabila terdapat file karya yang sesuai dan waktunya tidak melewati deadline, berikan skor objektif dalam rentang (misal 80-95) sesuai bukti visual/metadata yang tersedia.
-   - Berikan skor yang bervariasi secara wajar dan objektif antar-unsur berdasarkan kekuatan & kelemahan masing-masing aspek.
-4. ATURAN NILAI NOL (0):
-   - Berikan nilai 0 apabila tugas tidak dikumpulkan, folder Google Drive benar-benar terkunci/private/kosong, link duplikat/plagiat dengan siswa lain, atau melewati tenggat waktu yang ditentukan.
-Balas HANYA JSON valid sesuai struktur persis ini:
-{"results": ${JSON.stringify(templateObj)}, "catatan": "Alasan objektif per kelompok & unsur (sebutkan isi file, waktu upload vs deadline, atau alasan jika 0)"}`;
-
+1. EVALUASI TERPISAH PER KELOMPOK TUGAS: Nilai setiap kelompok tugas HANYA berdasarkan bukti tautan/file milik kelompok tugas tersebut saja. Jika "TIDAK ADA TAUTAN DIUNGGAH" atau "KOSONG", wajib beri nilai 0.
+2. CEK BATAS WAKTU PENGUMPULAN: Jika melewati batas waktu, isi seluruh unsur pada kelompok tersebut dengan angka 0.
+3. SKOR OBJEKTIF BERVARIASI: Berikan skor objektif dalam rentang yang ditetapkan sesuai bukti visual/metadata yang tersedia.
+4. ATURAN NILAI NOL (0): Berikan nilai 0 apabila tugas tidak dikumpulkan, folder Google Drive terkunci/private/kosong, link duplikat/plagiat, atau melewati tenggat waktu.
+Balas HANYA JSON valid:
+{"results": ${JSON.stringify(templateObj)}, "catatan": "Alasan objektif per kelompok & unsur"}`;
         const parts = [{ text: prompt }];
         if (fileObj.base64 && fileObj.mime && fileObj.base64.length < 2200000) {
           parts.push({ inline_data: { mime_type: fileObj.mime, data: fileObj.base64 } });
@@ -2930,8 +3162,6 @@ Balas HANYA JSON valid sesuai struktur persis ini:
           const b = db.base64 || db.base64Data;
           if (m && b) parts.push({ inline_data: { mime_type: m, data: b } });
         });
-
-        // waitUntilQuotaAvailable: true -> Jika kuota habis, otomatis tunggu di dalam callGeminiWithKeyLoop lalu lanjut tanpa error!
         const parsed = await callGeminiWithKeyLoop(primaryModel, parts, true, { waitUntilQuotaAvailable: true });
         const resMap = parsed.results || parsed.scores || parsed;
         if (st) {
@@ -2977,14 +3207,11 @@ Balas HANYA JSON valid sesuai struktur persis ini:
         }
         item.status = "graded";
         item.error = null;
-
-        // Terapkan ulang aturan perintah dinamis (jika aktif) setelah setiap siswa dinilai!
         if (table && table.autoReapplyRules && Array.isArray(table.commandRules) && table.commandRules.length) {
           table.commandRules.forEach(rule => applyCommandActionsToTable(table, rule.actions, false, ""));
         }
       } catch (err) {
         if (err.isAborted || abortBatchFlag) {
-          // Jangan tandai gagal; biarkan tetap 'pending' (Antre)
           item.status = "pending";
           item.error = null;
           saveState();
@@ -2992,7 +3219,6 @@ Balas HANYA JSON valid sesuai struktur persis ini:
           break;
         }
         if (isQuotaOrRateLimitError(err.message, 0)) {
-          // Jaminan anti-gagal: tetap 'pending' dan ulangi indeks ini setelah tunggu
           item.status = "pending";
           item.error = null;
           await waitWithCountdown(45, "Kuota/token API Key habis sementara");
@@ -3007,10 +3233,10 @@ Balas HANYA JSON valid sesuai struktur persis ini:
             .trim();
           st.notes = `[Gagal Teknis — Belum Dinilai] ${err.message}` + (cleanedOldNotes ? `\n${cleanedOldNotes}` : "");
         }
-        if (/Drive Bridge/i.test(err.message)) {
+        if (/Drive Bridge/i.test(err.message) || /API Key tidak valid/i.test(err.message)) {
           saveState();
           renderDetail();
-          showNotice("❌ Proses dihentikan otomatis karena Drive Bridge bermasalah: " + err.message, "error");
+          showNotice("❌ Proses dihentikan otomatis: " + err.message, "error");
           break;
         }
       }
@@ -3018,7 +3244,6 @@ Balas HANYA JSON valid sesuai struktur persis ini:
       renderDetail();
       if (i < pendingList.length - 1 && !abortBatchFlag) await sleep(paceSec * 1000);
     }
-
     isBatchRunning = false;
     btn.disabled = false;
     if (btnStop) btnStop.classList.add("hidden");
@@ -3028,7 +3253,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
   }
 
   // ==================== KALKULASI METRIK & RENDER TABEL ====================
-  function calcRowMetrics(st, tasksConfig, opts) {
+  function calcRowMetrics(st, tasksConfig, opts, ignoreOverride = false) {
     const taskSlots = [];
     (tasksConfig || []).forEach(tc => {
       (tc.aspects || []).forEach((_, aIdx) => {
@@ -3041,20 +3266,30 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     const effectiveAts = opts.ats
       ? (opts.atsAutoFromTask ? (manualAts !== null ? manualAts : rataTugas) : manualAts)
       : null;
+
     const components = [];
     if (rataTugas !== null) components.push(rataTugas);
     if (opts.lks && parseScore(st.lks) !== null) components.push(parseScore(st.lks));
     if (opts.resume && parseScore(st.resume) !== null) components.push(parseScore(st.resume));
     if (opts.ats && effectiveAts !== null) components.push(effectiveAts);
     if (opts.asas && parseScore(st.asas) !== null) components.push(parseScore(st.asas));
+
     const jumlahNilai = components.length ? components.reduce((acc, v) => acc + v, 0) : null;
     const computedRata2 = avgOnlyFilled(components);
-    const overrideVal = parseScore(st.raportOverride);
+    const overrideVal = ignoreOverride ? null : parseScore(st.raportOverride);
     const nilaiRata2 = overrideVal !== null ? overrideVal : computedRata2;
-    return { rataTugas, effectiveAts, jumlahNilai, nilaiRata2, computedRata2, isOverridden: overrideVal !== null };
+    return {
+      rataTugas,
+      effectiveAts,
+      jumlahNilai,
+      nilaiRata2,
+      computedRata2,
+      isOverridden: overrideVal !== null && computedRata2 !== null && overrideVal !== computedRata2
+    };
   }
 
   function updateDynamicScore(studentId, key, rawVal) {
+    const t = state.tables.find(x => x.id === activeTableId);
     const st = state.students.find(s => s.id === studentId);
     if (!st) return;
     if (!st.scores) st.scores = {};
@@ -3069,7 +3304,11 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     } else {
       st.scores[key] = parseScore(rawVal);
     }
-    saveState(); renderDetail();
+    if (key !== "raportOverride" && key !== "notes" && t && t.autoReapplyRules && Array.isArray(t.commandRules) && t.commandRules.length) {
+      t.commandRules.forEach(rule => applyCommandActionsToTable(t, rule.actions, false, ""));
+    }
+    saveState();
+    renderDetail();
   }
 
   function removeTaskColumn(taskId) {
@@ -3123,7 +3362,6 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     const delBtn = document.getElementById("btnDeleteTable");
     if (delBtn && !pendingDeleteTableArm) delBtn.textContent = "🗑️ Hapus";
 
-    // Render status aturan perintah V40
     const rules = Array.isArray(t.commandRules) ? t.commandRules : [];
     const autoChk = document.getElementById("autoReapplyRulesChk");
     if (autoChk) autoChk.checked = Boolean(t.autoReapplyRules);
@@ -3146,22 +3384,26 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     const isClassEntity = t.entityType === "kelas";
     document.getElementById("panel1Title").textContent = isClassEntity ? "1. Daftar Kelas & Wali" : "1. Data Siswa & Wali";
     document.getElementById("kopJudulUtama").textContent = isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : "DAFTAR NAMA DAN NILAI MURID";
+
     const tasksCfg = t.tasksConfig || [];
     const deadlineLines = tasksCfg.filter(tc => tc.deadline).map(tc => `⏰ ${tc.name}: ${tc.deadline}`);
     const summaryCombined = [t.rubric, ...deadlineLines].filter(Boolean).join("\n");
     const acuanBox = document.getElementById("acuanSummaryBox");
     acuanBox.classList.toggle("hidden", !summaryCombined);
     document.getElementById("acuanSummaryText").textContent = summaryCombined;
+
     document.getElementById("optChkLks").checked = Boolean(opts.lks);
     document.getElementById("optChkResume").checked = Boolean(opts.resume);
     document.getElementById("optChkAts").checked = Boolean(opts.ats);
     document.getElementById("optChkAtsAuto").checked = Boolean(opts.atsAutoFromTask);
     document.getElementById("optChkAsas").checked = Boolean(opts.asas);
+
     document.getElementById("atsPolicyInfo").textContent = opts.ats
       ? (opts.atsAutoFromTask
           ? "Kolom ATS aktif: nilai otomatis terisi dari Rata2 Nilai Tugas (dan masuk ke Jumlah & Rata2 Raport)."
-          : "Kolom ATS aktif: dapat diimpor dari file atau diketik langsung di tabel.")
+          : "Kolom ATS aktif: terpisah dari Rata2 Tugas (dapat diimpor via perintah massal, file, atau diketik langsung).")
       : "Centang 'ATS' untuk menampilkan kolom Nilai ATS, atau centang 'ATS = Rata2 Tugas' agar terisi otomatis.";
+
     document.getElementById("optionalUploadButtons").innerHTML = `
       <label class="py-1.5 px-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-[10px] font-semibold text-center cursor-pointer">
         📊 ASAS
@@ -3181,6 +3423,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
             <input type="file" accept=".xlsx,.xls,.csv,.docx,.pdf" onchange="importScoresFile(event, 'resume')" class="hidden" />
           </label>`}
     `;
+
     document.getElementById("detTitle").textContent = t.title;
     document.getElementById("detMeta").textContent = `${t.madrasah} · Wali Kelas: ${t.wali || "-"} · TA ${t.tahun}`;
     document.getElementById("kopMadrasah").textContent = t.madrasah;
@@ -3267,6 +3510,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     const tfoot = document.getElementById("dynamicTfoot");
     const totalAspectCols = tasksCfg.reduce((sum, tc) => sum + ((tc.aspects && tc.aspects.length) || 1), 0);
     const activeOptCount = (opts.lks ? 1 : 0) + (opts.resume ? 1 : 0) + (opts.ats ? 1 : 0) + (opts.asas ? 1 : 0);
+
     if (!students.length) {
       tbody.innerHTML = `<tr><td colspan="${5 + totalAspectCols + activeOptCount}" class="py-8 text-center text-slate-400">Belum ada data. Gunakan tombol <strong>Impor Daftar</strong> di panel nomor 1, atau unggah dokumen tugas/link di panel nomor 2.</td></tr>`;
       tfoot.innerHTML = "";
@@ -3284,7 +3528,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     };
 
     tbody.innerHTML = students.map((st, idx) => {
-      const { rataTugas, effectiveAts, jumlahNilai, nilaiRata2, isOverridden } = calcRowMetrics(st, tasksCfg, opts);
+      const { rataTugas, effectiveAts, jumlahNilai, nilaiRata2, computedRata2, isOverridden } = calcRowMetrics(st, tasksCfg, opts);
       const stQueue = state.queue.filter(q => q.tableId === activeTableId && q.studentId === st.id);
       const hasPending = stQueue.some(q => q.status === "pending");
       const hasError = stQueue.some(q => q.status === "error");
@@ -3340,10 +3584,12 @@ Balas HANYA JSON valid sesuai struktur persis ini:
 
       const badge = hasError ? `<span class="ml-1 text-[9px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded">Gagal</span>`
         : (hasPending ? `<span class="ml-1 text-[9px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded">Antre</span>` : "");
-
       const raporCellClass = isOverridden
         ? "border border-slate-300 px-2 py-1.5 text-center font-bold bg-yellow-100 text-amber-950"
         : "border border-slate-300 px-2 py-1.5 text-center font-bold bg-slate-100 text-slate-950";
+      const raporTooltip = isOverridden
+        ? `Nilai asli: ${fmt(computedRata2)} → Disesuaikan menjadi: ${fmt(nilaiRata2)}`
+        : "Rata-rata otomatis";
 
       return `<tr class="hover:bg-slate-50">
         <td class="border border-slate-300 px-2 py-1.5 text-center text-slate-600">${idx + 1}</td>
@@ -3352,7 +3598,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
         <td class="border border-slate-300 px-2 py-1.5 text-center font-bold bg-emerald-50/50 text-emerald-900">${fmt(rataTugas)}</td>
         ${optCells}
         <td class="border border-slate-300 px-2 py-1.5 text-center font-bold bg-blue-50/50 text-blue-950">${fmt(jumlahNilai)}</td>
-        <td class="${raporCellClass}" title="${isOverridden ? "Nilai rapor disesuaikan lewat perintah/override" : "Rata-rata otomatis"}">${fmt(nilaiRata2)}${isOverridden ? "*" : ""}</td>
+        <td class="${raporCellClass}" title="${esc(raporTooltip)}">${fmt(nilaiRata2)}${isOverridden ? "*" : ""}</td>
         <td class="border border-slate-300 px-2 py-1 text-center">
           <button type="button" onclick="openStudentModal('${st.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-medium">Detail</button>
         </td>
@@ -3384,15 +3630,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     </tr>`;
   }
 
-  function deleteSingleCommandRule(ruleId) {
-    const t = state.tables.find(x => x.id === activeTableId);
-    if (!t || !Array.isArray(t.commandRules)) return;
-    t.commandRules = t.commandRules.filter(r => r.id !== ruleId);
-    saveState();
-    renderDetail();
-  }
-
-  // ==================== EKSPOR EXCEL (MENDUKUNG OVERRIDE RAPOR) ====================
+  // ==================== EKSPOR EXCEL (MENDUKUNG ARTIFICIAL RAPOR) ====================
   function colToLetter(col) {
     let temp, letter = "";
     while (col > 0) {
@@ -3476,6 +3714,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
         }
       });
     }
+
     const lastColIdx = 2 + totalAspectCols + colDefs.length;
     const row7 = ["Nomor", isClassEntity ? "Kelas" : "Nama"];
     const row8 = [null, null];
@@ -3507,6 +3746,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
       letters[cd.key] = colToLetter(curCol + 1);
       curCol++;
     });
+
     const aoa = [
       [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : (isSiswa ? "DAFTAR NAMA DAN NILAI MURID (VERSI SISWA)" : "DAFTAR NAMA DAN NILAI MURID")],
       [t.madrasah || "MADRASAH ALIYAH NEGERI 6 JAKARTA"],
@@ -3535,6 +3775,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
       });
       aoa.push([idx + 1, st.name, ...taskVals, ...extraVals]);
     });
+
     const endRow = startRow + students.length - 1;
     const footerRowIdx = aoa.length;
     merges.push({ s: { r: footerRowIdx, c: 0 }, e: { r: footerRowIdx, c: 1 } });
@@ -3546,6 +3787,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
     }
     if (isSiswa) footer.push("");
     aoa.push(footer);
+
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws["!merges"] = merges;
     const colsWidth = [{ wch: 6 }, { wch: 30 }];
@@ -3554,6 +3796,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
       colsWidth.push({ wch: cd.isTextCol ? 68 : 16 });
     });
     ws["!cols"] = colsWidth;
+
     if (isSiswa) {
       const rowsHeight = [];
       for (let rIdx = 0; rIdx <= footerRowIdx; rIdx++) {
@@ -3566,6 +3809,7 @@ Balas HANYA JSON valid sesuai struktur persis ini:
       }
       ws["!rows"] = rowsHeight;
     }
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, `Kelas ${t.kelas}`.slice(0, 31));
     const suffix = isSiswa ? "_Versi_Siswa" : "_Versi_Guru";
