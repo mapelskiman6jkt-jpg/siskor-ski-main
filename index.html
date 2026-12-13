@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>SISKOR-SKI v46.5 — Fix Batch Massal LKS, Pembersih Absen (xx), Anti-Nol Pincang & IndexedDB</title>
+  <title>SISKOR-SKI v46.6 — Tanpa Label Adj, Pembagi Rapor Penuh, Perintah Minimal Mutlak & Drive Bridge 6 Menit</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -51,20 +51,23 @@
       color: #b91c1c !important;
       font-weight: 700;
     }
+    @media print {
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body class="text-slate-800 antialiased">
-  <header class="sticky top-0 z-30 glass border-b border-slate-200/80">
+  <header class="sticky top-0 z-30 glass border-b border-slate-200/80 no-print">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 cursor-pointer" onclick="showView('list')">
         <div class="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center shadow-sm">SK</div>
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 leading-tight">SISKOR-SKI</h1>
-            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46.5</span>
+            <span id="appVersionTag" class="text-[10px] font-mono bg-teal-100 text-teal-800 font-bold px-1.5 py-0.5 rounded">v46.6</span>
             <span id="storageModeTag" class="text-[10px] font-mono bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">IndexedDB + Smart Sync</span>
           </div>
-          <p class="text-[11px] text-slate-500">Gemini 3.5 · Tes Key Paralel · Anti-Nol Pincang · Smart Inisial & Fonetik · Batch Instan</p>
+          <p class="text-[11px] text-slate-500">Gemini 3.5 · Drive Bridge 6 Menit · Pembagi Komponen Penuh · Perintah Minimal Mutlak</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -84,7 +87,7 @@
     </div>
   </header>
   <main class="max-w-7xl mx-auto px-4 py-5">
-    <div id="globalNotice" class="hidden mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border flex items-center justify-between gap-2">
+    <div id="globalNotice" class="hidden mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border flex items-center justify-between gap-2 no-print">
       <span id="globalNoticeText" class="whitespace-pre-line"></span>
       <button type="button" onclick="hideNotice()" class="text-xs font-bold px-2 py-0.5 rounded hover:bg-black/5">×</button>
     </div>
@@ -93,7 +96,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-bold text-slate-900">Daftar Kelas & Tabel Penilaian</h2>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="purgeLegacyLocalStorage(true)" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-semibold" title="Hapus sisa cache versi lama agar penyimpanan browser makin lega">
+          <button type="button" onclick="purgeLegacyLocalStorage(true)" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-semibold">
             🧹 Bersihkan Cache Lama
           </button>
           <button type="button" onclick="exportSettingsBackup()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold">
@@ -110,7 +113,7 @@
     </section>
     <!-- VIEW 2: DETAIL KELAS -->
     <section id="view-detail" class="hidden space-y-4">
-      <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex flex-wrap items-start justify-between gap-3 no-print">
         <div>
           <button type="button" onclick="showView('list')" class="text-xs font-medium text-teal-700 hover:underline mb-1 inline-block">← Kembali ke daftar kelas</button>
           <h2 id="detTitle" class="text-xl font-bold text-slate-900">Kelas X-1</h2>
@@ -134,19 +137,19 @@
           </button>
         </div>
       </div>
-      <div id="acuanSummaryBox" class="hidden glass-card rounded-2xl px-4 py-2.5 border-teal-200 bg-teal-50/40 text-xs space-y-1">
+      <div id="acuanSummaryBox" class="hidden glass-card rounded-2xl px-4 py-2.5 border-teal-200 bg-teal-50/40 text-xs space-y-1 no-print">
         <div class="flex items-center justify-between">
           <span class="font-bold text-teal-950">📌 Acuan & Batas Waktu Penilaian Aktif:</span>
           <button type="button" onclick="editCurrentTableMeta()" class="text-[11px] text-teal-700 hover:underline font-medium">Ubah Acuan / Deadline</button>
         </div>
         <p id="acuanSummaryText" class="text-slate-700 whitespace-pre-line text-[11px]"></p>
       </div>
-      <!-- KOTAK PERINTAH PENILAIAN BATCH INSTAN & ARTIFICIAL RESCALING -->
-      <div class="glass-card rounded-2xl p-3.5 border-violet-300 bg-gradient-to-r from-violet-50/80 via-indigo-50/60 to-sky-50/70 space-y-2.5">
+      <!-- KOTAK PERINTAH PENILAIAN -->
+      <div class="glass-card rounded-2xl p-3.5 border-violet-300 bg-gradient-to-r from-violet-50/80 via-indigo-50/60 to-sky-50/70 space-y-2.5 no-print">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-lg bg-violet-700 text-white text-[10px] font-bold">BATCH INSTAN</span>
-            <h3 class="font-bold text-xs text-violet-950">⚡ Kotak Perintah Penilaian, Impor Daftar Nilai & Penyesuaian Artificial Rapor</h3>
+            <span class="px-2 py-0.5 rounded-lg bg-violet-700 text-white text-[10px] font-bold">PERINTAH PENILAIAN</span>
+            <h3 class="font-bold text-xs text-violet-950">⚡ Kotak Perintah Penilaian, Impor Daftar Nilai & Penyesuaian Rapor</h3>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-violet-900 cursor-pointer select-none bg-white/80 px-2.5 py-1 rounded-lg border border-violet-200">
@@ -159,7 +162,7 @@
           </div>
         </div>
         <div class="flex flex-col md:flex-row gap-2">
-          <textarea id="aiTableCommandInput" rows="4" placeholder="Tempel perintah massal atau daftar nilai Anda di sini (diproses langsung di browser tanpa memakan kuota API Key)...&#10;Contoh:&#10;Masukkan nilai LKS ke semua siswa dengan nilai 78&#10;Bulatkan nilai raport (87,8 jadi 88, 86,4 jadi 86)&#10;Nilai raport minimal 78 maksimal 88. Nilai di atas 78 sampai dengan 98 buat ulang dengan interval 79-88" class="flex-1 px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-violet-600 leading-relaxed font-mono"></textarea>
+          <textarea id="aiTableCommandInput" rows="4" placeholder="Ketik atau tempel perintah apa saja di sini (dieksekusi 100% langsung termasuk nilai 0)...&#10;Contoh:&#10;ATS minimal 78&#10;Masukkan nilai LKS ke semua siswa dengan nilai 78&#10;Nilai raport = rata-rata dari nilai rata2 tugas + nilai ATS + nilai ASAS + LKS&#10;Bulatkan nilai raport (87,8 jadi 88, 86,4 jadi 86)&#10;Nilai raport minimal 78 maksimal 88. Nilai di atas 78 sampai dengan 98 buat ulang dengan interval 79-88" class="flex-1 px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-violet-600 leading-relaxed font-mono"></textarea>
           <div class="flex md:flex-col justify-end gap-1.5 shrink-0">
             <button type="button" id="btnExecTableCmd" onclick="executeAiTableCommand()" class="px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">
               🚀 Jalankan Perintah
@@ -169,7 +172,6 @@
             </button>
           </div>
         </div>
-        <!-- LAPORAN HASIL EKSEKUSI PERINTAH LANGSUNG DI DALAM KOTAK -->
         <div id="cmdExecutionResultBox" class="hidden rounded-xl border p-2.5 text-[11px] space-y-1">
           <div class="flex items-center justify-between">
             <span id="cmdExecutionResultTitle" class="font-bold"></span>
@@ -178,17 +180,17 @@
           <div id="cmdExecutionResultBody" class="whitespace-pre-line leading-relaxed"></div>
         </div>
         <div id="activeCommandRulesBox" class="hidden rounded-xl bg-white/90 border border-violet-200 p-2.5 space-y-1 text-[11px]">
-          <div class="font-bold text-violet-950">📜 Aturan Penyesuaian / Artificial Aktif pada Kelas Ini:</div>
+          <div class="font-bold text-violet-950">📜 Aturan Penyesuaian Aktif pada Kelas Ini:</div>
           <div id="activeCommandRulesList" class="space-y-1 text-slate-700"></div>
         </div>
       </div>
-      <!-- TOGGLE KOMPONEN OPSIONAL & PEMBULATAN RAPOR -->
-      <div class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <!-- TOGGLE KOMPONEN OPSIONAL, PEMBAGI RAPOR & PEMBULATAN -->
+      <div class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
         <div class="space-y-0.5">
-          <span class="font-bold text-slate-800">Komponen Opsional & Pembulatan Tabel (klik untuk aktif/nonaktif seketika):</span>
+          <span class="font-bold text-slate-800">Komponen Opsional, Pembagi Rapor & Pembulatan Tabel:</span>
           <p id="atsPolicyInfo" class="text-[11px] text-slate-500"></p>
         </div>
-        <div class="flex flex-wrap items-center gap-3.5">
+        <div class="flex flex-wrap items-center gap-3">
           <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-amber-900 select-none">
             <input type="checkbox" id="optChkLks" onchange="toggleOptionalComponent('lks', this.checked)" class="rounded border-slate-300 text-teal-700 cursor-pointer" />
             <span>LKS / Buku Paket</span>
@@ -198,7 +200,7 @@
             <span>Resume</span>
           </label>
           <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-900 select-none">
-            <input type="checkbox" id="optChkAts" onchange="toggleOptionalComponent('ats', this.checked)" class="rounded border-slate-300 text-indigo-700 cursor-pointer" />
+            <input type="checkbox" id="optChkAts" onchange="toggleOptionalComponent('ats', this.checked)" class="rounded border-indigo-700 cursor-pointer" />
             <span>ATS</span>
           </label>
           <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 select-none">
@@ -209,6 +211,10 @@
             <input type="checkbox" id="optChkAsas" onchange="toggleOptionalComponent('asas', this.checked)" class="rounded border-slate-300 text-teal-700 cursor-pointer" />
             <span>ASAS</span>
           </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-rose-900 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-300 select-none" title="Jika dicentang: komponen aktif yang kosong dihitung 0 dalam pembagian rata-rata rapor, sehingga anak yang tidak mengumpulkan tugas tidak lebih tinggi dari yang mengumpulkan.">
+            <input type="checkbox" id="optChkDivAllActive" onchange="toggleOptionalComponent('divideByAllActive', this.checked)" class="rounded border-rose-400 text-rose-700 cursor-pointer" />
+            <span>Bagi Semua Komponen Aktif (Kosong = 0)</span>
+          </label>
           <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-emerald-900 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-300 select-none" title="Contoh: 87,8 menjadi 88 dan 86,4 menjadi 86">
             <input type="checkbox" id="optChkRoundRaport" onchange="toggleOptionalComponent('roundRaport', this.checked)" class="rounded border-emerald-400 text-emerald-700 cursor-pointer" />
             <span>Bulatkan Rapor (≥0,5 ke atas)</span>
@@ -216,7 +222,7 @@
         </div>
       </div>
       <!-- 4 PANEL WORKFLOW UTAMA -->
-      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-3 no-print">
         <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
             <h3 id="panel1Title" class="font-bold text-xs text-slate-900">1. Data Siswa & Wali</h3>
@@ -239,7 +245,7 @@
             <span class="text-[10px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-medium">Multi-File/Kolase</span>
           </div>
           <select id="activeTaskSelect" class="w-full text-[11px] border border-teal-300 rounded-lg px-2 py-1 bg-white font-semibold text-teal-900"></select>
-          <p class="text-[11px] text-slate-600">Baca otomatis <strong>semua file/kolase</strong> dalam 1 link maupun link terpisah (timeout 120s + auto-retry).</p>
+          <p class="text-[11px] text-slate-600">Baca otomatis <strong>semua file/kolase</strong> dalam 1 link maupun link terpisah (timeout longgar 120s × 2 retry).</p>
           <label class="w-full py-2 px-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
             <span id="uploadTaskLabel">📦 Unggah Dokumen Tugas</span>
             <input type="file" multiple accept=".zip,.docx,.xlsx,.xls,.pdf,.jpg,.jpeg,.png,.webp" onchange="handleMultiTaskUpload(event)" class="hidden" />
@@ -281,7 +287,7 @@
         </div>
       </div>
       <!-- BANNER TUNGGU KUOTA -->
-      <div id="quotaWaitBanner" class="hidden glass-card rounded-2xl p-3.5 border-amber-400 bg-amber-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div id="quotaWaitBanner" class="hidden glass-card rounded-2xl p-3.5 border-amber-400 bg-amber-50 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
         <div class="flex items-center gap-2">
           <span class="text-base">⏳</span>
           <div>
@@ -298,18 +304,18 @@
           </button>
         </div>
       </div>
-      <div id="classNotesBox" class="hidden glass-card rounded-2xl p-3.5 border-sky-200 bg-sky-50/60 space-y-1.5">
+      <div id="classNotesBox" class="hidden glass-card rounded-2xl p-3.5 border-sky-200 bg-sky-50/60 space-y-1.5 no-print">
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-bold text-sky-950">🗂️ Dokumen / Hasil Tugas Kolektif Per Kelas</h4>
           <button type="button" onclick="clearClassNotes()" class="text-[11px] text-sky-700 hover:underline">Bersihkan</button>
         </div>
         <div id="classNotesList" class="space-y-1 text-xs text-slate-700"></div>
       </div>
-      <div id="queuedInfoBox" class="hidden glass-card rounded-2xl p-3 border-indigo-200 bg-indigo-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div id="queuedInfoBox" class="hidden glass-card rounded-2xl p-3 border-indigo-200 bg-indigo-50/70 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
         <span class="font-semibold text-indigo-900">📋 <span id="queuedInfoCount">0</span> tugas berstatus Antre siap dinilai AI.</span>
         <button type="button" onclick="runAiGradingBatch()" class="px-3 py-1 rounded-lg bg-indigo-700 text-white font-semibold text-[11px]">Jalankan Sekarang →</button>
       </div>
-      <div id="unmatchedBox" class="hidden glass-card rounded-2xl p-3.5 border-amber-300 bg-amber-50/80 space-y-2">
+      <div id="unmatchedBox" class="hidden glass-card rounded-2xl p-3.5 border-amber-300 bg-amber-50/80 space-y-2 no-print">
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-bold text-amber-900">⚠️ File / Link Belum Cocok (<span id="unmatchedCount">0</span>) — Pilih Pemiliknya:</h4>
           <button type="button" onclick="clearUnmatched()" class="text-[11px] text-amber-700 hover:underline">Hapus semua</button>
@@ -334,8 +340,8 @@
             <tfoot id="dynamicTfoot" class="bg-slate-100 font-bold text-slate-900"></tfoot>
           </table>
         </div>
-        <p class="text-[10.5px] text-slate-500">
-          * <strong>Anti-Nol Pincang & Smart Name Matcher:</strong> Jika dalam satu tugas sudah ada aspek yang bernilai positif (&gt; 0), aspek tambahan pada tugas yang sama otomatis diselaraskan agar tidak bernilai 0 sendiri. Pencocokan nama otomatis mengenali singkatan inisial (<em>M.</em> = <em>Muhammad/Mochammad</em>), nomor absen dalam kurung <code>(22)</code>, dan variasi ejaan (<em>Alief</em> = <em>Alif</em>).
+        <p class="text-[10.5px] text-slate-500 no-print">
+          * <strong>Anti-Nol Pincang & Smart Name Matcher:</strong> Nilai rapor yang disesuaikan ditandai tebal & tanda bintang halus <code>*</code> tanpa label teks tambahan agar bersih saat dicetak.
         </p>
       </div>
     </section>
@@ -537,13 +543,14 @@
         </div>
       </div>
       <div class="pt-1 border-t border-slate-100 space-y-1.5">
-        <p class="text-[11px] font-bold text-slate-700">Kolom Opsional & Pembulatan:</p>
+        <p class="text-[11px] font-bold text-slate-700">Kolom Opsional, Pembagi & Pembulatan:</p>
         <div class="flex flex-wrap gap-3 text-xs">
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptLks" /> LKS / Buku Paket</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptResume" /> Resume</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAts" /> ATS</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAtsAuto" /> ATS = Rata2 Tugas</label>
           <label class="inline-flex items-center gap-1"><input type="checkbox" id="cmOptAsas" /> ASAS</label>
+          <label class="inline-flex items-center gap-1 font-semibold text-rose-800"><input type="checkbox" id="cmOptDivAllActive" /> Bagi Semua Komponen Aktif (Kosong = 0)</label>
           <label class="inline-flex items-center gap-1 font-semibold text-emerald-800"><input type="checkbox" id="cmOptRoundRaport" /> Bulatkan Rapor (≥0,5 ke atas)</label>
         </div>
       </div>
@@ -576,7 +583,7 @@
     </div>
   </div>
 <script>
-  const APP_BUILD_VERSION = "v46.5";
+  const APP_BUILD_VERSION = "v46.6";
   const DB_KEY = "siskor_ski_allinapp_v46";
   const PREV_DB_KEYS = [
     "siskor_ski_allinapp_v45",
@@ -759,7 +766,7 @@
     if (manualTrigger) {
       showNotice(
         removedCount > 0
-          ? `✅ Berhasil membersihkan ${removedCount} sisa data versi lama dari penyimpanan browser. Pengaturan API Key, Drive Bridge, dan seluruh data kelas tetap aman di IndexedDB.`
+          ? `✅ Berhasil membersihkan ${removedCount} sisa data versi lama dari penyimpanan browser.`
           : "✅ Penyimpanan lokal browser sudah bersih dan lega.",
         "success"
       );
@@ -926,7 +933,7 @@
       await saveStateNow();
       if (migratedFromKey && migratedFromKey !== DB_KEY) {
         showNotice(
-          `✅ Pembaruan ke v46.5 berhasil! Seluruh data kelas (${state.tables.length} kelas) aman terjaga.`,
+          `✅ Pembaruan ke v46.6 berhasil! Seluruh data kelas (${state.tables.length} kelas) aman terjaga.`,
           "success"
         );
       }
@@ -951,10 +958,10 @@
     const txt = document.getElementById("globalNoticeText");
     if (!box || !txt) return;
     const cls = type === "error"
-      ? "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-red-50 text-red-800 border-red-200 flex items-center justify-between gap-2"
+      ? "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-red-50 text-red-800 border-red-200 flex items-center justify-between gap-2 no-print"
       : type === "success"
-      ? "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-emerald-50 text-emerald-800 border-emerald-200 flex items-center justify-between gap-2"
-      : "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-sky-50 text-sky-900 border-sky-200 flex items-center justify-between gap-2";
+      ? "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-emerald-50 text-emerald-800 border-emerald-200 flex items-center justify-between gap-2 no-print"
+      : "mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium border bg-sky-50 text-sky-900 border-sky-200 flex items-center justify-between gap-2 no-print";
     box.className = cls;
     txt.textContent = msg;
     box.classList.remove("hidden");
@@ -1103,11 +1110,12 @@
   }
   function ensureTableOpts(t) {
     if (!t.optionalCols || typeof t.optionalCols !== "object") {
-      t.optionalCols = { lks: false, resume: false, ats: false, atsAutoFromTask: false, asas: false, roundRaport: false };
+      t.optionalCols = { lks: false, resume: false, ats: false, atsAutoFromTask: false, asas: false, roundRaport: false, divideByAllActive: false };
     }
     if (typeof t.optionalCols.ats !== "boolean") t.optionalCols.ats = false;
     if (typeof t.optionalCols.atsAutoFromTask !== "boolean") t.optionalCols.atsAutoFromTask = false;
     if (typeof t.optionalCols.roundRaport !== "boolean") t.optionalCols.roundRaport = false;
+    if (typeof t.optionalCols.divideByAllActive !== "boolean") t.optionalCols.divideByAllActive = false;
     if (!Array.isArray(t.commandRules)) t.commandRules = [];
     if (typeof t.autoReapplyRules !== "boolean") t.autoReapplyRules = true;
     return t.optionalCols;
@@ -1584,16 +1592,20 @@
             continue;
           }
           if (badge) badge.textContent = `🔑 Key #${keyIdx + 1}/${pool.length} · ${model}`;
+          const ctrl = new AbortController();
+          const reqTimer = setTimeout(() => ctrl.abort(), 65000);
           try {
             const genCfg = jsonMode ? { responseMimeType: "application/json" } : {};
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keyObj.key)}`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
+              signal: ctrl.signal,
               body: JSON.stringify({
                 contents: [{ role: "user", parts }],
                 generationConfig: genCfg
               })
             });
+            clearTimeout(reqTimer);
             const data = await res.json();
             if (res.ok) {
               delete keyModelCooldownUntil[slotId];
@@ -1633,13 +1645,14 @@
             keyModelCooldownUntil[slotId] = Date.now() + 30000;
             lastErrorMsg = `[Key #${keyIdx + 1} - ${keyObj.label}] ${model}: ${errMsg}`;
           } catch (err) {
+            clearTimeout(reqTimer);
             if (err instanceof SyntaxError) {
               lastErrorMsg = "Respons AI bukan JSON valid.";
               continue;
             }
             sawMinuteRateLimit = true;
-            lastErrorMsg = err.message || lastErrorMsg;
-            keyModelCooldownUntil[slotId] = Date.now() + 20000;
+            lastErrorMsg = err.name === "AbortError" ? `[Key #${keyIdx + 1}] Koneksi Gemini tersendat (>65d), berpindah key...` : (err.message || lastErrorMsg);
+            keyModelCooldownUntil[slotId] = Date.now() + 15000;
           }
         }
       }
@@ -1660,7 +1673,7 @@
     }
   }
 
-  // ==================== EKSEKUTOR PERINTAH BATCH LOKAL, PEMBULATAN & ARTIFICIAL RESCALING ====================
+  // ==================== EKSEKUTOR PERINTAH BATCH LOKAL, PEMBULATAN & BATAS MINIMAL MUTLAK ====================
   function toggleAutoReapplyRules(checked) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
@@ -1679,7 +1692,7 @@
     });
     saveState();
     renderDetail();
-    showCommandResult("♻️ Aturan Penyesuaian Direset", ["Seluruh aturan artificial/pembulatan perintah telah dihapus dan nilai kembali ke perhitungan murni."], "warning");
+    showCommandResult("♻️ Aturan Penyesuaian Direset", ["Seluruh aturan penyesuaian telah dihapus dan nilai kembali ke perhitungan murni."], "warning");
   }
   function deleteSingleCommandRule(ruleId) {
     const t = state.tables.find(x => x.id === activeTableId);
@@ -1718,10 +1731,16 @@
     let hasBatchNameValuePairs = false;
     const fullLow = rawText.toLowerCase();
 
+    // Deteksi formula pembagi penuh ("Nilai raport = rata-rata dari nilai rata2 tugas + nilai ATS + nilai ASAS + LKS")
+    if (/(?:nilai\s*)?(?:raport|rapor)\s*=\s*(?:rata2|rata-rata|rata).*(?:tugas|ats|asas|lks)/i.test(fullLow) ||
+        /\bbagi\s*(?:semua|seluruh)\s*komponen/i.test(fullLow)) {
+      actions.push({ action: "set_divide_all_active", enabled: true });
+    }
+
     // Deteksi header kolom target untuk daftar pasangan nama + nilai
-    if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?ats\b/.test(fullLow)) {
+    if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?ats\b/.test(fullLow) && lines.length > 2) {
       activeBatchTargetCol = "ats";
-    } else if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?asas\b/.test(fullLow)) {
+    } else if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?asas\b/.test(fullLow) && lines.length > 2) {
       activeBatchTargetCol = "asas";
     } else if (/\b(?:masukkan|isi|daftar|ubah|set|nilai)\s*(?:masing[\s-]*masing\s*)?(?:nilai\s*)?(?:lks|buku\s*paket)\b/.test(fullLow) && lines.length > 2) {
       activeBatchTargetCol = "lks";
@@ -1742,19 +1761,39 @@
       actions.push({ action: "set_round_raport", enabled: true });
     }
 
-    // Perintah harmonisasi aspek yang kosong/nol (misal: "Isi nilai Kesesuaian dengan tema yang kosong")
     if (/(?:isi|samakan|selaraskan|lengkapi)\s*(?:nilai\s*)?(?:kesesuaian(?:\s*dengan\s*tema)?|orisinalitas|kreativitas|aspek)\s*(?:yang|yg)?\s*(?:kosong|nol|0)/i.test(fullLow)) {
       actions.push({ action: "harmonize_missing_aspects" });
     }
 
-    // Perintah massal per baris untuk LKS / Buku Paket / Resume / ATS / ASAS
-    // Mendukung: "Masukkan nilai LKS ke semua siswa dengan nilai 78", "Isi nilai LKS 78", "Nilai LKS semua siswa 78", dll.
+    // Perintah minimal / maksimal per kolom spesifik: misal "ATS minimal 78", "ATS minimal 78 maksimal 90", "ASAS minimal 75", "LKS minimal 78"
+    ["ats", "asas", "lks", "resume"].forEach(colName => {
+      const mColMinMax = fullLow.match(new RegExp(`(?:nilai\\s*)?${colName}\\s*(?:itu\\s*)?minimal\\s*(\\d+(?:[.,]\\d+)?)(?:\\s*(?:dan\\s*)?maksimal\\s*(\\d+(?:[.,]\\d+)?))?`, "i"));
+      const mColBelow = fullLow.match(new RegExp(`(?:nilai\\s*)?${colName}\\s*(?:yang\\s*)?(?:di\\s*bawah|dibawah|kurang\\s*dari|<|<=)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:buat\\s*jadi|jadikan|jadi|ubah\\s*menjadi|menjadi|=)\\s*(\\d+(?:[.,]\\d+)?)`, "i"));
+      if (mColMinMax) {
+        actions.push({
+          action: "clamp_column_values",
+          column: colName,
+          min_val: Number(mColMinMax[1].replace(",", ".")),
+          max_val: mColMinMax[2] ? Number(mColMinMax[2].replace(",", ".")) : null,
+          include_empty: false
+        });
+      } else if (mColBelow) {
+        actions.push({
+          action: "clamp_column_values",
+          column: colName,
+          min_val: Number(mColBelow[2].replace(",", ".")),
+          max_val: null,
+          include_empty: false
+        });
+      }
+    });
+
+    // Perintah massal pengisian nilai ke semua siswa untuk LKS / Buku Paket / Resume / ATS / ASAS
     const addedMassCols = new Set();
     lines.forEach(line => {
       const lLow = line.toLowerCase();
       if (!/\b(lks|buku\s*paket|resume|ats|asas)\b/.test(lLow)) return;
-      if (/\b(tidak\s*sama|bukan|lepas\s*dari|rata2|rata-rata|raport|rapor|minimal|maksimal|interval|bulat)\b/.test(lLow)) return;
-      // Cek bahwa baris ini adalah perintah massal ("semua", "seluruh", "ke semua", atau tanpa nama siswa spesifik dengan angka akhir)
+      if (/\b(tidak\s*sama|bukan|lepas\s*dari|rata2|rata-rata|raport|rapor|minimal|maksimal|interval|bulat|di\s*bawah|dibawah)\b/.test(lLow)) return;
       const isExplicitMass = /\b(semua|seluruh|ke\s*semua|untuk\s*semua|tiap\s*siswa|setiap\s*siswa)\b/.test(lLow) ||
         /^(?:masukkan|isi|kasih|berikan|set|ubah)?\s*(?:nilai\s*)?(?:lks|buku\s*paket|resume|ats|asas)\s*(?:dengan\s*nilai|menjadi|jadi|=|:)?\s*\d+(?:[.,]\d+)?\s*$/i.test(lLow);
       if (!isExplicitMass) return;
@@ -1808,12 +1847,13 @@
       }
     });
 
+    // Perintah penyesuaian / minimal / maksimal / interval pada Nilai Rapor (berlaku mutlak termasuk nilai 0)
     const mRescale = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)?\s*(?:di\s*atas|diatas|>)\s*(\d+(?:[.,]\d+)?)\s*(?:sampai\s*(?:dengan)?|s\/d|-|–|hingga)\s*(\d+(?:[.,]\d+)?)\s*(?:buat\s*ulang|ubah|petakan|konversi|sesuaikan|jadikan)?\s*(?:dengan|ke|menjadi)?\s*(?:interval|rentang)\s*(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)/i);
-    const mMinMax = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)\s*minimal\s*(\d+(?:[.,]\d+)?)\s*maksimal\s*(\d+(?:[.,]\d+)?)/i);
+    const mMinMax = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)\s*minimal\s*(\d+(?:[.,]\d+)?)(?:\s*(?:dan\s*)?maksimal\s*(\d+(?:[.,]\d+)?))?/i);
     const mBelow = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)?\s*(?:di\s*bawah|dibawah|kurang\s*dari|<)\s*(\d+(?:[.,]\d+)?)\s*(?:buat\s*jadi|jadikan|jadi|ubah\s*menjadi|menjadi|=)\s*(\d+(?:[.,]\d+)?)/i);
     const mAbove = fullLow.match(/(?:nilai\s*)?(?:raport|rapor)?\s*(?:di\s*atas|diatas|lebih\s*dari|>)\s*(\d+(?:[.,]\d+)?)\s*(?:buat\s*jadi|jadikan|jadi|ubah\s*menjadi|menjadi|=)\s*(\d+(?:[.,]\d+)?)/i);
     let minClamp = mMinMax ? Number(mMinMax[1].replace(",", ".")) : (mBelow ? Number(mBelow[2].replace(",", ".")) : null);
-    let maxClamp = mMinMax ? Number(mMinMax[2].replace(",", ".")) : (mAbove ? Number(mAbove[2].replace(",", ".")) : null);
+    let maxClamp = (mMinMax && mMinMax[2]) ? Number(mMinMax[2].replace(",", ".")) : (mAbove ? Number(mAbove[2].replace(",", ".")) : null);
     if (mRescale) {
       actions.push({
         action: "artificial_raport_policy",
@@ -1823,7 +1863,7 @@
         dst_max: Number(mRescale[4].replace(",", ".")),
         clamp_min: minClamp !== null ? minClamp : 78,
         clamp_max: maxClamp !== null ? maxClamp : 88,
-        skip_zero: true
+        skip_zero: false
       });
     } else if (minClamp !== null || maxClamp !== null) {
       actions.push({
@@ -1834,14 +1874,13 @@
         dst_max: null,
         clamp_min: minClamp,
         clamp_max: maxClamp,
-        skip_zero: true
+        skip_zero: false
       });
     }
     return { actions, unmatchedNames, hasBatchNameValuePairs };
   }
   function computeArtificialRaport(rawRaport, policy, roundToInt = false) {
     if (rawRaport === null || !policy) return rawRaport;
-    if (policy.skip_zero !== false && rawRaport === 0) return 0;
     let val = rawRaport;
     const hasInterval = policy.src_min !== null && policy.src_max !== null && policy.dst_min !== null && policy.dst_max !== null;
     if (hasInterval && val > policy.src_min && val <= policy.src_max) {
@@ -1884,6 +1923,12 @@
           }
         });
         summaryNotes.push(`Aspek kosong/nol pada tugas bernilai > 0 diselaraskan (${syncCount} siswa)`);
+      } else if (actType === "set_divide_all_active") {
+        opts.divideByAllActive = Boolean(act.enabled);
+        summaryNotes.push(opts.divideByAllActive
+          ? "Pembagi Rapor diatur ke SEMUA komponen aktif (komponen kosong dihitung 0)"
+          : "Pembagi Rapor hanya menghitung komponen yang terisi");
+        persistentRulesToSave.push(act);
       } else if (actType === "set_round_raport") {
         opts.roundRaport = Boolean(act.enabled);
         summaryNotes.push(opts.roundRaport
@@ -1900,6 +1945,27 @@
         opts.atsAutoFromTask = true;
         summaryNotes.push("ATS diatur otomatis mengikuti Rata2 Nilai Tugas");
         persistentRulesToSave.push(act);
+      } else if (actType === "clamp_column_values") {
+        if (["lks", "resume", "ats", "asas"].includes(targetCol)) {
+          opts[targetCol] = true;
+          if (targetCol === "ats") opts.atsAutoFromTask = false;
+          let countClamped = 0;
+          students.forEach(st => {
+            let cur = parseScore(st[targetCol]);
+            if (cur === null && act.include_empty) cur = 0;
+            if (cur === null) return;
+            let nextVal = cur;
+            if (act.min_val !== null && nextVal < act.min_val) nextVal = act.min_val;
+            if (act.max_val !== null && nextVal > act.max_val) nextVal = act.max_val;
+            if (nextVal !== cur) {
+              st[targetCol] = nextVal;
+              touchedStudentIds.add(st.id);
+              countClamped++;
+            }
+          });
+          summaryNotes.push(`Batas kolom ${targetCol.toUpperCase()} (min ${act.min_val ?? "-"}, maks ${act.max_val ?? "-"}) diterapkan pada ${countClamped} siswa (termasuk nilai 0)`);
+          persistentRulesToSave.push(act);
+        }
       } else if (actType === "set_column_value") {
         const numVal = parseScore(act.value);
         if (numVal === null || !targetList.length) return;
@@ -1934,8 +2000,8 @@
         let adjustedCount = 0;
         students.forEach(st => {
           const metrics = calcRowMetrics(st, t.tasksConfig || [], opts, true);
-          if (metrics.rawUnroundedRata2 === null) return;
-          const artificialVal = computeArtificialRaport(metrics.rawUnroundedRata2, act, opts.roundRaport);
+          const baseVal = metrics.rawUnroundedRata2 !== null ? metrics.rawUnroundedRata2 : 0;
+          const artificialVal = computeArtificialRaport(baseVal, act, opts.roundRaport);
           if (artificialVal !== null && artificialVal !== metrics.computedRata2) {
             st.raportOverride = artificialVal;
             touchedStudentIds.add(st.id);
@@ -1948,7 +2014,7 @@
           ? `interval >${act.src_min}–${act.src_max} → ${act.dst_min}–${act.dst_max}`
           : "";
         const clampInfo = `min ${act.clamp_min ?? "-"}, maks ${act.clamp_max ?? "-"}`;
-        summaryNotes.push(`Artificial Rapor (${[clampInfo, intervalInfo].filter(Boolean).join("; ")}) diterapkan pada ${adjustedCount} siswa`);
+        summaryNotes.push(`Penyesuaian Rapor (${[clampInfo, intervalInfo].filter(Boolean).join("; ")}) diterapkan pada ${adjustedCount} siswa (termasuk nilai 0)`);
         persistentRulesToSave.push(act);
       } else if (actType === "override_raport_below") {
         const threshold = parseScore(act.threshold);
@@ -1957,8 +2023,7 @@
         let countRaised = 0;
         targetList.forEach(st => {
           const metrics = calcRowMetrics(st, t.tasksConfig || [], opts, true);
-          const curRapor = metrics.computedRata2;
-          if (curRapor === null || (act.skip_zero !== false && curRapor === 0)) return;
+          const curRapor = metrics.computedRata2 !== null ? metrics.computedRata2 : 0;
           if (curRapor < threshold) {
             st.raportOverride = opts.roundRaport ? roundSchoolHalfUp(setTo) : setTo;
             touchedStudentIds.add(st.id);
@@ -2047,10 +2112,9 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         actions = Array.isArray(parsed.actions) ? parsed.actions : [];
       }
       if (!actions.length && !localParsed.unmatchedNames.length) {
-        showCommandResult("❌ Perintah Belum Terbaca", ["Pastikan menuliskan nama kolom (misal: LKS, ATS, ASAS, Resume, Raport) beserta angkanya, atau kata 'bulatkan nilai raport'."], "error");
+        showCommandResult("❌ Perintah Belum Terbaca", ["Pastikan menuliskan nama kolom (misal: LKS, ATS, ASAS, Resume, Raport) beserta angkanya."], "error");
         return;
       }
-      // Terapkan terlebih dahulu semua aksi baru (termasuk LKS / ATS), lalu jalankan ulang aturan artificial rapor agar ikut menghitung LKS yang baru masuk
       const result = applyCommandActionsToTable(t, actions, true, cmdText);
       if (Array.isArray(t.commandRules) && t.commandRules.length) {
         t.commandRules.forEach(rule => applyCommandActionsToTable(t, rule.actions, false, ""));
@@ -2076,7 +2140,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     }
   }
 
-  // ==================== DRIVE BRIDGE (120 DETIK + AUTO-RETRY 2X) ====================
+  // ==================== DRIVE BRIDGE (120 DETIK × 2 RETRY = HINGGA 6 MENIT) ====================
   function toggleOptionalComponent(field, checked) {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
@@ -2196,7 +2260,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
       localStorage.setItem("drive_bridge_url", url);
       updateHeaderBadges();
       box.className = "rounded-xl p-2.5 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium";
-      box.textContent = "✅ Status Drive Bridge Normal! " + (res.message || "Siap membaca folder & file siswa (timeout 120 detik + auto-retry).");
+      box.textContent = "✅ Status Drive Bridge Normal! " + (res.message || "Siap membaca folder & file siswa (timeout longgar 120 detik × 2 retry).");
     } else {
       box.className = "rounded-xl p-2.5 text-[11px] bg-red-50 text-red-700 border border-red-200";
       box.textContent = "❌ " + (res?.error || "Terdapat kesalahan status Drive Bridge.");
@@ -2344,13 +2408,15 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     const noAsas = /\b(tidak\s+ada|ga\s*ada|gak\s*ada|gada|tanpa|non[\s-]?)\s*(nilai\s*)?asas\b/.test(low);
     const hasAsas = !noAsas && (Boolean(currentOpts.asas) || /\b(nilai\s*)?asas\b/.test(low));
     const hasRound = Boolean(currentOpts.roundRaport) || /\bbulat(?:kan|in)?\b|pembulatan|tanpa\s*koma|bilangan\s*bulat/i.test(low);
+    const hasDivAll = Boolean(currentOpts.divideByAllActive) || /(?:nilai\s*)?(?:raport|rapor)\s*=\s*(?:rata2|rata-rata|rata).*(?:tugas|ats|asas|lks)/i.test(low);
     return {
       lks: hasLks,
       resume: hasResume,
       ats: noAts ? false : (hasPositiveAts || atsEqualsAvg || Boolean(currentOpts.ats)),
       atsAutoFromTask: noAts ? false : (atsEqualsAvg || Boolean(currentOpts.atsAutoFromTask)),
       asas: hasAsas,
-      roundRaport: hasRound
+      roundRaport: hasRound,
+      divideByAllActive: hasDivAll
     };
   }
   function parseAspectsFromPrompt(aspekRaw, rubrikText) {
@@ -2575,7 +2641,8 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
           ats: hasExplicitNoAts(combinedRubric) ? false : (curOpts.ats || detectedOpts.ats),
           atsAutoFromTask: hasExplicitNoAts(combinedRubric) ? false : (curOpts.atsAutoFromTask || detectedOpts.atsAutoFromTask),
           asas: curOpts.asas || detectedOpts.asas,
-          roundRaport: curOpts.roundRaport || detectedOpts.roundRaport
+          roundRaport: curOpts.roundRaport || detectedOpts.roundRaport,
+          divideByAllActive: curOpts.divideByAllActive || detectedOpts.divideByAllActive
         };
         harmonizeAllStudentsInTable(targetTable);
         saveState();
@@ -2628,6 +2695,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     document.getElementById("cmOptAts").checked = false;
     document.getElementById("cmOptAtsAuto").checked = false;
     document.getElementById("cmOptAsas").checked = false;
+    document.getElementById("cmOptDivAllActive").checked = false;
     document.getElementById("cmOptRoundRaport").checked = false;
     document.getElementById("classModal").classList.remove("hidden");
   }
@@ -2665,6 +2733,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
     document.getElementById("cmOptAts").checked = Boolean(opts.ats);
     document.getElementById("cmOptAtsAuto").checked = Boolean(opts.atsAutoFromTask);
     document.getElementById("cmOptAsas").checked = Boolean(opts.asas);
+    document.getElementById("cmOptDivAllActive").checked = Boolean(opts.divideByAllActive);
     document.getElementById("cmOptRoundRaport").checked = Boolean(opts.roundRaport);
     document.getElementById("classModal").classList.remove("hidden");
   }
@@ -2681,11 +2750,13 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         ats: document.getElementById("cmOptAts").checked || document.getElementById("cmOptAtsAuto").checked,
         atsAutoFromTask: document.getElementById("cmOptAtsAuto").checked,
         asas: document.getElementById("cmOptAsas").checked,
+        divideByAllActive: document.getElementById("cmOptDivAllActive").checked,
         roundRaport: document.getElementById("cmOptRoundRaport").checked
       };
       const optCols = detectOptionalColsFromAcuan(`${namaTugasInput} ${rubrikText}`, manualOpts);
       if (manualOpts.ats) optCols.ats = true;
       if (manualOpts.atsAutoFromTask) { optCols.ats = true; optCols.atsAutoFromTask = true; }
+      optCols.divideByAllActive = manualOpts.divideByAllActive;
       optCols.roundRaport = manualOpts.roundRaport;
       const promptParsed = buildGroupsFromInputs({ namaTugas: "", rentang: "80-95", deadlineRules, aspekRaw, rubrikText });
       const manualList = namaTugasInput.replace(/\b(infografis|tugas|proyek|praktik)\s*,\s*(\d+)\b/gi, "$1 $2")
@@ -2717,7 +2788,7 @@ Balas HANYA JSON: {"actions": [{"action": "set_column_value", "column": "lks|res
         saveState();
         closeModal("classModal");
         renderDetail();
-        showNotice("Perubahan kop, kolom, dan deadline disimpan (aspek bernilai > 0 otomatis diselaraskan).", "success");
+        showNotice("Perubahan kop, kolom, dan deadline disimpan.", "success");
       } else {
         const obj = {
           id: "tbl_" + uid(),
@@ -3721,7 +3792,7 @@ Balas HANYA JSON valid:
     badge.textContent = remainingPending > 0 ? `${remainingPending} antre` : "Selesai";
   }
 
-  // ==================== KALKULASI METRIK & RENDER TABEL ====================
+  // ==================== KALKULASI METRIK (PEMBAGI KOMPONEN AKTIF) & RENDER TABEL ====================
   function calcRowMetrics(st, tasksConfig, opts, ignoreOverride = false) {
     const taskSlots = [];
     (tasksConfig || []).forEach(tc => {
@@ -3735,14 +3806,36 @@ Balas HANYA JSON valid:
     const effectiveAts = opts.ats
       ? (opts.atsAutoFromTask ? (manualAts !== null ? manualAts : rataTugas) : manualAts)
       : null;
-    const components = [];
-    if (rataTugas !== null) components.push(rataTugas);
-    if (opts.lks && parseScore(st.lks) !== null) components.push(parseScore(st.lks));
-    if (opts.resume && parseScore(st.resume) !== null) components.push(parseScore(st.resume));
-    if (opts.ats && effectiveAts !== null) components.push(effectiveAts);
-    if (opts.asas && parseScore(st.asas) !== null) components.push(parseScore(st.asas));
-    const jumlahNilai = components.length ? components.reduce((acc, v) => acc + v, 0) : null;
-    const rawUnroundedRata2 = avgOnlyFilled(components);
+
+    const activeComponentValues = [];
+    let activeComponentCount = 0;
+
+    if ((tasksConfig || []).length > 0) {
+      activeComponentCount++;
+      if (rataTugas !== null) activeComponentValues.push(rataTugas);
+    }
+    if (opts.lks) {
+      activeComponentCount++;
+      if (parseScore(st.lks) !== null) activeComponentValues.push(parseScore(st.lks));
+    }
+    if (opts.resume) {
+      activeComponentCount++;
+      if (parseScore(st.resume) !== null) activeComponentValues.push(parseScore(st.resume));
+    }
+    if (opts.ats) {
+      activeComponentCount++;
+      if (effectiveAts !== null) activeComponentValues.push(effectiveAts);
+    }
+    if (opts.asas) {
+      activeComponentCount++;
+      if (parseScore(st.asas) !== null) activeComponentValues.push(parseScore(st.asas));
+    }
+
+    const jumlahNilai = activeComponentValues.length ? activeComponentValues.reduce((acc, v) => acc + v, 0) : null;
+    const rawUnroundedRata2 = (opts.divideByAllActive && activeComponentCount > 0)
+      ? ((jumlahNilai ?? 0) / activeComponentCount)
+      : avgOnlyFilled(activeComponentValues);
+
     const computedRata2 = rawUnroundedRata2 === null
       ? null
       : (opts.roundRaport ? roundSchoolHalfUp(rawUnroundedRata2) : rawUnroundedRata2);
@@ -3863,15 +3956,19 @@ Balas HANYA JSON valid:
     document.getElementById("optChkAts").checked = Boolean(opts.ats);
     document.getElementById("optChkAtsAuto").checked = Boolean(opts.atsAutoFromTask);
     document.getElementById("optChkAsas").checked = Boolean(opts.asas);
+    document.getElementById("optChkDivAllActive").checked = Boolean(opts.divideByAllActive);
     document.getElementById("optChkRoundRaport").checked = Boolean(opts.roundRaport);
+    const divInfo = opts.divideByAllActive
+      ? " · Pembagi Rapor: SEMUA komponen aktif (kosong = 0)."
+      : " · Pembagi Rapor: komponen terisi saja.";
     const roundInfo = opts.roundRaport
-      ? " · Pembulatan Rapor AKTIF (≥0,5 naik ke atas, <0,5 turun; contoh 87,8 → 88, 86,4 → 86)."
-      : " · Pembulatan Rapor NONAKTIF (tampil 1 angka desimal).";
+      ? " · Pembulatan Rapor AKTIF (≥0,5 naik ke atas)."
+      : " · Pembulatan Rapor NONAKTIF (1 desimal).";
     document.getElementById("atsPolicyInfo").textContent = (opts.ats
       ? (opts.atsAutoFromTask
-          ? "Kolom ATS aktif: nilai otomatis terisi dari Rata2 Nilai Tugas."
-          : "Kolom ATS aktif: terpisah dari Rata2 Tugas.")
-      : "Centang 'ATS' untuk menampilkan kolom Nilai ATS.") + roundInfo;
+          ? "Kolom ATS aktif: otomatis dari Rata2 Tugas."
+          : "Kolom ATS aktif: mandiri.")
+      : "Centang 'ATS' untuk kolom Nilai ATS.") + divInfo + roundInfo;
     document.getElementById("optionalUploadButtons").innerHTML = `
       <label class="py-1.5 px-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-[10px] font-semibold text-center cursor-pointer">
         📊 ASAS
@@ -3939,309 +4036,305 @@ Balas HANYA JSON valid:
     let subHeaders = "";
     tasksCfg.forEach((tc, gIdx) => {
       const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
-      const headerBg = gIdx % 2 === 0 ? "bg-teal-50/80" : "bg-sky-50/80";
-      topHeaders += `
-        <th colspan="${aspects.length}" class="border border-slate-300 px-2 py-1.5 ${headerBg}">
-          <div class="flex items-center justify-center gap-1">
-            <span>${esc(tc.name)}</span>
-            <button type="button" onclick="removeTaskColumn('${tc.id}')" title="Hapus kolom tugas ini" class="text-[10px] text-red-600 hover:underline ml-1">×</button>
-          </div>
-          <div class="font-normal text-[9.5px] text-slate-600">${esc(tc.deadline ? `Deadline: ${tc.deadline}` : `Rentang ${tc.range || "80-95"}`)}</div>
-        </th>
-      `;
+      const headerBg = gIdx % 2 === 0 ? "bg-teal-900" : "bg-slate-800";
+      const subBg = gIdx % 2 === 0 ? "bg-teal-800" : "bg-slate-700";
+      const dlBadge = tc.deadline ? `<div class="text-[9.5px] font-normal text-amber-200 mt-0.5">⏰ ${esc(tc.deadline)}</div>` : "";
+      topHeaders += `<th colspan="${aspects.length}" class="border border-slate-300 px-2 py-1.5 ${headerBg} text-white">
+        <div class="flex items-center justify-center gap-1">
+          <span>${esc(tc.name)}</span>
+          <button type="button" onclick="removeTaskColumn('${tc.id}')" title="Hapus kolom ini" class="text-[10px] text-red-200 hover:text-white px-1 rounded no-print">×</button>
+        </div>
+        ${dlBadge}
+      </th>`;
       aspects.forEach(asp => {
-        subHeaders += `<th class="border border-slate-300 px-1.5 py-1 bg-slate-50 text-[10px] font-semibold">${esc(asp)}</th>`;
+        subHeaders += `<th class="border border-slate-300 px-1.5 py-1.5 ${subBg} text-white font-medium min-w-[72px]">${esc(asp)}</th>`;
       });
     });
-    topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-emerald-50/80 w-20">Rata2 Nilai Tugas</th>`;
-    if (opts.lks) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-amber-50/80 w-24">Nilai LKS / Buku Paket</th>`;
-    if (opts.resume) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-cyan-50/80 w-20">Nilai Resume</th>`;
-    if (opts.ats) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-indigo-50/80 w-20">Nilai ATS${opts.atsAutoFromTask ? '<br><span class="font-normal text-[9px] text-indigo-700">(=Rata2 Tugas)</span>' : ""}</th>`;
-    if (opts.asas) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-purple-50/80 w-20">Nilai ASAS</th>`;
+    topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-teal-950 text-white min-w-[78px]">Rata2 Nilai Tugas</th>`;
+    if (opts.ats) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-indigo-900 text-white min-w-[74px]">Nilai ATS</th>`;
+    if (opts.lks) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-amber-900 text-white min-w-[74px]">LKS / Buku Paket</th>`;
+    if (opts.resume) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-cyan-900 text-white min-w-[72px]">Resume</th>`;
+    if (opts.asas) topHeaders += `<th rowspan="2" class="border border-slate-300 px-2 py-2 bg-purple-900 text-white min-w-[72px]">ASAS</th>`;
+    const avgLabel = opts.roundRaport
+      ? "Rata2 Nilai (Bulat Rapor)"
+      : "Rata2 Nilai (Rapor)";
     topHeaders += `
-      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-blue-50/80 w-20">Jumlah Nilai</th>
-      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-slate-200 w-20">Rata2 Nilai<br><span class="font-normal text-[9px] text-slate-600">${opts.roundRaport ? "(Bulat Rapor)" : "(Raport)"}</span></th>
-      <th rowspan="2" class="border border-slate-300 px-2 py-2 w-20">Catatan</th>
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-slate-900 text-white min-w-[82px]">Jumlah Nilai</th>
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 bg-slate-900 text-white min-w-[88px]">${avgLabel}</th>
+      <th rowspan="2" class="border border-slate-300 px-2 py-2 min-w-[88px] no-print">Keterangan</th>
     `;
-    document.getElementById("dynamicThead").innerHTML = `
-      <tr class="bg-slate-100 text-slate-800 font-bold text-center">${topHeaders}</tr>
-      <tr class="text-slate-700 text-center">${subHeaders}</tr>
-    `;
+    document.getElementById("dynamicThead").innerHTML = `<tr>${topHeaders}</tr><tr>${subHeaders}</tr>`;
+    const totalCols = 5 + tasksCfg.reduce((a, tc) => a + (tc.aspects?.length || 3), 0) + (opts.ats ? 1 : 0) + (opts.lks ? 1 : 0) + (opts.resume ? 1 : 0) + (opts.asas ? 1 : 0);
     const tbody = document.getElementById("dynamicTbody");
     const tfoot = document.getElementById("dynamicTfoot");
-    const totalAspectCols = tasksCfg.reduce((sum, tc) => sum + ((tc.aspects && tc.aspects.length) || 1), 0);
-    const activeOptCount = (opts.lks ? 1 : 0) + (opts.resume ? 1 : 0) + (opts.ats ? 1 : 0) + (opts.asas ? 1 : 0);
     if (!students.length) {
-      tbody.innerHTML = `<tr><td colspan="${5 + totalAspectCols + activeOptCount}" class="py-8 text-center text-slate-400">Belum ada data. Gunakan tombol <strong>Impor Daftar</strong> di panel nomor 1, atau unggah dokumen tugas/link di panel nomor 2.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${totalCols}" class="py-8 text-center text-slate-400">Belum ada data pada tabel ini. Impor daftar atau unggah dokumen tugas pada Panel 2.</td></tr>`;
       tfoot.innerHTML = "";
       return;
     }
-    const colBuckets = {};
-    const pushSlot = (k, val) => {
-      if (!colBuckets[k]) colBuckets[k] = [];
-      colBuckets[k].push(parseScore(val));
-    };
-    const fmt = (v) => {
-      const p = parseScore(v);
-      return p === null ? "-" : p.toFixed(1).replace(/\.0$/, "");
-    };
-    const fmtRapor = (v) => {
-      const p = parseScore(v);
-      if (p === null) return "-";
-      return opts.roundRaport ? String(roundSchoolHalfUp(p)) : p.toFixed(1).replace(/\.0$/, "");
-    };
+    const allRataTugas = [], allAts = [], allLks = [], allResume = [], allAsas = [], allJumlah = [], allRataAkhir = [];
     tbody.innerHTML = students.map((st, idx) => {
-      const { rataTugas, effectiveAts, jumlahNilai, nilaiRata2, computedRata2, rawUnroundedRata2, isOverridden } = calcRowMetrics(st, tasksCfg, opts);
+      const m = calcRowMetrics(st, tasksCfg, opts, false);
+      if (m.rataTugas !== null) allRataTugas.push(m.rataTugas);
+      if (m.effectiveAts !== null) allAts.push(m.effectiveAts);
+      if (parseScore(st.lks) !== null) allLks.push(parseScore(st.lks));
+      if (parseScore(st.resume) !== null) allResume.push(parseScore(st.resume));
+      if (parseScore(st.asas) !== null) allAsas.push(parseScore(st.asas));
+      if (m.jumlahNilai !== null) allJumlah.push(m.jumlahNilai);
+      if (m.nilaiRata2 !== null) allRataAkhir.push(m.nilaiRata2);
       const stQueue = state.queue.filter(q => q.tableId === activeTableId && q.studentId === st.id);
       const hasPending = stQueue.some(q => q.status === "pending");
       const hasError = stQueue.some(q => q.status === "error");
-      let dynamicCells = "";
+      let rowCells = `
+        <td class="border border-slate-300 px-2 py-1 text-center font-medium text-slate-500">${idx + 1}</td>
+        <td class="border border-slate-300 px-2.5 py-1 font-semibold text-slate-900">${esc(st.name)}</td>
+      `;
       tasksCfg.forEach(tc => {
         const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
         aspects.forEach((_, aIdx) => {
-          const scoreKey = `${tc.id}_${aIdx}`;
-          const parsedVal = parseScore(st.scores ? st.scores[scoreKey] : null);
-          const inputVal = parsedVal === null ? "" : parsedVal;
-          const zeroCls = parsedVal === 0 ? "num-zero" : "";
-          pushSlot(scoreKey, parsedVal);
-          dynamicCells += `<td class="border border-slate-300 px-1 py-1 text-center">
-            <input type="number" step="0.1" value="${inputVal}" onchange="updateDynamicScore('${st.id}','${scoreKey}',this.value)" class="num-input ${zeroCls}" />
+          const cellKey = `${tc.id}_${aIdx}`;
+          const val = parseScore(st.scores ? st.scores[cellKey] : null);
+          const isZero = val === 0;
+          rowCells += `<td class="border border-slate-300 px-1 py-1 text-center">
+            <input type="number" min="0" max="100" value="${val ?? ""}" onchange="updateDynamicScore('${st.id}','${cellKey}',this.value)" class="num-input ${isZero ? "num-zero" : ""}" />
           </td>`;
         });
       });
-      const parsedLks = parseScore(st.lks);
-      const parsedResume = parseScore(st.resume);
-      const parsedAsas = parseScore(st.asas);
-      pushSlot("rataTugas", rataTugas);
-      pushSlot("jumlahNilai", jumlahNilai);
-      pushSlot("nilaiRata2", nilaiRata2);
-      let optCells = "";
+      const rTugasDisp = m.rataTugas !== null ? String(Math.round(m.rataTugas * 10) / 10).replace(".", ",") : "-";
+      rowCells += `<td class="border border-slate-300 px-2 py-1 text-center font-bold bg-teal-50/60 text-teal-900">${rTugasDisp}</td>`;
+      if (opts.ats) {
+        const dispAts = m.effectiveAts !== null ? Math.round(m.effectiveAts * 10) / 10 : "";
+        rowCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-indigo-50/40">
+          <input type="number" min="0" max="100" step="0.1" value="${dispAts}" onchange="updateDynamicScore('${st.id}','ats',this.value)" class="num-input ${dispAts === 0 ? "num-zero" : ""}" />
+        </td>`;
+      }
       if (opts.lks) {
-        pushSlot("lks", parsedLks);
-        optCells += `<td class="border border-slate-300 px-1 py-1 text-center"><input type="number" step="0.1" value="${parsedLks === null ? "" : parsedLks}" onchange="updateDynamicScore('${st.id}','lks',this.value)" class="num-input ${parsedLks === 0 ? "num-zero" : ""}" /></td>`;
+        rowCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-amber-50/30"><input type="number" min="0" max="100" value="${st.lks ?? ""}" onchange="updateDynamicScore('${st.id}','lks',this.value)" class="num-input" /></td>`;
       }
       if (opts.resume) {
-        pushSlot("resume", parsedResume);
-        optCells += `<td class="border border-slate-300 px-1 py-1 text-center"><input type="number" step="0.1" value="${parsedResume === null ? "" : parsedResume}" onchange="updateDynamicScore('${st.id}','resume',this.value)" class="num-input ${parsedResume === 0 ? "num-zero" : ""}" /></td>`;
-      }
-      if (opts.ats) {
-        pushSlot("ats", effectiveAts);
-        const atsInputVal = effectiveAts === null ? "" : Number(effectiveAts.toFixed(1));
-        optCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-indigo-50/30"><input type="number" step="0.1" value="${atsInputVal}" onchange="updateDynamicScore('${st.id}','ats',this.value)" class="num-input font-semibold text-indigo-900 ${effectiveAts === 0 ? "num-zero" : ""}" /></td>`;
+        rowCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-cyan-50/30"><input type="number" min="0" max="100" value="${st.resume ?? ""}" onchange="updateDynamicScore('${st.id}','resume',this.value)" class="num-input" /></td>`;
       }
       if (opts.asas) {
-        pushSlot("asas", parsedAsas);
-        optCells += `<td class="border border-slate-300 px-1 py-1 text-center"><input type="number" step="0.1" value="${parsedAsas === null ? "" : parsedAsas}" onchange="updateDynamicScore('${st.id}','asas',this.value)" class="num-input ${parsedAsas === 0 ? "num-zero" : ""}" /></td>`;
+        rowCells += `<td class="border border-slate-300 px-1 py-1 text-center bg-purple-50/30"><input type="number" min="0" max="100" value="${st.asas ?? ""}" onchange="updateDynamicScore('${st.id}','asas',this.value)" class="num-input" /></td>`;
       }
-      const badge = hasPending
-        ? `<span class="ml-1 text-[9px] bg-indigo-100 text-indigo-700 px-1 rounded">Antre</span>`
-        : hasError
-        ? `<span class="ml-1 text-[9px] bg-red-100 text-red-700 px-1 rounded">Gagal</span>`
-        : "";
-      const rawHint = (opts.roundRaport && rawUnroundedRata2 !== null && !isOverridden && Math.abs(rawUnroundedRata2 - nilaiRata2) > 0.01)
-        ? `title="Asli sebelum pembulatan: ${rawUnroundedRata2.toFixed(2)}"`
-        : "";
-      const raporHighlight = isOverridden
-        ? `bg-violet-100 text-violet-950 font-extrabold" title="Nilai disesuaikan aturan (Asli: ${fmtRapor(computedRata2)})`
-        : `bg-slate-100 text-slate-900 font-bold" ${rawHint}`;
-      return `<tr class="hover:bg-slate-50/80">
-        <td class="border border-slate-300 px-2 py-1 text-center text-slate-500">${idx + 1}</td>
-        <td class="border border-slate-300 px-2.5 py-1 font-medium text-slate-900">${esc(st.name)}${badge}</td>
-        ${dynamicCells}
-        <td class="border border-slate-300 px-2 py-1 text-center font-bold text-teal-900 bg-emerald-50/30">${fmt(rataTugas)}</td>
-        ${optCells}
-        <td class="border border-slate-300 px-2 py-1 text-center font-semibold text-slate-800 bg-blue-50/20">${fmt(jumlahNilai)}</td>
-        <td class="border border-slate-300 px-2 py-1 text-center ${raporHighlight}">${fmtRapor(nilaiRata2)}${isOverridden ? '<span class="block text-[8.5px] font-normal text-violet-700">Adj</span>' : ""}</td>
-        <td class="border border-slate-300 px-2 py-1 text-center">
-          <button type="button" onclick="openStudentModal('${st.id}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-teal-100 text-teal-800 text-[10px] font-semibold">Catatan</button>
-        </td>
-      </tr>`;
+      let statusBadge = `<button type="button" onclick="openStudentModal('${st.id}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[10px]">Catatan</button>`;
+      if (hasPending) statusBadge = `<button type="button" onclick="openStudentModal('${st.id}')" class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-semibold text-[10px]">Antre</button>`;
+      else if (hasError) statusBadge = `<button type="button" onclick="openStudentModal('${st.id}')" class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold text-[10px]">Gagal</button>`;
+      const jumlahDisp = m.jumlahNilai !== null ? String(Math.round(m.jumlahNilai * 10) / 10).replace(".", ",") : "-";
+      const rataAkhirDisp = m.nilaiRata2 !== null
+        ? (opts.roundRaport ? String(m.nilaiRata2) : String(Math.round(m.nilaiRata2 * 10) / 10).replace(".", ","))
+        : "-";
+      const overrideStar = m.isOverridden ? `<span class="text-violet-700 font-bold ml-0.5" title="Nilai disesuaikan aturan">*</span>` : "";
+      rowCells += `
+        <td class="border border-slate-300 px-2 py-1 text-center font-semibold bg-slate-50">${jumlahDisp}</td>
+        <td class="border border-slate-300 px-2 py-1 text-center font-bold ${m.isOverridden ? "bg-violet-50/70 text-violet-950" : "bg-slate-100 text-slate-900"}">${rataAkhirDisp}${overrideStar}</td>
+        <td class="border border-slate-300 px-1.5 py-1 text-center no-print">${statusBadge}</td>
+      `;
+      return `<tr class="hover:bg-teal-50/30">${rowCells}</tr>`;
     }).join("");
-    let footCells = "";
+    const fmtAvg = (arr, forceRound = false) => {
+      if (!arr.length) return "-";
+      const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+      if (forceRound) return String(roundSchoolHalfUp(mean));
+      return String(Math.round(mean * 10) / 10).replace(".", ",");
+    };
+    let footCells = `<td colspan="2" class="border border-slate-300 px-2.5 py-2 text-right">Rata-rata Kelas:</td>`;
     tasksCfg.forEach(tc => {
       const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
       aspects.forEach((_, aIdx) => {
-        footCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${fmt(avgOnlyFilled(colBuckets[`${tc.id}_${aIdx}`]))}</td>`;
+        const vals = students.map(s => parseScore(s.scores ? s.scores[`${tc.id}_${aIdx}`] : null)).filter(v => v !== null);
+        footCells += `<td class="border border-slate-300 px-1 py-2 text-center">${fmtAvg(vals)}</td>`;
       });
     });
-    let footOptCells = "";
-    if (opts.lks) footOptCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${fmt(avgOnlyFilled(colBuckets["lks"]))}</td>`;
-    if (opts.resume) footOptCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${fmt(avgOnlyFilled(colBuckets["resume"]))}</td>`;
-    if (opts.ats) footOptCells += `<td class="border border-slate-300 px-1 py-1.5 text-center text-indigo-900">${fmt(avgOnlyFilled(colBuckets["ats"]))}</td>`;
-    if (opts.asas) footOptCells += `<td class="border border-slate-300 px-1 py-1.5 text-center">${fmt(avgOnlyFilled(colBuckets["asas"]))}</td>`;
-    tfoot.innerHTML = `<tr>
-      <td colspan="2" class="border border-slate-300 px-2.5 py-1.5 text-right uppercase">RATA-RATA</td>
-      ${footCells}
-      <td class="border border-slate-300 px-2 py-1.5 text-center text-teal-900">${fmt(avgOnlyFilled(colBuckets["rataTugas"]))}</td>
-      ${footOptCells}
-      <td class="border border-slate-300 px-2 py-1.5 text-center">${fmt(avgOnlyFilled(colBuckets["jumlahNilai"]))}</td>
-      <td class="border border-slate-300 px-2 py-1.5 text-center">${fmt(avgOnlyFilled(colBuckets["nilaiRata2"]))}</td>
-      <td class="border border-slate-300 px-2 py-1.5 text-center">-</td>
-    </tr>`;
+    footCells += `<td class="border border-slate-300 px-2 py-2 text-center text-teal-900">${fmtAvg(allRataTugas)}</td>`;
+    if (opts.ats) footCells += `<td class="border border-slate-300 px-2 py-2 text-center text-indigo-900">${fmtAvg(allAts)}</td>`;
+    if (opts.lks) footCells += `<td class="border border-slate-300 px-2 py-2 text-center">${fmtAvg(allLks)}</td>`;
+    if (opts.resume) footCells += `<td class="border border-slate-300 px-2 py-2 text-center">${fmtAvg(allResume)}</td>`;
+    if (opts.asas) footCells += `<td class="border border-slate-300 px-2 py-2 text-center">${fmtAvg(allAsas)}</td>`;
+    footCells += `
+      <td class="border border-slate-300 px-2 py-2 text-center">${fmtAvg(allJumlah)}</td>
+      <td class="border border-slate-300 px-2 py-2 text-center">${fmtAvg(allRataAkhir, opts.roundRaport)}</td>
+      <td class="border border-slate-300 px-2 py-2 no-print"></td>
+    `;
+    tfoot.innerHTML = `<tr>${footCells}</tr>`;
   }
 
-  // ==================== EKSPOR EXCEL (.XLSX) DENGAN RUMUS & PEMBULATAN ====================
-  function colToLetter(colIdx1Based) {
-    let temp = colIdx1Based, letter = "";
-    while (temp > 0) {
-      let rem = (temp - 1) % 26;
-      letter = String.fromCharCode(65 + rem) + letter;
-      temp = Math.floor((temp - rem - 1) / 26);
+  // ==================== EKSPOR EXCEL GURU & SISWA (CLEAN TANPA LABEL ADJ) ====================
+  function colIdxToLetter(idx) {
+    let s = "";
+    let n = idx + 1;
+    while (n > 0) {
+      const m = (n - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      n = Math.floor((n - 1) / 26);
     }
-    return letter;
+    return s;
   }
-  function exportExcelWithFormulas(mode) {
+  function exportExcelWithFormulas(mode = "guru") {
     const t = state.tables.find(x => x.id === activeTableId);
     if (!t) return;
     const opts = ensureTableOpts(t);
     const students = state.students.filter(s => s.tableId === activeTableId);
     const tasksCfg = t.tasksConfig || [];
-    const isClassEntity = t.entityType === "kelas";
-    const wsData = [
-      [isClassEntity ? "DAFTAR KELAS DAN NILAI PENILAIAN" : "DAFTAR NAMA DAN NILAI MURID"],
-      [t.madrasah],
-      [`TAHUN AJARAN ${t.tahun}`],
-      [`Kelas: ${t.kelas}`, "", "", `Wali Kelas: ${t.wali || "-"}`],
-      []
-    ];
-    const headerRow1 = ["No", isClassEntity ? "Kelas" : "Nama"];
-    const headerRow2 = ["", ""];
-    const merges = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 12 } },
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 12 } },
-      { s: { r: 2, c: 0 }, e: { r: 2, c: 12 } },
-      { s: { r: 5, c: 0 }, e: { r: 6, c: 0 } },
-      { s: { r: 5, c: 1 }, e: { r: 6, c: 1 } }
-    ];
+    const isSiswa = mode === "siswa";
+    const subjectColLabel = t.entityType === "kelas" ? "Kelas" : "Nama";
+    const judulKop = t.entityType === "kelas" ? "DAFTAR KELAS DAN NILAI PENILAIAN" : "DAFTAR NAMA DAN NILAI MURID";
+    const row1 = ["No", subjectColLabel];
+    const row2 = ["", ""];
+    const merges = [{ s: { r: 5, c: 0 }, e: { r: 6, c: 0 } }, { s: { r: 5, c: 1 }, e: { r: 6, c: 1 } }];
     let curCol = 2;
-    const taskColRanges = [];
+    const taskStartCol = curCol;
     tasksCfg.forEach(tc => {
       const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
-      const startC = curCol;
-      headerRow1.push(tc.deadline ? `${tc.name} (Deadline: ${tc.deadline})` : tc.name);
-      for (let i = 1; i < aspects.length; i++) headerRow1.push("");
-      aspects.forEach(asp => headerRow2.push(asp));
-      if (aspects.length > 1) merges.push({ s: { r: 5, c: startC }, e: { r: 5, c: curCol + aspects.length - 1 } });
-      taskColRanges.push({ start1: startC + 1, end1: curCol + aspects.length });
+      row1.push(tc.deadline ? `${tc.name} (Batas: ${tc.deadline})` : tc.name);
+      for (let i = 1; i < aspects.length; i++) row1.push("");
+      aspects.forEach(a => row2.push(a));
+      merges.push({ s: { r: 5, c: curCol }, e: { r: 5, c: curCol + aspects.length - 1 } });
       curCol += aspects.length;
     });
-    const rataTugasCol1 = curCol + 1;
-    headerRow1.push("Rata2 Nilai Tugas");
-    headerRow2.push("");
-    merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-    curCol++;
-    let lksCol1 = null, resumeCol1 = null, atsCol1 = null, asasCol1 = null;
+    const taskEndCol = curCol - 1;
+    const rataTugasCol = curCol++;
+    row1.push("Rata2 Nilai Tugas"); row2.push("");
+    merges.push({ s: { r: 5, c: rataTugasCol }, e: { r: 6, c: rataTugasCol } });
+    const summaryRefs = [rataTugasCol];
+    let atsCol = -1, lksCol = -1, resumeCol = -1, asasCol = -1;
+    if (opts.ats) {
+      atsCol = curCol++; summaryRefs.push(atsCol);
+      row1.push("Nilai ATS"); row2.push("");
+      merges.push({ s: { r: 5, c: atsCol }, e: { r: 6, c: atsCol } });
+    }
     if (opts.lks) {
-      lksCol1 = curCol + 1;
-      headerRow1.push("Nilai LKS / Buku Paket");
-      headerRow2.push("");
-      merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-      curCol++;
+      lksCol = curCol++; summaryRefs.push(lksCol);
+      row1.push("LKS / Buku Paket"); row2.push("");
+      merges.push({ s: { r: 5, c: lksCol }, e: { r: 6, c: lksCol } });
     }
     if (opts.resume) {
-      resumeCol1 = curCol + 1;
-      headerRow1.push("Nilai Resume");
-      headerRow2.push("");
-      merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-      curCol++;
-    }
-    if (opts.ats) {
-      atsCol1 = curCol + 1;
-      headerRow1.push(opts.atsAutoFromTask ? "Nilai ATS (=Rata2 Tugas)" : "Nilai ATS");
-      headerRow2.push("");
-      merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-      curCol++;
+      resumeCol = curCol++; summaryRefs.push(resumeCol);
+      row1.push("Resume"); row2.push("");
+      merges.push({ s: { r: 5, c: resumeCol }, e: { r: 6, c: resumeCol } });
     }
     if (opts.asas) {
-      asasCol1 = curCol + 1;
-      headerRow1.push("Nilai ASAS");
-      headerRow2.push("");
-      merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-      curCol++;
+      asasCol = curCol++; summaryRefs.push(asasCol);
+      row1.push("ASAS"); row2.push("");
+      merges.push({ s: { r: 5, c: asasCol }, e: { r: 6, c: asasCol } });
     }
-    const jumlahCol1 = curCol + 1;
-    headerRow1.push("Jumlah Nilai");
-    headerRow2.push("");
-    merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-    curCol++;
-    const rataAkhirCol1 = curCol + 1;
-    headerRow1.push(opts.roundRaport ? "Rata2 Nilai (Bulat Rapor)" : "Rata2 Nilai (Raport)");
-    headerRow2.push("");
-    merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-    curCol++;
-    if (mode === "guru") {
-      headerRow1.push("Catatan / Alasan Penilaian");
-      headerRow2.push("");
+    const jumlahCol = curCol++;
+    const rataAkhirCol = curCol++;
+    row1.push("Jumlah Nilai"); row2.push("");
+    row1.push(opts.roundRaport ? "Rata2 Nilai (Bulat Rapor)" : "Rata2 Nilai (Rapor)"); row2.push("");
+    merges.push({ s: { r: 5, c: jumlahCol }, e: { r: 6, c: jumlahCol } });
+    merges.push({ s: { r: 5, c: rataAkhirCol }, e: { r: 6, c: rataAkhirCol } });
+    if (!isSiswa) {
+      row1.push("Keterangan"); row2.push("");
       merges.push({ s: { r: 5, c: curCol }, e: { r: 6, c: curCol } });
-      curCol++;
     }
-    wsData.push(headerRow1, headerRow2);
-    const startRowExcel = 8;
-    const firstTaskLtr = colToLetter(3);
-    const lastTaskLtr = colToLetter(rataTugasCol1 - 1);
-    const rataTugasLtr = colToLetter(rataTugasCol1);
-    const sumRefsBuilder = (r) => {
-      const refs = [`${rataTugasLtr}${r}`];
-      if (lksCol1) refs.push(`${colToLetter(lksCol1)}${r}`);
-      if (resumeCol1) refs.push(`${colToLetter(resumeCol1)}${r}`);
-      if (atsCol1) refs.push(`${colToLetter(atsCol1)}${r}`);
-      if (asasCol1) refs.push(`${colToLetter(asasCol1)}${r}`);
-      return refs;
-    };
-    students.forEach((st, i) => {
-      const r = startRowExcel + i;
-      const metrics = calcRowMetrics(st, tasksCfg, opts);
-      const row = [i + 1, st.name];
+    const aoa = [
+      [judulKop],
+      [t.madrasah],
+      [`TAHUN AJARAN ${t.tahun}`],
+      [`Kelas : ${t.kelas}`, "", "", `Wali Kelas : ${t.wali || "-"}`],
+      [],
+      row1,
+      row2
+    ];
+    students.forEach((st, idx) => {
+      const rArr = [idx + 1, st.name];
       tasksCfg.forEach(tc => {
         const aspects = tc.aspects && tc.aspects.length ? tc.aspects : ["Orisinalitas", "Kreativitas", "Kesesuaian dengan Tema"];
         aspects.forEach((_, aIdx) => {
-          const p = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
-          row.push(p === null ? "" : p);
+          const val = parseScore(st.scores ? st.scores[`${tc.id}_${aIdx}`] : null);
+          rArr.push(val !== null ? val : "");
         });
       });
-      const refs = sumRefsBuilder(r);
-      const sumExpr = refs.join("+");
-      const countExpr = refs.map(ref => `COUNT(${ref})`).join("+");
-      const rawAvgFormula = `IFERROR((${sumExpr})/(${countExpr}),"")`;
-      const finalRaporFormula = opts.roundRaport ? `IFERROR(ROUND((${sumExpr})/(${countExpr}),0),"")` : rawAvgFormula;
-      row.push({ t: "n", f: taskColRanges.length ? `IFERROR(AVERAGE(${firstTaskLtr}${r}:${lastTaskLtr}${r}),"")` : "" });
-      if (lksCol1) row.push(parseScore(st.lks) ?? "");
-      if (resumeCol1) row.push(parseScore(st.resume) ?? "");
-      if (atsCol1) {
-        const manualAts = parseScore(st.ats);
-        if (manualAts !== null) row.push(manualAts);
-        else if (opts.atsAutoFromTask) row.push({ t: "n", f: `IF(${rataTugasLtr}${r}="","",${rataTugasLtr}${r})` });
-        else row.push("");
+      rArr.push("");
+      if (opts.ats) {
+        const m = calcRowMetrics(st, tasksCfg, opts, false);
+        rArr.push(m.effectiveAts !== null ? Math.round(m.effectiveAts * 10) / 10 : "");
       }
-      if (asasCol1) row.push(parseScore(st.asas) ?? "");
-      row.push({ t: "n", f: `IF((${countExpr})=0,"",${sumExpr})` });
-      if (metrics.isOverridden) {
-        row.push(metrics.nilaiRata2);
-      } else {
-        row.push({ t: "n", f: finalRaporFormula });
-      }
-      if (mode === "guru") row.push(st.notes || "");
-      wsData.push(row);
+      if (opts.lks) rArr.push(parseScore(st.lks) ?? "");
+      if (opts.resume) rArr.push(parseScore(st.resume) ?? "");
+      if (opts.asas) rArr.push(parseScore(st.asas) ?? "");
+      rArr.push("");
+      rArr.push("");
+      if (!isSiswa) rArr.push(st.notes || "");
+      aoa.push(rArr);
     });
-    const endRowExcel = startRowExcel + students.length - 1;
-    const footerRow = ["RATA-RATA", ""];
-    merges.push({ s: { r: wsData.length, c: 0 }, e: { r: wsData.length, c: 1 } });
-    for (let c1 = 3; c1 <= rataAkhirCol1; c1++) {
-      const ltr = colToLetter(c1);
-      footerRow.push(students.length ? { t: "n", f: `IFERROR(AVERAGE(${ltr}${startRowExcel}:${ltr}${endRowExcel}),"")` } : "");
+    const avgRow = ["Rata-rata Kelas", ""];
+    for (let c = 2; c <= rataAkhirCol; c++) avgRow.push("");
+    if (!isSiswa) avgRow.push("");
+    aoa.push(avgRow);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: curCol - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: curCol - 1 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: curCol - 1 } },
+      ...merges,
+      { s: { r: 7 + students.length, c: 0 }, e: { r: 7 + students.length, c: 1 } }
+    ];
+    const activeCompCount = summaryRefs.length;
+    students.forEach((st, idx) => {
+      const excelRow = 8 + idx;
+      const m = calcRowMetrics(st, tasksCfg, opts, false);
+      if (taskEndCol >= taskStartCol) {
+        ws[`${colIdxToLetter(rataTugasCol)}${excelRow}`] = {
+          t: "n",
+          f: `IFERROR(AVERAGE(${colIdxToLetter(taskStartCol)}${excelRow}:${colIdxToLetter(taskEndCol)}${excelRow}),"")`,
+          v: m.rataTugas ?? 0
+        };
+      }
+      if (opts.ats && opts.atsAutoFromTask && parseScore(st.ats) === null && atsCol >= 0) {
+        ws[`${colIdxToLetter(atsCol)}${excelRow}`] = {
+          t: "n",
+          f: `IF(${colIdxToLetter(rataTugasCol)}${excelRow}="","",${colIdxToLetter(rataTugasCol)}${excelRow})`,
+          v: m.effectiveAts ?? 0
+        };
+      }
+      const refCells = summaryRefs.map(c => `${colIdxToLetter(c)}${excelRow}`).join(",");
+      ws[`${colIdxToLetter(jumlahCol)}${excelRow}`] = {
+        t: "n",
+        f: `IF(COUNT(${refCells})=0,"",SUM(${refCells}))`,
+        v: m.jumlahNilai ?? 0
+      };
+      const overrideVal = parseScore(st.raportOverride);
+      if (overrideVal !== null) {
+        const finalOvr = opts.roundRaport ? roundSchoolHalfUp(overrideVal) : overrideVal;
+        ws[`${colIdxToLetter(rataAkhirCol)}${excelRow}`] = {
+          t: "n",
+          v: finalOvr
+        };
+      } else {
+        const avgFormula = opts.divideByAllActive
+          ? (opts.roundRaport
+              ? `IF(COUNT(${refCells})=0,"",ROUND(SUM(${refCells})/${activeCompCount},0))`
+              : `IF(COUNT(${refCells})=0,"",SUM(${refCells})/${activeCompCount})`)
+          : (opts.roundRaport
+              ? `IFERROR(ROUND(AVERAGE(${refCells}),0),"")`
+              : `IFERROR(AVERAGE(${refCells}),"")`);
+        ws[`${colIdxToLetter(rataAkhirCol)}${excelRow}`] = {
+          t: "n",
+          f: avgFormula,
+          v: m.nilaiRata2 ?? 0
+        };
+      }
+    });
+    const footerExcelRow = 8 + students.length;
+    const endStudentExcelRow = 7 + students.length;
+    for (let c = 2; c <= rataAkhirCol; c++) {
+      const colL = colIdxToLetter(c);
+      const isFinalRaportCol = c === rataAkhirCol && opts.roundRaport;
+      ws[`${colL}${footerExcelRow}`] = {
+        t: "n",
+        f: isFinalRaportCol
+          ? `IFERROR(ROUND(AVERAGE(${colL}8:${colL}${endStudentExcelRow}),0),"")`
+          : `IFERROR(AVERAGE(${colL}8:${colL}${endStudentExcelRow}),"")`
+      };
     }
-    if (mode === "guru") footerRow.push("-");
-    wsData.push(footerRow);
-    const ws = XLSX.utils.aoa_to_sheet(wsData);
-    ws["!merges"] = merges;
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, `Nilai_${t.kelas}`.slice(0, 31));
-    XLSX.writeFile(wb, `Nilai_SKI_${t.kelas}_${mode === "guru" ? "Guru" : "Siswa"}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, isSiswa ? "Versi Siswa" : "Versi Guru");
+    XLSX.writeFile(wb, `Nilai_SKI_${t.kelas.replace(/\s+/g, "_")}_${isSiswa ? "Versi_Siswa" : "Versi_Guru"}.xlsx`);
   }
 
-  // ==================== INISIALISASI APLIKASI ====================
-  (async function bootApp() {
-    updateHeaderBadges();
+  (async function bootstrapApp() {
     await initializeAppStorage();
     updateHeaderBadges();
     renderTablesList();
