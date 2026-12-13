@@ -4330,7 +4330,7 @@ Balas HANYA JSON valid:
       };
     }
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, isSiswa ? "Versi Siswa" : "Versi Guru");
+    XLSX.utils.book_ppend_sheet(wb, ws, isSiswa ? "Versi Siswa" : "Versi Guru");
     XLSX.writeFile(wb, `Nilai_SKI_${t.kelas.replace(/\s+/g, "_")}_${isSiswa ? "Versi_Siswa" : "Versi_Guru"}.xlsx`);
   }
 
