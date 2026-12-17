@@ -35,17 +35,21 @@
 <main class="max-w-7xl mx-auto px-4 py-6">
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white"></div>
 
-  <!-- LOGIN ADMIN BERSIH (TANPA INPUT URL BACKEND) -->
-  <section id="view-login" class="max-w-md mx-auto mt-16 space-y-4">
+  <!-- LOGIN ADMIN -->
+  <section id="view-login" class="max-w-md mx-auto mt-14 space-y-4">
     <div class="text-center space-y-1 text-white">
       <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500 text-slate-950 font-extrabold text-xl flex items-center justify-center shadow-lg">AD</div>
       <h1 class="text-2xl font-bold">Portal Admin Sekolah</h1>
       <p class="text-xs text-slate-300">Masuk untuk mengelola kelas, akun, API Key Gemini &amp; Drive Bridge.</p>
     </div>
     <div class="card p-6 space-y-3">
+      <div id="loginGasBox">
+        <label class="text-xs font-semibold text-slate-600">URL Web App GAS (/exec) <span class="text-slate-400 font-normal">(isi 1x saja)</span></label>
+        <input id="loginGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs font-mono" />
+      </div>
       <div><label class="text-xs font-semibold text-slate-600">Username Admin</label><input id="loginUser" type="text" placeholder="admin" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
       <div><label class="text-xs font-semibold text-slate-600">Password</label><input id="loginPass" type="password" placeholder="••••••" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
-      <button onclick="doLogin()" id="btnLogin" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow">Masuk sebagai Admin</button>
+      <button onclick="doLogin()" id="btnLogin" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow">Masuk sebagai Admin</button>
       <div class="flex items-center justify-between pt-2 text-[10.5px] text-slate-400"><span>Default: <code>admin</code> / <code>admin123</code></span><a href="index.html" class="text-teal-700 font-semibold hover:underline">Portal Guru/Siswa →</a></div>
     </div>
   </section>
@@ -59,12 +63,12 @@
       </div>
       <div class="flex flex-wrap gap-2">
         <span id="adminQueueBadge" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold">0 Antre AI</span>
-        <button onclick="adminInstallTrigger()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">⚙️ Aktifkan Auto-Nilai (1 Menit)</button>
-        <button onclick="adminRunQueueNow()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">✨ Proses Antrian Sekarang</button>
+        <button onclick="adminInstallTrigger()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">⚙️ Aktifkan Auto-Nilai (1 Menit)</button>
+        <button onclick="adminRunQueueNow()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">✨ Proses Antrian Sekarang</button>
       </div>
     </div>
 
-    <!-- KARTU PENGATURAN API & DRIVE BRIDGE (PUSAT DI DALAM ADMIN) -->
+    <!-- KARTU PENGATURAN API, DRIVE BRIDGE & HAPUS OTOMATIS -->
     <div class="card p-4 grid md:grid-cols-2 gap-4">
       <div class="space-y-2">
         <label class="text-xs font-bold text-slate-700">🔑 Gemini API Key (untuk Nilai AI &amp; GForm Auto-Builder)</label>
@@ -97,7 +101,48 @@
       </div>
     </div>
 
+    <!-- KELOLA KELAS & AKUN -->
+    <div class="grid lg:grid-cols-2 gap-4">
+      <div class="card p-4 space-y-3">
+        <h3 class="font-bold text-sm">🏫 Kelola Kelas &amp; Guru Pengampu</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="clsName" placeholder="Nama Kelas (mis: XII-1)" class="px-3 py-2 rounded-xl border text-xs" />
+          <input id="clsMapel" placeholder="Mata Pelajaran" class="px-3 py-2 rounded-xl border text-xs" />
+          <input id="clsTahun" value="2026/2027" placeholder="Tahun Ajaran" class="px-3 py-2 rounded-xl border text-xs" />
+          <select id="clsTeacher" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="">-- Pilih Guru --</option></select>
+        </div>
+        <button onclick="adminSaveClass()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">+ Tambah Kelas</button>
+        <div id="adminClassList" class="divide-y text-xs pt-2 max-h-56 overflow-y-auto"></div>
+      </div>
+
+      <div class="card p-4 space-y-3">
+        <h3 class="font-bold text-sm">📄 Download Template Excel/CSV &amp; Upload Siswa</h3>
+        <div class="flex flex-wrap gap-2 items-center">
+          <select id="tplClassSelect" class="flex-1 px-3 py-2 rounded-xl border text-xs bg-white"><option value="">-- Pilih Kelas --</option></select>
+          <button onclick="downloadClassTemplate()" class="px-3 py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">⬇️ Download Template</button>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center pt-1">
+          <input id="tplFileInput" type="file" accept=".csv,.txt" class="flex-1 text-xs" />
+          <button onclick="uploadClassTemplate()" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">⬆️ Upload &amp; Buat Akun</button>
+        </div>
+        <p class="text-[11px] text-slate-500">Username &amp; password default siswa otomatis dibuat dari kolom <b>NISN</b> (atau <code>123456</code> jika kosong).</p>
+      </div>
+    </div>
+
+    <div class="card p-4 space-y-3">
+      <h3 class="font-bold text-sm">👤 Tambah Akun Manual (Guru / Siswa)</h3>
+      <div class="grid sm:grid-cols-5 gap-2">
+        <select id="usrRole" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="SISWA">SISWA</option><option value="GURU">GURU</option></select>
+        <input id="usrName" placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl border text-xs" />
+        <input id="usrUsername" placeholder="Username" class="px-3 py-2 rounded-xl border text-xs" />
+        <input id="usrPass" type="text" placeholder="Password (def: 123456)" class="px-3 py-2 rounded-xl border text-xs" />
+        <input id="usrKelas" placeholder="Kelas (utk Siswa)" class="px-3 py-2 rounded-xl border text-xs" />
+      </div>
+      <button onclick="adminSaveUser()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Simpan Akun</button>
+    </div>
+
     <div class="card p-4 overflow-x-auto">
+      <h3 class="font-bold text-sm mb-2">Daftar Pengguna Terdaftar</h3>
       <table class="w-full text-xs border-collapse">
         <thead><tr class="bg-slate-100 text-left"><th class="p-2 border">Nama</th><th class="p-2 border">NISN</th><th class="p-2 border">Username</th><th class="p-2 border">Peran</th><th class="p-2 border">Kelas</th><th class="p-2 border">Aksi</th></tr></thead>
         <tbody id="adminUsersTable"></tbody>
@@ -107,27 +152,50 @@
 </main>
 
 <script>
-  const DEFAULT_GAS_URL = ''; // Tempel URL /exec GAS Anda 1 kali di sini
+  const DEFAULT_GAS_URL = '';
   let ADMIN_TOKEN = localStorage.getItem('siskor_admin_token') || '';
   const el = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   function toast(msg, ok = true) { const t = el('toast'); t.textContent = msg; t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white ${ok ? 'bg-emerald-700' : 'bg-red-600'}`; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 4000); }
-  function getGasUrl() { return (DEFAULT_GAS_URL || localStorage.getItem('siskor_gas_url') || '').trim(); }
+  function getGasUrl() { return (el('loginGasUrl') && el('loginGasUrl').value.trim()) || DEFAULT_GAS_URL || (localStorage.getItem('siskor_gas_url') || '').trim(); }
+
   async function api(action, payload = {}) {
-    const url = getGasUrl(); if (!url) throw new Error('Isi DEFAULT_GAS_URL di kode admin.html terlebih dahulu.');
+    const url = getGasUrl();
+    if (!url) throw new Error('Masukkan URL Web App GAS (/exec) terlebih dahulu.');
+    localStorage.setItem('siskor_gas_url', url);
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: ADMIN_TOKEN, ...payload }) });
-    const json = await res.json(); if (!json.ok) throw new Error(json.error || 'Error server.'); return json.data;
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Error server.');
+    return json.data;
   }
-  function showAdmin(active, user = null) { el('topbar').classList.toggle('hidden', !active); el('view-login').classList.toggle('hidden', active); el('view-admin').classList.toggle('hidden', !active); if (active && user) el('userBadge').textContent = `${user.name} (ADMIN)`; }
+
+  function showAdmin(active, user = null) {
+    el('topbar').classList.toggle('hidden', !active);
+    el('view-login').classList.toggle('hidden', active);
+    el('view-admin').classList.toggle('hidden', !active);
+    if (active && user) el('userBadge').textContent = `${user.name} (ADMIN)`;
+  }
+
   async function doLogin() {
     el('btnLogin').disabled = true;
     try {
       const data = await api('login', { username: el('loginUser').value.trim(), password: el('loginPass').value.trim() });
       if (data.user.role !== 'ADMIN') throw new Error('Halaman ini khusus Admin Sekolah.');
-      ADMIN_TOKEN = data.token; localStorage.setItem('siskor_admin_token', ADMIN_TOKEN); showAdmin(true, data.user); loadAdminDashboard();
-    } catch (e) { toast(e.message, false); } finally { el('btnLogin').disabled = false; }
+      ADMIN_TOKEN = data.token;
+      localStorage.setItem('siskor_admin_token', ADMIN_TOKEN);
+      showAdmin(true, data.user);
+      loadAdminDashboard();
+    } catch (e) { toast(e.message, false); }
+    finally { el('btnLogin').disabled = false; }
   }
-  async function doLogout() { try { await api('logout'); } catch (_) {} localStorage.removeItem('siskor_admin_token'); ADMIN_TOKEN = ''; showAdmin(false); }
+
+  async function doLogout() {
+    try { await api('logout'); } catch (_) {}
+    localStorage.removeItem('siskor_admin_token');
+    ADMIN_TOKEN = '';
+    showAdmin(false);
+  }
+
   async function loadAdminDashboard() {
     try {
       const d = await api('admin_dashboard');
@@ -137,35 +205,31 @@
       el('hdrBridgeStatus').textContent = '✅ Drive Bridge Aktif';
       el('adminQueueBadge').textContent = `${d.queuePending} Antre AI`;
       if (d.cleanupDays) el('admCleanupDays').value = d.cleanupDays;
+
+      const gurus = (d.users || []).filter(u => String(u.role).toUpperCase() === 'GURU');
       el('clsTeacher').innerHTML = `<option value="">-- Pilih Guru --</option>` + gurus.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-      el('tplClassSelect').innerHTML = `<option value="">-- Pilih Kelas --</option>` + d.classes.map(c => `<option value="${esc(c.name)}">${esc(c.name)} (${esc(c.mapel)})</option>`).join('');
-      el('adminClassList').innerHTML = d.classes.map(c => `<div class="py-2 flex items-center justify-between"><div><b>${esc(c.name)}</b> · ${esc(c.mapel)} <span class="text-slate-400">(${esc(c.teacherName || 'Belum diatur')})</span></div><button onclick="adminDeleteClass('${c.id}')" class="text-red-600 font-bold">Hapus</button></div>`).join('') || '<p class="text-slate-400 py-2">Belum ada kelas.</p>';
-      el('adminUsersTable').innerHTML = d.users.map(u => `<tr><td class="p-2 border">${esc(u.name)}</td><td class="p-2 border font-mono">${esc(u.nisn || '-')}</td><td class="p-2 border font-mono">${esc(u.username)}</td><td class="p-2 border">${esc(u.role)}</td><td class="p-2 border">${esc(u.kelas)}</td><td class="p-2 border"><button onclick="adminDeleteUser('${u.id}')" class="text-red-600">Hapus</button></td></tr>`).join('');
+      el('tplClassSelect').innerHTML = `<option value="">-- Pilih Kelas --</option>` + (d.classes || []).map(c => `<option value="${esc(c.name)}">${esc(c.name)} (${esc(c.mapel)})</option>`).join('');
+      el('adminClassList').innerHTML = (d.classes || []).map(c => `<div class="py-2 flex items-center justify-between"><div><b>${esc(c.name)}</b> · ${esc(c.mapel)} <span class="text-slate-400">(${esc(c.teacherName || 'Belum diatur')})</span></div><button onclick="adminDeleteClass('${c.id}')" class="text-red-600 font-bold">Hapus</button></div>`).join('') || '<p class="text-slate-400 py-2">Belum ada kelas.</p>';
+      el('adminUsersTable').innerHTML = (d.users || []).map(u => `<tr><td class="p-2 border">${esc(u.name)}</td><td class="p-2 border font-mono">${esc(u.nisn || '-')}</td><td class="p-2 border font-mono">${esc(u.username)}</td><td class="p-2 border">${esc(u.role)}</td><td class="p-2 border">${esc(u.kelas)}</td><td class="p-2 border"><button onclick="adminDeleteUser('${u.id}')" class="text-red-600 font-semibold">Hapus</button></td></tr>`).join('');
     } catch (e) { toast(e.message, false); }
   }
+
   async function adminSaveApiKey() { try { await api('admin_save_apikey', { apiKey: el('admApiKey').value.trim(), model: el('admModel').value }); toast('API Key disimpan!'); el('admApiKey').value = ''; loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
   async function adminSaveBridgeUrl() {
     const u = el('admBridgeUrl').value.trim(); if (!u) return toast('URL Drive Bridge kosong.', false);
     localStorage.setItem('siskor_gas_url', u);
+    if (el('loginGasUrl')) el('loginGasUrl').value = u;
     try { await api('ping'); toast('✅ Drive Bridge Aktif & Terhubung!'); } catch (e) { toast(e.message, false); }
   }
-  async function adminSaveCleanupDays() {
-    try { const r = await api('admin_save_cleanup_days', { days: Number(el('admCleanupDays').value) || 7 }); toast(r.message); }
-    catch (e) { toast(e.message, false); }
-  }
-  async function adminCleanupFilesNow() {
-    try { const r = await api('admin_cleanup_files_now'); toast(r.message); loadAdminDashboard(); }
-    catch (e) { toast(e.message, false); }
-  }
+  async function adminSaveCleanupDays() { try { const r = await api('admin_save_cleanup_days', { days: Number(el('admCleanupDays').value) || 7 }); toast(r.message); } catch (e) { toast(e.message, false); } }
+  async function adminCleanupFilesNow() { try { const r = await api('admin_cleanup_files_now'); toast(r.message); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
   async function adminInstallTrigger() { try { const r = await api('admin_install_trigger'); toast(r.message); } catch (e) { toast(e.message, false); } }
   async function adminRunQueueNow() { try { const r = await api('run_ai_queue_now'); toast(`Selesai memproses ${r.processed || 0} antrian.`); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
   async function adminSaveClass() { try { await api('admin_save_class', { name: el('clsName').value, mapel: el('clsMapel').value, tahun: el('clsTahun').value, teacherId: el('clsTeacher').value }); el('clsName').value = ''; el('clsMapel').value = ''; toast('Kelas tersimpan.'); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
   async function adminDeleteClass(id) { await api('admin_delete_class', { id }); loadAdminDashboard(); }
   async function adminSaveUser() { try { await api('admin_save_user', { role: el('usrRole').value, name: el('usrName').value, username: el('usrUsername').value, password: el('usrPass').value, kelas: el('usrKelas').value }); ['usrName','usrUsername','usrPass','usrKelas'].forEach(i => el(i).value = ''); toast('Akun tersimpan.'); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
-  async function adminBulkUsers() {
-    const users = el('bulkUsersTxt').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const [username, name, kelas, role, password] = l.split(',').map(x => (x || '').trim()); return { username, name, kelas, role: role || 'SISWA', password: password || '123456' }; });
-    try { const r = await api('admin_bulk_users', { users }); toast(`${r.added} akun ditambahkan.`); el('bulkUsersTxt').value = ''; loadAdminDashboard(); } catch (e) { toast(e.message, false); }
-  }
+  async function adminDeleteUser(id) { await api('admin_delete_user', { id }); loadAdminDashboard(); }
+
   function downloadClassTemplate() {
     const kls = el('tplClassSelect').value;
     if (!kls) return toast('Pilih kelas terlebih dahulu.', false);
@@ -178,6 +242,7 @@
     URL.revokeObjectURL(a.href);
     toast(`Template kelas ${kls} diunduh (bisa dibuka langsung di Excel).`);
   }
+
   function uploadClassTemplate() {
     const file = el('tplFileInput').files[0];
     if (!file) return toast('Pilih file template (.csv) terlebih dahulu.', false);
@@ -189,14 +254,12 @@
         lines.forEach((line, idx) => {
           if (idx === 0 && /nama/i.test(line) && /nisn/i.test(line)) return;
           const cols = line.split(/[,;]/).map(x => x.trim().replace(/^"|"$/g, ''));
-          const name = cols[0] || '';
-          const nisn = cols[1] || '';
-          const kelas = cols[2] || el('tplClassSelect').value || '';
+          const name = cols[0] || '', nisn = cols[1] || '', kelas = cols[2] || el('tplClassSelect').value || '';
           if (!name) return;
           const uname = (nisn || name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)).toLowerCase();
           users.push({ username: uname, name, nisn, kelas, role: 'SISWA', password: nisn || '123456' });
         });
-        if (!users.length) return toast('Tidak ada baris siswa yang valid di dalam file.', false);
+        if (!users.length) return toast('Tidak ada baris siswa yang valid.', false);
         const r = await api('admin_bulk_users', { users });
         toast(`Berhasil! ${r.added} akun siswa dibuat otomatis dari template.`);
         el('tplFileInput').value = '';
@@ -205,10 +268,19 @@
     };
     reader.readAsText(file);
   }
-  async function adminDeleteUser(id) { await api('admin_delete_user', { id }); loadAdminDashboard(); }
+
   (async function init() {
-    if (DEFAULT_GAS_URL) localStorage.setItem('siskor_gas_url', DEFAULT_GAS_URL);
-    if (ADMIN_TOKEN && getGasUrl()) { try { const d = await api('me'); if (d.user.role === 'ADMIN') { showAdmin(true, d.user); loadAdminDashboard(); return; } } catch (_) { localStorage.removeItem('siskor_admin_token'); ADMIN_TOKEN = ''; } }
+    const savedUrl = (DEFAULT_GAS_URL || localStorage.getItem('siskor_gas_url') || '').trim();
+    if (savedUrl) {
+      el('loginGasUrl').value = savedUrl;
+      el('loginGasBox').classList.add('hidden');
+    }
+    if (ADMIN_TOKEN && savedUrl) {
+      try {
+        const d = await api('me');
+        if (d.user.role === 'ADMIN') { showAdmin(true, d.user); loadAdminDashboard(); return; }
+      } catch (_) { localStorage.removeItem('siskor_admin_token'); ADMIN_TOKEN = ''; }
+    }
     showAdmin(false);
   })();
 </script>
