@@ -3,408 +3,1006 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SISKOR-SKI Unified — Portal Guru & Siswa</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>SISKOR-SKI — Portal Guru &amp; Siswa</title>
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
   <style>
-    body { background: linear-gradient(135deg, #ecfdf5 0%, #f1f5f9 50%, #e0f2fe 100%); min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; }
-    .glass { background: rgba(255,255,255,0.9); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.95); }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 4px 18px rgba(15,23,42,0.04); }
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #134e4a 50%, #0f172a 100%);
+      min-height: 100vh;
+    }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.28);
+    }
   </style>
 </head>
-<body class="text-slate-800">
+<body class="text-slate-800 antialiased">
 
-<header id="topbar" class="hidden sticky top-0 z-30 glass border-b border-slate-200">
-  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center">SK</div>
-      <div>
-        <div class="font-bold text-slate-900 leading-tight">SISKOR-SKI Unified</div>
-        <div id="userBadge" class="text-[11px] text-slate-500"></div>
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl"></div>
+
+  <!-- HALAMAN AWAL: HANYA 2 KARTU MENU (SISWA & GURU) -->
+  <section id="menu-selection-view" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-3xl space-y-6">
+      <div class="text-center text-white">
+        <div class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500 font-bold text-lg shadow-lg">
+          SK
+        </div>
+        <h1 class="mt-3 text-2xl sm:text-3xl font-bold">SISKOR-SKI &amp; Form Generator</h1>
+        <p class="text-xs sm:text-sm text-teal-100 mt-1">Pilih portal sesuai peran Anda untuk melanjutkan</p>
       </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button onclick="openChangeCredModal()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold">🔑 Ganti Password</button>
-      <button onclick="refreshActiveDashboard()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold">🔄 Muat Ulang</button>
-      <button onclick="doLogout()" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold">Keluar</button>
-    </div>
-  </div>
-</header>
 
-<main class="max-w-7xl mx-auto px-4 py-6">
-  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <button
+          type="button"
+          onclick="openRoleLogin('STUDENT')"
+          class="panel p-6 text-left hover:-translate-y-1 transition group cursor-pointer"
+        >
+          <div class="text-3xl mb-3">🎓</div>
+          <h2 class="text-lg font-bold text-slate-900 group-hover:text-teal-700">Masuk sebagai Siswa</h2>
+          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Kerjakan kuis PG &amp; Essay anti-cheat, kirim tugas (maks. 300 KB), dan pantau nilai serta umpan balik AI.
+          </p>
+        </button>
 
-  <!-- TAHAP 1: HANYA 2 KARTU MENU (SISWA & GURU) -->
-  <section id="view-login" class="max-w-2xl mx-auto mt-12 space-y-6">
-    <div class="text-center space-y-1">
-      <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-700 text-white font-bold text-lg flex items-center justify-center shadow">SK</div>
-      <h1 class="text-2xl font-bold text-slate-900">SISKOR-SKI Unified</h1>
-      <p class="text-xs text-slate-500">Portal Terpadu Guru &amp; Siswa</p>
-    </div>
-
-    <div id="loginMenuCards" class="grid sm:grid-cols-2 gap-4">
-      <button onclick="openLoginForm('SISWA')" class="card p-6 text-left border-2 border-transparent hover:border-teal-600 hover:bg-teal-50/40 transition space-y-2">
-        <div class="text-3xl">🎓</div>
-        <div class="font-bold text-base text-teal-950">Siswa</div>
-        <div class="text-xs text-slate-500">Kerjakan ujian anti-cheat, kirim tugas &amp; lihat skor Anda.</div>
-      </button>
-      <button onclick="openLoginForm('GURU')" class="card p-6 text-left border-2 border-transparent hover:border-indigo-600 hover:bg-indigo-50/40 transition space-y-2">
-        <div class="text-3xl">👨‍🏫</div>
-        <div class="font-bold text-base text-indigo-950">Guru</div>
-        <div class="text-xs text-slate-500">Buat soal GForm (PG/Essay), kelola kelas &amp; tabel penilaian otomatis AI.</div>
-      </button>
-    </div>
-
-    <!-- TAHAP 2: FORM LOGIN (BARU MUNCUL SETELAH KARTU DIKLIK) -->
-    <div id="loginFormBox" class="hidden card max-w-md mx-auto p-6 space-y-3">
-      <button onclick="backToLoginCards()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">← Kembali ke pilihan menu</button>
-      <div id="loginRoleHint" class="text-xs font-bold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-lg text-center">Portal Login Siswa</div>
-      <div>
-        <label class="text-xs font-semibold text-slate-600">Username</label>
-        <input id="loginUser" type="text" placeholder="Masukkan username Anda" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <button
+          type="button"
+          onclick="openRoleLogin('TEACHER')"
+          class="panel p-6 text-left hover:-translate-y-1 transition group cursor-pointer"
+        >
+          <div class="text-3xl mb-3">👨‍🏫</div>
+          <h2 class="text-lg font-bold text-slate-900 group-hover:text-teal-700">Masuk sebagai Guru</h2>
+          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Buat Google Form PG &amp; Essay, kelola tugas kelas, perbarui kunci jawaban, dan rekap tabel penilaian AI.
+          </p>
+        </button>
       </div>
-      <div>
-        <label class="text-xs font-semibold text-slate-600">Password</label>
-        <input id="loginPass" type="password" placeholder="••••••" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-      </div>
-      <button onclick="doLogin()" id="btnLogin" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow">Masuk ke Dashboard</button>
     </div>
   </section>
 
-  <!-- GURU DASHBOARD -->
-  <section id="view-teacher" class="hidden space-y-5">
-    <div id="teacher-home" class="space-y-4">
+  <!-- HALAMAN LOGIN PERAN (TANPA INPUT URL GAS) -->
+  <section id="role-login-view" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="panel w-full max-w-md p-6 sm:p-8 space-y-5">
+      <button
+        type="button"
+        onclick="backToRoleMenu()"
+        class="text-xs font-semibold text-slate-500 hover:text-slate-900"
+      >
+        ← Kembali ke pilihan menu
+      </button>
+
       <div>
-        <h2 class="text-xl font-bold">Kelas yang Anda Ajar</h2>
-        <p class="text-xs text-slate-500">Pilih kartu kelas untuk membuat soal GForm (PG/Essay), memberi tugas, dan melihat tabel penilaian otomatis.</p>
+        <h2 id="login-role-title" class="text-xl font-bold text-slate-900">Portal Login</h2>
+        <p id="login-role-subtitle" class="text-xs text-slate-500 mt-1">Masukkan username dan password akun Anda.</p>
       </div>
-      <div id="teacherClassGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-    </div>
-    <div id="teacher-class-detail" class="hidden space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+
+      <form id="role-login-form" class="space-y-4">
         <div>
-          <button onclick="backToTeacherHome()" class="text-xs text-teal-700 font-semibold hover:underline">← Kembali ke Kartu Kelas</button>
-          <h2 id="tcTitle" class="text-xl font-bold">Kelas</h2>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+          <input
+            id="login-username"
+            type="text"
+            required
+            placeholder="Masukkan username"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none"
+          />
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button onclick="openModal('modalGForm')" class="px-3.5 py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">⚡ Soal GForm Otomatis</button>
-          <button onclick="openModal('modalTask')" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">+ Buat Tugas Baru</button>
-          <button onclick="runQueueNow()" class="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">✨ Jalankan Antrian AI</button>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              required
+              placeholder="Masukkan password"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-teal-700 focus:outline-none"
+            />
+            <button
+              type="button"
+              onclick="togglePasswordVisibility('login-password', this)"
+              aria-label="Lihat atau sembunyikan password"
+              class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800"
+            >
+              👁️
+            </button>
+          </div>
         </div>
-      </div>
-      <div class="card p-4 overflow-x-auto space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-bold text-sm">Tabel Penilaian Otomatis (Sinkron dengan Antrian AI)</h3>
-          <span class="text-[11px] text-slate-500">Klik sel nilai untuk koreksi manual</span>
-        </div>
-        <table class="w-full text-xs border-collapse">
-          <thead id="tcGradeHead"></thead>
-          <tbody id="tcGradeBody"></tbody>
-        </table>
-      </div>
+
+        <button
+          id="btn-role-login"
+          type="submit"
+          class="w-full rounded-lg bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 transition"
+        >
+          Masuk ke Dashboard
+        </button>
+      </form>
     </div>
   </section>
 
-  <!-- SISWA DASHBOARD -->
-  <section id="view-student" class="hidden space-y-4">
-    <div>
-      <h2 class="text-xl font-bold">Dashboard Belajar Siswa</h2>
-      <p class="text-xs text-slate-500">Pantau tugas/ujian yang belum dikerjakan, status antrian penilaian AI, dan skor akhir Anda.</p>
+  <!-- DASHBOARD GURU & SISWA -->
+  <section id="dashboard-view" class="hidden min-h-screen p-4 sm:p-6">
+    <div class="max-w-6xl mx-auto space-y-6">
+
+      <!-- Header Dashboard -->
+      <header class="panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="h-11 w-11 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center">
+            SK
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg font-bold text-slate-900">SISKOR-SKI</h1>
+              <span id="dash-role-badge" class="rounded-md bg-teal-100 text-teal-800 text-[11px] font-bold px-2 py-0.5">USER</span>
+            </div>
+            <p id="dash-user-info" class="text-xs text-slate-500">-</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="openChangeCredentialsModal()"
+            class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            🔑 Ganti Password
+          </button>
+          <button
+            type="button"
+            onclick="syncCurrentDashboard(true)"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            ↻ Sinkronkan
+          </button>
+          <button
+            type="button"
+            onclick="logoutUser()"
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+          >
+            Keluar
+          </button>
+        </div>
+      </header>
+
+      <!-- KONTEN DASHBOARD GURU -->
+      <div id="teacher-dashboard" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Buat Soal GForm PG & Essay -->
+          <div class="panel p-5 space-y-4">
+            <h2 class="text-base font-bold text-slate-900">⚡ Buat Soal Google Form (PG &amp; Essay)</h2>
+            <form id="gform-builder-form" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input id="q-title" type="text" required placeholder="Judul Ujian/Kuis" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                <select id="q-class" required class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs">
+                  <option value="">-- Pilih Kelas --</option>
+                </select>
+                <input id="q-subject" type="text" value="SKI" placeholder="Mapel" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input id="q-due" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                <div class="flex gap-2">
+                  <select id="q-draft-type" class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs">
+                    <option value="PG">Pilihan Ganda</option>
+                    <option value="ESSAY">Essay / Uraian</option>
+                  </select>
+                  <input id="q-draft-points" type="number" min="1" value="10" class="w-20 rounded-lg border border-slate-300 px-2 py-2 text-xs" />
+                </div>
+              </div>
+
+              <input id="q-draft-text" type="text" placeholder="Tulis butir pertanyaan..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+
+              <div id="pg-options-box" class="grid grid-cols-2 gap-2">
+                <input id="opt-0" type="text" placeholder="Pilihan A" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                <input id="opt-1" type="text" placeholder="Pilihan B" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                <input id="opt-2" type="text" placeholder="Pilihan C" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                <input id="opt-3" type="text" placeholder="Pilihan D" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                <select id="opt-correct" class="col-span-2 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium">
+                  <option value="0">Kunci Jawaban Benar: Pilihan A</option>
+                  <option value="1">Kunci Jawaban Benar: Pilihan B</option>
+                  <option value="2">Kunci Jawaban Benar: Pilihan C</option>
+                  <option value="3">Kunci Jawaban Benar: Pilihan D</option>
+                </select>
+              </div>
+
+              <div id="essay-key-box" class="hidden">
+                <input id="essay-key-input" type="text" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" onclick="addDraftQuestion()" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">
+                  + Tambah Butir Soal
+                </button>
+                <span id="draft-count-label" class="text-xs font-semibold text-slate-600">0 butir soal</span>
+              </div>
+
+              <div id="draft-questions-preview" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+
+              <button type="submit" class="w-full rounded-lg bg-teal-700 py-2.5 text-xs font-semibold text-white hover:bg-teal-800">
+                Terbitkan Google Form &amp; Soal ke Siswa
+              </button>
+            </form>
+          </div>
+
+          <!-- Buat Tugas / Penugasan Biasa -->
+          <div class="panel p-5 space-y-4">
+            <h2 class="text-base font-bold text-slate-900">📝 Buat Tugas Kelas (Dinilai AI)</h2>
+            <form id="create-task-form" class="space-y-3">
+              <input id="task-title" type="text" required placeholder="Judul Tugas (mis. Analisis Sejarah Dakwah Walisongo)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <select id="task-class" required class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs">
+                  <option value="">-- Pilih Kelas --</option>
+                </select>
+                <input id="task-subject" type="text" value="SKI" placeholder="Mapel" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                <input id="task-max-score" type="number" min="1" value="100" placeholder="Skor Maks" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+              <input id="task-due" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              <textarea id="task-rubric" rows="3" placeholder="Rubrik / kriteria penilaian AI..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"></textarea>
+              <button type="submit" class="w-full rounded-lg bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800">
+                + Publikasikan Tugas
+              </button>
+            </form>
+
+            <div class="pt-3 border-t border-slate-100 space-y-2">
+              <h3 class="text-xs font-bold text-slate-700">Daftar Soal &amp; Tugas Terbit</h3>
+              <div id="teacher-assignments-list" class="max-h-40 overflow-y-auto space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Nilai & Jawaban Siswa -->
+        <div class="panel p-5 space-y-3">
+          <h2 class="text-base font-bold text-slate-900">📊 Tabel Nilai &amp; Jawaban Siswa</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <th class="py-2.5 px-3">Siswa</th>
+                  <th class="py-2.5 px-3">Kelas</th>
+                  <th class="py-2.5 px-3">Soal / Tugas</th>
+                  <th class="py-2.5 px-3">Lampiran (≤300KB)</th>
+                  <th class="py-2.5 px-3">Nilai</th>
+                  <th class="py-2.5 px-3">Status &amp; Catatan</th>
+                </tr>
+              </thead>
+              <tbody id="teacher-submissions-body" class="divide-y divide-slate-100">
+                <tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada jawaban masuk.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- KONTEN DASHBOARD SISWA -->
+      <div id="student-dashboard" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Daftar Ujian / Kuis & Tugas -->
+          <div class="panel p-5 space-y-3">
+            <h2 class="text-base font-bold text-slate-900">📚 Daftar Ujian GForm &amp; Tugas Kelas</h2>
+            <div id="student-assignments-list" class="space-y-2.5 text-xs"></div>
+          </div>
+
+          <!-- Form Pengumpulan Tugas (Batas Maksimal 300 KB) -->
+          <div class="panel p-5 space-y-3">
+            <h2 class="text-base font-bold text-slate-900">📤 Kirim Tugas (JPEG / PNG / PDF Maks. 300 KB)</h2>
+            <form id="student-submit-form" class="space-y-3">
+              <select id="sub-assignment-select" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
+                <option value="">-- Pilih Tugas --</option>
+              </select>
+              <textarea id="sub-answer-text" rows="3" placeholder="Tulis jawaban uraian / ringkasan di sini..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"></textarea>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Unggah File JPEG / PNG / PDF (Maksimal 300 KB)</label>
+                <input
+                  id="sub-file-input"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                  onchange="validateStudentFileSize(event)"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                />
+                <p id="sub-file-info" class="text-[11px] text-slate-500 mt-1">Batas ukuran: maksimal 300 KB.</p>
+              </div>
+              <button type="submit" class="w-full rounded-lg bg-teal-700 py-2.5 text-xs font-semibold text-white hover:bg-teal-800">
+                Kirim Jawaban Tugas
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Rekap Nilai Siswa -->
+        <div class="panel p-5 space-y-3">
+          <h2 class="text-base font-bold text-slate-900">🏆 Nilai &amp; Status Tugas Saya</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <th class="py-2.5 px-3">Tugas / Ujian</th>
+                  <th class="py-2.5 px-3">Nilai</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3">Umpan Balik</th>
+                </tr>
+              </thead>
+              <tbody id="student-submissions-body" class="divide-y divide-slate-100">
+                <tr><td colspan="4" class="py-4 text-center text-slate-400">Belum ada riwayat nilai.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
     </div>
-    <div class="grid grid-cols-3 gap-3">
-      <div class="card p-3 text-center"><div id="stStatTodo" class="text-xl font-bold text-rose-600">0</div><div class="text-[11px] text-slate-500">Belum Dikerjakan</div></div>
-      <div class="card p-3 text-center"><div id="stStatQueue" class="text-xl font-bold text-amber-600">0</div><div class="text-[11px] text-slate-500">Antre Dinilai AI</div></div>
-      <div class="card p-3 text-center"><div id="stStatDone" class="text-xl font-bold text-emerald-600">0</div><div class="text-[11px] text-slate-500">Sudah Dinilai</div></div>
-    </div>
-    <div id="studentTaskList" class="grid md:grid-cols-2 gap-4"></div>
   </section>
 
-  <!-- MODE UJIAN ANTI-CHEAT -->
-  <section id="view-exam" class="hidden fixed inset-0 z-50 bg-slate-900 text-white flex flex-col">
-    <div class="px-4 py-3 bg-slate-950 flex items-center justify-between gap-2">
-      <div>
-        <div id="exTitle" class="font-bold text-sm">Ujian Anti-Cheat</div>
-        <div id="exWarn" class="text-[11px] text-amber-400">Pelanggaran pindah tab: 0</div>
+  <!-- MODAL UJIAN ANTI-CHEAT (PG + ESSAY LANGSUNG DI APLIKASI) -->
+  <div id="exam-modal" class="fixed inset-0 z-50 hidden bg-slate-950/90 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="panel w-full max-w-2xl p-6 space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 id="exam-title" class="text-base font-bold text-slate-900">Ujian</h3>
+          <p id="exam-warning-count" class="text-xs font-semibold text-rose-600">Pelanggaran Anti-Cheat: 0/3</p>
+        </div>
+        <div id="exam-timer" class="rounded-lg bg-slate-900 text-white font-mono text-sm font-bold px-3 py-1.5">
+          30:00
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        <div id="exTimer" class="font-mono font-bold text-base bg-emerald-600 px-3 py-1 rounded-lg">00:00</div>
-        <button onclick="exitExamMode()" class="px-3 py-1.5 rounded-lg bg-red-600 text-xs font-bold">Selesai / Keluar</button>
-      </div>
-    </div>
-    <iframe id="exFrame" class="flex-1 w-full bg-white border-0" src="about:blank"></iframe>
-  </section>
-</main>
 
-<!-- MODAL TUGAS -->
-<div id="modalTask" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
-  <div class="card max-w-md w-full p-5 space-y-3">
-    <h3 class="font-bold text-sm">Buat Tugas / Link Ujian Baru</h3>
-    <input id="tkTitle" placeholder="Judul Tugas" class="w-full px-3 py-2 rounded-xl border text-xs" />
-    <textarea id="tkDesc" rows="2" placeholder="Instruksi pengerjaan..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
-    <textarea id="tkRubric" rows="2" placeholder="Rubrik penilaian AI (opsional)..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
-    <input id="tkLink" placeholder="Link GForm / Canva / Referensi (opsional)" class="w-full px-3 py-2 rounded-xl border text-xs" />
-    <div class="grid grid-cols-2 gap-2">
-      <input id="tkMax" type="number" value="100" placeholder="Skor Maks" class="px-3 py-2 rounded-xl border text-xs" />
-      <input id="tkDeadline" type="datetime-local" class="px-3 py-2 rounded-xl border text-xs" />
-    </div>
-    <div class="flex justify-end gap-2">
-      <button onclick="closeModal('modalTask')" class="px-3 py-2 text-xs">Batal</button>
-      <button onclick="teacherCreateTask()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">Simpan &amp; Kirim</button>
-    </div>
-  </div>
-</div>
+      <div id="exam-questions-container" class="max-h-[60vh] overflow-y-auto space-y-4 pr-1 text-xs"></div>
 
-<!-- MODAL GFORM AUTO-BUILDER -->
-<div id="modalGForm" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
-  <div class="card max-w-lg w-full p-5 space-y-3">
-    <div class="flex items-center justify-between border-b pb-2">
-      <h3 class="font-bold text-sm">⚡ Google Form Auto-Builder (PG &amp; Essay)</h3>
-      <button onclick="closeModal('modalGForm')" class="text-slate-400 font-bold text-lg">×</button>
-    </div>
-    <div class="flex gap-2">
-      <button onclick="switchGfTab('new')" id="gfTabNew" class="flex-1 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold">Buat Form Baru</button>
-      <button onclick="switchGfTab('update')" id="gfTabUpd" class="flex-1 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Perbarui Kunci Lama</button>
-    </div>
-    <div id="gfPaneNew" class="space-y-2.5">
-      <input id="gfTitle" placeholder="Judul Ujian" class="w-full px-3 py-2 rounded-xl border text-xs" />
-      <textarea id="gfSoal" rows="6" placeholder="Tempel teks soal pilihan ganda (A-E) maupun Essay/Uraian..." class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
-      <textarea id="gfKunci" rows="2" placeholder="Kunci/rubrik (opsional, mis: 1.A, 2.C)" class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
-      <div class="grid grid-cols-2 gap-2">
-        <input id="gfDur" type="number" value="60" placeholder="Durasi (menit)" class="px-3 py-2 rounded-xl border text-xs" />
-        <input id="gfMax" type="number" value="100" placeholder="Skor Maks" class="px-3 py-2 rounded-xl border text-xs" />
-      </div>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeModal('modalGForm')" class="px-3 py-2 text-xs">Batal</button>
-        <button onclick="teacherGenerateGForm()" id="btnGenGF" class="px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">🚀 Generate &amp; Hubungkan</button>
-      </div>
-    </div>
-    <div id="gfPaneUpd" class="hidden space-y-2.5">
-      <input id="gfOldUrl" placeholder="URL atau ID Google Form lama..." class="w-full px-3 py-2 rounded-xl border text-xs" />
-      <textarea id="gfOldKunci" rows="5" placeholder="1. A&#10;2. C&#10;3. B" class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeModal('modalGForm')" class="px-3 py-2 text-xs">Batal</button>
-        <button onclick="teacherUpdateGFormKey()" id="btnUpdGF" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">🔑 Perbarui Kunci</button>
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+        <button type="button" onclick="closeExamModal(false)" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700">
+          Batal
+        </button>
+        <button type="button" onclick="submitExamAnswers(false)" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+          Kumpulkan Jawaban
+        </button>
       </div>
     </div>
   </div>
-</div>
 
-<!-- MODAL MANUAL SCORE -->
-<div id="modalManualScore" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
-  <div class="card max-w-xs w-full p-5 space-y-3">
-    <h3 class="font-bold text-sm">Koreksi Nilai Manual</h3>
-    <p id="msStudentLabel" class="text-xs text-slate-500"></p>
-    <input id="msScoreInput" type="number" min="0" max="100" step="0.5" class="w-full px-3 py-2 rounded-xl border text-xs font-bold text-center" />
-    <div class="flex justify-end gap-2">
-      <button onclick="closeModal('modalManualScore')" class="px-3 py-2 text-xs">Batal</button>
-      <button onclick="saveManualScoreModal()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">Simpan</button>
+  <!-- MODAL GANTI USERNAME & PASSWORD -->
+  <div id="creds-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="panel w-full max-w-md p-6 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">🔑 Ganti Username &amp; Password</h3>
+      <form id="change-creds-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Password Saat Ini</label>
+          <div class="relative">
+            <input id="cur-pass-input" type="password" required class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-xs" />
+            <button type="button" onclick="togglePasswordVisibility('cur-pass-input', this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">👁️</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Username Baru (opsional)</label>
+          <input id="new-user-input" type="text" placeholder="Kosongkan jika tetap" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
+          <div class="relative">
+            <input id="new-pass-input" type="password" required placeholder="Minimal 4 karakter" class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-xs" />
+            <button type="button" onclick="togglePasswordVisibility('new-pass-input', this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">👁️</button>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeChangeCredentialsModal()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Batal</button>
+          <button type="submit" class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800">Simpan Perubahan</button>
+        </div>
+      </form>
     </div>
   </div>
-</div>
 
-<!-- MODAL SUBMIT SISWA -->
-<div id="modalSubmit" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
-  <div class="card max-w-md w-full p-5 space-y-3">
-    <h3 id="subModalTitle" class="font-bold text-sm">Kumpulkan Tugas</h3>
-    <textarea id="subContent" rows="3" placeholder="Tempel link Google Drive / Canva / jawaban teks..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
-    <div class="space-y-1">
-      <input id="subFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" class="w-full text-xs" />
-      <p class="text-[10.5px] text-amber-700 font-semibold">⚠️ Batas ukuran file (JPEG/PNG/PDF/dokumen): maksimal 300 KB.</p>
-    </div>
-    <div class="flex justify-end gap-2">
-      <button onclick="closeModal('modalSubmit')" class="px-3 py-2 text-xs">Batal</button>
-      <button onclick="studentSubmitNow()" id="btnSubNow" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">📤 Kirim Sekarang</button>
-    </div>
-  </div>
-</div>
+  <script>
+    const MAX_STUDENT_FILE_BYTES = 300 * 1024; // 300 KB
+    const STORAGE = {
+      GAS_URL: 'siskor_gas_url_v1',
+      USER_SESSION: 'siskor_user_session_v1',
+      USER_CACHE: 'siskor_user_cache_v1'
+    };
 
-<!-- MODAL GANTI USERNAME & PASSWORD -->
-<div id="modalChangeCred" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
-  <div class="card max-w-sm w-full p-5 space-y-3">
-    <h3 class="font-bold text-sm">🔑 Ganti Username &amp; Password</h3>
-    <p class="text-[11px] text-slate-500">Anda dapat mengganti username/password default dengan milik Anda sendiri.</p>
-    <input id="ccNewUser" placeholder="Username baru" class="w-full px-3 py-2 rounded-xl border text-xs" />
-    <input id="ccNewPass" type="password" placeholder="Password baru (kosongkan jika tidak diubah)" class="w-full px-3 py-2 rounded-xl border text-xs" />
-    <div class="flex justify-end gap-2">
-      <button onclick="closeModal('modalChangeCred')" class="px-3 py-2 text-xs">Batal</button>
-      <button onclick="saveChangeCredentials()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">Simpan</button>
-    </div>
-  </div>
-</div>
+    let appState = {
+      gasUrl: '',
+      selectedRole: 'STUDENT',
+      user: null,
+      classes: [],
+      assignments: [],
+      submissions: [],
+      draftQuestions: [],
+      activeExam: null,
+      examTimerInterval: null,
+      examSecondsLeft: 1800,
+      antiCheatStrikes: 0,
+      selectedFilePayload: null
+    };
 
-<script>
-  const DEFAULT_GAS_URL = ''; // Tempel URL /exec GAS Anda 1 kali di sini agar tidak pernah diminta ke Guru/Siswa
-  let SESSION_TOKEN = localStorage.getItem('siskor_token') || '';
-  let CURRENT_USER = null, ACTIVE_CLASS_ID = null, ACTIVE_SUBMIT_ASG_ID = null;
-  let EXAM_TIMER_INT = null, EXAM_VIOLATIONS = 0, MANUAL_GRADE_CTX = null;
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-5 right-5 z-50 max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ';
+      if (type === 'error') el.className += 'bg-rose-600';
+      else if (type === 'success') el.className += 'bg-emerald-600';
+      else el.className += 'bg-slate-900';
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3600);
+    }
 
-  const el = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-  function toast(msg, ok = true) { const t = el('toast'); t.textContent = msg; t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white ${ok ? 'bg-emerald-700' : 'bg-red-600'}`; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 4000); }
-  function openModal(id) { el(id).classList.remove('hidden'); }
-  function closeModal(id) { el(id).classList.add('hidden'); }
-  function getGasUrl() { return (DEFAULT_GAS_URL || localStorage.getItem('siskor_gas_url') || '').trim(); }
+    function togglePasswordVisibility(inputId, btnEl) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        if (btnEl) btnEl.textContent = '🙈';
+      } else {
+        inp.type = 'password';
+        if (btnEl) btnEl.textContent = '👁️';
+      }
+    }
 
-  async function api(action, payload = {}) {
-    const url = getGasUrl();
-    if (!url) throw new Error('Sistem belum terhubung ke backend GAS. Hubungi Admin Sekolah.');
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: SESSION_TOKEN, ...payload }) });
-    const json = await res.json();
-    if (!json.ok) throw new Error(json.error || 'Terjadi kesalahan server.');
-    return json.data;
-  }
+    function cleanGasUrl(raw) {
+      let u = String(raw || '').trim();
+      if (!u) return '';
+      const lastProto = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://'));
+      if (lastProto > 0) u = u.slice(lastProto);
+      return u.replace(/\s+/g, '');
+    }
 
-  function openLoginForm(role) {
-    el('loginMenuCards').classList.add('hidden');
-    el('loginFormBox').classList.remove('hidden');
-    const isGuru = role === 'GURU';
-    el('loginRoleHint').textContent = isGuru ? 'Portal Login Guru' : 'Portal Login Siswa';
-    el('loginRoleHint').className = `text-xs font-bold px-3 py-1.5 rounded-lg text-center ${isGuru ? 'text-indigo-800 bg-indigo-50' : 'text-teal-800 bg-teal-50'}`;
-  }
-  function backToLoginCards() {
-    el('loginFormBox').classList.add('hidden');
-    el('loginMenuCards').classList.remove('hidden');
-  }
-  function showRoleView(role) {
-    ['view-login', 'view-teacher', 'view-student', 'view-exam'].forEach(v => el(v).classList.add('hidden'));
-    el('topbar').classList.toggle('hidden', !role);
-    if (role === 'GURU') { el('view-teacher').classList.remove('hidden'); loadTeacherDashboard(); }
-    else if (role === 'SISWA') { el('view-student').classList.remove('hidden'); loadStudentDashboard(); }
-    else { el('view-login').classList.remove('hidden'); backToLoginCards(); }
-  }
-  function refreshActiveDashboard() { if (!CURRENT_USER) return; if (CURRENT_USER.role === 'GURU') { ACTIVE_CLASS_ID ? openTeacherClass(ACTIVE_CLASS_ID) : loadTeacherDashboard(); } else if (CURRENT_USER.role === 'SISWA') loadStudentDashboard(); }
+    async function callGas(action, payload = {}) {
+      const url = cleanGasUrl(appState.gasUrl || localStorage.getItem(STORAGE.GAS_URL) || '');
+      if (!url) {
+        throw new Error('Koneksi backend belum dikonfigurasi oleh Admin.');
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action }, payload)),
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error('Kesalahan jaringan server (HTTP ' + res.status + ').');
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (!data.ok) throw new Error(data.error || 'Permintaan gagal.');
+      return data;
+    }
 
-  async function doLogin() {
-    el('btnLogin').disabled = true;
-    try {
-      const data = await api('login', { username: el('loginUser').value.trim(), password: el('loginPass').value.trim() });
-      if (data.user.role === 'ADMIN') throw new Error('Akun Admin wajib login melalui halaman admin.html.');
-      SESSION_TOKEN = data.token; CURRENT_USER = data.user;
-      localStorage.setItem('siskor_token', SESSION_TOKEN);
-      el('userBadge').textContent = `${CURRENT_USER.name} (${CURRENT_USER.role}${CURRENT_USER.kelas && CURRENT_USER.kelas !== '-' ? ' · ' + CURRENT_USER.kelas : ''})`;
-      showRoleView(CURRENT_USER.role);
-    } catch (e) { toast(e.message, false); }
-    finally { el('btnLogin').disabled = false; }
-  }
-  async function doLogout() { try { await api('logout'); } catch (_) {} localStorage.removeItem('siskor_token'); SESSION_TOKEN = ''; CURRENT_USER = null; showRoleView(null); }
+    function openRoleLogin(role) {
+      appState.selectedRole = role;
+      document.getElementById('menu-selection-view').classList.add('hidden');
+      document.getElementById('role-login-view').classList.remove('hidden');
+      document.getElementById('login-role-title').textContent = role === 'STUDENT' ? 'Portal Login Siswa' : 'Portal Login Guru';
+      document.getElementById('login-role-subtitle').textContent = role === 'STUDENT'
+        ? 'Masuk menggunakan username & password siswa Anda.'
+        : 'Masuk menggunakan username & password guru Anda.';
+      document.getElementById('login-username').focus();
+    }
 
-  function backToTeacherHome() { ACTIVE_CLASS_ID = null; el('teacher-class-detail').classList.add('hidden'); el('teacher-home').classList.remove('hidden'); loadTeacherDashboard(); }
-  async function runQueueNow() { try { const r = await api('run_ai_queue_now'); toast(`Selesai memproses ${r.processed || 0} antrian.`); refreshActiveDashboard(); } catch (e) { toast(e.message, false); } }
-  async function loadTeacherDashboard() {
-    try {
-      const d = await api('teacher_dashboard');
-      el('teacherClassGrid').innerHTML = (d.classes || []).map(c => `
-        <div onclick="openTeacherClass('${c.id}')" class="card p-5 cursor-pointer hover:border-teal-600 transition space-y-2">
-          <div class="flex items-center justify-between"><span class="px-2.5 py-0.5 rounded-lg bg-teal-700 text-white text-xs font-bold">${esc(c.name)}</span><span class="text-[11px] text-slate-400">TA ${esc(c.tahun)}</span></div>
-          <h3 class="font-bold text-base">${esc(c.mapel)}</h3>
-          <div class="flex justify-between text-xs text-slate-600 pt-2 border-t"><span>👥 ${c.studentCount} Siswa</span><span>📋 ${c.assignmentCount} Tugas</span>${c.pendingCount ? `<span class="text-amber-600 font-bold">⏳ ${c.pendingCount} Antre</span>` : ''}</div>
-        </div>`).join('') || '<div class="col-span-full card p-8 text-center text-slate-400 text-xs">Belum ada kelas yang ditugaskan oleh Admin.</div>';
-    } catch (e) { toast(e.message, false); }
-  }
-  async function openTeacherClass(classId) {
-    ACTIVE_CLASS_ID = classId; el('teacher-home').classList.add('hidden'); el('teacher-class-detail').classList.remove('hidden');
-    try {
-      const d = await api('teacher_class_detail', { classId });
-      el('tcTitle').textContent = `${d.classInfo.name} — ${d.classInfo.mapel}`;
-      const asgs = d.assignments || [];
-      el('tcGradeHead').innerHTML = `<tr class="bg-slate-100"><th class="p-2 border text-left">Nama Siswa</th>` + asgs.map(a => `<th class="p-2 border text-center">${esc(a.title)}<div class="text-[10px] text-slate-500">${esc(a.type)}</div></th>`).join('') + `<th class="p-2 border bg-emerald-100">Rata-rata</th></tr>`;
-      el('tcGradeBody').innerHTML = (d.students || []).map(st => {
-        const vals = [];
-        const cells = asgs.map(a => {
-          const sb = (d.submissions || []).find(x => x.assignmentId === a.id && x.studentId === st.id);
-          if (sb && sb.status === 'GRADED' && sb.score !== '') vals.push(Number(sb.score));
-          const lbl = sb ? (sb.status === 'GRADED' ? sb.score : (sb.status === 'PENDING' ? '⏳' : sb.status)) : '-';
-          return `<td onclick="openManualScoreModal('${a.id}','${st.id}','${esc(st.name)}','${sb && sb.score !== '' ? sb.score : ''}')" class="p-2 border text-center cursor-pointer hover:bg-teal-50 font-semibold">${lbl}</td>`;
+    function backToRoleMenu() {
+      document.getElementById('role-login-view').classList.add('hidden');
+      document.getElementById('menu-selection-view').classList.remove('hidden');
+    }
+
+    document.getElementById('role-login-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-role-login');
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      btn.disabled = true;
+      btn.textContent = 'Memproses masuk...';
+
+      try {
+        const res = await callGas('login', {
+          username,
+          password,
+          expectedRole: appState.selectedRole
+        });
+        appState.user = res.user;
+        localStorage.setItem(STORAGE_KEYS.USER_SESSION, JSON.stringify(appState.user));
+        showDashboardView();
+        await syncCurrentDashboard(false);
+        showToast('Selamat datang, ' + (appState.user.name || appState.user.username) + '!', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard';
+      }
+    });
+
+    function showDashboardView() {
+      document.getElementById('menu-selection-view').classList.add('hidden');
+      document.getElementById('role-login-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+
+      const role = String(appState.user?.role || '').toUpperCase();
+      document.getElementById('dash-role-badge').textContent = role;
+      document.getElementById('dash-user-info').textContent =
+        `${appState.user?.name || appState.user?.username} · Kelas: ${appState.user?.className || '-'}`;
+
+      if (role === 'TEACHER') {
+        document.getElementById('teacher-dashboard').classList.remove('hidden');
+        document.getElementById('student-dashboard').classList.add('hidden');
+      } else {
+        document.getElementById('student-dashboard').classList.remove('hidden');
+        document.getElementById('teacher-dashboard').classList.add('hidden');
+      }
+    }
+
+    async function syncCurrentDashboard(showToastFlag = false) {
+      if (!appState.user) return;
+      const role = String(appState.user.role || '').toUpperCase();
+      try {
+        if (role === 'TEACHER') {
+          const data = await callGas('get_teacher_data', { username: appState.user.username });
+          appState.classes = data.classes || [];
+          appState.assignments = data.assignments || [];
+          appState.submissions = data.submissions || [];
+          renderTeacherDashboard();
+        } else {
+          const data = await callGas('get_student_data', {
+            username: appState.user.username,
+            className: appState.user.className || ''
+          });
+          appState.assignments = data.assignments || [];
+          appState.submissions = data.submissions || [];
+          renderStudentDashboard();
+        }
+        if (showToastFlag) showToast('Data tersinkronisasi.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function logoutUser() {
+      localStorage.removeItem(STORAGE_KEYS.USER_SESSION);
+      appState.user = null;
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('teacher-dashboard').classList.add('hidden');
+      document.getElementById('student-dashboard').classList.add('hidden');
+      document.getElementById('menu-selection-view').classList.remove('hidden');
+    }
+
+    // Ganti Username & Password
+    function openChangeCredentialsModal() {
+      document.getElementById('creds-modal').classList.remove('hidden');
+    }
+
+    function closeChangeCredentialsModal() {
+      document.getElementById('creds-modal').classList.add('hidden');
+      document.getElementById('change-creds-form').reset();
+    }
+
+    document.getElementById('change-creds-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const currentPassword = document.getElementById('cur-pass-input').value;
+      const newUsername = document.getElementById('new-user-input').value.trim();
+      const newPassword = document.getElementById('new-pass-input').value;
+
+      try {
+        const res = await callGas('change_credentials', {
+          username: appState.user.username,
+          currentPassword,
+          newUsername,
+          newPassword
+        });
+        appState.user = res.user;
+        localStorage.setItem(STORAGE_KEYS.USER_SESSION, JSON.stringify(appState.user));
+        closeChangeCredentialsModal();
+        showDashboardView();
+        showToast(res.message || 'Username & password berhasil diubah.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Guru: Builder Soal PG & Essay
+    document.getElementById('q-draft-type').addEventListener('change', function () {
+      const isEssay = this.value === 'ESSAY';
+      document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
+      document.getElementById('essay-key-box').classList.toggle('hidden', !isEssay);
+    });
+
+    function addDraftQuestion() {
+      const type = document.getElementById('q-draft-type').value;
+      const points = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
+      const question = document.getElementById('q-draft-text').value.trim();
+      if (!question) {
+        showToast('Isi teks pertanyaan terlebih dahulu.', 'error');
+        return;
+      }
+
+      if (type === 'ESSAY') {
+        const keyAnswer = document.getElementById('essay-key-input').value.trim();
+        appState.draftQuestions.push({ type: 'ESSAY', question, points, keyAnswer });
+        document.getElementById('essay-key-input').value = '';
+      } else {
+        const options = [0, 1, 2, 3].map((i, idx) =>
+          document.getElementById('opt-' + i).value.trim() || ('Pilihan ' + ['A', 'B', 'C', 'D'][idx])
+        );
+        const correctIndex = Number(document.getElementById('opt-correct').value || 0);
+        appState.draftQuestions.push({ type: 'PG', question, options, correctIndex, points });
+        [0, 1, 2, 3].forEach(i => { document.getElementById('opt-' + i).value = ''; });
+      }
+
+      document.getElementById('q-draft-text').value = '';
+      renderDraftQuestions();
+    }
+
+    function renderDraftQuestions() {
+      document.getElementById('draft-count-label').textContent = appState.draftQuestions.length + ' butir soal';
+      const wrap = document.getElementById('draft-questions-preview');
+      wrap.innerHTML = appState.draftQuestions.map((q, idx) => `
+        <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <span class="truncate pr-2"><b>${idx + 1}. [${q.type}]</b> ${escapeHtml(q.question)} (${q.points} poin)</span>
+          <button type="button" onclick="removeDraftQuestion(${idx})" class="text-rose-600 font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function removeDraftQuestion(idx) {
+      appState.draftQuestions.splice(idx, 1);
+      renderDraftQuestions();
+    }
+
+    document.getElementById('gform-builder-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const title = document.getElementById('q-title').value.trim();
+      const className = document.getElementById('q-class').value;
+      const subject = document.getElementById('q-subject').value.trim() || 'SKI';
+      const dueDate = document.getElementById('q-due').value;
+
+      if (!appState.draftQuestions.length) {
+        showToast('Tambahkan minimal 1 butir soal terlebih dahulu.', 'error');
+        return;
+      }
+
+      try {
+        const res = await callGas('create_gform_quiz', {
+          title,
+          className,
+          subject,
+          teacherUsername: appState.user.username,
+          dueDate,
+          questions: appState.draftQuestions
+        });
+        appState.draftQuestions = [];
+        renderDraftQuestions();
+        document.getElementById('q-title').value = '';
+        await syncCurrentDashboard(false);
+        showToast(res.message || 'GForm & soal berhasil dibuat.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('create-task-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const title = document.getElementById('task-title').value.trim();
+      const className = document.getElementById('task-class').value;
+      const subject = document.getElementById('task-subject').value.trim() || 'SKI';
+      const maxScore = Number(document.getElementById('task-max-score').value || 100);
+      const dueDate = document.getElementById('task-due').value;
+      const rubric = document.getElementById('task-rubric').value.trim();
+
+      try {
+        await callGas('create_assignment', {
+          title,
+          type: 'ESSAY',
+          className,
+          subject,
+          teacherUsername: appState.user.username,
+          dueDate,
+          maxScore,
+          rubric
+        });
+        document.getElementById('create-task-form').reset();
+        document.getElementById('task-subject').value = 'SKI';
+        document.getElementById('task-max-score').value = '100';
+        await syncCurrentDashboard(false);
+        showToast('Tugas berhasil dipublikasikan.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    function renderTeacherDashboard() {
+      const classOptions = '<option value="">-- Pilih Kelas --</option>' + appState.classes.map(c =>
+        `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)}</option>`
+      ).join('');
+      document.getElementById('q-class').innerHTML = classOptions;
+      document.getElementById('task-class').innerHTML = classOptions;
+
+      const asgListEl = document.getElementById('teacher-assignments-list');
+      if (!appState.assignments.length) {
+        asgListEl.innerHTML = '<p class="text-slate-400">Belum ada soal atau tugas.</p>';
+      } else {
+        asgListEl.innerHTML = appState.assignments.map(a => `
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-900">${escapeHtml(a.title)} <span class="text-[11px] text-teal-700">[${escapeHtml(a.className)}]</span></div>
+              <div class="text-[11px] text-slate-500">Tipe: ${escapeHtml(a.type)} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
+            </div>
+            ${a.formUrl ? `<a href="${escapeAttr(a.formUrl)}" target="_blank" rel="noopener" class="text-teal-700 font-semibold hover:underline whitespace-nowrap">Buka GForm ↗</a>` : ''}
+          </div>
+        `).join('');
+      }
+
+      const subBody = document.getElementById('teacher-submissions-body');
+      if (!appState.submissions.length) {
+        subBody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada jawaban masuk.</td></tr>';
+      } else {
+        subBody.innerHTML = appState.submissions.map(s => {
+          const isCleaned = String(s.cleanedUp || 'false') === 'true';
+          const fileCell = isCleaned
+            ? '<span class="text-slate-400 italic">Dihapus otomatis (setelah nilai terbit)</span>'
+            : (s.fileUrl
+              ? `<a href="${escapeAttr(s.fileUrl)}" target="_blank" rel="noopener" class="text-teal-700 font-semibold hover:underline">${escapeHtml(s.fileName || 'Lihat File')}</a>`
+              : '<span class="text-slate-400">-</span>');
+
+          return `
+            <tr>
+              <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(s.studentName || s.studentUsername)}</td>
+              <td class="py-2.5 px-3 text-slate-600">${escapeHtml(s.className || '-')}</td>
+              <td class="py-2.5 px-3 text-slate-700">${escapeHtml(s.assignmentId)}</td>
+              <td class="py-2.5 px-3">${fileCell}</td>
+              <td class="py-2.5 px-3 font-bold text-emerald-700">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
+              <td class="py-2.5 px-3 text-slate-600"><b>${escapeHtml(s.status)}</b>: ${escapeHtml(s.feedback || '-')}</td>
+            </tr>
+          `;
         }).join('');
-        return `<tr><td class="p-2 border font-medium">${esc(st.name)}</td>${cells}<td class="p-2 border text-center font-bold bg-emerald-50">${vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : '-'}</td></tr>`;
-      }).join('') || `<tr><td colspan="${asgs.length + 2}" class="p-6 text-center text-slate-400">Belum ada siswa di kelas ini.</td></tr>`;
-    } catch (e) { toast(e.message, false); }
-  }
-  function openManualScoreModal(assignmentId, studentId, name, currentVal) { MANUAL_GRADE_CTX = { assignmentId, studentId }; el('msStudentLabel').textContent = `Siswa: ${name}`; el('msScoreInput').value = currentVal; openModal('modalManualScore'); }
-  async function saveManualScoreModal() {
-    try { await api('teacher_manual_grade', { assignmentId: MANUAL_GRADE_CTX.assignmentId, studentId: MANUAL_GRADE_CTX.studentId, classId: ACTIVE_CLASS_ID, score: Number(el('msScoreInput').value) }); closeModal('modalManualScore'); toast('Skor disimpan.'); openTeacherClass(ACTIVE_CLASS_ID); }
-    catch (e) { toast(e.message, false); }
-  }
-  async function teacherCreateTask() {
-    try { await api('teacher_create_assignment', { classId: ACTIVE_CLASS_ID, title: el('tkTitle').value, type: el('tkLink').value.includes('forms') ? 'GFORM' : 'TUGAS', description: el('tkDesc').value, rubric: el('tkRubric').value, linkUrl: el('tkLink').value, maxScore: el('tkMax').value, deadline: el('tkDeadline').value }); closeModal('modalTask'); toast('Tugas dibuat!'); openTeacherClass(ACTIVE_CLASS_ID); }
-    catch (e) { toast(e.message, false); }
-  }
-  function switchGfTab(mode) { const isNew = mode === 'new'; el('gfPaneNew').classList.toggle('hidden', !isNew); el('gfPaneUpd').classList.toggle('hidden', isNew); el('gfTabNew').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${isNew ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'}`; el('gfTabUpd').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${!isNew ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'}`; }
-  async function teacherGenerateGForm() {
-    el('btnGenGF').disabled = true; el('btnGenGF').textContent = '⏳ Memproses AI...';
-    try { const r = await api('teacher_generate_gform', { classId: ACTIVE_CLASS_ID, title: el('gfTitle').value, teksSoal: el('gfSoal').value, teksKunci: el('gfKunci').value, durationMin: el('gfDur').value, maxScore: el('gfMax').value }); closeModal('modalGForm'); toast(`Berhasil! ${r.jumlahSoal} soal dibuat.`); openTeacherClass(ACTIVE_CLASS_ID); }
-    catch (e) { toast(e.message, false); }
-    finally { el('btnGenGF').disabled = false; el('btnGenGF').textContent = '🚀 Generate & Hubungkan'; }
-  }
-  async function teacherUpdateGFormKey() {
-    el('btnUpdGF').disabled = true;
-    try { const r = await api('teacher_update_gform_key', { urlOrId: el('gfOldUrl').value.trim(), teksKunci: el('gfOldKunci').value.trim() }); closeModal('modalGForm'); toast(r.message); }
-    catch (e) { toast(e.message, false); }
-    finally { el('btnUpdGF').disabled = false; }
-  }
+      }
+    }
 
-  async function loadStudentDashboard() {
-    try {
-      const d = await api('student_dashboard');
-      let todo = 0, queue = 0, done = 0;
-      const html = (d.assignments || []).map(a => {
-        const sb = (d.submissions || []).find(s => s.assignmentId === a.id);
-        let badge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Belum Dikerjakan</span>`;
-        if (!sb) todo++;
-        else if (sb.status === 'GRADED') { done++; badge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Skor: ${sb.score}/${a.maxScore}</span>`; }
-        else { queue++; badge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Antre Dinilai AI</span>`; }
-        return `<div class="card p-4 space-y-2"><div class="flex justify-between items-start gap-2"><h3 class="font-bold text-sm">${esc(a.title)}</h3>${badge}</div><p class="text-xs text-slate-500">${esc(a.description || '')}</p>${sb && sb.feedback ? `<div class="p-2 rounded-lg bg-emerald-50 text-[11px] text-emerald-900"><b>Catatan AI:</b> ${esc(sb.feedback)}</div>` : ''}<div class="flex flex-wrap gap-2 pt-2">${a.linkUrl ? `<button onclick="startAntiCheatExam('${esc(a.title)}','${esc(a.linkUrl)}',${a.durationMin || 60})" class="px-3 py-1.5 rounded-xl bg-indigo-700 text-white text-xs font-bold">🛡️ Kerjakan</button>` : ''}<button onclick="openSubmitModal('${a.id}','${esc(a.title)}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">📤 ${sb ? 'Kirim Ulang' : 'Kumpulkan'}</button></div></div>`;
+    // Siswa: Daftar Soal & Kirim Tugas (Maks 300 KB)
+    function renderStudentDashboard() {
+      const listEl = document.getElementById('student-assignments-list');
+      const selectEl = document.getElementById('sub-assignment-select');
+
+      if (!appState.assignments.length) {
+        listEl.innerHTML = '<p class="text-slate-400">Belum ada soal atau tugas untuk kelas Anda.</p>';
+        selectEl.innerHTML = '<option value="">-- Tidak ada tugas --</option>';
+      } else {
+        listEl.innerHTML = appState.assignments.map(a => {
+          const isQuiz = String(a.type) === 'GFORM_QUIZ';
+          return `
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-900">${escapeHtml(a.title)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(a.subject || 'SKI')} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
+              </div>
+              ${isQuiz
+                ? `<button type="button" onclick="startAntiCheatExam('${escapeAttr(a.id)}')" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Kerjakan Ujian</button>`
+                : `<span class="rounded-md bg-teal-100 text-teal-800 text-[11px] font-semibold px-2 py-1">Tugas Upload</span>`}
+            </div>
+          `;
+        }).join('');
+
+        selectEl.innerHTML = '<option value="">-- Pilih Tugas --</option>' + appState.assignments
+          .filter(a => String(a.type) !== 'GFORM_QUIZ')
+          .map(a => `<option value="${escapeAttr(a.id)}">${escapeHtml(a.title)}</option>`)
+          .join('');
+      }
+
+      const subBody = document.getElementById('student-submissions-body');
+      if (!appState.submissions.length) {
+        subBody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-slate-400">Belum ada jawaban yang dikirim.</td></tr>';
+      } else {
+        subBody.innerHTML = appState.submissions.map(s => `
+          <tr>
+            <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(s.assignmentId)}</td>
+            <td class="py-2.5 px-3 font-bold text-emerald-700">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
+            <td class="py-2.5 px-3 text-slate-700">${escapeHtml(s.status)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(s.feedback || '-')}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function validateStudentFileSize(event) {
+      const file = event.target.files?.[0];
+      const infoEl = document.getElementById('sub-file-info');
+      appState.selectedFilePayload = null;
+
+      if (!file) {
+        infoEl.textContent = 'Batas ukuran: maksimal 300 KB.';
+        return;
+      }
+
+      if (file.size > MAX_STUDENT_FILE_BYTES) {
+        event.target.value = '';
+        infoEl.textContent = `Ditolak: ukuran file ${Math.round(file.size / 1024)} KB melebihi batas 300 KB.`;
+        infoEl.className = 'text-[11px] font-semibold text-rose-600 mt-1';
+        showToast('Ukuran file maksimal 300 KB agar server tidak penuh.', 'error');
+        return;
+      }
+
+      infoEl.textContent = `File valid: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+      infoEl.className = 'text-[11px] font-semibold text-emerald-700 mt-1';
+
+      const reader = new FileReader();
+      reader.onload = function () {
+        appState.selectedFilePayload = {
+          fileName: file.name,
+          fileMimeType: file.type || 'application/octet-stream',
+          fileSize: file.size,
+          fileBase64: reader.result
+        };
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('student-submit-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const assignmentId = document.getElementById('sub-assignment-select').value;
+      const answerText = document.getElementById('sub-answer-text').value.trim();
+
+      if (!assignmentId) {
+        showToast('Pilih tugas terlebih dahulu.', 'error');
+        return;
+      }
+
+      try {
+        const payload = Object.assign({
+          assignmentId,
+          studentUsername: appState.user.username,
+          studentName: appState.user.name || appState.user.username,
+          className: appState.user.className || '',
+          answerText
+        }, appState.selectedFilePayload || {});
+
+        const res = await callGas('submit_assignment', payload);
+        document.getElementById('student-submit-form').reset();
+        appState.selectedFilePayload = null;
+        document.getElementById('sub-file-info').textContent = 'Batas ukuran: maksimal 300 KB.';
+        await syncCurrentDashboard(false);
+        showToast(res.message || 'Tugas berhasil dikirim.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Mode Ujian Anti-Cheat Langsung di Aplikasi
+    function startAntiCheatExam(assignmentId) {
+      const asg = appState.assignments.find(a => String(a.id) === String(assignmentId));
+      if (!asg) return;
+
+      let questions = [];
+      try {
+        questions = JSON.parse(asg.questionsJson || '[]');
+      } catch (_) {}
+
+      if (!questions.length) {
+        showToast('Butir soal belum tersedia.', 'error');
+        return;
+      }
+
+      appState.activeExam = { assignment: asg, questions };
+      appState.antiCheatStrikes = 0;
+      appState.examSecondsLeft = 1800;
+
+      document.getElementById('exam-title').textContent = asg.title;
+      document.getElementById('exam-warning-count').textContent = 'Pelanggaran Anti-Cheat: 0/3';
+      document.getElementById('exam-modal').classList.remove('hidden');
+
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+
+      const container = document.getElementById('exam-questions-container');
+      container.innerHTML = questions.map((q, idx) => {
+        if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
+          return `
+            <div class="rounded-xl border border-slate-200 p-3.5 space-y-2">
+              <div class="font-bold text-slate-900">${idx + 1}. [Essay] ${escapeHtml(q.question)} (${q.points || 20} poin)</div>
+              <textarea id="exam-ans-${idx}" rows="3" placeholder="Ketik jawaban uraian Anda..." class="w-full rounded-lg border border-slate-300 p-2.5 text-xs"></textarea>
+            </div>
+          `;
+        }
+        const opts = Array.isArray(q.options) ? q.options : ['A', 'B', 'C', 'D'];
+        return `
+          <div class="rounded-xl border border-slate-200 p-3.5 space-y-2">
+            <div class="font-bold text-slate-900">${idx + 1}. [PG] ${escapeHtml(q.question)} (${q.points || 10} poin)</div>
+            <div class="space-y-1.5">
+              ${opts.map((opt, oIdx) => `
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="exam-pg-${idx}" value="${oIdx}" />
+                  <span>${escapeHtml(opt)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
       }).join('');
-      el('stStatTodo').textContent = todo; el('stStatQueue').textContent = queue; el('stStatDone').textContent = done;
-      el('studentTaskList').innerHTML = html || '<div class="col-span-full card p-8 text-center text-slate-400 text-xs">Belum ada tugas atau ujian.</div>';
-    } catch (e) { toast(e.message, false); }
-  }
-  function openSubmitModal(asgId, title) { ACTIVE_SUBMIT_ASG_ID = asgId; el('subModalTitle').textContent = `Kumpulkan: ${title}`; el('subContent').value = ''; el('subFile').value = ''; openModal('modalSubmit'); }
-  function fileToBase64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); }); }
-  async function studentSubmitNow() {
-    const f = el('subFile').files[0];
-    if (!el('subContent').value.trim() && !f) return toast('Isi jawaban/link atau pilih file.', false);
-    if (f && f.size > 300 * 1024) {
-      return toast(`Ukuran file terlalu besar (${Math.round(f.size / 1024)} KB). Maksimal 300 KB.`, false);
-    }
-    el('btnSubNow').disabled = true;
-    try {
-      const payload = { assignmentId: ACTIVE_SUBMIT_ASG_ID, content: el('subContent').value.trim(), submissionType: f ? 'FILE' : 'LINK' };
-      if (f) { payload.fileName = f.name; payload.mimeType = f.type; payload.fileBase64 = await fileToBase64(f); }
-      const r = await api('student_submit', payload); closeModal('modalSubmit'); toast(r.message); loadStudentDashboard();
-    } catch (e) { toast(e.message, false); }
-    finally { el('btnSubNow').disabled = false; }
-  }
-  function openChangeCredModal() {
-    el('ccNewUser').value = CURRENT_USER ? CURRENT_USER.username : '';
-    el('ccNewPass').value = '';
-    openModal('modalChangeCred');
-  }
-  async function saveChangeCredentials() {
-    try {
-      const r = await api('change_credentials', { newUsername: el('ccNewUser').value.trim(), newPassword: el('ccNewPass').value.trim() });
-      if (CURRENT_USER) CURRENT_USER.username = r.username;
-      closeModal('modalChangeCred');
-      toast(r.message);
-    } catch (e) { toast(e.message, false); }
-  }
-  function startAntiCheatExam(title, url, minutes) {
-    EXAM_VIOLATIONS = 0; el('exTitle').textContent = title; el('exWarn').textContent = 'Pelanggaran pindah tab: 0';
-    el('exFrame').src = url; el('view-exam').classList.remove('hidden');
-    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-    let sec = Math.max(1, minutes) * 60; clearInterval(EXAM_TIMER_INT);
-    EXAM_TIMER_INT = setInterval(() => { sec--; const m = String(Math.floor(sec / 60)).padStart(2, '0'), s = String(sec % 60).padStart(2, '0'); el('exTimer').textContent = `${m}:${s}`; if (sec <= 0) { clearInterval(EXAM_TIMER_INT); toast('Waktu ujian habis!', false); exitExamMode(); } }, 1000);
-  }
-  function exitExamMode() { clearInterval(EXAM_TIMER_INT); el('exFrame').src = 'about:blank'; el('view-exam').classList.add('hidden'); if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && !el('view-exam').classList.contains('hidden')) { EXAM_VIOLATIONS++; el('exWarn').textContent = `Pelanggaran pindah tab: ${EXAM_VIOLATIONS}`; toast(`Peringatan Anti-Cheat (${EXAM_VIOLATIONS}x).`, false); } });
 
-  (async function init() {
-    if (DEFAULT_GAS_URL) localStorage.setItem('siskor_gas_url', DEFAULT_GAS_URL);
-    if (SESSION_TOKEN && getGasUrl()) {
-      try { const d = await api('me'); if (d.user.role !== 'ADMIN') { CURRENT_USER = d.user; el('userBadge').textContent = `${CURRENT_USER.name} (${CURRENT_USER.role})`; showRoleView(CURRENT_USER.role); return; } }
-      catch (_) { localStorage.removeItem('siskor_token'); SESSION_TOKEN = ''; }
+      clearInterval(appState.examTimerInterval);
+      appState.examTimerInterval = setInterval(() => {
+        appState.examSecondsLeft--;
+        const m = String(Math.floor(Math.max(0, appState.examSecondsLeft) / 60)).padStart(2, '0');
+        const s = String(Math.max(0, appState.examSecondsLeft) % 60).padStart(2, '0');
+        document.getElementById('exam-timer').textContent = `${m}:${s}`;
+        if (appState.examSecondsLeft <= 0) {
+          submitExamAnswers(true);
+        }
+      }, 1000);
     }
-    showRoleView(null);
-  })();
-</script>
+
+    document.addEventListener('visibilitychange', function () {
+      if (!appState.activeExam || !document.hidden) return;
+      appState.antiCheatStrikes++;
+      document.getElementById('exam-warning-count').textContent =
+        `Pelanggaran Anti-Cheat: ${appState.antiCheatStrikes}/3`;
+      showToast(`Peringatan anti-cheat (${appState.antiCheatStrikes}/3): jangan berpindah tab/aplikasi!`, 'error');
+      if (appState.antiCheatStrikes >= 3) {
+        submitExamAnswers(true);
+      }
+    });
+
+    async function submitExamAnswers(autoSubmitted = false) {
+      if (!appState.activeExam) return;
+      const { assignment, questions } = appState.activeExam;
+      const answersMap = {};
+
+      questions.forEach((q, idx) => {
+        if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
+          answersMap['q_' + idx] = document.getElementById('exam-ans-' + idx)?.value || '';
+        } else {
+          const checked = document.querySelector(`input[name="exam-pg-${idx}"]:checked`);
+          answersMap['q_' + idx] = checked ? Number(checked.value) : -1;
+        }
+      });
+
+      try {
+        await callGas('submit_assignment', {
+          assignmentId: assignment.id,
+          studentUsername: appState.user.username,
+          studentName: appState.user.name || appState.user.username,
+          className: appState.user.className || '',
+          answerText: JSON.stringify(answersMap)
+        });
+        closeExamModal(true);
+        await syncCurrentDashboard(false);
+        showToast(autoSubmitted ? 'Ujian dikumpulkan otomatis oleh sistem.' : 'Jawaban ujian berhasil dikumpulkan.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function closeExamModal(force = false) {
+      if (!force && appState.activeExam) {
+        // Izinkan batal hanya jika belum tersubmit
+      }
+      clearInterval(appState.examTimerInterval);
+      appState.activeExam = null;
+      document.getElementById('exam-modal').classList.add('hidden');
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    }
+
+    (function init() {
+      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
+      if (savedUrl) appState.gasUrl = savedUrl;
+
+      try {
+        const savedUser = localStorage.getItem(STORAGE.USER_SESSION);
+        if (savedUser && appState.gasUrl) {
+          appState.user = JSON.parse(savedUser);
+          showDashboardView();
+          syncCurrentDashboard(false);
+        }
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>
