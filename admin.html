@@ -3,286 +3,1167 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SISKOR-SKI — Portal Khusus Admin Sekolah</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>SISKOR-SKI — Portal Admin Sekolah</title>
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
   <style>
-    body { background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%); min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 8px 24px rgba(15,23,42,0.12); }
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      min-height: 100vh;
+    }
+    .glass-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+    }
   </style>
 </head>
-<body class="text-slate-800">
+<body class="text-slate-800 antialiased">
 
-<header id="topbar" class="hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 text-slate-900 shadow-sm">
-  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-teal-700 text-white font-extrabold flex items-center justify-center">SK</div>
-      <div>
-        <div class="font-bold leading-tight flex items-center gap-2">
-          SISKOR-SKI <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold">ADMIN</span>
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl"></div>
+
+  <!-- LOGIN VIEW ADMIN -->
+  <section id="login-view" class="min-h-screen flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md p-6 sm:p-8">
+      <div class="text-center mb-6">
+        <div class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500 text-white font-bold text-lg shadow">
+          AD
         </div>
-        <div id="userBadge" class="text-[11px] text-slate-500"></div>
+        <h1 class="mt-3 text-2xl font-bold text-slate-900">Portal Admin Sekolah</h1>
+        <p class="text-xs text-slate-500 mt-1">Kelola Kelas, Akun Guru/Siswa, Multi API Key Gemini &amp; Drive Bridge</p>
       </div>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <span id="hdrApiStatus" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">🔑 Cek API Key...</span>
-      <span id="hdrBridgeStatus" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">✅ Drive Bridge Aktif</span>
-      <button onclick="loadAdminDashboard()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold">🔄 Muat Ulang</button>
-      <button onclick="doLogout()" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold">Keluar</button>
-    </div>
-  </div>
-</header>
 
-<main class="max-w-7xl mx-auto px-4 py-6">
-  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white"></div>
+      <form id="admin-login-form" class="space-y-4">
+        <div id="gas-url-login-box">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">
+            URL Drive Bridge / GAS Web App (<code class="text-emerald-700">/exec</code>)
+          </label>
+          <input
+            id="login-gas-url"
+            type="text"
+            placeholder="[https://script.google.com/macros/s/.../exec](https://script.google.com/macros/s/.../exec)"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+          />
+          <p class="text-[11px] text-slate-500 mt-1">Cukup diisi sekali; otomatis dirapikan &amp; disimpan untuk sesi berikutnya.</p>
+        </div>
 
-  <!-- LOGIN ADMIN -->
-  <section id="view-login" class="max-w-md mx-auto mt-14 space-y-4">
-    <div class="text-center space-y-1 text-white">
-      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500 text-slate-950 font-extrabold text-xl flex items-center justify-center shadow-lg">AD</div>
-      <h1 class="text-2xl font-bold">Portal Admin Sekolah</h1>
-      <p class="text-xs text-slate-300">Masuk untuk mengelola kelas, akun, API Key Gemini &amp; Drive Bridge.</p>
-    </div>
-    <div class="card p-6 space-y-3">
-      <div id="loginGasBox">
-        <label class="text-xs font-semibold text-slate-600">URL Web App GAS (/exec) <span class="text-slate-400 font-normal">(isi 1x saja)</span></label>
-        <input id="loginGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs font-mono" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Username Admin</label>
+          <input
+            id="login-username"
+            type="text"
+            value="admin"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Password Admin</label>
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              required
+              placeholder="Masukkan password"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-slate-900 focus:outline-none"
+            />
+            <button
+              type="button"
+              onclick="togglePasswordVisibility('login-password', this)"
+              aria-label="Lihat atau sembunyikan password"
+              class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800"
+            >
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <button
+          id="btn-admin-login"
+          type="submit"
+          class="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition"
+        >
+          Masuk ke Dashboard Admin
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <span>Default: <b>admin</b> / <b>admin123</b></span>
+        <a href="index.html" class="font-semibold text-emerald-700 hover:underline">Portal Guru &amp; Siswa →</a>
       </div>
-      <div><label class="text-xs font-semibold text-slate-600">Username Admin</label><input id="loginUser" type="text" placeholder="admin" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
-      <div><label class="text-xs font-semibold text-slate-600">Password</label><input id="loginPass" type="password" placeholder="••••••" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
-      <button onclick="doLogin()" id="btnLogin" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow">Masuk sebagai Admin</button>
-      <div class="flex items-center justify-between pt-2 text-[10.5px] text-slate-400"><span>Default: <code>admin</code> / <code>admin123</code></span><a href="index.html" class="text-teal-700 font-semibold hover:underline">Portal Guru/Siswa →</a></div>
     </div>
   </section>
 
   <!-- DASHBOARD ADMIN -->
-  <section id="view-admin" class="hidden space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-2 text-white">
-      <div>
-        <h2 class="text-xl font-bold">Pusat Kontrol Admin Sekolah</h2>
-        <p class="text-xs text-slate-300">Semua pengaturan API Key &amp; Drive Bridge di sini otomatis digunakan oleh halaman Guru &amp; Siswa.</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <span id="adminQueueBadge" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold">0 Antre AI</span>
-        <button onclick="adminInstallTrigger()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">⚙️ Aktifkan Auto-Nilai (1 Menit)</button>
-        <button onclick="adminRunQueueNow()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">✨ Proses Antrian Sekarang</button>
-      </div>
-    </div>
+  <section id="dashboard-view" class="hidden min-h-screen p-4 sm:p-6">
+    <div class="max-w-6xl mx-auto space-y-6">
 
-    <!-- KARTU PENGATURAN API, DRIVE BRIDGE & HAPUS OTOMATIS -->
-    <div class="card p-4 grid md:grid-cols-2 gap-4">
-      <div class="space-y-2">
-        <label class="text-xs font-bold text-slate-700">🔑 Gemini API Key (untuk Nilai AI &amp; GForm Auto-Builder)</label>
-        <div class="flex gap-2">
-          <input id="admApiKey" type="password" placeholder="AIzaSy..." class="flex-1 px-3 py-2 rounded-xl border text-xs font-mono" />
-          <select id="admModel" class="px-2 py-2 rounded-xl border text-xs bg-white">
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+      <!-- Top Bar ala SISKOR-SKI -->
+      <header class="glass-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="h-11 w-11 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center text-base">
+            SK
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg font-bold text-slate-900">SISKOR-SKI</h1>
+              <span class="rounded-md bg-amber-100 text-amber-800 text-[11px] font-bold px-2 py-0.5">ADMIN</span>
+            </div>
+            <p id="admin-identity-label" class="text-xs text-slate-500">Administrator Sekolah</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="badge-api-status"
+            type="button"
+            onclick="focusApiKeySection()"
+            class="rounded-full bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            🔑 0 Key Tersimpan · gemini-3-flash-preview
+          </button>
+
+          <button
+            id="badge-bridge-status"
+            type="button"
+            onclick="focusBridgeSection()"
+            class="rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            ✅ Drive Bridge Siap
+          </button>
+
+          <button
+            type="button"
+            onclick="refreshAdminData(true)"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            ↻ Muat Ulang
+          </button>
+
+          <button
+            type="button"
+            onclick="logoutAdmin()"
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+          >
+            Keluar
+          </button>
+        </div>
+      </header>
+
+      <!-- Kontrol Utama & Antrian AI -->
+      <div class="glass-card p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Pusat Kontrol Admin Sekolah</h2>
+            <p class="text-xs text-slate-500">Konfigurasi multi API Key Gemini, Drive Bridge GAS, retensi file setelah nilai terbit, kelas &amp; akun.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="queue-badge" class="rounded-lg bg-amber-100 text-amber-900 text-xs font-bold px-3 py-1.5">
+              0 Antre AI
+            </span>
+            <button
+              id="btn-auto-queue"
+              type="button"
+              onclick="toggleAutoQueue()"
+              class="rounded-lg bg-slate-100 border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+            >
+              ⚙ Auto-Nilai (1 Menit): OFF
+            </button>
+            <button
+              id="btn-run-queue"
+              type="button"
+              onclick="runAiQueueNow()"
+              class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              ✦ Proses Antrian Sekarang
+            </button>
+          </div>
+        </div>
+
+        <!-- Pengaturan Multi API Key & Drive Bridge -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+          <!-- Multi API Key Gemini -->
+          <div id="api-key-section" class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-800">🔑 Multi API Key Gemini (Bisa Simpan Banyak Key)</label>
+              <span id="key-count-label" class="text-[11px] font-semibold text-amber-800">0 Key</span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="new-api-key-input"
+                type="text"
+                placeholder="Tempel 1 atau banyak API Key (pisahkan baris/koma)..."
+                class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
+              />
+              <select
+                id="gemini-model-select"
+                class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium focus:border-slate-900 focus:outline-none"
+              >
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                <option value="gemini-3.1-flash-lite-image">gemini-3.1-flash-lite-image</option>
+              </select>
+              <button
+                type="button"
+                onclick="addApiKeys()"
+                class="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                + Simpan Key
+              </button>
+            </div>
+
+            <div id="api-key-list" class="max-h-36 overflow-y-auto space-y-1.5 text-xs">
+              <p class="text-slate-400 italic">Belum ada API Key tersimpan.</p>
+            </div>
+          </div>
+
+          <!-- URL Drive Bridge GAS & Retensi Setelah Nilai Terbit -->
+          <div id="bridge-section" class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <label class="block text-xs font-bold text-slate-800">✅ URL Drive Bridge / Backend GAS (/exec)</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="bridge-url-input"
+                type="text"
+                placeholder="[https://script.google.com/macros/s/.../exec](https://script.google.com/macros/s/.../exec)"
+                class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
+              />
+              <button
+                type="button"
+                onclick="saveAndTestBridge()"
+                class="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+              >
+                Simpan &amp; Tes
+              </button>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5 text-slate-700">
+                <span>🗑 Hapus otomatis dokumen/link siswa maksimal</span>
+                <input
+                  id="cleanup-days-input"
+                  type="number"
+                  min="1"
+                  max="365"
+                  value="7"
+                  class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-semibold"
+                />
+                <span>hari <b>setelah nilai diterbitkan</b>.</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  onclick="saveRetentionDays()"
+                  class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
+                >
+                  Simpan Hari
+                </button>
+                <button
+                  type="button"
+                  onclick="runCleanupNow()"
+                  class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  Bersihkan Sekarang
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kelola Kelas & Template Excel per Kelas -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Buat Kelas & Mapel -->
+        <div class="glass-card p-5 space-y-4">
+          <h2 class="text-base font-bold text-slate-900">🏫 Buat Kelas &amp; Mata Pelajaran</h2>
+          <form id="create-class-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              id="class-name-input"
+              type="text"
+              required
+              placeholder="Nama Kelas (mis. XII-6)"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
+            />
+            <input
+              id="class-homeroom-input"
+              type="text"
+              placeholder="Wali Kelas (opsional)"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
+            />
+            <input
+              id="class-subjects-input"
+              type="text"
+              value="SKI"
+              placeholder="Mapel (mis. SKI)"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
+            />
+            <button
+              type="submit"
+              class="sm:col-span-3 rounded-lg bg-teal-700 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+            >
+              + Simpan Kelas &amp; Mapel
+            </button>
+          </form>
+
+          <div>
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Daftar Kelas Aktif</h3>
+            <div id="classes-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <p class="text-slate-400">Memuat data kelas...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Download & Upload Template Siswa per Kelas -->
+        <div class="glass-card p-5 space-y-4">
+          <h2 class="text-base font-bold text-slate-900">📥 Template Siswa per Kelas (Nama, NISN, Kelas)</h2>
+          <p class="text-xs text-slate-500">
+            Pilih kelas, unduh template CSV/Excel berisi <b>Nama, NISN, Kelas</b>, isi data siswa, lalu unggah kembali untuk membuat username &amp; password otomatis.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select
+              id="template-class-select"
+              class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium focus:border-slate-900 focus:outline-none"
+            >
+              <option value="">-- Pilih Kelas --</option>
+            </select>
+            <button
+              type="button"
+              onclick="downloadStudentTemplate()"
+              class="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              ⬇ Download Template (.csv)
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Unggah File Template Siswa (.csv / .txt)</label>
+            <input
+              id="upload-template-file"
+              type="file"
+              accept=".csv,.txt,text/csv,text/plain"
+              onchange="handleTemplateFileUpload(event)"
+              class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-800"
+            />
+          </div>
+
+          <div id="generated-credentials-box" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-900">Akun Siswa Otomatis Dibuat</span>
+              <button
+                type="button"
+                onclick="exportGeneratedCredentialsCsv()"
+                class="rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
+              >
+                ⬇ Unduh Hasil Akun
+              </button>
+            </div>
+            <div id="generated-credentials-table" class="max-h-40 overflow-y-auto text-[11px] text-slate-800"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kelola Akun Guru & Siswa -->
+      <div class="glass-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-900">👥 Kelola Akun Guru &amp; Siswa</h2>
+          <input
+            id="user-search-input"
+            type="text"
+            oninput="renderUsersTable()"
+            placeholder="Cari nama, username, NISN, atau kelas..."
+            class="w-full sm:w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
+          />
+        </div>
+
+        <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5">
+          <select
+            id="user-role-input"
+            class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium"
+          >
+            <option value="TEACHER">GURU</option>
+            <option value="STUDENT">SISWA</option>
           </select>
-          <button onclick="adminSaveApiKey()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Simpan</button>
-        </div>
-      </div>
-      <div class="space-y-2">
-        <label class="text-xs font-bold text-slate-700">✅ URL Drive Bridge / GAS Web App (/exec)</label>
-        <div class="flex gap-2">
-          <input id="admBridgeUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2 rounded-xl border text-xs font-mono" />
-          <button onclick="adminSaveBridgeUrl()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Simpan &amp; Tes</button>
-        </div>
-      </div>
-      <div class="md:col-span-2 pt-3 border-t flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs text-slate-700">
-          <b>🧹 Hapus Otomatis Dokumen/Link Siswa:</b> Hapus file Drive &amp; link otomatis maksimal
-          <input id="admCleanupDays" type="number" min="1" max="365" value="7" class="mx-1 w-16 px-2 py-1 rounded-lg border text-center font-bold" />
-          <b>hari setelah nilai diterbitkan</b> (bukan setelah terkirim).
-        </div>
-        <div class="flex gap-2">
-          <button onclick="adminSaveCleanupDays()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Simpan Pengaturan</button>
-          <button onclick="adminCleanupFilesNow()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">🗑️ Bersihkan Sekarang</button>
-        </div>
-      </div>
-    </div>
+          <input
+            id="user-name-input"
+            type="text"
+            required
+            placeholder="Nama Lengkap"
+            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          />
+          <input
+            id="user-nisn-input"
+            type="text"
+            placeholder="NISN / NIP (opsional)"
+            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          />
+          <input
+            id="user-class-input"
+            type="text"
+            placeholder="Kelas (mis. XII-6)"
+            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          />
+          <input
+            id="user-username-input"
+            type="text"
+            required
+            placeholder="Username"
+            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          />
+          <div class="flex gap-1.5">
+            <div class="relative flex-1">
+              <input
+                id="user-password-input"
+                type="password"
+                placeholder="Password (default 123456)"
+                class="w-full rounded-lg border border-slate-300 px-2.5 py-2 pr-8 text-xs"
+              />
+              <button
+                type="button"
+                onclick="togglePasswordVisibility('user-password-input', this)"
+                class="absolute inset-y-0 right-0 flex items-center px-2 text-xs text-slate-500"
+              >
+                👁️
+              </button>
+            </div>
+            <button
+              type="submit"
+              class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
+            >
+              Simpan
+            </button>
+          </div>
+        </form>
 
-    <!-- KELOLA KELAS & AKUN -->
-    <div class="grid lg:grid-cols-2 gap-4">
-      <div class="card p-4 space-y-3">
-        <h3 class="font-bold text-sm">🏫 Kelola Kelas &amp; Guru Pengampu</h3>
-        <div class="grid grid-cols-2 gap-2">
-          <input id="clsName" placeholder="Nama Kelas (mis: XII-1)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="clsMapel" placeholder="Mata Pelajaran" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="clsTahun" value="2026/2027" placeholder="Tahun Ajaran" class="px-3 py-2 rounded-xl border text-xs" />
-          <select id="clsTeacher" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="">-- Pilih Guru --</option></select>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <th class="py-2.5 px-3">Role</th>
+                <th class="py-2.5 px-3">Nama</th>
+                <th class="py-2.5 px-3">NISN</th>
+                <th class="py-2.5 px-3">Kelas</th>
+                <th class="py-2.5 px-3">Username</th>
+                <th class="py-2.5 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="users-table-body" class="divide-y divide-slate-100">
+              <tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada data.</td></tr>
+            </tbody>
+          </table>
         </div>
-        <button onclick="adminSaveClass()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">+ Tambah Kelas</button>
-        <div id="adminClassList" class="divide-y text-xs pt-2 max-h-56 overflow-y-auto"></div>
       </div>
 
-      <div class="card p-4 space-y-3">
-        <h3 class="font-bold text-sm">📄 Download Template Excel/CSV &amp; Upload Siswa</h3>
-        <div class="flex flex-wrap gap-2 items-center">
-          <select id="tplClassSelect" class="flex-1 px-3 py-2 rounded-xl border text-xs bg-white"><option value="">-- Pilih Kelas --</option></select>
-          <button onclick="downloadClassTemplate()" class="px-3 py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">⬇️ Download Template</button>
-        </div>
-        <div class="flex flex-wrap gap-2 items-center pt-1">
-          <input id="tplFileInput" type="file" accept=".csv,.txt" class="flex-1 text-xs" />
-          <button onclick="uploadClassTemplate()" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">⬆️ Upload &amp; Buat Akun</button>
-        </div>
-        <p class="text-[11px] text-slate-500">Username &amp; password default siswa otomatis dibuat dari kolom <b>NISN</b> (atau <code>123456</code> jika kosong).</p>
-      </div>
-    </div>
-
-    <div class="card p-4 space-y-3">
-      <h3 class="font-bold text-sm">👤 Tambah Akun Manual (Guru / Siswa)</h3>
-      <div class="grid sm:grid-cols-5 gap-2">
-        <select id="usrRole" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="SISWA">SISWA</option><option value="GURU">GURU</option></select>
-        <input id="usrName" placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl border text-xs" />
-        <input id="usrUsername" placeholder="Username" class="px-3 py-2 rounded-xl border text-xs" />
-        <input id="usrPass" type="text" placeholder="Password (def: 123456)" class="px-3 py-2 rounded-xl border text-xs" />
-        <input id="usrKelas" placeholder="Kelas (utk Siswa)" class="px-3 py-2 rounded-xl border text-xs" />
-      </div>
-      <button onclick="adminSaveUser()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Simpan Akun</button>
-    </div>
-
-    <div class="card p-4 overflow-x-auto">
-      <h3 class="font-bold text-sm mb-2">Daftar Pengguna Terdaftar</h3>
-      <table class="w-full text-xs border-collapse">
-        <thead><tr class="bg-slate-100 text-left"><th class="p-2 border">Nama</th><th class="p-2 border">NISN</th><th class="p-2 border">Username</th><th class="p-2 border">Peran</th><th class="p-2 border">Kelas</th><th class="p-2 border">Aksi</th></tr></thead>
-        <tbody id="adminUsersTable"></tbody>
-      </table>
     </div>
   </section>
-</main>
 
-<script>
-  const DEFAULT_GAS_URL = '';
-  let ADMIN_TOKEN = localStorage.getItem('siskor_admin_token') || '';
-  const el = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-  function toast(msg, ok = true) { const t = el('toast'); t.textContent = msg; t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white ${ok ? 'bg-emerald-700' : 'bg-red-600'}`; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 4000); }
-  function getGasUrl() { return (el('loginGasUrl') && el('loginGasUrl').value.trim()) || DEFAULT_GAS_URL || (localStorage.getItem('siskor_gas_url') || '').trim(); }
-
-  async function api(action, payload = {}) {
-    const url = getGasUrl();
-    if (!url) throw new Error('Masukkan URL Web App GAS (/exec) terlebih dahulu.');
-    localStorage.setItem('siskor_gas_url', url);
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: ADMIN_TOKEN, ...payload }) });
-    const json = await res.json();
-    if (!json.ok) throw new Error(json.error || 'Error server.');
-    return json.data;
-  }
-
-  function showAdmin(active, user = null) {
-    el('topbar').classList.toggle('hidden', !active);
-    el('view-login').classList.toggle('hidden', active);
-    el('view-admin').classList.toggle('hidden', !active);
-    if (active && user) el('userBadge').textContent = `${user.name} (ADMIN)`;
-  }
-
-  async function doLogin() {
-    el('btnLogin').disabled = true;
-    try {
-      const data = await api('login', { username: el('loginUser').value.trim(), password: el('loginPass').value.trim() });
-      if (data.user.role !== 'ADMIN') throw new Error('Halaman ini khusus Admin Sekolah.');
-      ADMIN_TOKEN = data.token;
-      localStorage.setItem('siskor_admin_token', ADMIN_TOKEN);
-      showAdmin(true, data.user);
-      loadAdminDashboard();
-    } catch (e) { toast(e.message, false); }
-    finally { el('btnLogin').disabled = false; }
-  }
-
-  async function doLogout() {
-    try { await api('logout'); } catch (_) {}
-    localStorage.removeItem('siskor_admin_token');
-    ADMIN_TOKEN = '';
-    showAdmin(false);
-  }
-
-  async function loadAdminDashboard() {
-    try {
-      const d = await api('admin_dashboard');
-      el('admBridgeUrl').value = getGasUrl();
-      el('hdrApiStatus').textContent = d.hasApiKey ? '🔑 API Key Aktif · gemini-3.5-flash-lite' : '⚠️ API Key Belum Diisi';
-      el('hdrApiStatus').className = `px-3 py-1.5 rounded-xl border text-xs font-bold ${d.hasApiKey ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`;
-      el('hdrBridgeStatus').textContent = '✅ Drive Bridge Aktif';
-      el('adminQueueBadge').textContent = `${d.queuePending} Antre AI`;
-      if (d.cleanupDays) el('admCleanupDays').value = d.cleanupDays;
-
-      const gurus = (d.users || []).filter(u => String(u.role).toUpperCase() === 'GURU');
-      el('clsTeacher').innerHTML = `<option value="">-- Pilih Guru --</option>` + gurus.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-      el('tplClassSelect').innerHTML = `<option value="">-- Pilih Kelas --</option>` + (d.classes || []).map(c => `<option value="${esc(c.name)}">${esc(c.name)} (${esc(c.mapel)})</option>`).join('');
-      el('adminClassList').innerHTML = (d.classes || []).map(c => `<div class="py-2 flex items-center justify-between"><div><b>${esc(c.name)}</b> · ${esc(c.mapel)} <span class="text-slate-400">(${esc(c.teacherName || 'Belum diatur')})</span></div><button onclick="adminDeleteClass('${c.id}')" class="text-red-600 font-bold">Hapus</button></div>`).join('') || '<p class="text-slate-400 py-2">Belum ada kelas.</p>';
-      el('adminUsersTable').innerHTML = (d.users || []).map(u => `<tr><td class="p-2 border">${esc(u.name)}</td><td class="p-2 border font-mono">${esc(u.nisn || '-')}</td><td class="p-2 border font-mono">${esc(u.username)}</td><td class="p-2 border">${esc(u.role)}</td><td class="p-2 border">${esc(u.kelas)}</td><td class="p-2 border"><button onclick="adminDeleteUser('${u.id}')" class="text-red-600 font-semibold">Hapus</button></td></tr>`).join('');
-    } catch (e) { toast(e.message, false); }
-  }
-
-  async function adminSaveApiKey() { try { await api('admin_save_apikey', { apiKey: el('admApiKey').value.trim(), model: el('admModel').value }); toast('API Key disimpan!'); el('admApiKey').value = ''; loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
-  async function adminSaveBridgeUrl() {
-    const u = el('admBridgeUrl').value.trim(); if (!u) return toast('URL Drive Bridge kosong.', false);
-    localStorage.setItem('siskor_gas_url', u);
-    if (el('loginGasUrl')) el('loginGasUrl').value = u;
-    try { await api('ping'); toast('✅ Drive Bridge Aktif & Terhubung!'); } catch (e) { toast(e.message, false); }
-  }
-  async function adminSaveCleanupDays() { try { const r = await api('admin_save_cleanup_days', { days: Number(el('admCleanupDays').value) || 7 }); toast(r.message); } catch (e) { toast(e.message, false); } }
-  async function adminCleanupFilesNow() { try { const r = await api('admin_cleanup_files_now'); toast(r.message); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
-  async function adminInstallTrigger() { try { const r = await api('admin_install_trigger'); toast(r.message); } catch (e) { toast(e.message, false); } }
-  async function adminRunQueueNow() { try { const r = await api('run_ai_queue_now'); toast(`Selesai memproses ${r.processed || 0} antrian.`); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
-  async function adminSaveClass() { try { await api('admin_save_class', { name: el('clsName').value, mapel: el('clsMapel').value, tahun: el('clsTahun').value, teacherId: el('clsTeacher').value }); el('clsName').value = ''; el('clsMapel').value = ''; toast('Kelas tersimpan.'); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
-  async function adminDeleteClass(id) { await api('admin_delete_class', { id }); loadAdminDashboard(); }
-  async function adminSaveUser() { try { await api('admin_save_user', { role: el('usrRole').value, name: el('usrName').value, username: el('usrUsername').value, password: el('usrPass').value, kelas: el('usrKelas').value }); ['usrName','usrUsername','usrPass','usrKelas'].forEach(i => el(i).value = ''); toast('Akun tersimpan.'); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
-  async function adminDeleteUser(id) { await api('admin_delete_user', { id }); loadAdminDashboard(); }
-
-  function downloadClassTemplate() {
-    const kls = el('tplClassSelect').value;
-    if (!kls) return toast('Pilih kelas terlebih dahulu.', false);
-    const csv = `Nama,NISN,Kelas\nContoh Siswa 1,0012345678,${kls}\nContoh Siswa 2,0012345679,${kls}\n`;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `Template_Siswa_${kls.replace(/\s+/g, '_')}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    toast(`Template kelas ${kls} diunduh (bisa dibuka langsung di Excel).`);
-  }
-
-  function uploadClassTemplate() {
-    const file = el('tplFileInput').files[0];
-    if (!file) return toast('Pilih file template (.csv) terlebih dahulu.', false);
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      try {
-        const lines = String(ev.target.result || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        const users = [];
-        lines.forEach((line, idx) => {
-          if (idx === 0 && /nama/i.test(line) && /nisn/i.test(line)) return;
-          const cols = line.split(/[,;]/).map(x => x.trim().replace(/^"|"$/g, ''));
-          const name = cols[0] || '', nisn = cols[1] || '', kelas = cols[2] || el('tplClassSelect').value || '';
-          if (!name) return;
-          const uname = (nisn || name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)).toLowerCase();
-          users.push({ username: uname, name, nisn, kelas, role: 'SISWA', password: nisn || '123456' });
-        });
-        if (!users.length) return toast('Tidak ada baris siswa yang valid.', false);
-        const r = await api('admin_bulk_users', { users });
-        toast(`Berhasil! ${r.added} akun siswa dibuat otomatis dari template.`);
-        el('tplFileInput').value = '';
-        loadAdminDashboard();
-      } catch (e) { toast(e.message, false); }
+  <script>
+    const STORAGE_KEYS = {
+      GAS_URL: 'siskor_gas_url_v1',
+      ADMIN_SESSION: 'siskor_admin_session_v1',
+      ADMIN_CACHE: 'siskor_admin_cache_v1'
     };
-    reader.readAsText(file);
-  }
 
-  (async function init() {
-    const savedUrl = (DEFAULT_GAS_URL || localStorage.getItem('siskor_gas_url') || '').trim();
-    if (savedUrl) {
-      el('loginGasUrl').value = savedUrl;
-      el('loginGasBox').classList.add('hidden');
+    let state = {
+      gasUrl: '',
+      adminUser: null,
+      users: [],
+      classes: [],
+      geminiKeys: [],
+      activeKeyIndex: 0,
+      geminiModel: 'gemini-3-flash-preview',
+      cleanupDaysAfterGrade: 7,
+      pendingQueueCount: 0,
+      autoQueueTimer: null,
+      lastGeneratedAccounts: []
+    };
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-5 right-5 z-50 max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ';
+      if (type === 'error') el.className += 'bg-rose-600';
+      else if (type === 'success') el.className += 'bg-emerald-600';
+      else el.className += 'bg-slate-900';
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3600);
     }
-    if (ADMIN_TOKEN && savedUrl) {
+
+    function togglePasswordVisibility(inputId, btnEl) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        if (btnEl) btnEl.textContent = '🙈';
+      } else {
+        inp.type = 'password';
+        if (btnEl) btnEl.textContent = '👁️';
+      }
+    }
+
+    function cleanGasUrl(raw) {
+      let u = String(raw || '').trim();
+      if (!u) return '';
+      const lastProto = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://'));
+      if (lastProto > 0) {
+        u = u.slice(lastProto);
+      }
+      u = u.replace(/\s+/g, '');
+      if (u && !u.startsWith('http://') && !u.startsWith('https://')) {
+        u = 'https://' + u;
+      }
+      return u;
+    }
+
+    function getActiveGasUrl() {
+      const fromInput = document.getElementById('login-gas-url')
+        ? cleanGasUrl(document.getElementById('login-gas-url').value)
+        : '';
+      const fromBridgeInput = document.getElementById('bridge-url-input')
+        ? cleanGasUrl(document.getElementById('bridge-url-input').value)
+        : '';
+      const fromStorage = cleanGasUrl(localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
+      return fromBridgeInput || fromInput || state.gasUrl || fromStorage || '';
+    }
+
+    async function apiCall(action, payload = {}) {
+      const url = cleanGasUrl(state.gasUrl || localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
+      if (!url) {
+        throw new Error('URL Drive Bridge / GAS (/exec) belum diisi.');
+      }
+
+      const bodyData = Object.assign({ action }, payload);
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyData),
+        redirect: 'follow'
+      });
+
+      if (!res.ok) {
+        throw new Error('Gagal terhubung ke server GAS (HTTP ' + res.status + ').');
+      }
+
+      const text = await res.text();
+      let data = null;
       try {
-        const d = await api('me');
-        if (d.user.role === 'ADMIN') { showAdmin(true, d.user); loadAdminDashboard(); return; }
-      } catch (_) { localStorage.removeItem('siskor_admin_token'); ADMIN_TOKEN = ''; }
+        data = JSON.parse(text);
+      } catch (_) {
+        throw new Error('Respons GAS bukan JSON valid. Pastikan Web App di-deploy sebagai Anyone.');
+      }
+
+      if (!data.ok) {
+        throw new Error(data.error || 'Terjadi kesalahan pada server GAS.');
+      }
+      return data;
     }
-    showAdmin(false);
-  })();
-</script>
+
+    function saveCache() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.ADMIN_CACHE, JSON.stringify({
+          users: state.users,
+          classes: state.classes,
+          geminiKeys: state.geminiKeys,
+          activeKeyIndex: state.activeKeyIndex,
+          geminiModel: state.geminiModel,
+          cleanupDaysAfterGrade: state.cleanupDaysAfterGrade,
+          pendingQueueCount: state.pendingQueueCount,
+          gasUrl: state.gasUrl
+        }));
+      } catch (_) {}
+    }
+
+    function loadCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.ADMIN_CACHE);
+        if (!raw) return false;
+        const c = JSON.parse(raw);
+        state.users = Array.isArray(c.users) ? c.users : [];
+        state.classes = Array.isArray(c.classes) ? c.classes : [];
+        state.geminiKeys = Array.isArray(c.geminiKeys) ? c.geminiKeys : [];
+        state.activeKeyIndex = Number(c.activeKeyIndex || 0);
+        state.geminiModel = c.geminiModel || 'gemini-3-flash-preview';
+        state.cleanupDaysAfterGrade = Number(c.cleanupDaysAfterGrade || 7);
+        state.pendingQueueCount = Number(c.pendingQueueCount || 0);
+        if (c.gasUrl && !state.gasUrl) state.gasUrl = cleanGasUrl(c.gasUrl);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function enterDashboard() {
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      document.getElementById('admin-identity-label').textContent =
+        (state.adminUser?.name || 'Administrator Sekolah') + ' (' + (state.adminUser?.username || 'admin') + ')';
+      renderAll();
+    }
+
+    document.getElementById('admin-login-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-admin-login');
+      const cleanedUrl = cleanGasUrl(document.getElementById('login-gas-url').value);
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      if (!cleanedUrl) {
+        showToast('Masukkan URL Drive Bridge / GAS (/exec) terlebih dahulu.', 'error');
+        return;
+      }
+
+      state.gasUrl = cleanedUrl;
+      localStorage.setItem(STORAGE_KEYS.GAS_URL, cleanedUrl);
+      document.getElementById('login-gas-url').value = cleanedUrl;
+
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+
+      try {
+        const loginRes = await apiCall('login', {
+          username,
+          password,
+          expectedRole: 'ADMIN'
+        });
+
+        state.adminUser = loginRes.user;
+        localStorage.setItem(STORAGE_KEYS.ADMIN_SESSION, JSON.stringify(state.adminUser));
+
+        if (loginRes.publicSettings) {
+          state.geminiModel = loginRes.publicSettings.geminiModel || state.geminiModel;
+          state.cleanupDaysAfterGrade = Number(loginRes.publicSettings.cleanupDaysAfterGrade || 7);
+        }
+
+        // Tampilkan dashboard cepat lalu sinkronkan data penuh
+        if (loadCache()) {
+          enterDashboard();
+        }
+        await refreshAdminData(false);
+        enterDashboard();
+        showToast('Berhasil masuk ke Portal Admin.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard Admin';
+      }
+    });
+
+    function logoutAdmin() {
+      localStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION);
+      state.adminUser = null;
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+    }
+
+    async function refreshAdminData(showSuccessToast = false) {
+      try {
+        const res = await apiCall('get_admin_data');
+        state.users = res.users || [];
+        state.classes = res.classes || [];
+        state.pendingQueueCount = Number(res.pendingQueueCount || 0);
+        if (res.settings) {
+          state.geminiKeys = res.settings.geminiKeys || [];
+          state.activeKeyIndex = Number(res.settings.activeKeyIndex || 0);
+          state.geminiModel = res.settings.geminiModel || 'gemini-3-flash-preview';
+          state.cleanupDaysAfterGrade = Number(res.settings.cleanupDaysAfterGrade || 7);
+          if (res.settings.gasBridgeUrl) {
+            state.gasUrl = cleanGasUrl(res.settings.gasBridgeUrl);
+            localStorage.setItem(STORAGE_KEYS.GAS_URL, state.gasUrl);
+          }
+        }
+        saveCache();
+        renderAll();
+        if (showSuccessToast) showToast('Data admin diperbarui.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderAll() {
+      renderTopBadges();
+      renderApiKeysList();
+      renderClasses();
+      renderUsersTable();
+      document.getElementById('bridge-url-input').value = state.gasUrl || '';
+      document.getElementById('cleanup-days-input').value = state.cleanupDaysAfterGrade || 7;
+      document.getElementById('gemini-model-select').value = state.geminiModel || 'gemini-3-flash-preview';
+      document.getElementById('queue-badge').textContent = state.pendingQueueCount + ' Antre AI';
+    }
+
+    function renderTopBadges() {
+      const apiBadge = document.getElementById('badge-api-status');
+      const count = state.geminiKeys.length;
+      const activeNum = count > 0 ? ((state.activeKeyIndex % count) + 1) : 0;
+      apiBadge.textContent = count > 0
+        ? `🔑 ${count} Key (Aktif #${activeNum}) · ${state.geminiModel}`
+        : `🔑 0 Key Tersimpan · ${state.geminiModel}`;
+
+      const bridgeBadge = document.getElementById('badge-bridge-status');
+      bridgeBadge.textContent = state.gasUrl ? '✅ Drive Bridge Aktif' : '⚠ Drive Bridge Belum Diisi';
+    }
+
+    function maskApiKey(k) {
+      const s = String(k || '');
+      if (s.length <= 10) return '••••••••';
+      return s.slice(0, 6) + '••••••' + s.slice(-4);
+    }
+
+    function renderApiKeysList() {
+      const container = document.getElementById('api-key-list');
+      document.getElementById('key-count-label').textContent = state.geminiKeys.length + ' Key';
+
+      if (!state.geminiKeys.length) {
+        container.innerHTML = '<p class="text-slate-400 italic">Belum ada API Key Gemini tersimpan.</p>';
+        return;
+      }
+
+      container.innerHTML = state.geminiKeys.map((key, idx) => {
+        const isActive = idx === (state.activeKeyIndex % state.geminiKeys.length);
+        return `
+          <div class="flex items-center justify-between rounded-lg border ${isActive ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white'} px-2.5 py-1.5">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-600">#${idx + 1}</span>
+              <span class="font-mono text-slate-800">${maskApiKey(key)}</span>
+              ${isActive ? '<span class="rounded bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5">AKTIF</span>' : ''}
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${!isActive ? `<button type="button" onclick="setActiveApiKey(${idx})" class="text-[11px] font-semibold text-teal-700 hover:underline">Pakai</button>` : ''}
+              <button type="button" onclick="removeApiKey(${idx})" class="text-[11px] font-semibold text-rose-600 hover:underline">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function addApiKeys() {
+      const rawInput = document.getElementById('new-api-key-input').value || '';
+      const model = document.getElementById('gemini-model-select').value;
+      const incoming = rawInput.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+
+      const merged = Array.from(new Set([...state.geminiKeys, ...incoming]));
+      if (!merged.length && !model) return;
+
+      try {
+        const res = await apiCall('save_settings', {
+          geminiKeys: merged,
+          activeKeyIndex: state.activeKeyIndex,
+          geminiModel: model
+        });
+        state.geminiKeys = res.settings.geminiKeys || [];
+        state.activeKeyIndex = Number(res.settings.activeKeyIndex || 0);
+        state.geminiModel = res.settings.geminiModel || model;
+        document.getElementById('new-api-key-input').value = '';
+        saveCache();
+        renderAll();
+        showToast('API Key & model Gemini tersimpan (' + state.geminiKeys.length + ' key).', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function setActiveApiKey(idx) {
+      try {
+        const res = await apiCall('save_settings', {
+          geminiKeys: state.geminiKeys,
+          activeKeyIndex: idx,
+          geminiModel: document.getElementById('gemini-model-select').value
+        });
+        state.activeKeyIndex = Number(res.settings.activeKeyIndex || idx);
+        saveCache();
+        renderAll();
+        showToast('API Key #' + (idx + 1) + ' dijadikan aktif.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function removeApiKey(idx) {
+      const nextKeys = state.geminiKeys.filter((_, i) => i !== idx);
+      const nextActive = nextKeys.length ? Math.min(state.activeKeyIndex, nextKeys.length - 1) : 0;
+      try {
+        const res = await apiCall('save_settings', {
+          geminiKeys: nextKeys,
+          activeKeyIndex: nextActive
+        });
+        state.geminiKeys = res.settings.geminiKeys || [];
+        state.activeKeyIndex = Number(res.settings.activeKeyIndex || 0);
+        saveCache();
+        renderAll();
+        showToast('API Key dihapus.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function saveAndTestBridge() {
+      const cleaned = cleanGasUrl(document.getElementById('bridge-url-input').value);
+      if (!cleaned) {
+        showToast('URL Drive Bridge / GAS tidak boleh kosong.', 'error');
+        return;
+      }
+      document.getElementById('bridge-url-input').value = cleaned;
+      state.gasUrl = cleaned;
+      localStorage.setItem(STORAGE_KEYS.GAS_URL, cleaned);
+
+      try {
+        await apiCall('ping');
+        await apiCall('save_settings', { gasBridgeUrl: cleaned });
+        saveCache();
+        renderAll();
+        showToast('Drive Bridge aktif & tersimpan ke sistem.', 'success');
+      } catch (err) {
+        showToast('Tes koneksi gagal: ' + err.message, 'error');
+      }
+    }
+
+    async function saveRetentionDays() {
+      const days = Math.max(1, Math.min(365, Number(document.getElementById('cleanup-days-input').value || 7)));
+      try {
+        const res = await apiCall('save_settings', { cleanupDaysAfterGrade: days });
+        state.cleanupDaysAfterGrade = Number(res.settings.cleanupDaysAfterGrade || days);
+        saveCache();
+        renderAll();
+        showToast('Retensi hapus file disetel ' + state.cleanupDaysAfterGrade + ' hari setelah nilai terbit.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function runCleanupNow() {
+      try {
+        const res = await apiCall('cleanup_graded_files', { days: state.cleanupDaysAfterGrade });
+        showToast(res.message || 'Pembersihan selesai.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function runAiQueueNow() {
+      const btn = document.getElementById('btn-run-queue');
+      btn.disabled = true;
+      btn.textContent = 'Memproses AI...';
+      try {
+        const res = await apiCall('process_ai_queue', { limit: 10 });
+        await refreshAdminData(false);
+        showToast(res.message || 'Antrian AI diproses.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✦ Proses Antrian Sekarang';
+      }
+    }
+
+    function toggleAutoQueue() {
+      const btn = document.getElementById('btn-auto-queue');
+      if (state.autoQueueTimer) {
+        clearInterval(state.autoQueueTimer);
+        state.autoQueueTimer = null;
+        btn.textContent = '⚙ Auto-Nilai (1 Menit): OFF';
+        showToast('Auto-nilai otomatis dimatikan.', 'info');
+      } else {
+        state.autoQueueTimer = setInterval(() => {
+          if (state.pendingQueueCount > 0) {
+            apiCall('process_ai_queue', { limit: 5 })
+              .then(() => refreshAdminData(false))
+              .catch(() => {});
+          }
+        }, 60000);
+        btn.textContent = '⚙ Auto-Nilai (1 Menit): ON';
+        showToast('Auto-nilai aktif setiap 1 menit.', 'success');
+      }
+    }
+
+    function focusApiKeySection() {
+      document.getElementById('api-key-section')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('new-api-key-input')?.focus();
+    }
+
+    function focusBridgeSection() {
+      document.getElementById('bridge-section')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('bridge-url-input')?.focus();
+    }
+
+    document.getElementById('create-class-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const className = document.getElementById('class-name-input').value.trim();
+      const homeroom = document.getElementById('class-homeroom-input').value.trim();
+      const subjects = document.getElementById('class-subjects-input').value.trim();
+      try {
+        await apiCall('create_class', { className, homeroom, subjects });
+        document.getElementById('class-name-input').value = '';
+        document.getElementById('class-homeroom-input').value = '';
+        await refreshAdminData(false);
+        showToast('Kelas ' + className + ' tersimpan.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    function renderClasses() {
+      const listEl = document.getElementById('classes-list');
+      const selectEl = document.getElementById('template-class-select');
+      const prevSelected = selectEl.value;
+
+      if (!state.classes.length) {
+        listEl.innerHTML = '<p class="text-slate-400 col-span-2">Belum ada kelas dibuat.</p>';
+      } else {
+        listEl.innerHTML = state.classes.map(c => {
+          const studentCount = state.users.filter(u => u.role === 'STUDENT' && String(u.className) === String(c.className)).length;
+          return `
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div class="font-bold text-slate-900">${escapeHtml(c.className)}</div>
+              <div class="text-[11px] text-slate-600 mt-0.5">Mapel: ${escapeHtml(c.subjects || 'SKI')} · ${studentCount} Siswa</div>
+              ${c.homeroom ? `<div class="text-[11px] text-slate-500">Wali: ${escapeHtml(c.homeroom)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      selectEl.innerHTML = '<option value="">-- Pilih Kelas --</option>' + state.classes.map(c =>
+        `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)} (${escapeHtml(c.subjects || 'SKI')})</option>`
+      ).join('');
+
+      if (prevSelected) selectEl.value = prevSelected;
+    }
+
+    function downloadStudentTemplate() {
+      const cls = document.getElementById('template-class-select').value;
+      if (!cls) {
+        showToast('Pilih kelas terlebih dahulu sebelum mengunduh template.', 'error');
+        return;
+      }
+      const csvRows = [
+        'Nama,NISN,Kelas',
+        `"Contoh Siswa 1","0081234561","${cls}"`,
+        `"Contoh Siswa 2","0081234562","${cls}"`
+      ];
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Template_Siswa_${cls.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Template siswa kelas ' + cls + ' diunduh.', 'success');
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if ((ch === ',' || ch === ';') && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    async function handleTemplateFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const selectedClass = document.getElementById('template-class-select').value;
+
+      try {
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) {
+          throw new Error('File template kosong atau tidak memiliki baris data siswa.');
+        }
+
+        const headerCols = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+        const nameIdx = headerCols.findIndex(h => h.includes('nama') || h.includes('name'));
+        const nisnIdx = headerCols.findIndex(h => h.includes('nisn'));
+        const classIdx = headerCols.findIndex(h => h.includes('kelas') || h.includes('class'));
+
+        const students = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine(lines[i]);
+          const name = nameIdx >= 0 ? cols[nameIdx] : cols[0];
+          const nisn = nisnIdx >= 0 ? cols[nisnIdx] : cols[1];
+          const className = (classIdx >= 0 ? cols[classIdx] : cols[2]) || selectedClass;
+          if (name) {
+            students.push({ name, nisn, className });
+          }
+        }
+
+        if (!students.length) {
+          throw new Error('Tidak ada baris nama siswa yang valid ditemukan.');
+        }
+
+        const res = await apiCall('bulk_import_students', { students });
+        state.lastGeneratedAccounts = res.accounts || [];
+        renderGeneratedCredentialsBox(state.lastGeneratedAccounts);
+        await refreshAdminData(false);
+        showToast(res.message || 'Akun siswa berhasil dibuat.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function renderGeneratedCredentialsBox(accounts) {
+      const box = document.getElementById('generated-credentials-box');
+      const wrap = document.getElementById('generated-credentials-table');
+      if (!accounts.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      wrap.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-emerald-200 font-bold">
+              <th class="py-1 pr-2">Nama</th>
+              <th class="py-1 pr-2">NISN</th>
+              <th class="py-1 pr-2">Kelas</th>
+              <th class="py-1 pr-2">Username</th>
+              <th class="py-1">Password Awal</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${accounts.map(a => `
+              <tr class="border-b border-emerald-100">
+                <td class="py-1 pr-2">${escapeHtml(a.name)}</td>
+                <td class="py-1 pr-2">${escapeHtml(a.nisn || '-')}</td>
+                <td class="py-1 pr-2">${escapeHtml(a.className || '-')}</td>
+                <td class="py-1 pr-2 font-mono font-semibold">${escapeHtml(a.username)}</td>
+                <td class="py-1 font-mono font-semibold">${escapeHtml(a.password)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function exportGeneratedCredentialsCsv() {
+      if (!state.lastGeneratedAccounts.length) return;
+      const lines = ['Nama,NISN,Kelas,Username,Password_Awal'];
+      state.lastGeneratedAccounts.forEach(a => {
+        lines.push(`"${a.name}","${a.nisn}","${a.className}","${a.username}","${a.password}"`);
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Akun_Siswa_Generated.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('create-user-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const role = document.getElementById('user-role-input').value;
+      const name = document.getElementById('user-name-input').value.trim();
+      const nisn = document.getElementById('user-nisn-input').value.trim();
+      const className = document.getElementById('user-class-input').value.trim();
+      const username = document.getElementById('user-username-input').value.trim();
+      const password = document.getElementById('user-password-input').value.trim() || '123456';
+
+      try {
+        await apiCall('upsert_user', { role, name, nisn, className, username, password });
+        document.getElementById('user-name-input').value = '';
+        document.getElementById('user-nisn-input').value = '';
+        document.getElementById('user-username-input').value = '';
+        document.getElementById('user-password-input').value = '';
+        await refreshAdminData(false);
+        showToast('Akun ' + username + ' tersimpan.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('users-table-body');
+      const q = (document.getElementById('user-search-input')?.value || '').toLowerCase().trim();
+
+      const filtered = state.users.filter(u => {
+        if (!q) return true;
+        return [u.role, u.name, u.nisn, u.className, u.username].some(v =>
+          String(v || '').toLowerCase().includes(q)
+        );
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400">Tidak ada akun yang cocok.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(u => {
+        const isAdmin = String(u.role).toUpperCase() === 'ADMIN';
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-bold ${isAdmin ? 'text-amber-700' : 'text-teal-700'}">${escapeHtml(u.role)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(u.name)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(u.nisn || '-')}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(u.className || '-')}</td>
+            <td class="py-2.5 px-3 font-mono text-slate-800">${escapeHtml(u.username)}</td>
+            <td class="py-2.5 px-3 text-right">
+              ${!isAdmin ? `<button type="button" onclick="deleteUserAccount('${escapeAttr(u.username)}')" class="text-rose-600 font-semibold hover:underline">Hapus</button>` : '<span class="text-slate-400">-</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function deleteUserAccount(username) {
+      try {
+        await apiCall('delete_user', { username });
+        await refreshAdminData(false);
+        showToast('Akun ' + username + ' dihapus.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    }
+
+    // Inisialisasi awal
+    (function init() {
+      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
+      if (savedUrl) {
+        state.gasUrl = savedUrl;
+        document.getElementById('login-gas-url').value = savedUrl;
+        document.getElementById('gas-url-login-box').classList.add('hidden');
+      }
+
+      try {
+        const savedSession = localStorage.getItem(STORAGE_KEYS.ADMIN_SESSION);
+        if (savedSession && state.gasUrl) {
+          state.adminUser = JSON.parse(savedSession);
+          loadCache();
+          enterDashboard();
+          refreshAdminData(false);
+        }
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>
