@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SISKOR-SKI Unified — Portal Sekolah, Guru & Siswa</title>
+  <title>SISKOR-SKI Unified — Portal Guru & Siswa</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { background: linear-gradient(135deg, #ecfdf5 0%, #f1f5f9 50%, #e0f2fe 100%); min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; }
@@ -13,7 +13,6 @@
 </head>
 <body class="text-slate-800">
 
-<!-- TOPBAR -->
 <header id="topbar" class="hidden sticky top-0 z-30 glass border-b border-slate-200">
   <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2.5">
@@ -31,29 +30,30 @@
 </header>
 
 <main class="max-w-7xl mx-auto px-4 py-6">
-  <!-- ================= LOGIN VIEW (2 KARTU MENU TERPISAH DARI FORM LOGIN) ================= -->
-  <section id="view-login" class="max-w-2xl mx-auto mt-10 space-y-6">
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white"></div>
+
+  <!-- TAHAP 1: HANYA 2 KARTU MENU (SISWA & GURU) -->
+  <section id="view-login" class="max-w-2xl mx-auto mt-12 space-y-6">
     <div class="text-center space-y-1">
       <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-700 text-white font-bold text-lg flex items-center justify-center shadow">SK</div>
       <h1 class="text-2xl font-bold text-slate-900">SISKOR-SKI Unified</h1>
       <p class="text-xs text-slate-500">Portal Terpadu Guru &amp; Siswa</p>
     </div>
 
-    <!-- TAHAP 1: HANYA 2 KARTU MENU (SISWA & GURU) -->
     <div id="loginMenuCards" class="grid sm:grid-cols-2 gap-4">
       <button onclick="openLoginForm('SISWA')" class="card p-6 text-left border-2 border-transparent hover:border-teal-600 hover:bg-teal-50/40 transition space-y-2">
         <div class="text-3xl">🎓</div>
-        <div class="font-bold text-base text-teal-950">Masuk sebagai Siswa</div>
+        <div class="font-bold text-base text-teal-950">Siswa</div>
         <div class="text-xs text-slate-500">Kerjakan ujian anti-cheat, kirim tugas &amp; lihat skor Anda.</div>
       </button>
       <button onclick="openLoginForm('GURU')" class="card p-6 text-left border-2 border-transparent hover:border-indigo-600 hover:bg-indigo-50/40 transition space-y-2">
         <div class="text-3xl">👨‍🏫</div>
-        <div class="font-bold text-base text-indigo-950">Masuk sebagai Guru</div>
+        <div class="font-bold text-base text-indigo-950">Guru</div>
         <div class="text-xs text-slate-500">Buat soal GForm, kelola kelas &amp; tabel penilaian otomatis AI.</div>
       </button>
     </div>
 
-    <!-- TAHAP 2: FORM LOGIN (MUNCUL SETELAH KARTU DIKLIK) -->
+    <!-- TAHAP 2: FORM LOGIN (BARU MUNCUL SETELAH KARTU DIKLIK) -->
     <div id="loginFormBox" class="hidden card max-w-md mx-auto p-6 space-y-3">
       <button onclick="backToLoginCards()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">← Kembali ke pilihan menu</button>
       <div id="loginRoleHint" class="text-xs font-bold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-lg text-center">Portal Login Siswa</div>
@@ -73,80 +73,7 @@
     </div>
   </section>
 
-  <!-- ================= ADMIN SEKOLAH DASHBOARD ================= -->
-  <section id="view-admin" class="hidden space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h2 class="text-xl font-bold">Dashboard Admin Sekolah</h2>
-        <p class="text-xs text-slate-500">Kelola akun guru/siswa, kelas ajar, API Key Gemini & antrian AI otomatis.</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <span id="adminQueueBadge" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">0 Antre AI</span>
-        <button onclick="adminInstallTrigger()" class="px-3 py-1.5 rounded-xl bg-indigo-700 text-white text-xs font-semibold">⚙️ Aktifkan Auto-Nilai (1 Menit)</button>
-        <button onclick="adminRunQueueNow()" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold">✨ Proses Antrian Sekarang</button>
-      </div>
-    </div>
-
-    <div class="card p-4 flex flex-wrap items-end gap-3">
-      <div class="flex-1 min-w-[240px]">
-        <label class="text-xs font-bold text-slate-700">Gemini API Key (Disimpan aman di server GAS)</label>
-        <input id="admApiKey" type="password" placeholder="AIzaSy..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
-      </div>
-      <div class="w-48">
-        <label class="text-xs font-bold text-slate-700">Model Utama</label>
-        <select id="admModel" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
-          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
-          <option value="gemini-3.5-flash">gemini-3.5-flash</option>
-        </select>
-      </div>
-      <button onclick="adminSaveApiKey()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Simpan API Key</button>
-    </div>
-
-    <div class="grid lg:grid-cols-2 gap-4">
-      <div class="card p-4 space-y-3">
-        <h3 class="font-bold text-sm">📚 Kelola Kelas & Guru Pengajar</h3>
-        <div class="grid grid-cols-2 gap-2">
-          <input id="clsName" placeholder="Nama Kelas (mis: X-1)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="clsMapel" placeholder="Mapel (mis: SKI)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="clsTahun" value="2026/2027" placeholder="Tahun Ajaran" class="px-3 py-2 rounded-xl border text-xs" />
-          <select id="clsTeacher" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="">-- Pilih Guru --</option></select>
-        </div>
-        <button onclick="adminSaveClass()" class="w-full py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">+ Tambah Kelas</button>
-        <div id="adminClassList" class="divide-y text-xs max-h-60 overflow-y-auto"></div>
-      </div>
-
-      <div class="card p-4 space-y-3">
-        <h3 class="font-bold text-sm">👤 Tambah Akun Guru / Siswa</h3>
-        <div class="grid grid-cols-2 gap-2">
-          <select id="usrRole" class="px-3 py-2 rounded-xl border text-xs bg-white">
-            <option value="SISWA">SISWA</option>
-            <option value="GURU">GURU</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-          <input id="usrName" placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="usrUsername" placeholder="Username" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="usrPass" placeholder="Password (default 123456)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="usrKelas" placeholder="Kelas (khusus siswa, mis: X-1)" class="px-3 py-2 rounded-xl border text-xs col-span-2" />
-        </div>
-        <button onclick="adminSaveUser()" class="w-full py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">+ Simpan Akun</button>
-        <div class="pt-2 border-t space-y-1">
-          <label class="text-[11px] font-bold text-slate-600">Impor Massal (Format per baris: <code>username,nama,kelas,role,password</code>)</label>
-          <textarea id="bulkUsersTxt" rows="3" placeholder="ahmad01,Ahmad Fikri,X-1,SISWA,123456&#10;budi_guru,Budi Santoso,-,GURU,guru123" class="w-full p-2 rounded-xl border text-[11px] font-mono"></textarea>
-          <button onclick="adminBulkUsers()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-[11px] font-semibold">Impor Massal</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card p-4 space-y-2 overflow-x-auto">
-      <h3 class="font-bold text-sm">Daftar Pengguna Terdaftar</h3>
-      <table class="w-full text-xs border-collapse">
-        <thead><tr class="bg-slate-100 text-left"><th class="p-2 border">Nama</th><th class="p-2 border">Username</th><th class="p-2 border">Peran</th><th class="p-2 border">Kelas</th><th class="p-2 border">Aksi</th></tr></thead>
-        <tbody id="adminUsersTable"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- ================= GURU DASHBOARD ================= -->
+  <!-- GURU DASHBOARD -->
   <section id="view-teacher" class="hidden space-y-5">
     <div id="teacher-home" class="space-y-4">
       <div>
@@ -155,7 +82,6 @@
       </div>
       <div id="teacherClassGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </div>
-
     <div id="teacher-class-detail" class="hidden space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -165,10 +91,9 @@
         <div class="flex flex-wrap gap-2">
           <button onclick="openModal('modalGForm')" class="px-3.5 py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">⚡ Soal GForm Otomatis</button>
           <button onclick="openModal('modalTask')" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">+ Buat Tugas Baru</button>
-          <button onclick="adminRunQueueNow()" class="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">✨ Jalankan Antrian AI</button>
+          <button onclick="runQueueNow()" class="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">✨ Jalankan Antrian AI</button>
         </div>
       </div>
-
       <div class="card p-4 overflow-x-auto space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="font-bold text-sm">Tabel Penilaian Otomatis (Sinkron dengan Antrian AI)</h3>
@@ -182,7 +107,7 @@
     </div>
   </section>
 
-  <!-- ================= SISWA DASHBOARD ================= -->
+  <!-- SISWA DASHBOARD -->
   <section id="view-student" class="hidden space-y-4">
     <div>
       <h2 class="text-xl font-bold">Dashboard Belajar Siswa</h2>
@@ -196,7 +121,7 @@
     <div id="studentTaskList" class="grid md:grid-cols-2 gap-4"></div>
   </section>
 
-  <!-- ================= MODE UJIAN ANTI-CHEAT ================= -->
+  <!-- MODE UJIAN ANTI-CHEAT -->
   <section id="view-exam" class="hidden fixed inset-0 z-50 bg-slate-900 text-white flex flex-col">
     <div class="px-4 py-3 bg-slate-950 flex items-center justify-between gap-2">
       <div>
@@ -212,11 +137,11 @@
   </section>
 </main>
 
-<!-- MODAL BUAT TUGAS -->
+<!-- MODAL TUGAS -->
 <div id="modalTask" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
   <div class="card max-w-md w-full p-5 space-y-3">
     <h3 class="font-bold text-sm">Buat Tugas / Link Ujian Baru</h3>
-    <input id="tkTitle" placeholder="Judul Tugas (mis: Infografis Bab 1)" class="w-full px-3 py-2 rounded-xl border text-xs" />
+    <input id="tkTitle" placeholder="Judul Tugas" class="w-full px-3 py-2 rounded-xl border text-xs" />
     <textarea id="tkDesc" rows="2" placeholder="Instruksi pengerjaan..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
     <textarea id="tkRubric" rows="2" placeholder="Rubrik penilaian AI (opsional)..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
     <input id="tkLink" placeholder="Link GForm / Canva / Referensi (opsional)" class="w-full px-3 py-2 rounded-xl border text-xs" />
@@ -226,7 +151,7 @@
     </div>
     <div class="flex justify-end gap-2">
       <button onclick="closeModal('modalTask')" class="px-3 py-2 text-xs">Batal</button>
-      <button onclick="teacherCreateTask()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">Simpan & Kirim ke Siswa</button>
+      <button onclick="teacherCreateTask()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">Simpan & Kirim</button>
     </div>
   </div>
 </div>
@@ -236,29 +161,29 @@
   <div class="card max-w-lg w-full p-5 space-y-3">
     <div class="flex items-center justify-between border-b pb-2">
       <h3 class="font-bold text-sm">⚡ Google Form Auto-Builder</h3>
-      <button onclick="closeModal('modalGForm')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">×</button>
+      <button onclick="closeModal('modalGForm')" class="text-slate-400 font-bold text-lg">×</button>
     </div>
     <div class="flex gap-2">
       <button onclick="switchGfTab('new')" id="gfTabNew" class="flex-1 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold">Buat Form Baru</button>
       <button onclick="switchGfTab('update')" id="gfTabUpd" class="flex-1 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Perbarui Kunci Lama</button>
     </div>
     <div id="gfPaneNew" class="space-y-2.5">
-      <input id="gfTitle" placeholder="Judul Ujian (mis: UH SKI Kelas X-1)" class="w-full px-3 py-2 rounded-xl border text-xs" />
-      <textarea id="gfSoal" rows="6" placeholder="Tempel teks soal pilihan ganda (A-E) di sini..." class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
-      <textarea id="gfKunci" rows="2" placeholder="Kunci jawaban (opsional, mis: 1.A, 2.C, 3.B)" class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
+      <input id="gfTitle" placeholder="Judul Ujian" class="w-full px-3 py-2 rounded-xl border text-xs" />
+      <textarea id="gfSoal" rows="6" placeholder="Tempel teks soal pilihan ganda (A-E)..." class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
+      <textarea id="gfKunci" rows="2" placeholder="Kunci (opsional, mis: 1.A, 2.C)" class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
       <div class="grid grid-cols-2 gap-2">
         <input id="gfDur" type="number" value="60" placeholder="Durasi (menit)" class="px-3 py-2 rounded-xl border text-xs" />
         <input id="gfMax" type="number" value="100" placeholder="Skor Maks" class="px-3 py-2 rounded-xl border text-xs" />
       </div>
-      <div class="flex justify-end gap-2 pt-1">
+      <div class="flex justify-end gap-2">
         <button onclick="closeModal('modalGForm')" class="px-3 py-2 text-xs">Batal</button>
         <button onclick="teacherGenerateGForm()" id="btnGenGF" class="px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">🚀 Generate & Hubungkan</button>
       </div>
     </div>
     <div id="gfPaneUpd" class="hidden space-y-2.5">
-      <input id="gfOldUrl" placeholder="Tempel URL atau ID Google Form lama..." class="w-full px-3 py-2 rounded-xl border text-xs" />
-      <textarea id="gfOldKunci" rows="5" placeholder="Masukkan kunci baru per baris atau koma:&#10;1. A&#10;2. C&#10;3. B" class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
-      <div class="flex justify-end gap-2 pt-1">
+      <input id="gfOldUrl" placeholder="URL atau ID Google Form lama..." class="w-full px-3 py-2 rounded-xl border text-xs" />
+      <textarea id="gfOldKunci" rows="5" placeholder="1. A&#10;2. C&#10;3. B" class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
+      <div class="flex justify-end gap-2">
         <button onclick="closeModal('modalGForm')" class="px-3 py-2 text-xs">Batal</button>
         <button onclick="teacherUpdateGFormKey()" id="btnUpdGF" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">🔑 Perbarui Kunci</button>
       </div>
@@ -266,12 +191,12 @@
   </div>
 </div>
 
-<!-- MODAL KOREKSI NILAI MANUAL (TANPA prompt()) -->
+<!-- MODAL MANUAL SCORE -->
 <div id="modalManualScore" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
   <div class="card max-w-xs w-full p-5 space-y-3">
     <h3 class="font-bold text-sm">Koreksi Nilai Manual</h3>
     <p id="msStudentLabel" class="text-xs text-slate-500"></p>
-    <input id="msScoreInput" type="number" min="0" max="100" step="0.5" placeholder="Skor (0-100)" class="w-full px-3 py-2 rounded-xl border text-xs font-bold text-center" />
+    <input id="msScoreInput" type="number" min="0" max="100" step="0.5" class="w-full px-3 py-2 rounded-xl border text-xs font-bold text-center" />
     <div class="flex justify-end gap-2">
       <button onclick="closeModal('modalManualScore')" class="px-3 py-2 text-xs">Batal</button>
       <button onclick="saveManualScoreModal()" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">Simpan</button>
@@ -279,15 +204,12 @@
   </div>
 </div>
 
-<!-- MODAL KUMPUL TUGAS SISWA -->
+<!-- MODAL SUBMIT SISWA -->
 <div id="modalSubmit" class="hidden fixed inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
   <div class="card max-w-md w-full p-5 space-y-3">
     <h3 id="subModalTitle" class="font-bold text-sm">Kumpulkan Tugas</h3>
-    <textarea id="subContent" rows="3" placeholder="Tempel link Google Drive / Canva / jawaban teks di sini..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
-    <div>
-      <label class="text-[11px] font-bold text-slate-600">Atau Upload File (PDF, Word, Excel, JPG/PNG maks 3.5 MB)</label>
-      <input id="subFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" class="mt-1 w-full text-xs" />
-    </div>
+    <textarea id="subContent" rows="3" placeholder="Tempel link Google Drive / Canva / jawaban teks..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
+    <input id="subFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" class="w-full text-xs" />
     <div class="flex justify-end gap-2">
       <button onclick="closeModal('modalSubmit')" class="px-3 py-2 text-xs">Batal</button>
       <button onclick="studentSubmitNow()" id="btnSubNow" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">📤 Kirim Sekarang</button>
@@ -297,13 +219,7 @@
 
 <script>
   let SESSION_TOKEN = localStorage.getItem('siskor_token') || '';
-  let CURRENT_USER = null;
-  let ACTIVE_CLASS_ID = '';
-  let ACTIVE_SUBMIT_ASG_ID = '';
-  let MANUAL_GRADE_CTX = null;
-  let EXAM_TIMER_INT = null;
-  let EXAM_VIOLATIONS = 0;
-
+  let CURRENT_USER = null, ACTIVE_CLASS_ID = '', ACTIVE_SUBMIT_ASG_ID = '', MANUAL_GRADE_CTX = null, EXAM_TIMER_INT = null, EXAM_VIOLATIONS = 0;
   const el = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 
@@ -316,7 +232,6 @@
   }
   function openModal(id) { el(id).classList.remove('hidden'); }
   function closeModal(id) { el(id).classList.add('hidden'); }
-
   function openLoginForm(mode) {
     const isSiswa = mode === 'SISWA';
     el('loginMenuCards').classList.add('hidden');
@@ -324,42 +239,28 @@
     el('loginRoleHint').textContent = isSiswa ? 'Portal Login Siswa' : 'Portal Login Guru';
     el('loginRoleHint').className = `text-xs font-bold px-3 py-1.5 rounded-lg text-center ${isSiswa ? 'text-teal-800 bg-teal-50' : 'text-indigo-800 bg-indigo-50'}`;
   }
-
-  function backToLoginCards() {
-    el('loginFormBox').classList.add('hidden');
-    el('loginMenuCards').classList.remove('hidden');
-  }
-
-  function getGasUrl() {
-    return (el('gasUrlInput')?.value || localStorage.getItem('siskor_gas_url') || '').trim();
-  }
+  function backToLoginCards() { el('loginFormBox').classList.add('hidden'); el('loginMenuCards').classList.remove('hidden'); }
+  function getGasUrl() { return (el('gasUrlInput')?.value || localStorage.getItem('siskor_gas_url') || '').trim(); }
 
   async function api(action, payload = {}) {
     const url = getGasUrl();
     if (!url) throw new Error('Isi URL Web App GAS (/exec) terlebih dahulu.');
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, token: SESSION_TOKEN, ...payload })
-    });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: SESSION_TOKEN, ...payload }) });
     const json = await res.json();
     if (!json.ok) throw new Error(json.error || 'Terjadi kesalahan server.');
     return json.data;
   }
 
   function showRoleView(role) {
-    ['view-login','view-admin','view-teacher','view-student'].forEach(v => el(v).classList.add('hidden'));
+    ['view-login','view-teacher','view-student'].forEach(v => el(v).classList.add('hidden'));
     el('topbar').classList.toggle('hidden', !role);
-    if (!role) return el('view-login').classList.remove('hidden');
-    if (role === 'ADMIN') { el('view-admin').classList.remove('hidden'); loadAdminDashboard(); }
+    if (!role) { backToLoginCards(); return el('view-login').classList.remove('hidden'); }
     if (role === 'GURU') { el('view-teacher').classList.remove('hidden'); backToTeacherHome(); }
     if (role === 'SISWA') { el('view-student').classList.remove('hidden'); loadStudentDashboard(); }
   }
-
   function refreshActiveDashboard() {
     if (!CURRENT_USER) return;
-    if (CURRENT_USER.role === 'ADMIN') loadAdminDashboard();
-    else if (CURRENT_USER.role === 'GURU') ACTIVE_CLASS_ID ? openTeacherClass(ACTIVE_CLASS_ID) : loadTeacherDashboard();
+    if (CURRENT_USER.role === 'GURU') ACTIVE_CLASS_ID ? openTeacherClass(ACTIVE_CLASS_ID) : loadTeacherDashboard();
     else loadStudentDashboard();
   }
 
@@ -369,11 +270,8 @@
     el('btnLogin').disabled = true;
     try {
       const data = await api('login', { username: el('loginUser').value.trim(), password: el('loginPass').value.trim() });
-      if (data.user.role === 'ADMIN') {
-        throw new Error('Akun Admin tidak bisa login di sini. Silakan buka link admin.html.');
-      }
-      SESSION_TOKEN = data.token;
-      CURRENT_USER = data.user;
+      if (data.user.role === 'ADMIN') throw new Error('Akun Admin silakan login di admin.html.');
+      SESSION_TOKEN = data.token; CURRENT_USER = data.user;
       localStorage.setItem('siskor_token', SESSION_TOKEN);
       el('userBadge').textContent = `${CURRENT_USER.name} (${CURRENT_USER.role}${CURRENT_USER.kelas && CURRENT_USER.kelas !== '-' ? ' · ' + CURRENT_USER.kelas : ''})`;
       showRoleView(CURRENT_USER.role);
@@ -388,73 +286,12 @@
     showRoleView(null);
   }
 
-  /* ===================== ADMIN ===================== */
-  async function loadAdminDashboard() {
-    try {
-      const d = await api('admin_dashboard');
-      el('adminQueueBadge').textContent = `${d.queuePending} Antre AI`;
-      const gurus = d.users.filter(u => String(u.role).toUpperCase() === 'GURU');
-      el('clsTeacher').innerHTML = `<option value="">-- Pilih Guru --</option>` + gurus.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-      el('adminClassList').innerHTML = d.classes.map(c => `
-        <div class="py-2 flex items-center justify-between">
-          <div><b>${esc(c.name)}</b> · ${esc(c.mapel)} <span class="text-slate-400">(${esc(c.teacherName || 'Belum diatur')})</span></div>
-          <button onclick="adminDeleteClass('${c.id}')" class="text-red-600 font-bold">Hapus</button>
-        </div>`).join('') || '<p class="text-slate-400 py-2">Belum ada kelas.</p>';
-      el('adminUsersTable').innerHTML = d.users.map(u => `
-        <tr>
-          <td class="p-2 border font-medium">${esc(u.name)}</td>
-          <td class="p-2 border font-mono">${esc(u.username)}</td>
-          <td class="p-2 border">${esc(u.role)}</td>
-          <td class="p-2 border">${esc(u.kelas)}</td>
-          <td class="p-2 border"><button onclick="adminDeleteUser('${u.id}')" class="text-red-600 hover:underline">Hapus</button></td>
-        </tr>`).join('');
-    } catch (e) { toast(e.message, false); }
-  }
-
-  async function adminSaveApiKey() {
-    try { await api('admin_save_apikey', { apiKey: el('admApiKey').value.trim(), model: el('admModel').value }); toast('API Key disimpan di server!'); el('admApiKey').value = ''; }
-    catch (e) { toast(e.message, false); }
-  }
-  async function adminInstallTrigger() {
-    try { const r = await api('admin_install_trigger'); toast(r.message); } catch (e) { toast(e.message, false); }
-  }
-  async function adminRunQueueNow() {
+  async function runQueueNow() {
     try { const r = await api('run_ai_queue_now'); toast(`Selesai memproses ${r.processed || 0} antrian AI.`); refreshActiveDashboard(); }
     catch (e) { toast(e.message, false); }
   }
-  async function adminSaveClass() {
-    try {
-      await api('admin_save_class', { name: el('clsName').value, mapel: el('clsMapel').value, tahun: el('clsTahun').value, teacherId: el('clsTeacher').value });
-      el('clsName').value = ''; el('clsMapel').value = '';
-      toast('Kelas tersimpan.'); loadAdminDashboard();
-    } catch (e) { toast(e.message, false); }
-  }
-  async function adminDeleteClass(id) { await api('admin_delete_class', { id }); loadAdminDashboard(); }
-  async function adminSaveUser() {
-    try {
-      await api('admin_save_user', { role: el('usrRole').value, name: el('usrName').value, username: el('usrUsername').value, password: el('usrPass').value, kelas: el('usrKelas').value });
-      ['usrName','usrUsername','usrPass','usrKelas'].forEach(i => el(i).value = '');
-      toast('Akun tersimpan.'); loadAdminDashboard();
-    } catch (e) { toast(e.message, false); }
-  }
-  async function adminBulkUsers() {
-    const lines = el('bulkUsersTxt').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const users = lines.map(l => {
-      const [username, name, kelas, role, password] = l.split(',').map(x => (x || '').trim());
-      return { username, name, kelas, role: role || 'SISWA', password: password || '123456' };
-    });
-    try { const r = await api('admin_bulk_users', { users }); toast(`${r.added} akun ditambahkan.`); el('bulkUsersTxt').value = ''; loadAdminDashboard(); }
-    catch (e) { toast(e.message, false); }
-  }
-  async function adminDeleteUser(id) { await api('admin_delete_user', { id }); loadAdminDashboard(); }
 
-  /* ===================== GURU ===================== */
-  function backToTeacherHome() {
-    ACTIVE_CLASS_ID = '';
-    el('teacher-home').classList.remove('hidden');
-    el('teacher-class-detail').classList.add('hidden');
-    loadTeacherDashboard();
-  }
+  function backToTeacherHome() { ACTIVE_CLASS_ID = ''; el('teacher-home').classList.remove('hidden'); el('teacher-class-detail').classList.add('hidden'); loadTeacherDashboard(); }
   async function loadTeacherDashboard() {
     try {
       const d = await api('teacher_dashboard');
@@ -462,26 +299,17 @@
         <div onclick="openTeacherClass('${c.id}')" class="card p-4 cursor-pointer hover:border-teal-500 transition space-y-2">
           <div class="flex justify-between items-center"><span class="px-2.5 py-0.5 rounded-lg bg-teal-700 text-white text-xs font-bold">${esc(c.name)}</span><span class="text-[11px] text-slate-400">${esc(c.tahun)}</span></div>
           <h3 class="font-bold text-base">${esc(c.mapel)}</h3>
-          <div class="flex justify-between text-xs text-slate-600 pt-2 border-t">
-            <span>👥 ${c.studentCount} Siswa</span>
-            <span>📋 ${c.assignmentCount} Tugas</span>
-            ${c.pendingCount ? `<span class="text-amber-600 font-bold">⏳ ${c.pendingCount} Antre</span>` : ''}
-          </div>
-        </div>`).join('') || '<div class="col-span-full card p-8 text-center text-slate-400 text-xs">Belum ada kelas yang ditugaskan oleh Admin Sekolah.</div>';
+          <div class="flex justify-between text-xs text-slate-600 pt-2 border-t"><span>👥 ${c.studentCount} Siswa</span><span>📋 ${c.assignmentCount} Tugas</span>${c.pendingCount ? `<span class="text-amber-600 font-bold">⏳ ${c.pendingCount} Antre</span>` : ''}</div>
+        </div>`).join('') || '<div class="col-span-full card p-8 text-center text-slate-400 text-xs">Belum ada kelas yang ditugaskan oleh Admin.</div>';
     } catch (e) { toast(e.message, false); }
   }
-
   async function openTeacherClass(classId) {
-    ACTIVE_CLASS_ID = classId;
-    el('teacher-home').classList.add('hidden');
-    el('teacher-class-detail').classList.remove('hidden');
+    ACTIVE_CLASS_ID = classId; el('teacher-home').classList.add('hidden'); el('teacher-class-detail').classList.remove('hidden');
     try {
       const d = await api('teacher_class_detail', { classId });
       el('tcTitle').textContent = `${d.classInfo.name} — ${d.classInfo.mapel}`;
       const asgs = d.assignments || [];
-      el('tcGradeHead').innerHTML = `<tr class="bg-slate-100"><th class="p-2 border text-left">Nama Siswa</th>` +
-        asgs.map(a => `<th class="p-2 border text-center">${esc(a.title)}<div class="text-[10px] text-slate-500">${esc(a.type)}</div></th>`).join('') +
-        `<th class="p-2 border bg-emerald-100">Rata-rata</th></tr>`;
+      el('tcGradeHead').innerHTML = `<tr class="bg-slate-100"><th class="p-2 border text-left">Nama Siswa</th>` + asgs.map(a => `<th class="p-2 border text-center">${esc(a.title)}<div class="text-[10px] text-slate-500">${esc(a.type)}</div></th>`).join('') + `<th class="p-2 border bg-emerald-100">Rata-rata</th></tr>`;
       el('tcGradeBody').innerHTML = (d.students || []).map(st => {
         const vals = [];
         const cells = asgs.map(a => {
@@ -490,78 +318,33 @@
           const lbl = sb ? (sb.status === 'GRADED' ? sb.score : (sb.status === 'PENDING' ? '⏳' : sb.status)) : '-';
           return `<td onclick="openManualScoreModal('${a.id}','${st.id}','${esc(st.name)}','${sb && sb.score !== '' ? sb.score : ''}')" class="p-2 border text-center cursor-pointer hover:bg-teal-50 font-semibold">${lbl}</td>`;
         }).join('');
-        const avg = vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : '-';
-        return `<tr><td class="p-2 border font-medium">${esc(st.name)}</td>${cells}<td class="p-2 border text-center font-bold bg-emerald-50">${avg}</td></tr>`;
+        return `<tr><td class="p-2 border font-medium">${esc(st.name)}</td>${cells}<td class="p-2 border text-center font-bold bg-emerald-50">${vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : '-'}</td></tr>`;
       }).join('') || `<tr><td colspan="${asgs.length + 2}" class="p-6 text-center text-slate-400">Belum ada siswa di kelas ini.</td></tr>`;
     } catch (e) { toast(e.message, false); }
   }
-
-  function openManualScoreModal(assignmentId, studentId, name, currentVal) {
-    MANUAL_GRADE_CTX = { assignmentId, studentId };
-    el('msStudentLabel').textContent = `Siswa: ${name}`;
-    el('msScoreInput').value = currentVal;
-    openModal('modalManualScore');
-  }
-
+  function openManualScoreModal(assignmentId, studentId, name, currentVal) { MANUAL_GRADE_CTX = { assignmentId, studentId }; el('msStudentLabel').textContent = `Siswa: ${name}`; el('msScoreInput').value = currentVal; openModal('modalManualScore'); }
   async function saveManualScoreModal() {
-    if (!MANUAL_GRADE_CTX) return;
-    const raw = el('msScoreInput').value;
-    if (raw === '') return toast('Masukkan angka skor.', false);
-    try {
-      await api('teacher_manual_grade', {
-        assignmentId: MANUAL_GRADE_CTX.assignmentId,
-        studentId: MANUAL_GRADE_CTX.studentId,
-        classId: ACTIVE_CLASS_ID,
-        score: Number(raw)
-      });
-      closeModal('modalManualScore'); toast('Skor disimpan.'); openTeacherClass(ACTIVE_CLASS_ID);
-    } catch (e) { toast(e.message, false); }
+    try { await api('teacher_manual_grade', { assignmentId: MANUAL_GRADE_CTX.assignmentId, studentId: MANUAL_GRADE_CTX.studentId, classId: ACTIVE_CLASS_ID, score: Number(el('msScoreInput').value) }); closeModal('modalManualScore'); toast('Skor disimpan.'); openTeacherClass(ACTIVE_CLASS_ID); }
+    catch (e) { toast(e.message, false); }
   }
-
   async function teacherCreateTask() {
-    try {
-      await api('teacher_create_assignment', {
-        classId: ACTIVE_CLASS_ID, title: el('tkTitle').value, type: el('tkLink').value.includes('forms') ? 'GFORM' : 'TUGAS',
-        description: el('tkDesc').value, rubric: el('tkRubric').value, linkUrl: el('tkLink').value,
-        maxScore: el('tkMax').value, deadline: el('tkDeadline').value
-      });
-      closeModal('modalTask'); toast('Tugas dibuat & langsung terkirim ke siswa!'); openTeacherClass(ACTIVE_CLASS_ID);
-    } catch (e) { toast(e.message, false); }
+    try { await api('teacher_create_assignment', { classId: ACTIVE_CLASS_ID, title: el('tkTitle').value, type: el('tkLink').value.includes('forms') ? 'GFORM' : 'TUGAS', description: el('tkDesc').value, rubric: el('tkRubric').value, linkUrl: el('tkLink').value, maxScore: el('tkMax').value, deadline: el('tkDeadline').value }); closeModal('modalTask'); toast('Tugas dibuat!'); openTeacherClass(ACTIVE_CLASS_ID); }
+    catch (e) { toast(e.message, false); }
   }
-
-  function switchGfTab(mode) {
-    const isNew = mode === 'new';
-    el('gfPaneNew').classList.toggle('hidden', !isNew);
-    el('gfPaneUpd').classList.toggle('hidden', isNew);
-    el('gfTabNew').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${isNew ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'}`;
-    el('gfTabUpd').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${!isNew ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'}`;
-  }
-
+  function switchGfTab(mode) { const isNew = mode === 'new'; el('gfPaneNew').classList.toggle('hidden', !isNew); el('gfPaneUpd').classList.toggle('hidden', isNew); el('gfTabNew').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${isNew ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'}`; el('gfTabUpd').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${!isNew ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'}`; }
   async function teacherGenerateGForm() {
     el('btnGenGF').disabled = true; el('btnGenGF').textContent = '⏳ Memproses AI...';
-    try {
-      const r = await api('teacher_generate_gform', {
-        classId: ACTIVE_CLASS_ID, title: el('gfTitle').value, teksSoal: el('gfSoal').value,
-        teksKunci: el('gfKunci').value, durationMin: el('gfDur').value, maxScore: el('gfMax').value
-      });
-      closeModal('modalGForm'); toast(`Berhasil! ${r.jumlahSoal} soal dibuat & terhubung ke akun siswa.`); openTeacherClass(ACTIVE_CLASS_ID);
-    } catch (e) { toast(e.message, false); }
+    try { const r = await api('teacher_generate_gform', { classId: ACTIVE_CLASS_ID, title: el('gfTitle').value, teksSoal: el('gfSoal').value, teksKunci: el('gfKunci').value, durationMin: el('gfDur').value, maxScore: el('gfMax').value }); closeModal('modalGForm'); toast(`Berhasil! ${r.jumlahSoal} soal dibuat.`); openTeacherClass(ACTIVE_CLASS_ID); }
+    catch (e) { toast(e.message, false); }
     finally { el('btnGenGF').disabled = false; el('btnGenGF').textContent = '🚀 Generate & Hubungkan'; }
   }
-
   async function teacherUpdateGFormKey() {
-    el('btnUpdGF').disabled = true; el('btnUpdGF').textContent = '⏳ Memperbarui...';
-    try {
-      const r = await api('teacher_update_gform_key', {
-        urlOrId: el('gfOldUrl').value.trim(),
-        teksKunci: el('gfOldKunci').value.trim()
-      });
-      closeModal('modalGForm'); toast(r.message);
-    } catch (e) { toast(e.message, false); }
-    finally { el('btnUpdGF').disabled = false; el('btnUpdGF').textContent = '🔑 Perbarui Kunci'; }
+    el('btnUpdGF').disabled = true;
+    try { const r = await api('teacher_update_gform_key', { urlOrId: el('gfOldUrl').value.trim(), teksKunci: el('gfOldKunci').value.trim() }); closeModal('modalGForm'); toast(r.message); }
+    catch (e) { toast(e.message, false); }
+    finally { el('btnUpdGF').disabled = false; }
   }
 
-  /* ===================== SISWA ===================== */
   async function loadStudentDashboard() {
     try {
       const d = await api('student_dashboard');
@@ -572,94 +355,41 @@
         if (!sb) todo++;
         else if (sb.status === 'GRADED') { done++; badge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Skor: ${sb.score}/${a.maxScore}</span>`; }
         else { queue++; badge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Antre Dinilai AI</span>`; }
-        return `<div class="card p-4 space-y-2">
-          <div class="flex justify-between items-start gap-2"><h3 class="font-bold text-sm">${esc(a.title)}</h3>${badge}</div>
-          <p class="text-xs text-slate-500">${esc(a.description || '')}</p>
-          ${sb && sb.feedback ? `<div class="p-2 rounded-lg bg-emerald-50 text-[11px] text-emerald-900"><b>Catatan AI:</b> ${esc(sb.feedback)}</div>` : ''}
-          <div class="flex flex-wrap gap-2 pt-2">
-            ${a.linkUrl ? `<button onclick="startAntiCheatExam('${esc(a.title)}','${esc(a.linkUrl)}',${a.durationMin || 60})" class="px-3 py-1.5 rounded-xl bg-indigo-700 text-white text-xs font-bold">🛡️ Kerjakan (Anti-Cheat)</button>` : ''}
-            <button onclick="openSubmitModal('${a.id}','${esc(a.title)}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">📤 ${sb ? 'Kirim Ulang' : 'Kumpulkan Tugas'}</button>
-          </div>
-        </div>`;
+        return `<div class="card p-4 space-y-2"><div class="flex justify-between items-start gap-2"><h3 class="font-bold text-sm">${esc(a.title)}</h3>${badge}</div><p class="text-xs text-slate-500">${esc(a.description || '')}</p>${sb && sb.feedback ? `<div class="p-2 rounded-lg bg-emerald-50 text-[11px] text-emerald-900"><b>Catatan AI:</b> ${esc(sb.feedback)}</div>` : ''}<div class="flex flex-wrap gap-2 pt-2">${a.linkUrl ? `<button onclick="startAntiCheatExam('${esc(a.title)}','${esc(a.linkUrl)}',${a.durationMin || 60})" class="px-3 py-1.5 rounded-xl bg-indigo-700 text-white text-xs font-bold">🛡️ Kerjakan</button>` : ''}<button onclick="openSubmitModal('${a.id}','${esc(a.title)}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">📤 ${sb ? 'Kirim Ulang' : 'Kumpulkan'}</button></div></div>`;
       }).join('');
       el('stStatTodo').textContent = todo; el('stStatQueue').textContent = queue; el('stStatDone').textContent = done;
-      el('studentTaskList').innerHTML = html || '<div class="col-span-full card p-8 text-center text-slate-400 text-xs">Belum ada tugas atau ujian untuk kelas Anda.</div>';
+      el('studentTaskList').innerHTML = html || '<div class="col-span-full card p-8 text-center text-slate-400 text-xs">Belum ada tugas atau ujian.</div>';
     } catch (e) { toast(e.message, false); }
   }
-
-  function openSubmitModal(asgId, title) {
-    ACTIVE_SUBMIT_ASG_ID = asgId;
-    el('subModalTitle').textContent = `Kumpulkan: ${title}`;
-    el('subContent').value = ''; el('subFile').value = '';
-    openModal('modalSubmit');
-  }
-
-  function fileToBase64(file) {
-    return new Promise((res, rej) => {
-      const r = new FileReader();
-      r.onload = () => res(r.result.split(',')[1]);
-      r.onerror = rej; r.readAsDataURL(file);
-    });
-  }
-
+  function openSubmitModal(asgId, title) { ACTIVE_SUBMIT_ASG_ID = asgId; el('subModalTitle').textContent = `Kumpulkan: ${title}`; el('subContent').value = ''; el('subFile').value = ''; openModal('modalSubmit'); }
+  function fileToBase64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); }); }
   async function studentSubmitNow() {
     const f = el('subFile').files[0];
     if (!el('subContent').value.trim() && !f) return toast('Isi jawaban/link atau pilih file.', false);
-    el('btnSubNow').disabled = true; el('btnSubNow').textContent = '⏳ Mengirim...';
+    el('btnSubNow').disabled = true;
     try {
       const payload = { assignmentId: ACTIVE_SUBMIT_ASG_ID, content: el('subContent').value.trim(), submissionType: f ? 'FILE' : 'LINK' };
-      if (f) {
-        if (f.size > 3.5 * 1024 * 1024) throw new Error('Ukuran file maksimal 3,5 MB.');
-        payload.fileName = f.name; payload.mimeType = f.type; payload.fileBase64 = await fileToBase64(f);
-      }
-      const r = await api('student_submit', payload);
-      closeModal('modalSubmit'); toast(r.message); loadStudentDashboard();
+      if (f) { payload.fileName = f.name; payload.mimeType = f.type; payload.fileBase64 = await fileToBase64(f); }
+      const r = await api('student_submit', payload); closeModal('modalSubmit'); toast(r.message); loadStudentDashboard();
     } catch (e) { toast(e.message, false); }
-    finally { el('btnSubNow').disabled = false; el('btnSubNow').textContent = '📤 Kirim Sekarang'; }
+    finally { el('btnSubNow').disabled = false; }
   }
 
-  /* ===================== ANTI-CHEAT EXAM MODE ===================== */
   function startAntiCheatExam(title, url, minutes) {
-    EXAM_VIOLATIONS = 0;
-    el('exTitle').textContent = title;
-    el('exWarn').textContent = 'Pelanggaran pindah tab: 0';
-    el('exFrame').src = url + (url.includes('?') ? '&' : '?') + 'embedded=true';
-    el('view-exam').classList.remove('hidden');
+    EXAM_VIOLATIONS = 0; el('exTitle').textContent = title; el('exWarn').textContent = 'Pelanggaran pindah tab: 0';
+    el('exFrame').src = url + (url.includes('?') ? '&' : '?') + 'embedded=true'; el('view-exam').classList.remove('hidden');
     if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
-    let sisa = (minutes || 60) * 60;
-    clearInterval(EXAM_TIMER_INT);
-    EXAM_TIMER_INT = setInterval(() => {
-      sisa--;
-      if (sisa <= 0) { exitExamMode(); toast('Waktu ujian habis!', false); return; }
-      const m = String(Math.floor(sisa/60)).padStart(2,'0'), s = String(sisa%60).padStart(2,'0');
-      el('exTimer').textContent = `${m}:${s}`;
-    }, 1000);
+    let sisa = (minutes || 60) * 60; clearInterval(EXAM_TIMER_INT);
+    EXAM_TIMER_INT = setInterval(() => { sisa--; if (sisa <= 0) { exitExamMode(); toast('Waktu habis!', false); return; } el('exTimer').textContent = `${String(Math.floor(sisa/60)).padStart(2,'0')}:${String(sisa%60).padStart(2,'0')}`; }, 1000);
   }
-  function exitExamMode() {
-    clearInterval(EXAM_TIMER_INT);
-    el('exFrame').src = 'about:blank';
-    el('view-exam').classList.add('hidden');
-    if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !el('view-exam').classList.contains('hidden')) {
-      EXAM_VIOLATIONS++;
-      el('exWarn').textContent = `Pelanggaran pindah tab: ${EXAM_VIOLATIONS}`;
-      toast(`Peringatan Anti-Cheat! Terdeteksi keluar tab (${EXAM_VIOLATIONS}x).`, false);
-    }
-  });
+  function exitExamMode() { clearInterval(EXAM_TIMER_INT); el('exFrame').src = 'about:blank'; el('view-exam').classList.add('hidden'); if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !el('view-exam').classList.contains('hidden')) { EXAM_VIOLATIONS++; el('exWarn').textContent = `Pelanggaran pindah tab: ${EXAM_VIOLATIONS}`; toast(`Peringatan Anti-Cheat (${EXAM_VIOLATIONS}x).`, false); } });
 
-  /* ===================== BOOTSTRAP ===================== */
   (async function init() {
     el('gasUrlInput').value = localStorage.getItem('siskor_gas_url') || '';
     if (SESSION_TOKEN && getGasUrl()) {
-      try {
-        const d = await api('me');
-        CURRENT_USER = d.user;
-        el('userBadge').textContent = `${CURRENT_USER.name} (${CURRENT_USER.role}${CURRENT_USER.kelas && CURRENT_USER.kelas !== '-' ? ' · ' + CURRENT_USER.kelas : ''})`;
-        showRoleView(CURRENT_USER.role);
-        return;
-      } catch (_) { localStorage.removeItem('siskor_token'); SESSION_TOKEN = ''; }
+      try { const d = await api('me'); if (d.user.role !== 'ADMIN') { CURRENT_USER = d.user; el('userBadge').textContent = `${CURRENT_USER.name} (${CURRENT_USER.role})`; showRoleView(CURRENT_USER.role); return; } }
+      catch (_) { localStorage.removeItem('siskor_token'); SESSION_TOKEN = ''; }
     }
     showRoleView(null);
   })();
