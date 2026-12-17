@@ -12,18 +12,22 @@
 </head>
 <body class="text-slate-800">
 
-<header id="topbar" class="hidden sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-700 text-white">
-  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+<header id="topbar" class="hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 text-slate-900 shadow-sm">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center">AD</div>
+      <div class="w-9 h-9 rounded-xl bg-teal-700 text-white font-extrabold flex items-center justify-center">SK</div>
       <div>
-        <div class="font-bold leading-tight">Panel Admin Sekolah</div>
-        <div id="userBadge" class="text-[11px] text-slate-300"></div>
+        <div class="font-bold leading-tight flex items-center gap-2">
+          SISKOR-SKI <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold">ADMIN</span>
+        </div>
+        <div id="userBadge" class="text-[11px] text-slate-500"></div>
       </div>
     </div>
-    <div class="flex items-center gap-2">
-      <button onclick="loadAdminDashboard()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">🔄 Muat Ulang</button>
-      <button onclick="doLogout()" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Keluar</button>
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="hdrApiStatus" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">🔑 Cek API Key...</span>
+      <span id="hdrBridgeStatus" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">✅ Drive Bridge Aktif</span>
+      <button onclick="loadAdminDashboard()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold">🔄 Muat Ulang</button>
+      <button onclick="doLogout()" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold">Keluar</button>
     </div>
   </div>
 </header>
@@ -31,14 +35,15 @@
 <main class="max-w-7xl mx-auto px-4 py-6">
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white"></div>
 
+  <!-- LOGIN ADMIN -->
   <section id="view-login" class="max-w-md mx-auto mt-14 space-y-4">
     <div class="text-center space-y-1 text-white">
       <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500 text-slate-950 font-extrabold text-xl flex items-center justify-center shadow-lg">AD</div>
       <h1 class="text-2xl font-bold">Portal Admin Sekolah</h1>
-      <p class="text-xs text-slate-300">Akses khusus pengelolaan akun, kelas, API Key & Antrian AI.</p>
+      <p class="text-xs text-slate-300">Pusat Pengaturan API Key Gemini &amp; Drive Bridge GAS untuk Guru &amp; Siswa.</p>
     </div>
     <div class="card p-6 space-y-3">
-      <div><label class="text-xs font-semibold text-slate-600">URL Backend GAS (/exec)</label><input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
+      <div><label class="text-xs font-semibold text-slate-600">URL Drive Bridge / Backend GAS (/exec)</label><input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
       <div><label class="text-xs font-semibold text-slate-600">Username Admin</label><input id="loginUser" type="text" placeholder="admin" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
       <div><label class="text-xs font-semibold text-slate-600">Password</label><input id="loginPass" type="password" placeholder="••••••" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs" /></div>
       <button onclick="doLogin()" id="btnLogin" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow">Masuk sebagai Admin</button>
@@ -46,9 +51,13 @@
     </div>
   </section>
 
+  <!-- DASHBOARD ADMIN -->
   <section id="view-admin" class="hidden space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-2 text-white">
-      <div><h2 class="text-xl font-bold">Dashboard Admin Sekolah</h2><p class="text-xs text-slate-300">Kelola akun guru/siswa, kelas ajar, API Key Gemini & antrian AI.</p></div>
+      <div>
+        <h2 class="text-xl font-bold">Pusat Kontrol Admin Sekolah</h2>
+        <p class="text-xs text-slate-300">Semua pengaturan API Key &amp; Drive Bridge di sini otomatis digunakan oleh halaman Guru &amp; Siswa.</p>
+      </div>
       <div class="flex flex-wrap gap-2">
         <span id="adminQueueBadge" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold">0 Antre AI</span>
         <button onclick="adminInstallTrigger()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">⚙️ Aktifkan Auto-Nilai (1 Menit)</button>
@@ -56,17 +65,33 @@
       </div>
     </div>
 
-    <div class="card p-4 flex flex-wrap items-end gap-3">
-      <div class="flex-1 min-w-[240px]"><label class="text-xs font-bold text-slate-700">Gemini API Key</label><input id="admApiKey" type="password" placeholder="AIzaSy..." class="mt-1 w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
-      <div class="w-48"><label class="text-xs font-bold text-slate-700">Model</label><select id="admModel" class="mt-1 w-full px-3 py-2 rounded-xl border text-xs"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option><option value="gemini-3.5-flash">gemini-3.5-flash</option></select></div>
-      <button onclick="adminSaveApiKey()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Simpan API Key</button>
+    <!-- KARTU PENGATURAN API & DRIVE BRIDGE (PUSAT) -->
+    <div class="card p-4 grid md:grid-cols-2 gap-4">
+      <div class="space-y-2">
+        <label class="text-xs font-bold text-slate-700">🔑 Gemini API Key (untuk Nilai AI &amp; GForm Auto-Builder)</label>
+        <div class="flex gap-2">
+          <input id="admApiKey" type="password" placeholder="AIzaSy..." class="flex-1 px-3 py-2 rounded-xl border text-xs font-mono" />
+          <select id="admModel" class="px-2 py-2 rounded-xl border text-xs bg-white">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+          </select>
+          <button onclick="adminSaveApiKey()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Simpan</button>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs font-bold text-slate-700">✅ URL Drive Bridge / GAS Web App (/exec)</label>
+        <div class="flex gap-2">
+          <input id="admBridgeUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2 rounded-xl border text-xs font-mono" />
+          <button onclick="adminSaveBridgeUrl()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Simpan &amp; Tes</button>
+        </div>
+      </div>
     </div>
 
     <div class="grid lg:grid-cols-2 gap-4">
       <div class="card p-4 space-y-3">
-        <h3 class="font-bold text-sm">📚 Kelola Kelas & Guru</h3>
+        <h3 class="font-bold text-sm">📚 Kelola Kelas &amp; Guru</h3>
         <div class="grid grid-cols-2 gap-2">
-          <input id="clsName" placeholder="Nama Kelas (mis: X-1)" class="px-3 py-2 rounded-xl border text-xs" />
+          <input id="clsName" placeholder="Nama Kelas (mis: XII-6)" class="px-3 py-2 rounded-xl border text-xs" />
           <input id="clsMapel" placeholder="Mapel (mis: SKI)" class="px-3 py-2 rounded-xl border text-xs" />
           <input id="clsTahun" value="2026/2027" class="px-3 py-2 rounded-xl border text-xs" />
           <select id="clsTeacher" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="">-- Pilih Guru --</option></select>
@@ -82,7 +107,7 @@
           <input id="usrName" placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl border text-xs" />
           <input id="usrUsername" placeholder="Username" class="px-3 py-2 rounded-xl border text-xs" />
           <input id="usrPass" placeholder="Password (default 123456)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="usrKelas" placeholder="Kelas (khusus siswa, mis: X-1)" class="px-3 py-2 rounded-xl border text-xs col-span-2" />
+          <input id="usrKelas" placeholder="Kelas (khusus siswa, mis: XII-6)" class="px-3 py-2 rounded-xl border text-xs col-span-2" />
         </div>
         <button onclick="adminSaveUser()" class="w-full py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">+ Simpan Akun</button>
         <div class="pt-2 border-t space-y-1">
@@ -109,7 +134,7 @@
   function toast(msg, ok = true) { const t = el('toast'); t.textContent = msg; t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold text-white ${ok ? 'bg-emerald-700' : 'bg-red-600'}`; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 4000); }
   function getGasUrl() { return (el('gasUrlInput')?.value || localStorage.getItem('siskor_gas_url') || '').trim(); }
   async function api(action, payload = {}) {
-    const url = getGasUrl(); if (!url) throw new Error('Isi URL Web App GAS (/exec) terlebih dahulu.');
+    const url = getGasUrl(); if (!url) throw new Error('Isi URL Drive Bridge / GAS (/exec) terlebih dahulu.');
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: ADMIN_TOKEN, ...payload }) });
     const json = await res.json(); if (!json.ok) throw new Error(json.error || 'Error server.'); return json.data;
   }
@@ -127,6 +152,10 @@
   async function loadAdminDashboard() {
     try {
       const d = await api('admin_dashboard');
+      el('admBridgeUrl').value = localStorage.getItem('siskor_gas_url') || '';
+      el('hdrApiStatus').textContent = d.hasApiKey ? '🔑 API Key Aktif · gemini-3.5-flash-lite' : '⚠️ API Key Belum Diisi';
+      el('hdrApiStatus').className = `px-3 py-1.5 rounded-xl border text-xs font-bold ${d.hasApiKey ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`;
+      el('hdrBridgeStatus').textContent = '✅ Drive Bridge Aktif';
       el('adminQueueBadge').textContent = `${d.queuePending} Antre AI`;
       const gurus = d.users.filter(u => String(u.role).toUpperCase() === 'GURU');
       el('clsTeacher').innerHTML = `<option value="">-- Pilih Guru --</option>` + gurus.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
@@ -134,7 +163,12 @@
       el('adminUsersTable').innerHTML = d.users.map(u => `<tr><td class="p-2 border">${esc(u.name)}</td><td class="p-2 border font-mono">${esc(u.username)}</td><td class="p-2 border">${esc(u.role)}</td><td class="p-2 border">${esc(u.kelas)}</td><td class="p-2 border"><button onclick="adminDeleteUser('${u.id}')" class="text-red-600">Hapus</button></td></tr>`).join('');
     } catch (e) { toast(e.message, false); }
   }
-  async function adminSaveApiKey() { try { await api('admin_save_apikey', { apiKey: el('admApiKey').value.trim(), model: el('admModel').value }); toast('API Key disimpan!'); el('admApiKey').value = ''; } catch (e) { toast(e.message, false); } }
+  async function adminSaveApiKey() { try { await api('admin_save_apikey', { apiKey: el('admApiKey').value.trim(), model: el('admModel').value }); toast('API Key disimpan!'); el('admApiKey').value = ''; loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
+  async function adminSaveBridgeUrl() {
+    const u = el('admBridgeUrl').value.trim(); if (!u) return toast('URL Drive Bridge kosong.', false);
+    localStorage.setItem('siskor_gas_url', u);
+    try { await api('ping'); toast('✅ Drive Bridge Aktif & Terhubung!'); } catch (e) { toast(e.message, false); }
+  }
   async function adminInstallTrigger() { try { const r = await api('admin_install_trigger'); toast(r.message); } catch (e) { toast(e.message, false); } }
   async function adminRunQueueNow() { try { const r = await api('run_ai_queue_now'); toast(`Selesai memproses ${r.processed || 0} antrian.`); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
   async function adminSaveClass() { try { await api('admin_save_class', { name: el('clsName').value, mapel: el('clsMapel').value, tahun: el('clsTahun').value, teacherId: el('clsTeacher').value }); el('clsName').value = ''; el('clsMapel').value = ''; toast('Kelas tersimpan.'); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
