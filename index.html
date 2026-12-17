@@ -206,7 +206,10 @@
   <div class="card max-w-md w-full p-5 space-y-3">
     <h3 id="subModalTitle" class="font-bold text-sm">Kumpulkan Tugas</h3>
     <textarea id="subContent" rows="3" placeholder="Tempel link Google Drive / Canva / jawaban teks..." class="w-full px-3 py-2 rounded-xl border text-xs"></textarea>
-    <input id="subFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" class="w-full text-xs" />
+    <div class="space-y-1">
+      <input id="subFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" class="w-full text-xs" />
+      <p class="text-[10.5px] text-amber-700 font-semibold">⚠️ Batas ukuran file (JPEG/PNG/PDF/dokumen): maksimal 300 KB.</p>
+    </div>
     <div class="flex justify-end gap-2">
       <button onclick="closeModal('modalSubmit')" class="px-3 py-2 text-xs">Batal</button>
       <button onclick="studentSubmitNow()" id="btnSubNow" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">📤 Kirim Sekarang</button>
@@ -360,6 +363,9 @@
   async function studentSubmitNow() {
     const f = el('subFile').files[0];
     if (!el('subContent').value.trim() && !f) return toast('Isi jawaban/link atau pilih file.', false);
+    if (f && f.size > 300 * 1024) {
+      return toast(`Ukuran file terlalu besar (${Math.round(f.size / 1024)} KB). Maksimal 300 KB.`, false);
+    }
     el('btnSubNow').disabled = true;
     try {
       const payload = { assignmentId: ACTIVE_SUBMIT_ASG_ID, content: el('subContent').value.trim(), submissionType: f ? 'FILE' : 'LINK' };
