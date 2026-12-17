@@ -84,47 +84,15 @@
           <button onclick="adminSaveBridgeUrl()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Simpan &amp; Tes</button>
         </div>
       </div>
-    </div>
-
-    <div class="grid lg:grid-cols-2 gap-4">
-      <div class="card p-4 space-y-3">
-        <h3 class="font-bold text-sm">📚 Kelola Kelas &amp; Guru</h3>
-        <div class="grid grid-cols-2 gap-2">
-          <input id="clsName" placeholder="Nama Kelas (mis: XII-6)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="clsMapel" placeholder="Mapel (mis: SKI)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="clsTahun" value="2026/2027" class="px-3 py-2 rounded-xl border text-xs" />
-          <select id="clsTeacher" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="">-- Pilih Guru --</option></select>
+      <div class="md:col-span-2 pt-3 border-t flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs text-slate-700">
+          <b>🧹 Hapus Otomatis Dokumen/Link Siswa:</b> Hapus file Drive &amp; link otomatis maksimal
+          <input id="admCleanupDays" type="number" min="1" max="365" value="7" class="mx-1 w-16 px-2 py-1 rounded-lg border text-center font-bold" />
+          <b>hari setelah nilai diterbitkan</b> (bukan setelah terkirim).
         </div>
-        <button onclick="adminSaveClass()" class="w-full py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">+ Tambah Kelas</button>
-        <div id="adminClassList" class="divide-y text-xs max-h-60 overflow-y-auto"></div>
-      </div>
-
-      <div class="card p-4 space-y-3">
-        <h3 class="font-bold text-sm">👤 Tambah Akun Guru / Siswa</h3>
-        <div class="grid grid-cols-2 gap-2">
-          <select id="usrRole" class="px-3 py-2 rounded-xl border text-xs bg-white"><option value="SISWA">SISWA</option><option value="GURU">GURU</option><option value="ADMIN">ADMIN</option></select>
-          <input id="usrName" placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="usrUsername" placeholder="Username" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="usrPass" placeholder="Password (default 123456)" class="px-3 py-2 rounded-xl border text-xs" />
-          <input id="usrKelas" placeholder="Kelas (khusus siswa, mis: XII-6)" class="px-3 py-2 rounded-xl border text-xs col-span-2" />
-        </div>
-        <button onclick="adminSaveUser()" class="w-full py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">+ Simpan Akun</button>
-        <div class="pt-2 border-t space-y-2">
-          <label class="text-[11px] font-bold text-slate-700">📥 Template Excel/CSV per Kelas (<code>Nama, NISN, Kelas</code>)</label>
-          <div class="flex flex-wrap gap-2">
-            <select id="tplClassSelect" class="flex-1 px-2 py-1.5 rounded-xl border text-xs bg-white"><option value="">-- Pilih Kelas --</option></select>
-            <button onclick="downloadClassTemplate()" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-[11px] font-bold">⬇️ Download Template</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="tplFileInput" type="file" accept=".csv,.txt" class="flex-1 text-[11px]" />
-            <button onclick="uploadClassTemplate()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold">📤 Upload &amp; Buat Akun</button>
-          </div>
-          <p class="text-[10px] text-slate-500">Username &amp; password default otomatis dibuat dari <b>NISN</b> (atau <code>123456</code> jika kosong).</p>
-        </div>
-        <div class="pt-2 border-t space-y-1">
-          <label class="text-[11px] font-bold text-slate-600">Impor Massal Manual (<code>username,nama,kelas,role,password</code>)</label>
-          <textarea id="bulkUsersTxt" rows="2" class="w-full p-2 rounded-xl border text-[11px] font-mono"></textarea>
-          <button onclick="adminBulkUsers()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-[11px] font-semibold">Impor Massal</button>
+        <div class="flex gap-2">
+          <button onclick="adminSaveCleanupDays()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Simpan Pengaturan</button>
+          <button onclick="adminCleanupFilesNow()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">🗑️ Bersihkan Sekarang</button>
         </div>
       </div>
     </div>
@@ -168,7 +136,7 @@
       el('hdrApiStatus').className = `px-3 py-1.5 rounded-xl border text-xs font-bold ${d.hasApiKey ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`;
       el('hdrBridgeStatus').textContent = '✅ Drive Bridge Aktif';
       el('adminQueueBadge').textContent = `${d.queuePending} Antre AI`;
-      const gurus = d.users.filter(u => String(u.role).toUpperCase() === 'GURU');
+      if (d.cleanupDays) el('admCleanupDays').value = d.cleanupDays;
       el('clsTeacher').innerHTML = `<option value="">-- Pilih Guru --</option>` + gurus.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
       el('tplClassSelect').innerHTML = `<option value="">-- Pilih Kelas --</option>` + d.classes.map(c => `<option value="${esc(c.name)}">${esc(c.name)} (${esc(c.mapel)})</option>`).join('');
       el('adminClassList').innerHTML = d.classes.map(c => `<div class="py-2 flex items-center justify-between"><div><b>${esc(c.name)}</b> · ${esc(c.mapel)} <span class="text-slate-400">(${esc(c.teacherName || 'Belum diatur')})</span></div><button onclick="adminDeleteClass('${c.id}')" class="text-red-600 font-bold">Hapus</button></div>`).join('') || '<p class="text-slate-400 py-2">Belum ada kelas.</p>';
@@ -180,6 +148,14 @@
     const u = el('admBridgeUrl').value.trim(); if (!u) return toast('URL Drive Bridge kosong.', false);
     localStorage.setItem('siskor_gas_url', u);
     try { await api('ping'); toast('✅ Drive Bridge Aktif & Terhubung!'); } catch (e) { toast(e.message, false); }
+  }
+  async function adminSaveCleanupDays() {
+    try { const r = await api('admin_save_cleanup_days', { days: Number(el('admCleanupDays').value) || 7 }); toast(r.message); }
+    catch (e) { toast(e.message, false); }
+  }
+  async function adminCleanupFilesNow() {
+    try { const r = await api('admin_cleanup_files_now'); toast(r.message); loadAdminDashboard(); }
+    catch (e) { toast(e.message, false); }
   }
   async function adminInstallTrigger() { try { const r = await api('admin_install_trigger'); toast(r.message); } catch (e) { toast(e.message, false); } }
   async function adminRunQueueNow() { try { const r = await api('run_ai_queue_now'); toast(`Selesai memproses ${r.processed || 0} antrian.`); loadAdminDashboard(); } catch (e) { toast(e.message, false); } }
