@@ -58,10 +58,6 @@
       <button onclick="backToLoginCards()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">← Kembali ke pilihan menu</button>
       <div id="loginRoleHint" class="text-xs font-bold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-lg text-center">Portal Login Siswa</div>
       <div>
-        <label class="text-xs font-semibold text-slate-600">URL Backend GAS (/exec)</label>
-        <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-      </div>
-      <div>
         <label class="text-xs font-semibold text-slate-600">Username</label>
         <input id="loginUser" type="text" placeholder="Masukkan username Anda" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
       </div>
@@ -218,6 +214,8 @@
 </div>
 
 <script>
+  // TEMPEL URL /exec GAS ANDA DI SINI (Cukup 1x saja oleh Admin)
+  const DEFAULT_GAS_URL = '';
   let SESSION_TOKEN = localStorage.getItem('siskor_token') || '';
   let CURRENT_USER = null, ACTIVE_CLASS_ID = '', ACTIVE_SUBMIT_ASG_ID = '', MANUAL_GRADE_CTX = null, EXAM_TIMER_INT = null, EXAM_VIOLATIONS = 0;
   const el = id => document.getElementById(id);
@@ -240,11 +238,11 @@
     el('loginRoleHint').className = `text-xs font-bold px-3 py-1.5 rounded-lg text-center ${isSiswa ? 'text-teal-800 bg-teal-50' : 'text-indigo-800 bg-indigo-50'}`;
   }
   function backToLoginCards() { el('loginFormBox').classList.add('hidden'); el('loginMenuCards').classList.remove('hidden'); }
-  function getGasUrl() { return (el('gasUrlInput')?.value || localStorage.getItem('siskor_gas_url') || '').trim(); }
+  function getGasUrl() { return (DEFAULT_GAS_URL || localStorage.getItem('siskor_gas_url') || '').trim(); }
 
   async function api(action, payload = {}) {
     const url = getGasUrl();
-    if (!url) throw new Error('Isi URL Web App GAS (/exec) terlebih dahulu.');
+    if (!url) throw new Error('Sistem belum terhubung ke server. Hubungi Admin Sekolah.');
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: SESSION_TOKEN, ...payload }) });
     const json = await res.json();
     if (!json.ok) throw new Error(json.error || 'Terjadi kesalahan server.');
@@ -265,8 +263,6 @@
   }
 
   async function doLogin() {
-    const url = getGasUrl();
-    if (url) localStorage.setItem('siskor_gas_url', url);
     el('btnLogin').disabled = true;
     try {
       const data = await api('login', { username: el('loginUser').value.trim(), password: el('loginPass').value.trim() });
@@ -386,7 +382,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && !el('view-exam').classList.contains('hidden')) { EXAM_VIOLATIONS++; el('exWarn').textContent = `Pelanggaran pindah tab: ${EXAM_VIOLATIONS}`; toast(`Peringatan Anti-Cheat (${EXAM_VIOLATIONS}x).`, false); } });
 
   (async function init() {
-    el('gasUrlInput').value = localStorage.getItem('siskor_gas_url') || '';
+    if (DEFAULT_GAS_URL) localStorage.setItem('siskor_gas_url', DEFAULT_GAS_URL);
     if (SESSION_TOKEN && getGasUrl()) {
       try { const d = await api('me'); if (d.user.role !== 'ADMIN') { CURRENT_USER = d.user; el('userBadge').textContent = `${CURRENT_USER.name} (${CURRENT_USER.role})`; showRoleView(CURRENT_USER.role); return; } }
       catch (_) { localStorage.removeItem('siskor_token'); SESSION_TOKEN = ''; }
