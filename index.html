@@ -258,18 +258,12 @@
                 </div>
               </div>
 
-              <div class="grid-2">
-                <div>
-                  <label for="q-draft-type">Jenis Soal</label>
-                  <select id="q-draft-type">
-                    <option value="PG">Pilihan Ganda (PG)</option>
-                    <option value="ESSAY">Essay / Uraian</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="q-draft-points">Nilai / Poin per Nomor</label>
-                  <input id="q-draft-points" type="number" min="1" value="10" oninput="updateScoreSummary(); saveTeacherDraft();" />
-                </div>
+              <div>
+                <label for="q-draft-type">Jenis Soal yang Sedang Ditambahkan</label>
+                <select id="q-draft-type">
+                  <option value="PG">Pilihan Ganda (PG)</option>
+                  <option value="ESSAY">Essay / Uraian</option>
+                </select>
               </div>
 
               <!-- Pengaturan Ujian: Acak PG, Email, Jam Mundur -->
@@ -301,7 +295,7 @@
                 </div>
               </div>
 
-              <!-- Rincian Jumlah Soal & Nilai per Nomor -->
+              <!-- Rincian Jumlah Soal & Nilai per Nomor (SATU TEMPAT SAJA) -->
               <div class="sub-box">
                 <div class="grid-2" style="gap:10px;">
                   <div>
@@ -680,6 +674,15 @@
       return data;
     }
 
+    function getCurrentPointsPerQuestion() {
+      const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
+      return Math.max(1, Number(
+        isEssay
+          ? (document.getElementById('q-target-essay-score')?.value || 10)
+          : (document.getElementById('q-target-pg-score')?.value || 2)
+      ));
+    }
+
     /* === AUTO-SAVE & RESTORE DRAF GURU === */
     function saveTeacherDraft() {
       try {
@@ -691,7 +694,6 @@
           dueDate: document.getElementById('q-due')?.value || '',
           dueTime: document.getElementById('q-due-time')?.value || '23:59',
           draftType: document.getElementById('q-draft-type')?.value || 'PG',
-          draftPoints: document.getElementById('q-draft-points')?.value || '10',
           shuffleMode: document.getElementById('q-shuffle-mode')?.value || 'BOTH',
           durationMinutes: document.getElementById('q-duration-minutes')?.value || '45',
           showTimer: !!document.getElementById('q-show-timer')?.checked,
@@ -724,7 +726,6 @@
         if (d.dueDate) document.getElementById('q-due').value = d.dueDate;
         if (d.dueTime) document.getElementById('q-due-time').value = d.dueTime;
         if (d.draftType) document.getElementById('q-draft-type').value = d.draftType;
-        if (d.draftPoints) document.getElementById('q-draft-points').value = d.draftPoints;
         if (d.shuffleMode) document.getElementById('q-shuffle-mode').value = d.shuffleMode;
         if (d.durationMinutes) document.getElementById('q-duration-minutes').value = d.durationMinutes;
         if (typeof d.showTimer === 'boolean') document.getElementById('q-show-timer').checked = d.showTimer;
@@ -828,10 +829,6 @@
       document.getElementById('import-second-label').textContent = isEssay
         ? '2. Dokumen Rubrik / Ketentuan Penilaian Essay (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)'
         : '2. Dokumen Kunci Jawaban PG (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)';
-
-      document.getElementById('q-draft-points').value = isEssay
-        ? (document.getElementById('q-target-essay-score').value || 10)
-        : (document.getElementById('q-target-pg-score').value || 2);
     }
 
     function toggleQuestionInputMode() {
@@ -864,7 +861,7 @@
         return;
       }
 
-      const defaultPoints = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
+      const defaultPoints = getCurrentPointsPerQuestion();
       const extSoal = (soalFile.name.split('.').pop() || '').toLowerCase();
       const extSecond = (secondFile.name.split('.').pop() || '').toLowerCase();
 
@@ -1068,7 +1065,7 @@
 
     function addDraftQuestion() {
       const type = document.getElementById('q-draft-type').value;
-      const points = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
+      const points = getCurrentPointsPerQuestion();
       const question = document.getElementById('q-draft-text').value.trim();
       if (!question) { showToast('Isi teks pertanyaan terlebih dahulu.', 'error'); return; }
       const item = { type, question, points, imageDataUrl: appState.draftImageDataUrl || '' };
