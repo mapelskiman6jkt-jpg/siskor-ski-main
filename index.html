@@ -4,57 +4,126 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SISKOR-SKI — Portal Guru &amp; Siswa</title>
-  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
   <style>
+    * { box-sizing: border-box; }
     body {
-      background: linear-gradient(135deg, #0f172a 0%, #134e4a 50%, #0f172a 100%);
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #115e59 55%, #0f172a 100%);
+      color: #1e293b;
       min-height: 100vh;
     }
-    .panel {
+    .hidden { display: none !important; }
+    .center-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.28);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
     }
+    .menu-grid {
+      width: 100%;
+      max-width: 780px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .menu-card {
+      padding: 24px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .menu-card:hover { transform: translateY(-3px); }
+    .login-card { width: 100%; max-width: 430px; padding: 28px; }
+    .dash-wrap { max-width: 1150px; margin: 0 auto; padding: 20px 16px 48px; }
+    .stack > * + * { margin-top: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid #0f766e; border-color: #0f766e; }
+    .pass-box { position: relative; display: flex; align-items: center; }
+    .pass-box input { padding-right: 40px; }
+    .eye-btn {
+      position: absolute; right: 6px; background: transparent; border: none;
+      cursor: pointer; font-size: 15px; padding: 4px 6px;
+    }
+    .btn {
+      border: none; border-radius: 8px; padding: 9px 14px; font-size: 12px;
+      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-dark { background: #0f172a; color: #ffffff; }
+    .btn-teal { background: #0f766e; color: #ffffff; }
+    .btn-emerald { background: #059669; color: #ffffff; }
+    .btn-rose { background: #e11d48; color: #ffffff; }
+    .btn-light { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+    .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; }
+    .muted { font-size: 12px; color: #64748b; }
+    .title-md { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; font-weight: 700; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 900; background: rgba(2, 6, 23, 0.82);
+      display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto;
+    }
+    .modal-card { width: 100%; max-width: 680px; padding: 22px; max-height: 90vh; overflow-y: auto; }
+    #toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 9999;
+      max-width: 380px; padding: 12px 16px; border-radius: 10px;
+      color: #ffffff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    .toast-info { background: #0f172a; }
+    .toast-success { background: #059669; }
+    .toast-error { background: #dc2626; }
   </style>
 </head>
-<body class="text-slate-800 antialiased">
+<body>
 
-  <!-- Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl"></div>
+  <div id="toast" class="hidden toast-info"></div>
 
-  <!-- HALAMAN AWAL: HANYA 2 KARTU MENU (SISWA & GURU) -->
-  <section id="menu-selection-view" class="min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-3xl space-y-6">
-      <div class="text-center text-white">
-        <div class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500 font-bold text-lg shadow-lg">
+  <!-- HALAMAN AWAL: HANYA 2 KARTU MENU -->
+  <section id="menu-selection-view" class="center-wrap">
+    <div style="width:100%; max-width:780px;" class="stack">
+      <div style="text-align:center; color:#ffffff;">
+        <div style="display:inline-flex; width:48px; height:48px; border-radius:12px; background:#10b981; font-weight:800; align-items:center; justify-content:center; font-size:18px;">
           SK
         </div>
-        <h1 class="mt-3 text-2xl sm:text-3xl font-bold">SISKOR-SKI &amp; Form Generator</h1>
-        <p class="text-xs sm:text-sm text-teal-100 mt-1">Pilih portal sesuai peran Anda untuk melanjutkan</p>
+        <h1 style="margin:10px 0 4px; font-size:26px; font-weight:800;">SISKOR-SKI &amp; Form Generator</h1>
+        <p style="margin:0; font-size:13px; color:#ccfbf1;">Pilih portal sesuai peran Anda untuk melanjutkan</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <button
-          type="button"
-          onclick="openRoleLogin('STUDENT')"
-          class="panel p-6 text-left hover:-translate-y-1 transition group cursor-pointer"
-        >
-          <div class="text-3xl mb-3">🎓</div>
-          <h2 class="text-lg font-bold text-slate-900 group-hover:text-teal-700">Masuk sebagai Siswa</h2>
-          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+      <div class="menu-grid">
+        <button type="button" class="card menu-card" onclick="openRoleLogin('STUDENT')">
+          <div style="font-size:28px; margin-bottom:8px;">🎓</div>
+          <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Siswa</div>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5;">
             Kerjakan kuis PG &amp; Essay anti-cheat, kirim tugas (maks. 300 KB), dan pantau nilai serta umpan balik AI.
           </p>
         </button>
 
-        <button
-          type="button"
-          onclick="openRoleLogin('TEACHER')"
-          class="panel p-6 text-left hover:-translate-y-1 transition group cursor-pointer"
-        >
-          <div class="text-3xl mb-3">👨‍🏫</div>
-          <h2 class="text-lg font-bold text-slate-900 group-hover:text-teal-700">Masuk sebagai Guru</h2>
-          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+        <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
+          <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
+          <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5;">
             Buat Google Form PG &amp; Essay, kelola tugas kelas, perbarui kunci jawaban, dan rekap tabel penilaian AI.
           </p>
         </button>
@@ -62,60 +131,33 @@
     </div>
   </section>
 
-  <!-- HALAMAN LOGIN PERAN (TANPA INPUT URL GAS) -->
-  <section id="role-login-view" class="hidden min-h-screen flex items-center justify-center p-4">
-    <div class="panel w-full max-w-md p-6 sm:p-8 space-y-5">
-      <button
-        type="button"
-        onclick="backToRoleMenu()"
-        class="text-xs font-semibold text-slate-500 hover:text-slate-900"
-      >
+  <!-- HALAMAN LOGIN PERAN -->
+  <section id="role-login-view" class="hidden center-wrap">
+    <div class="card login-card stack">
+      <button type="button" class="btn btn-light" style="align-self:flex-start; padding:6px 10px;" onclick="backToRoleMenu()">
         ← Kembali ke pilihan menu
       </button>
 
       <div>
-        <h2 id="login-role-title" class="text-xl font-bold text-slate-900">Portal Login</h2>
-        <p id="login-role-subtitle" class="text-xs text-slate-500 mt-1">Masukkan username dan password akun Anda.</p>
+        <h2 id="login-role-title" class="title-md" style="font-size:20px;">Portal Login</h2>
+        <p id="login-role-subtitle" class="muted" style="margin:4px 0 0;">Masukkan username dan password akun Anda.</p>
       </div>
 
-      <form id="role-login-form" class="space-y-4">
+      <form id="role-login-form" class="stack">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
-          <input
-            id="login-username"
-            type="text"
-            required
-            placeholder="Masukkan username"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none"
-          />
+          <label for="login-username">Username</label>
+          <input id="login-username" type="text" placeholder="Masukkan username" required />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-          <div class="relative">
-            <input
-              id="login-password"
-              type="password"
-              required
-              placeholder="Masukkan password"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-teal-700 focus:outline-none"
-            />
-            <button
-              type="button"
-              onclick="togglePasswordVisibility('login-password', this)"
-              aria-label="Lihat atau sembunyikan password"
-              class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800"
-            >
-              👁️
-            </button>
+          <label for="login-password">Password</label>
+          <div class="pass-box">
+            <input id="login-password" type="password" placeholder="Masukkan password" required />
+            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('login-password', this)" aria-label="Lihat password">👁️</button>
           </div>
         </div>
 
-        <button
-          id="btn-role-login"
-          type="submit"
-          class="w-full rounded-lg bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 transition"
-        >
+        <button id="btn-role-login" type="submit" class="btn btn-teal" style="width:100%; padding:11px; font-size:13px;">
           Masuk ke Dashboard
         </button>
       </form>
@@ -123,83 +165,59 @@
   </section>
 
   <!-- DASHBOARD GURU & SISWA -->
-  <section id="dashboard-view" class="hidden min-h-screen p-4 sm:p-6">
-    <div class="max-w-6xl mx-auto space-y-6">
+  <section id="dashboard-view" class="hidden dash-wrap">
+    <div class="stack">
 
-      <!-- Header Dashboard -->
-      <header class="panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="h-11 w-11 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center">
+      <header class="card row" style="padding:16px 20px;">
+        <div class="row-gap">
+          <div style="width:42px; height:42px; border-radius:10px; background:#0f766e; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">
             SK
           </div>
           <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg font-bold text-slate-900">SISKOR-SKI</h1>
-              <span id="dash-role-badge" class="rounded-md bg-teal-100 text-teal-800 text-[11px] font-bold px-2 py-0.5">USER</span>
+            <div class="row-gap">
+              <strong style="font-size:17px;">SISKOR-SKI</strong>
+              <span id="dash-role-badge" style="background:#ccfbf1; color:#115e59; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px;">USER</span>
             </div>
-            <p id="dash-user-info" class="text-xs text-slate-500">-</p>
+            <div id="dash-user-info" class="muted">-</div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onclick="openChangeCredentialsModal()"
-            class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-          >
-            🔑 Ganti Password
-          </button>
-          <button
-            type="button"
-            onclick="syncCurrentDashboard(true)"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            ↻ Sinkronkan
-          </button>
-          <button
-            type="button"
-            onclick="logoutUser()"
-            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-          >
-            Keluar
-          </button>
+        <div class="row-gap">
+          <button type="button" class="pill-amber" onclick="openChangeCredentialsModal()">🔑 Ganti Password</button>
+          <button type="button" class="btn btn-light" onclick="syncCurrentDashboard(true)">↻ Sinkronkan</button>
+          <button type="button" class="btn btn-rose" onclick="logoutUser()">Keluar</button>
         </div>
       </header>
 
-      <!-- KONTEN DASHBOARD GURU -->
-      <div id="teacher-dashboard" class="hidden space-y-6">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Buat Soal GForm PG & Essay -->
-          <div class="panel p-5 space-y-4">
-            <h2 class="text-base font-bold text-slate-900">⚡ Buat Soal Google Form (PG &amp; Essay)</h2>
-            <form id="gform-builder-form" class="space-y-3">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input id="q-title" type="text" required placeholder="Judul Ujian/Kuis" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                <select id="q-class" required class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs">
-                  <option value="">-- Pilih Kelas --</option>
+      <!-- DASHBOARD GURU -->
+      <div id="teacher-dashboard" class="hidden stack">
+        <div class="grid-2">
+          <div class="card stack" style="padding:20px;">
+            <h2 class="title-md">⚡ Buat Soal Google Form (PG &amp; Essay)</h2>
+            <form id="gform-builder-form" class="stack" style="gap:10px;">
+              <div class="grid-3">
+                <input id="q-title" type="text" placeholder="Judul Ujian/Kuis" required />
+                <select id="q-class" required><option value="">-- Pilih Kelas --</option></select>
+                <input id="q-subject" type="text" value="SKI" placeholder="Mapel" />
+              </div>
+
+              <div class="row-gap">
+                <input id="q-due" type="date" style="flex:1; min-width:140px;" />
+                <select id="q-draft-type" style="width:auto;">
+                  <option value="PG">Pilihan Ganda</option>
+                  <option value="ESSAY">Essay / Uraian</option>
                 </select>
-                <input id="q-subject" type="text" value="SKI" placeholder="Mapel" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                <input id="q-draft-points" type="number" min="1" value="10" style="width:76px;" />
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input id="q-due" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                <div class="flex gap-2">
-                  <select id="q-draft-type" class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs">
-                    <option value="PG">Pilihan Ganda</option>
-                    <option value="ESSAY">Essay / Uraian</option>
-                  </select>
-                  <input id="q-draft-points" type="number" min="1" value="10" class="w-20 rounded-lg border border-slate-300 px-2 py-2 text-xs" />
-                </div>
-              </div>
+              <input id="q-draft-text" type="text" placeholder="Tulis butir pertanyaan..." />
 
-              <input id="q-draft-text" type="text" placeholder="Tulis butir pertanyaan..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-
-              <div id="pg-options-box" class="grid grid-cols-2 gap-2">
-                <input id="opt-0" type="text" placeholder="Pilihan A" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                <input id="opt-1" type="text" placeholder="Pilihan B" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                <input id="opt-2" type="text" placeholder="Pilihan C" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                <input id="opt-3" type="text" placeholder="Pilihan D" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                <select id="opt-correct" class="col-span-2 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium">
+              <div id="pg-options-box" class="grid-2" style="gap:8px;">
+                <input id="opt-0" type="text" placeholder="Pilihan A" />
+                <input id="opt-1" type="text" placeholder="Pilihan B" />
+                <input id="opt-2" type="text" placeholder="Pilihan C" />
+                <input id="opt-3" type="text" placeholder="Pilihan D" />
+                <select id="opt-correct" style="grid-column:1 / -1; background:#f8fafc;">
                   <option value="0">Kunci Jawaban Benar: Pilihan A</option>
                   <option value="1">Kunci Jawaban Benar: Pilihan B</option>
                   <option value="2">Kunci Jawaban Benar: Pilihan C</option>
@@ -208,123 +226,100 @@
               </div>
 
               <div id="essay-key-box" class="hidden">
-                <input id="essay-key-input" type="text" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                <input id="essay-key-input" type="text" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI" />
               </div>
 
-              <div class="flex items-center justify-between gap-2">
-                <button type="button" onclick="addDraftQuestion()" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">
-                  + Tambah Butir Soal
-                </button>
-                <span id="draft-count-label" class="text-xs font-semibold text-slate-600">0 butir soal</span>
+              <div class="row">
+                <button type="button" class="btn btn-dark" onclick="addDraftQuestion()">+ Tambah Butir Soal</button>
+                <span id="draft-count-label" class="muted" style="font-weight:700;">0 butir soal</span>
               </div>
 
-              <div id="draft-questions-preview" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+              <div id="draft-questions-preview" style="max-height:140px; overflow-y:auto;" class="stack"></div>
 
-              <button type="submit" class="w-full rounded-lg bg-teal-700 py-2.5 text-xs font-semibold text-white hover:bg-teal-800">
-                Terbitkan Google Form &amp; Soal ke Siswa
-              </button>
+              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Terbitkan Google Form &amp; Soal ke Siswa</button>
             </form>
           </div>
 
-          <!-- Buat Tugas / Penugasan Biasa -->
-          <div class="panel p-5 space-y-4">
-            <h2 class="text-base font-bold text-slate-900">📝 Buat Tugas Kelas (Dinilai AI)</h2>
-            <form id="create-task-form" class="space-y-3">
-              <input id="task-title" type="text" required placeholder="Judul Tugas (mis. Analisis Sejarah Dakwah Walisongo)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <select id="task-class" required class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs">
-                  <option value="">-- Pilih Kelas --</option>
-                </select>
-                <input id="task-subject" type="text" value="SKI" placeholder="Mapel" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                <input id="task-max-score" type="number" min="1" value="100" placeholder="Skor Maks" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+          <div class="card stack" style="padding:20px;">
+            <h2 class="title-md">📝 Buat Tugas Kelas (Dinilai AI)</h2>
+            <form id="create-task-form" class="stack" style="gap:10px;">
+              <input id="task-title" type="text" placeholder="Judul Tugas" required />
+              <div class="grid-3">
+                <select id="task-class" required><option value="">-- Pilih Kelas --</option></select>
+                <input id="task-subject" type="text" value="SKI" placeholder="Mapel" />
+                <input id="task-max-score" type="number" min="1" value="100" placeholder="Skor Maks" />
               </div>
-              <input id="task-due" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-              <textarea id="task-rubric" rows="3" placeholder="Rubrik / kriteria penilaian AI..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"></textarea>
-              <button type="submit" class="w-full rounded-lg bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800">
-                + Publikasikan Tugas
-              </button>
+              <input id="task-due" type="date" />
+              <textarea id="task-rubric" rows="3" placeholder="Rubrik / kriteria penilaian AI..."></textarea>
+              <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">+ Publikasikan Tugas</button>
             </form>
 
-            <div class="pt-3 border-t border-slate-100 space-y-2">
-              <h3 class="text-xs font-bold text-slate-700">Daftar Soal &amp; Tugas Terbit</h3>
-              <div id="teacher-assignments-list" class="max-h-40 overflow-y-auto space-y-1.5 text-xs"></div>
+            <div style="padding-top:10px; border-top:1px solid #f1f5f9;">
+              <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Daftar Soal &amp; Tugas Terbit</div>
+              <div id="teacher-assignments-list" style="max-height:150px; overflow-y:auto;" class="stack"></div>
             </div>
           </div>
         </div>
 
-        <!-- Tabel Nilai & Jawaban Siswa -->
-        <div class="panel p-5 space-y-3">
-          <h2 class="text-base font-bold text-slate-900">📊 Tabel Nilai &amp; Jawaban Siswa</h2>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+        <div class="card stack" style="padding:20px;">
+          <h2 class="title-md">📊 Tabel Nilai &amp; Jawaban Siswa</h2>
+          <div style="overflow-x:auto;">
+            <table>
               <thead>
-                <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th class="py-2.5 px-3">Siswa</th>
-                  <th class="py-2.5 px-3">Kelas</th>
-                  <th class="py-2.5 px-3">Soal / Tugas</th>
-                  <th class="py-2.5 px-3">Lampiran (≤300KB)</th>
-                  <th class="py-2.5 px-3">Nilai</th>
-                  <th class="py-2.5 px-3">Status &amp; Catatan</th>
+                <tr>
+                  <th>Siswa</th>
+                  <th>Kelas</th>
+                  <th>Soal / Tugas</th>
+                  <th>Lampiran (≤300KB)</th>
+                  <th>Nilai</th>
+                  <th>Status &amp; Catatan</th>
                 </tr>
               </thead>
-              <tbody id="teacher-submissions-body" class="divide-y divide-slate-100">
-                <tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada jawaban masuk.</td></tr>
+              <tbody id="teacher-submissions-body">
+                <tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Belum ada jawaban masuk.</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- KONTEN DASHBOARD SISWA -->
-      <div id="student-dashboard" class="hidden space-y-6">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Daftar Ujian / Kuis & Tugas -->
-          <div class="panel p-5 space-y-3">
-            <h2 class="text-base font-bold text-slate-900">📚 Daftar Ujian GForm &amp; Tugas Kelas</h2>
-            <div id="student-assignments-list" class="space-y-2.5 text-xs"></div>
+      <!-- DASHBOARD SISWA -->
+      <div id="student-dashboard" class="hidden stack">
+        <div class="grid-2">
+          <div class="card stack" style="padding:20px;">
+            <h2 class="title-md">📚 Daftar Ujian GForm &amp; Tugas Kelas</h2>
+            <div id="student-assignments-list" class="stack"></div>
           </div>
 
-          <!-- Form Pengumpulan Tugas (Batas Maksimal 300 KB) -->
-          <div class="panel p-5 space-y-3">
-            <h2 class="text-base font-bold text-slate-900">📤 Kirim Tugas (JPEG / PNG / PDF Maks. 300 KB)</h2>
-            <form id="student-submit-form" class="space-y-3">
-              <select id="sub-assignment-select" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
-                <option value="">-- Pilih Tugas --</option>
-              </select>
-              <textarea id="sub-answer-text" rows="3" placeholder="Tulis jawaban uraian / ringkasan di sini..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"></textarea>
+          <div class="card stack" style="padding:20px;">
+            <h2 class="title-md">📤 Kirim Tugas (JPEG / PNG / PDF Maks. 300 KB)</h2>
+            <form id="student-submit-form" class="stack" style="gap:10px;">
+              <select id="sub-assignment-select" required><option value="">-- Pilih Tugas --</option></select>
+              <textarea id="sub-answer-text" rows="3" placeholder="Tulis jawaban uraian / ringkasan di sini..."></textarea>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Unggah File JPEG / PNG / PDF (Maksimal 300 KB)</label>
-                <input
-                  id="sub-file-input"
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                  onchange="validateStudentFileSize(event)"
-                  class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
-                />
-                <p id="sub-file-info" class="text-[11px] text-slate-500 mt-1">Batas ukuran: maksimal 300 KB.</p>
+                <label for="sub-file-input">Unggah File JPEG / PNG / PDF (Maksimal 300 KB)</label>
+                <input id="sub-file-input" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" onchange="validateStudentFileSize(event)" />
+                <div id="sub-file-info" class="muted" style="margin-top:4px; font-size:11px;">Batas ukuran: maksimal 300 KB.</div>
               </div>
-              <button type="submit" class="w-full rounded-lg bg-teal-700 py-2.5 text-xs font-semibold text-white hover:bg-teal-800">
-                Kirim Jawaban Tugas
-              </button>
+              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Kirim Jawaban Tugas</button>
             </form>
           </div>
         </div>
 
-        <!-- Rekap Nilai Siswa -->
-        <div class="panel p-5 space-y-3">
-          <h2 class="text-base font-bold text-slate-900">🏆 Nilai &amp; Status Tugas Saya</h2>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+        <div class="card stack" style="padding:20px;">
+          <h2 class="title-md">🏆 Nilai &amp; Status Tugas Saya</h2>
+          <div style="overflow-x:auto;">
+            <table>
               <thead>
-                <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th class="py-2.5 px-3">Tugas / Ujian</th>
-                  <th class="py-2.5 px-3">Nilai</th>
-                  <th class="py-2.5 px-3">Status</th>
-                  <th class="py-2.5 px-3">Umpan Balik</th>
+                <tr>
+                  <th>Tugas / Ujian</th>
+                  <th>Nilai</th>
+                  <th>Status</th>
+                  <th>Umpan Balik</th>
                 </tr>
               </thead>
-              <tbody id="student-submissions-body" class="divide-y divide-slate-100">
-                <tr><td colspan="4" class="py-4 text-center text-slate-400">Belum ada riwayat nilai.</td></tr>
+              <tbody id="student-submissions-body">
+                <tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">Belum ada riwayat nilai.</td></tr>
               </tbody>
             </table>
           </div>
@@ -334,69 +329,62 @@
     </div>
   </section>
 
-  <!-- MODAL UJIAN ANTI-CHEAT (PG + ESSAY LANGSUNG DI APLIKASI) -->
-  <div id="exam-modal" class="fixed inset-0 z-50 hidden bg-slate-950/90 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="panel w-full max-w-2xl p-6 space-y-4 my-auto">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+  <!-- MODAL UJIAN ANTI-CHEAT -->
+  <div id="exam-modal" class="hidden modal-backdrop">
+    <div class="card modal-card stack">
+      <div class="row" style="padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
         <div>
-          <h3 id="exam-title" class="text-base font-bold text-slate-900">Ujian</h3>
-          <p id="exam-warning-count" class="text-xs font-semibold text-rose-600">Pelanggaran Anti-Cheat: 0/3</p>
+          <strong id="exam-title" style="font-size:16px;">Ujian</strong>
+          <div id="exam-warning-count" style="font-size:12px; font-weight:700; color:#dc2626;">Pelanggaran Anti-Cheat: 0/3</div>
         </div>
-        <div id="exam-timer" class="rounded-lg bg-slate-900 text-white font-mono text-sm font-bold px-3 py-1.5">
-          30:00
-        </div>
+        <div id="exam-timer" style="background:#0f172a; color:#fff; font-family:monospace; font-weight:700; padding:6px 12px; border-radius:8px;">30:00</div>
       </div>
 
-      <div id="exam-questions-container" class="max-h-[60vh] overflow-y-auto space-y-4 pr-1 text-xs"></div>
+      <div id="exam-questions-container" class="stack"></div>
 
-      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-        <button type="button" onclick="closeExamModal(false)" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700">
-          Batal
-        </button>
-        <button type="button" onclick="submitExamAnswers(false)" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
-          Kumpulkan Jawaban
-        </button>
+      <div class="row-gap" style="justify-content:flex-end; padding-top:10px; border-top:1px solid #e2e8f0;">
+        <button type="button" class="btn btn-light" onclick="closeExamModal(false)">Batal</button>
+        <button type="button" class="btn btn-emerald" onclick="submitExamAnswers(false)">Kumpulkan Jawaban</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL GANTI USERNAME & PASSWORD -->
-  <div id="creds-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
-    <div class="panel w-full max-w-md p-6 space-y-4">
-      <h3 class="text-base font-bold text-slate-900">🔑 Ganti Username &amp; Password</h3>
-      <form id="change-creds-form" class="space-y-3">
+  <!-- MODAL GANTI PASSWORD -->
+  <div id="creds-modal" class="hidden modal-backdrop">
+    <div class="card modal-card stack" style="max-width:420px;">
+      <h3 class="title-md">🔑 Ganti Username &amp; Password</h3>
+      <form id="change-creds-form" class="stack">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Password Saat Ini</label>
-          <div class="relative">
-            <input id="cur-pass-input" type="password" required class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-xs" />
-            <button type="button" onclick="togglePasswordVisibility('cur-pass-input', this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">👁️</button>
+          <label for="cur-pass-input">Password Saat Ini</label>
+          <div class="pass-box">
+            <input id="cur-pass-input" type="password" required />
+            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('cur-pass-input', this)">👁️</button>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Username Baru (opsional)</label>
-          <input id="new-user-input" type="text" placeholder="Kosongkan jika tetap" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+          <label for="new-user-input">Username Baru (opsional)</label>
+          <input id="new-user-input" type="text" placeholder="Kosongkan jika tetap" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
-          <div class="relative">
-            <input id="new-pass-input" type="password" required placeholder="Minimal 4 karakter" class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-xs" />
-            <button type="button" onclick="togglePasswordVisibility('new-pass-input', this)" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">👁️</button>
+          <label for="new-pass-input">Password Baru</label>
+          <div class="pass-box">
+            <input id="new-pass-input" type="password" placeholder="Minimal 4 karakter" required />
+            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('new-pass-input', this)">👁️</button>
           </div>
         </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeChangeCredentialsModal()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Batal</button>
-          <button type="submit" class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800">Simpan Perubahan</button>
+        <div class="row-gap" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" onclick="closeChangeCredentialsModal()">Batal</button>
+          <button type="submit" class="btn btn-teal">Simpan Perubahan</button>
         </div>
       </form>
     </div>
   </div>
 
   <script>
-    const MAX_STUDENT_FILE_BYTES = 300 * 1024; // 300 KB
+    const MAX_STUDENT_FILE_BYTES = 300 * 1024;
     const STORAGE = {
       GAS_URL: 'siskor_gas_url_v1',
-      USER_SESSION: 'siskor_user_session_v1',
-      USER_CACHE: 'siskor_user_cache_v1'
+      USER_SESSION: 'siskor_user_session_v1'
     };
 
     let appState = {
@@ -417,13 +405,9 @@
     function showToast(msg, type = 'info') {
       const el = document.getElementById('toast');
       el.textContent = msg;
-      el.className = 'fixed bottom-5 right-5 z-50 max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ';
-      if (type === 'error') el.className += 'bg-rose-600';
-      else if (type === 'success') el.className += 'bg-emerald-600';
-      else el.className += 'bg-slate-900';
-      el.classList.remove('hidden');
+      el.className = 'toast-' + type;
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('hidden'), 3600);
+      showToast._t = setTimeout(() => { el.className = 'hidden'; }, 3600);
     }
 
     function togglePasswordVisibility(inputId, btnEl) {
@@ -448,9 +432,7 @@
 
     async function callGas(action, payload = {}) {
       const url = cleanGasUrl(appState.gasUrl || localStorage.getItem(STORAGE.GAS_URL) || '');
-      if (!url) {
-        throw new Error('Koneksi backend belum dikonfigurasi oleh Admin.');
-      }
+      if (!url) throw new Error('Koneksi backend belum dikonfigurasi oleh Admin.');
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -485,18 +467,12 @@
       const btn = document.getElementById('btn-role-login');
       const username = document.getElementById('login-username').value.trim();
       const password = document.getElementById('login-password').value;
-
       btn.disabled = true;
       btn.textContent = 'Memproses masuk...';
-
       try {
-        const res = await callGas('login', {
-          username,
-          password,
-          expectedRole: appState.selectedRole
-        });
+        const res = await callGas('login', { username, password, expectedRole: appState.selectedRole });
         appState.user = res.user;
-        localStorage.setItem(STORAGE_KEYS.USER_SESSION, JSON.stringify(appState.user));
+        localStorage.setItem(STORAGE.USER_SESSION, JSON.stringify(appState.user));
         showDashboardView();
         await syncCurrentDashboard(false);
         showToast('Selamat datang, ' + (appState.user.name || appState.user.username) + '!', 'success');
@@ -512,12 +488,10 @@
       document.getElementById('menu-selection-view').classList.add('hidden');
       document.getElementById('role-login-view').classList.add('hidden');
       document.getElementById('dashboard-view').classList.remove('hidden');
-
       const role = String(appState.user?.role || '').toUpperCase();
       document.getElementById('dash-role-badge').textContent = role;
       document.getElementById('dash-user-info').textContent =
         `${appState.user?.name || appState.user?.username} · Kelas: ${appState.user?.className || '-'}`;
-
       if (role === 'TEACHER') {
         document.getElementById('teacher-dashboard').classList.remove('hidden');
         document.getElementById('student-dashboard').classList.add('hidden');
@@ -553,7 +527,7 @@
     }
 
     function logoutUser() {
-      localStorage.removeItem(STORAGE_KEYS.USER_SESSION);
+      localStorage.removeItem(STORAGE.USER_SESSION);
       appState.user = null;
       document.getElementById('dashboard-view').classList.add('hidden');
       document.getElementById('teacher-dashboard').classList.add('hidden');
@@ -561,7 +535,6 @@
       document.getElementById('menu-selection-view').classList.remove('hidden');
     }
 
-    // Ganti Username & Password
     function openChangeCredentialsModal() {
       document.getElementById('creds-modal').classList.remove('hidden');
     }
@@ -576,7 +549,6 @@
       const currentPassword = document.getElementById('cur-pass-input').value;
       const newUsername = document.getElementById('new-user-input').value.trim();
       const newPassword = document.getElementById('new-pass-input').value;
-
       try {
         const res = await callGas('change_credentials', {
           username: appState.user.username,
@@ -585,7 +557,7 @@
           newPassword
         });
         appState.user = res.user;
-        localStorage.setItem(STORAGE_KEYS.USER_SESSION, JSON.stringify(appState.user));
+        localStorage.setItem(STORAGE.USER_SESSION, JSON.stringify(appState.user));
         closeChangeCredentialsModal();
         showDashboardView();
         showToast(res.message || 'Username & password berhasil diubah.', 'success');
@@ -594,7 +566,6 @@
       }
     });
 
-    // Guru: Builder Soal PG & Essay
     document.getElementById('q-draft-type').addEventListener('change', function () {
       const isEssay = this.value === 'ESSAY';
       document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
@@ -605,35 +576,27 @@
       const type = document.getElementById('q-draft-type').value;
       const points = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
       const question = document.getElementById('q-draft-text').value.trim();
-      if (!question) {
-        showToast('Isi teks pertanyaan terlebih dahulu.', 'error');
-        return;
-      }
-
+      if (!question) { showToast('Isi teks pertanyaan terlebih dahulu.', 'error'); return; }
       if (type === 'ESSAY') {
         const keyAnswer = document.getElementById('essay-key-input').value.trim();
         appState.draftQuestions.push({ type: 'ESSAY', question, points, keyAnswer });
         document.getElementById('essay-key-input').value = '';
       } else {
-        const options = [0, 1, 2, 3].map((i, idx) =>
-          document.getElementById('opt-' + i).value.trim() || ('Pilihan ' + ['A', 'B', 'C', 'D'][idx])
-        );
+        const options = [0, 1, 2, 3].map((i, idx) => document.getElementById('opt-' + i).value.trim() || ('Pilihan ' + ['A', 'B', 'C', 'D'][idx]));
         const correctIndex = Number(document.getElementById('opt-correct').value || 0);
         appState.draftQuestions.push({ type: 'PG', question, options, correctIndex, points });
         [0, 1, 2, 3].forEach(i => { document.getElementById('opt-' + i).value = ''; });
       }
-
       document.getElementById('q-draft-text').value = '';
       renderDraftQuestions();
     }
 
     function renderDraftQuestions() {
       document.getElementById('draft-count-label').textContent = appState.draftQuestions.length + ' butir soal';
-      const wrap = document.getElementById('draft-questions-preview');
-      wrap.innerHTML = appState.draftQuestions.map((q, idx) => `
-        <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-          <span class="truncate pr-2"><b>${idx + 1}. [${q.type}]</b> ${escapeHtml(q.question)} (${q.points} poin)</span>
-          <button type="button" onclick="removeDraftQuestion(${idx})" class="text-rose-600 font-bold">✕</button>
+      document.getElementById('draft-questions-preview').innerHTML = appState.draftQuestions.map((q, idx) => `
+        <div class="row sub-box" style="padding:7px 10px;">
+          <span><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (${q.points} poin)</span>
+          <button type="button" class="btn btn-rose" style="padding:3px 7px; font-size:11px;" onclick="removeDraftQuestion(${idx})">✕</button>
         </div>
       `).join('');
     }
@@ -649,20 +612,10 @@
       const className = document.getElementById('q-class').value;
       const subject = document.getElementById('q-subject').value.trim() || 'SKI';
       const dueDate = document.getElementById('q-due').value;
-
-      if (!appState.draftQuestions.length) {
-        showToast('Tambahkan minimal 1 butir soal terlebih dahulu.', 'error');
-        return;
-      }
-
+      if (!appState.draftQuestions.length) { showToast('Tambahkan minimal 1 butir soal terlebih dahulu.', 'error'); return; }
       try {
         const res = await callGas('create_gform_quiz', {
-          title,
-          className,
-          subject,
-          teacherUsername: appState.user.username,
-          dueDate,
-          questions: appState.draftQuestions
+          title, className, subject, teacherUsername: appState.user.username, dueDate, questions: appState.draftQuestions
         });
         appState.draftQuestions = [];
         renderDraftQuestions();
@@ -682,17 +635,9 @@
       const maxScore = Number(document.getElementById('task-max-score').value || 100);
       const dueDate = document.getElementById('task-due').value;
       const rubric = document.getElementById('task-rubric').value.trim();
-
       try {
         await callGas('create_assignment', {
-          title,
-          type: 'ESSAY',
-          className,
-          subject,
-          teacherUsername: appState.user.username,
-          dueDate,
-          maxScore,
-          rubric
+          title, type: 'ESSAY', className, subject, teacherUsername: appState.user.username, dueDate, maxScore, rubric
         });
         document.getElementById('create-task-form').reset();
         document.getElementById('task-subject').value = 'SKI';
@@ -712,66 +657,58 @@
       document.getElementById('task-class').innerHTML = classOptions;
 
       const asgListEl = document.getElementById('teacher-assignments-list');
-      if (!appState.assignments.length) {
-        asgListEl.innerHTML = '<p class="text-slate-400">Belum ada soal atau tugas.</p>';
-      } else {
-        asgListEl.innerHTML = appState.assignments.map(a => `
-          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 flex items-center justify-between gap-2">
+      asgListEl.innerHTML = appState.assignments.length
+        ? appState.assignments.map(a => `
+          <div class="row sub-box">
             <div>
-              <div class="font-bold text-slate-900">${escapeHtml(a.title)} <span class="text-[11px] text-teal-700">[${escapeHtml(a.className)}]</span></div>
-              <div class="text-[11px] text-slate-500">Tipe: ${escapeHtml(a.type)} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
+              <strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span>
+              <div class="muted" style="font-size:11px;">Tipe: ${escapeHtml(a.type)} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
             </div>
-            ${a.formUrl ? `<a href="${escapeAttr(a.formUrl)}" target="_blank" rel="noopener" class="text-teal-700 font-semibold hover:underline whitespace-nowrap">Buka GForm ↗</a>` : ''}
+            ${a.formUrl ? `<a href="${escapeAttr(a.formUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">Buka GForm ↗</a>` : ''}
           </div>
-        `).join('');
-      }
+        `).join('')
+        : '<div class="muted">Belum ada soal atau tugas.</div>';
 
       const subBody = document.getElementById('teacher-submissions-body');
-      if (!appState.submissions.length) {
-        subBody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada jawaban masuk.</td></tr>';
-      } else {
-        subBody.innerHTML = appState.submissions.map(s => {
+      subBody.innerHTML = appState.submissions.length
+        ? appState.submissions.map(s => {
           const isCleaned = String(s.cleanedUp || 'false') === 'true';
           const fileCell = isCleaned
-            ? '<span class="text-slate-400 italic">Dihapus otomatis (setelah nilai terbit)</span>'
-            : (s.fileUrl
-              ? `<a href="${escapeAttr(s.fileUrl)}" target="_blank" rel="noopener" class="text-teal-700 font-semibold hover:underline">${escapeHtml(s.fileName || 'Lihat File')}</a>`
-              : '<span class="text-slate-400">-</span>');
-
+            ? '<span class="muted" style="font-style:italic;">Dihapus otomatis (setelah nilai terbit)</span>'
+            : (s.fileUrl ? `<a href="${escapeAttr(s.fileUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">${escapeHtml(s.fileName || 'Lihat File')}</a>` : '<span class="muted">-</span>');
           return `
             <tr>
-              <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(s.studentName || s.studentUsername)}</td>
-              <td class="py-2.5 px-3 text-slate-600">${escapeHtml(s.className || '-')}</td>
-              <td class="py-2.5 px-3 text-slate-700">${escapeHtml(s.assignmentId)}</td>
-              <td class="py-2.5 px-3">${fileCell}</td>
-              <td class="py-2.5 px-3 font-bold text-emerald-700">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
-              <td class="py-2.5 px-3 text-slate-600"><b>${escapeHtml(s.status)}</b>: ${escapeHtml(s.feedback || '-')}</td>
+              <td style="font-weight:600;">${escapeHtml(s.studentName || s.studentUsername)}</td>
+              <td class="muted">${escapeHtml(s.className || '-')}</td>
+              <td>${escapeHtml(s.assignmentId)}</td>
+              <td>${fileCell}</td>
+              <td style="font-weight:700; color:#059669;">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
+              <td class="muted"><strong>${escapeHtml(s.status)}</strong>: ${escapeHtml(s.feedback || '-')}</td>
             </tr>
           `;
-        }).join('');
-      }
+        }).join('')
+        : '<tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Belum ada jawaban masuk.</td></tr>';
     }
 
-    // Siswa: Daftar Soal & Kirim Tugas (Maks 300 KB)
     function renderStudentDashboard() {
       const listEl = document.getElementById('student-assignments-list');
       const selectEl = document.getElementById('sub-assignment-select');
 
       if (!appState.assignments.length) {
-        listEl.innerHTML = '<p class="text-slate-400">Belum ada soal atau tugas untuk kelas Anda.</p>';
+        listEl.innerHTML = '<div class="muted">Belum ada soal atau tugas untuk kelas Anda.</div>';
         selectEl.innerHTML = '<option value="">-- Tidak ada tugas --</option>';
       } else {
         listEl.innerHTML = appState.assignments.map(a => {
           const isQuiz = String(a.type) === 'GFORM_QUIZ';
           return `
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2">
+            <div class="row sub-box">
               <div>
-                <div class="font-bold text-slate-900">${escapeHtml(a.title)}</div>
-                <div class="text-[11px] text-slate-500">${escapeHtml(a.subject || 'SKI')} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
+                <strong>${escapeHtml(a.title)}</strong>
+                <div class="muted" style="font-size:11px;">${escapeHtml(a.subject || 'SKI')} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
               </div>
               ${isQuiz
-                ? `<button type="button" onclick="startAntiCheatExam('${escapeAttr(a.id)}')" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Kerjakan Ujian</button>`
-                : `<span class="rounded-md bg-teal-100 text-teal-800 text-[11px] font-semibold px-2 py-1">Tugas Upload</span>`}
+                ? `<button type="button" class="btn btn-emerald" onclick="startAntiCheatExam('${escapeAttr(a.id)}')">Kerjakan Ujian</button>`
+                : `<span style="background:#ccfbf1; color:#115e59; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700;">Tugas Upload</span>`}
             </div>
           `;
         }).join('');
@@ -783,41 +720,32 @@
       }
 
       const subBody = document.getElementById('student-submissions-body');
-      if (!appState.submissions.length) {
-        subBody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-slate-400">Belum ada jawaban yang dikirim.</td></tr>';
-      } else {
-        subBody.innerHTML = appState.submissions.map(s => `
+      subBody.innerHTML = appState.submissions.length
+        ? appState.submissions.map(s => `
           <tr>
-            <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(s.assignmentId)}</td>
-            <td class="py-2.5 px-3 font-bold text-emerald-700">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
-            <td class="py-2.5 px-3 text-slate-700">${escapeHtml(s.status)}</td>
-            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(s.feedback || '-')}</td>
+            <td style="font-weight:600;">${escapeHtml(s.assignmentId)}</td>
+            <td style="font-weight:700; color:#059669;">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
+            <td>${escapeHtml(s.status)}</td>
+            <td class="muted">${escapeHtml(s.feedback || '-')}</td>
           </tr>
-        `).join('');
-      }
+        `).join('')
+        : '<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">Belum ada riwayat nilai.</td></tr>';
     }
 
     function validateStudentFileSize(event) {
       const file = event.target.files?.[0];
       const infoEl = document.getElementById('sub-file-info');
       appState.selectedFilePayload = null;
-
-      if (!file) {
-        infoEl.textContent = 'Batas ukuran: maksimal 300 KB.';
-        return;
-      }
-
+      if (!file) { infoEl.textContent = 'Batas ukuran: maksimal 300 KB.'; return; }
       if (file.size > MAX_STUDENT_FILE_BYTES) {
         event.target.value = '';
         infoEl.textContent = `Ditolak: ukuran file ${Math.round(file.size / 1024)} KB melebihi batas 300 KB.`;
-        infoEl.className = 'text-[11px] font-semibold text-rose-600 mt-1';
+        infoEl.style.color = '#dc2626';
         showToast('Ukuran file maksimal 300 KB agar server tidak penuh.', 'error');
         return;
       }
-
       infoEl.textContent = `File valid: ${file.name} (${Math.round(file.size / 1024)} KB)`;
-      infoEl.className = 'text-[11px] font-semibold text-emerald-700 mt-1';
-
+      infoEl.style.color = '#059669';
       const reader = new FileReader();
       reader.onload = function () {
         appState.selectedFilePayload = {
@@ -834,12 +762,7 @@
       e.preventDefault();
       const assignmentId = document.getElementById('sub-assignment-select').value;
       const answerText = document.getElementById('sub-answer-text').value.trim();
-
-      if (!assignmentId) {
-        showToast('Pilih tugas terlebih dahulu.', 'error');
-        return;
-      }
-
+      if (!assignmentId) { showToast('Pilih tugas terlebih dahulu.', 'error'); return; }
       try {
         const payload = Object.assign({
           assignmentId,
@@ -848,11 +771,11 @@
           className: appState.user.className || '',
           answerText
         }, appState.selectedFilePayload || {});
-
         const res = await callGas('submit_assignment', payload);
         document.getElementById('student-submit-form').reset();
         appState.selectedFilePayload = null;
         document.getElementById('sub-file-info').textContent = 'Batas ukuran: maksimal 300 KB.';
+        document.getElementById('sub-file-info').style.color = '#64748b';
         await syncCurrentDashboard(false);
         showToast(res.message || 'Tugas berhasil dikirim.', 'success');
       } catch (err) {
@@ -860,20 +783,12 @@
       }
     });
 
-    // Mode Ujian Anti-Cheat Langsung di Aplikasi
     function startAntiCheatExam(assignmentId) {
       const asg = appState.assignments.find(a => String(a.id) === String(assignmentId));
       if (!asg) return;
-
       let questions = [];
-      try {
-        questions = JSON.parse(asg.questionsJson || '[]');
-      } catch (_) {}
-
-      if (!questions.length) {
-        showToast('Butir soal belum tersedia.', 'error');
-        return;
-      }
+      try { questions = JSON.parse(asg.questionsJson || '[]'); } catch (_) {}
+      if (!questions.length) { showToast('Butir soal belum tersedia.', 'error'); return; }
 
       appState.activeExam = { assignment: asg, questions };
       appState.antiCheatStrikes = 0;
@@ -882,33 +797,29 @@
       document.getElementById('exam-title').textContent = asg.title;
       document.getElementById('exam-warning-count').textContent = 'Pelanggaran Anti-Cheat: 0/3';
       document.getElementById('exam-modal').classList.remove('hidden');
-
       if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
       }
 
-      const container = document.getElementById('exam-questions-container');
-      container.innerHTML = questions.map((q, idx) => {
+      document.getElementById('exam-questions-container').innerHTML = questions.map((q, idx) => {
         if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
           return `
-            <div class="rounded-xl border border-slate-200 p-3.5 space-y-2">
-              <div class="font-bold text-slate-900">${idx + 1}. [Essay] ${escapeHtml(q.question)} (${q.points || 20} poin)</div>
-              <textarea id="exam-ans-${idx}" rows="3" placeholder="Ketik jawaban uraian Anda..." class="w-full rounded-lg border border-slate-300 p-2.5 text-xs"></textarea>
+            <div class="sub-box stack" style="gap:8px;">
+              <strong>${idx + 1}. [Essay] ${escapeHtml(q.question)} (${q.points || 20} poin)</strong>
+              <textarea id="exam-ans-${idx}" rows="3" placeholder="Ketik jawaban uraian Anda..."></textarea>
             </div>
           `;
         }
         const opts = Array.isArray(q.options) ? q.options : ['A', 'B', 'C', 'D'];
         return `
-          <div class="rounded-xl border border-slate-200 p-3.5 space-y-2">
-            <div class="font-bold text-slate-900">${idx + 1}. [PG] ${escapeHtml(q.question)} (${q.points || 10} poin)</div>
-            <div class="space-y-1.5">
-              ${opts.map((opt, oIdx) => `
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input type="radio" name="exam-pg-${idx}" value="${oIdx}" />
-                  <span>${escapeHtml(opt)}</span>
-                </label>
-              `).join('')}
-            </div>
+          <div class="sub-box stack" style="gap:8px;">
+            <strong>${idx + 1}. [PG] ${escapeHtml(q.question)} (${q.points || 10} poin)</strong>
+            ${opts.map((opt, oIdx) => `
+              <label style="display:flex; align-items:center; gap:8px; margin:0; font-weight:500; cursor:pointer;">
+                <input type="radio" name="exam-pg-${idx}" value="${oIdx}" style="width:auto;" />
+                <span>${escapeHtml(opt)}</span>
+              </label>
+            `).join('')}
           </div>
         `;
       }).join('');
@@ -919,28 +830,22 @@
         const m = String(Math.floor(Math.max(0, appState.examSecondsLeft) / 60)).padStart(2, '0');
         const s = String(Math.max(0, appState.examSecondsLeft) % 60).padStart(2, '0');
         document.getElementById('exam-timer').textContent = `${m}:${s}`;
-        if (appState.examSecondsLeft <= 0) {
-          submitExamAnswers(true);
-        }
+        if (appState.examSecondsLeft <= 0) submitExamAnswers(true);
       }, 1000);
     }
 
     document.addEventListener('visibilitychange', function () {
       if (!appState.activeExam || !document.hidden) return;
       appState.antiCheatStrikes++;
-      document.getElementById('exam-warning-count').textContent =
-        `Pelanggaran Anti-Cheat: ${appState.antiCheatStrikes}/3`;
+      document.getElementById('exam-warning-count').textContent = `Pelanggaran Anti-Cheat: ${appState.antiCheatStrikes}/3`;
       showToast(`Peringatan anti-cheat (${appState.antiCheatStrikes}/3): jangan berpindah tab/aplikasi!`, 'error');
-      if (appState.antiCheatStrikes >= 3) {
-        submitExamAnswers(true);
-      }
+      if (appState.antiCheatStrikes >= 3) submitExamAnswers(true);
     });
 
     async function submitExamAnswers(autoSubmitted = false) {
       if (!appState.activeExam) return;
       const { assignment, questions } = appState.activeExam;
       const answersMap = {};
-
       questions.forEach((q, idx) => {
         if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
           answersMap['q_' + idx] = document.getElementById('exam-ans-' + idx)?.value || '';
@@ -949,7 +854,6 @@
           answersMap['q_' + idx] = checked ? Number(checked.value) : -1;
         }
       });
-
       try {
         await callGas('submit_assignment', {
           assignmentId: assignment.id,
@@ -967,9 +871,7 @@
     }
 
     function closeExamModal(force = false) {
-      if (!force && appState.activeExam) {
-        // Izinkan batal hanya jika belum tersubmit
-      }
+      if (!force && appState.activeExam && !confirm('Batalkan pengerjaan ujian? Jawaban belum terkirim.')) return;
       clearInterval(appState.examTimerInterval);
       appState.activeExam = null;
       document.getElementById('exam-modal').classList.add('hidden');
@@ -979,11 +881,7 @@
     }
 
     function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function escapeAttr(str) {
@@ -993,7 +891,6 @@
     (function init() {
       const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
       if (savedUrl) appState.gasUrl = savedUrl;
-
       try {
         const savedUser = localStorage.getItem(STORAGE.USER_SESSION);
         if (savedUser && appState.gasUrl) {
