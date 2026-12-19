@@ -142,7 +142,7 @@
           <div style="font-size:28px; margin-bottom:8px;">🎓</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Siswa</div>
           <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
-            Kerjakan kuis PG &amp; Essay anti-cheat dengan dukungan teks Arab, bahasa asing, gambar &amp; rumus eksakta, kirim tugas/resume (maks. 300 KB), dan pantau nilai.
+            Kerjakan kuis PG &amp; Essay anti-cheat, kirim link Google Drive/Canva atau file JPEG/PNG/PPTX/Word/PDF (maks. 300 KB), dan pantau nilai.
           </p>
         </button>
 
@@ -150,7 +150,7 @@
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
           <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
-            Buat soal PG (soal &amp; kunci jawaban) atau Essay (soal &amp; rubrik/ketentuan penilaian), auto-save draf otomatis, pengacakan, jam mundur, email siswa, dan tugas resume.
+            Atur tanggal mulai, tanggal akhir &amp; jam berakhir untuk PG, Essay, Resume, dan Link Tugas. Dilengkapi auto-save draf dan rubrik penilaian AI.
           </p>
         </button>
       </div>
@@ -242,11 +242,23 @@
                 </div>
               </div>
 
+              <!-- Jadwal Mulai, Akhir, Jam Berakhir -->
               <div class="grid-3">
                 <div>
-                  <label for="q-due">Batas Tanggal</label>
+                  <label for="q-start-date">Tanggal Mulai</label>
+                  <input id="q-start-date" type="date" onchange="saveTeacherDraft()" />
+                </div>
+                <div>
+                  <label for="q-due">Tanggal Akhir</label>
                   <input id="q-due" type="date" onchange="saveTeacherDraft()" />
                 </div>
+                <div>
+                  <label for="q-due-time">Jam Berakhir (WIB)</label>
+                  <input id="q-due-time" type="time" value="23:59" onchange="saveTeacherDraft()" />
+                </div>
+              </div>
+
+              <div class="grid-2">
                 <div>
                   <label for="q-draft-type">Jenis Soal</label>
                   <select id="q-draft-type">
@@ -389,13 +401,13 @@
             </form>
           </div>
 
-          <!-- PANEL KANAN: TUGAS KELAS / RESUME -->
+          <!-- PANEL KANAN: TUGAS KELAS / RESUME / LINK TUGAS -->
           <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📝 Buat Tugas Kelas / Resume (Dinilai AI)</h2>
+            <h2 class="title-md">📝 Buat Tugas Kelas / Resume / Link Tugas (Dinilai AI)</h2>
             <form id="create-task-form" class="stack" style="gap:10px;">
               <div>
-                <label for="task-title">Judul Tugas / Resume</label>
-                <input id="task-title" type="text" placeholder="Contoh: Resume Bab 2 Dakwah Walisongo" required />
+                <label for="task-title">Judul Tugas / Resume / Link</label>
+                <input id="task-title" type="text" placeholder="Contoh: Infografis / Resume Bab 2" required />
               </div>
 
               <div class="grid-3">
@@ -408,16 +420,28 @@
                   <input id="task-subject" type="text" value="SKI" placeholder="SKI" />
                 </div>
                 <div>
-                  <label for="task-max-score">Nilai Maksimal Tugas</label>
+                  <label for="task-max-score">Nilai Maksimal</label>
                   <input id="task-max-score" type="number" min="1" value="100" />
                 </div>
               </div>
 
+              <!-- Jadwal Mulai, Akhir, Jam Berakhir -->
               <div class="grid-3">
                 <div>
-                  <label for="task-due">Batas Pengumpulan</label>
+                  <label for="task-start-date">Tanggal Mulai</label>
+                  <input id="task-start-date" type="date" />
+                </div>
+                <div>
+                  <label for="task-due">Tanggal Akhir</label>
                   <input id="task-due" type="date" />
                 </div>
+                <div>
+                  <label for="task-due-time">Jam Berakhir (WIB)</label>
+                  <input id="task-due-time" type="time" value="23:59" />
+                </div>
+              </div>
+
+              <div class="grid-2">
                 <div>
                   <label for="task-min-chars">Min. Karakter (Resume)</label>
                   <input id="task-min-chars" type="number" min="0" value="500" />
@@ -430,17 +454,17 @@
 
               <div>
                 <label for="task-rubric">Rubrik / Ketentuan Penilaian AI</label>
-                <textarea id="task-rubric" rows="4" dir="auto" placeholder="Mendukung kriteria untuk bahasa Arab, Inggris, eksakta, dan resume."></textarea>
+                <textarea id="task-rubric" rows="4" dir="auto" placeholder="Contoh: Menilai orisinalitas, kesesuaian tema, dan kelengkapan isi dari link GDrive/Canva atau file JPEG/PNG/PPTX/Word/PDF."></textarea>
               </div>
 
               <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">
-                + Publikasikan Tugas / Resume
+                + Publikasikan Tugas / Resume / Link
               </button>
             </form>
 
             <div style="padding-top:10px; border-top:1px solid #f1f5f9;">
               <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Daftar Soal &amp; Tugas Terbit</div>
-              <div id="teacher-assignments-list" style="max-height:170px; overflow-y:auto;" class="stack"></div>
+              <div id="teacher-assignments-list" style="max-height:190px; overflow-y:auto;" class="stack"></div>
             </div>
           </div>
         </div>
@@ -454,7 +478,7 @@
                   <th>Siswa</th>
                   <th>Kelas</th>
                   <th>Soal / Tugas</th>
-                  <th>Lampiran (≤300KB)</th>
+                  <th>Link / Lampiran File</th>
                   <th>Nilai</th>
                   <th>Status &amp; Catatan</th>
                 </tr>
@@ -476,11 +500,15 @@
           </div>
 
           <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📤 Kirim Tugas / Resume (JPEG / PNG / PDF Maks. 300 KB)</h2>
+            <h2 class="title-md">📤 Kirim Tugas / Resume / Link (GDrive, Canva, JPEG, PNG, PPTX, Word, PDF)</h2>
             <form id="student-submit-form" class="stack" style="gap:10px;">
               <div>
                 <label for="sub-assignment-select">Pilih Tugas</label>
                 <select id="sub-assignment-select" onchange="updateStudentCharCounter()" required><option value="">-- Pilih Tugas --</option></select>
+              </div>
+              <div>
+                <label for="sub-task-link">Link Tugas (Google Drive / Canva — Opsional)</label>
+                <input id="sub-task-link" type="url" placeholder="https://drive.google.com/... atau https://www.canva.com/..." />
               </div>
               <div>
                 <label for="sub-answer-text">Jawaban Uraian / Teks Resume (Mendukung Arab, Asing &amp; Rumus)</label>
@@ -488,11 +516,11 @@
                 <div id="sub-char-info" class="muted" style="margin-top:4px;">0 karakter</div>
               </div>
               <div>
-                <label for="sub-file-input">Unggah File JPEG / PNG / PDF (Maksimal 300 KB)</label>
-                <input id="sub-file-input" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" onchange="validateStudentFileSize(event)" />
-                <div id="sub-file-info" class="muted" style="margin-top:4px;">Batas ukuran: maksimal 300 KB.</div>
+                <label for="sub-file-input">Unggah File JPEG / PNG / PPTX / Word / PDF (Maksimal 300 KB)</label>
+                <input id="sub-file-input" type="file" accept=".jpg,.jpeg,.png,.pptx,.ppt,.doc,.docx,.pdf,image/jpeg,image/png,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" onchange="validateStudentFileSize(event)" />
+                <div id="sub-file-info" class="muted" style="margin-top:4px;">Format didukung: JPEG, PNG, PPTX, Word, PDF (maks. 300 KB).</div>
               </div>
-              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Kirim Jawaban Tugas</button>
+              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Kirim Jawaban / Link Tugas</button>
             </form>
           </div>
         </div>
@@ -659,7 +687,9 @@
           title: document.getElementById('q-title')?.value || '',
           className: document.getElementById('q-class')?.value || '',
           subject: document.getElementById('q-subject')?.value || 'SKI',
+          startDate: document.getElementById('q-start-date')?.value || '',
           dueDate: document.getElementById('q-due')?.value || '',
+          dueTime: document.getElementById('q-due-time')?.value || '23:59',
           draftType: document.getElementById('q-draft-type')?.value || 'PG',
           draftPoints: document.getElementById('q-draft-points')?.value || '10',
           shuffleMode: document.getElementById('q-shuffle-mode')?.value || 'BOTH',
@@ -690,7 +720,9 @@
         const d = JSON.parse(raw);
         if (d.title) document.getElementById('q-title').value = d.title;
         if (d.subject) document.getElementById('q-subject').value = d.subject;
+        if (d.startDate) document.getElementById('q-start-date').value = d.startDate;
         if (d.dueDate) document.getElementById('q-due').value = d.dueDate;
+        if (d.dueTime) document.getElementById('q-due-time').value = d.dueTime;
         if (d.draftType) document.getElementById('q-draft-type').value = d.draftType;
         if (d.draftPoints) document.getElementById('q-draft-points').value = d.draftPoints;
         if (d.shuffleMode) document.getElementById('q-shuffle-mode').value = d.shuffleMode;
@@ -1081,7 +1113,10 @@
       const title = document.getElementById('q-title').value.trim();
       const className = document.getElementById('q-class').value;
       const subject = document.getElementById('q-subject').value.trim() || 'SKI';
+      const startDate = document.getElementById('q-start-date').value;
       const dueDate = document.getElementById('q-due').value;
+      const dueTime = document.getElementById('q-due-time').value || '23:59';
+      const dueCombined = dueDate ? `${dueDate} ${dueTime} WIB` : '';
       const shuffleMode = document.getElementById('q-shuffle-mode').value;
       const durationMinutes = Math.max(1, Number(document.getElementById('q-duration-minutes').value || 45));
       const showTimer = document.getElementById('q-show-timer').checked;
@@ -1089,12 +1124,12 @@
 
       if (!appState.draftQuestions.length) { showToast('Tambahkan minimal 1 butir soal terlebih dahulu.', 'error'); return; }
 
-      const meta = { shuffleMode, durationMinutes, showTimer, requireEmail };
+      const meta = { shuffleMode, durationMinutes, showTimer, requireEmail, startDate, dueDate, dueTime };
       const payloadQuestions = appState.draftQuestions.map(q => Object.assign({}, q, { _examMeta: meta }));
 
       try {
         const res = await callGas('create_gform_quiz', {
-          title, className, subject, teacherUsername: appState.user.username, dueDate, questions: payloadQuestions
+          title, className, subject, teacherUsername: appState.user.username, dueDate: dueCombined, questions: payloadQuestions
         });
         appState.draftQuestions = [];
         localStorage.removeItem(STORAGE.TEACHER_DRAFT);
@@ -1113,30 +1148,49 @@
       const className = document.getElementById('task-class').value;
       const subject = document.getElementById('task-subject').value.trim() || 'SKI';
       const maxScore = Number(document.getElementById('task-max-score').value || 100);
+      const startDate = document.getElementById('task-start-date').value;
+      const dueDate = document.getElementById('task-due').value;
+      const dueTime = document.getElementById('task-due-time').value || '23:59';
       const minChars = Number(document.getElementById('task-min-chars').value || 0);
       const maxChars = Number(document.getElementById('task-max-chars').value || 0);
-      const dueDate = document.getElementById('task-due').value;
       const baseRubric = document.getElementById('task-rubric').value.trim();
 
+      const scheduleNote = (startDate || dueDate)
+        ? `[Jadwal: Mulai ${startDate || '-'} s.d. ${dueDate || '-'} pukul ${dueTime} WIB] `
+        : '';
       const charRule = (minChars > 0 || maxChars > 0)
         ? `[Ketentuan Karakter Resume: Min ${minChars} karakter, Maks ${maxChars} karakter | Nilai Maksimal: ${maxScore}] `
         : `[Nilai Maksimal: ${maxScore}] `;
+      const formatNote = `[Format Diterima: Link GDrive / Canva / JPEG / PNG / PPTX / Word / PDF] `;
 
       try {
         await callGas('create_assignment', {
-          title, type: 'ESSAY', className, subject, teacherUsername: appState.user.username, dueDate, maxScore, rubric: charRule + baseRubric
+          title,
+          type: 'ESSAY',
+          className,
+          subject,
+          teacherUsername: appState.user.username,
+          dueDate: dueDate ? `${dueDate} ${dueTime} WIB` : '',
+          maxScore,
+          rubric: scheduleNote + charRule + formatNote + baseRubric
         });
         document.getElementById('create-task-form').reset();
         document.getElementById('task-subject').value = 'SKI';
         document.getElementById('task-max-score').value = '100';
+        document.getElementById('task-due-time').value = '23:59';
         document.getElementById('task-min-chars').value = '500';
         document.getElementById('task-max-chars').value = '2500';
         await syncCurrentDashboard(false);
-        showToast('Tugas / Resume berhasil dipublikasikan.', 'success');
+        showToast('Tugas / Resume / Link berhasil dipublikasikan.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
     });
+
+    function extractLinkFromText(txt) {
+      const m = String(txt || '').match(/https?:\/\/[^\s]+/i);
+      return m ? m[0] : '';
+    }
 
     function renderTeacherDashboard() {
       const prevClass = document.getElementById('q-class')?.value || '';
@@ -1155,7 +1209,7 @@
           <div class="row sub-box">
             <div>
               <strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span>
-              <div class="muted">Tipe: ${escapeHtml(a.type)} · Nilai Maks: ${escapeHtml(a.maxScore)}</div>
+              <div class="muted">Tipe: ${escapeHtml(a.type)} · Nilai Maks: ${escapeHtml(a.maxScore)}${a.dueDate ? ` · Batas: ${escapeHtml(a.dueDate)}` : ''}</div>
             </div>
             ${a.formUrl ? `<a href="${escapeAttr(a.formUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">Buka GForm ↗</a>` : ''}
           </div>
@@ -1166,15 +1220,20 @@
       subBody.innerHTML = appState.submissions.length
         ? appState.submissions.map(s => {
           const isCleaned = String(s.cleanedUp || 'false') === 'true';
+          const extLink = extractLinkFromText(s.answerText);
+          const linkHtml = extLink
+            ? `<a href="${escapeAttr(extLink)}" target="_blank" rel="noopener" style="color:#0284c7; font-weight:700; display:block;">Buka Link Tugas ↗</a>`
+            : '';
           const fileCell = isCleaned
             ? '<span class="muted" style="font-style:italic;">Dihapus otomatis (setelah nilai terbit)</span>'
-            : (s.fileUrl ? `<a href="${escapeAttr(s.fileUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">${escapeHtml(s.fileName || 'Lihat File')}</a>` : '<span class="muted">-</span>');
+            : (s.fileUrl ? `<a href="${escapeAttr(s.fileUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">${escapeHtml(s.fileName || 'Lihat File')} ↗</a>` : '');
+          const combined = (linkHtml + fileCell) || '<span class="muted">-</span>';
           return `
             <tr>
               <td style="font-weight:600;">${escapeHtml(s.studentName || s.studentUsername)}</td>
               <td class="muted">${escapeHtml(s.className || '-')}</td>
               <td>${escapeHtml(s.assignmentId)}</td>
-              <td>${fileCell}</td>
+              <td>${combined}</td>
               <td style="font-weight:700; color:#059669;">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
               <td class="muted"><strong>${escapeHtml(s.status)}</strong>: ${escapeHtml(s.feedback || '-')}</td>
             </tr>
@@ -1197,12 +1256,12 @@
             <div class="row sub-box">
               <div>
                 <strong>${escapeHtml(a.title)}</strong>
-                <div class="muted">${escapeHtml(a.subject || 'SKI')} · Nilai Maks: ${escapeHtml(a.maxScore)}</div>
+                <div class="muted">${escapeHtml(a.subject || 'SKI')} · Nilai Maks: ${escapeHtml(a.maxScore)}${a.dueDate ? ` · Batas: ${escapeHtml(a.dueDate)}` : ''}</div>
                 ${a.rubric ? `<div class="muted rich-text" style="margin-top:2px;">${escapeHtml(a.rubric)}</div>` : ''}
               </div>
               ${isQuiz
                 ? `<button type="button" class="btn btn-emerald" onclick="startAntiCheatExam('${escapeAttr(a.id)}')">Kerjakan Ujian</button>`
-                : `<span style="background:#ccfbf1; color:#115e59; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700;">Tugas Upload</span>`}
+                : `<span style="background:#ccfbf1; color:#115e59; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700;">Tugas Link/File</span>`}
             </div>
           `;
         }).join('');
@@ -1236,7 +1295,7 @@
       const file = event.target.files?.[0];
       const infoEl = document.getElementById('sub-file-info');
       appState.selectedFilePayload = null;
-      if (!file) { infoEl.textContent = 'Batas ukuran: maksimal 300 KB.'; return; }
+      if (!file) { infoEl.textContent = 'Format didukung: JPEG, PNG, PPTX, Word, PDF (maks. 300 KB).'; return; }
       if (file.size > MAX_STUDENT_FILE_BYTES) {
         event.target.value = '';
         infoEl.textContent = `Ditolak: ukuran file ${Math.round(file.size / 1024)} KB melebihi batas 300 KB.`;
@@ -1261,8 +1320,18 @@
     document.getElementById('student-submit-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const assignmentId = document.getElementById('sub-assignment-select').value;
-      const answerText = document.getElementById('sub-answer-text').value.trim();
+      const taskLink = document.getElementById('sub-task-link').value.trim();
+      const rawText = document.getElementById('sub-answer-text').value.trim();
+      const answerText = taskLink
+        ? `[Link Tugas: ${taskLink}]\n${rawText}`.trim()
+        : rawText;
+
       if (!assignmentId) { showToast('Pilih tugas terlebih dahulu.', 'error'); return; }
+      if (!answerText && !appState.selectedFilePayload) {
+        showToast('Isi link tugas, teks jawaban, atau unggah file terlebih dahulu.', 'error');
+        return;
+      }
+
       try {
         const payload = Object.assign({
           assignmentId,
@@ -1274,11 +1343,11 @@
         const res = await callGas('submit_assignment', payload);
         document.getElementById('student-submit-form').reset();
         appState.selectedFilePayload = null;
-        document.getElementById('sub-file-info').textContent = 'Batas ukuran: maksimal 300 KB.';
+        document.getElementById('sub-file-info').textContent = 'Format didukung: JPEG, PNG, PPTX, Word, PDF (maks. 300 KB).';
         document.getElementById('sub-file-info').style.color = '#64748b';
         updateStudentCharCounter();
         await syncCurrentDashboard(false);
-        showToast(res.message || 'Tugas berhasil dikirim.', 'success');
+        showToast(res.message || 'Tugas / link berhasil dikirim.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
