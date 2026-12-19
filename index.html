@@ -146,7 +146,7 @@
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
           <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
-            Buat soal PG/Essay (manual atau 2 dokumen soal &amp; kunci), atur pengacakan soal/jawaban, jam mundur, email siswa, dan tugas resume.
+            Buat soal PG (soal &amp; kunci jawaban) atau Essay (soal &amp; rubrik/ketentuan penilaian), atur pengacakan, jam mundur, email siswa, dan tugas resume.
           </p>
         </button>
       </div>
@@ -306,13 +306,13 @@
                 </div>
               </div>
 
-              <!-- Input Manual atau 2 Dokumen (Soal + Kunci Jawaban) -->
+              <!-- Input Manual atau 2 Dokumen -->
               <div class="sub-box stack" style="gap:10px;">
                 <div class="row">
-                  <strong style="font-size:12px;">📥 Input Soal &amp; Kunci Jawaban</strong>
+                  <strong id="input-section-title" style="font-size:12px;">📥 Input Soal &amp; Kunci Jawaban (PG)</strong>
                   <select id="q-input-mode" style="width:auto;" onchange="toggleQuestionInputMode()">
                     <option value="MANUAL">Input Manual</option>
-                    <option value="FILE">Upload 2 Dokumen (Soal &amp; Kunci)</option>
+                    <option value="FILE">Upload 2 Dokumen</option>
                   </select>
                 </div>
 
@@ -343,9 +343,9 @@
                     </select>
                   </div>
 
-                  <div id="essay-key-box" class="hidden">
-                    <label for="essay-key-input">Kunci Jawaban / Rubrik Essay</label>
-                    <textarea id="essay-key-input" rows="2" dir="auto" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI"></textarea>
+                  <div id="essay-rubric-box" class="hidden">
+                    <label for="essay-rubric-input">Rubrik / Ketentuan Penilaian Essay (Tanpa Kunci Jawaban)</label>
+                    <textarea id="essay-rubric-input" rows="3" dir="auto" placeholder="Tulis kriteria/rubrik penilaian AI untuk nomor essay ini (mis. kelengkapan konsep, ketepatan dalil/rumus, struktur bahasa)..."></textarea>
                   </div>
 
                   <div class="row">
@@ -361,14 +361,14 @@
                     <input id="import-soal-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" />
                   </div>
                   <div>
-                    <label for="import-kunci-file">2. Dokumen Kunci Jawaban (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)</label>
+                    <label id="import-second-label" for="import-kunci-file">2. Dokumen Kunci Jawaban PG (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)</label>
                     <input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt" />
                   </div>
                   <button type="button" class="btn btn-dark" onclick="processTwoDocumentImport()">
-                    + Muat Dokumen Soal &amp; Kunci Jawaban
+                    + Muat 2 Dokumen
                   </button>
-                  <div class="muted" style="line-height:1.45;">
-                    Mendukung teks Arab, Inggris, bahasa asing lain, gambar, dan rumus eksakta. Format CSV/TXT langsung terbaca menjadi butir soal &amp; kunci.
+                  <div id="import-helper-text" class="muted" style="line-height:1.45;">
+                    Mendukung teks Arab, Inggris, bahasa asing lain, gambar, dan rumus eksakta. Format CSV/TXT langsung terbaca menjadi butir soal.
                   </div>
                 </div>
               </div>
@@ -421,7 +421,7 @@
               </div>
 
               <div>
-                <label for="task-rubric">Ketentuan &amp; Rubrik Penilaian AI</label>
+                <label for="task-rubric">Rubrik / Ketentuan Penilaian AI</label>
                 <textarea id="task-rubric" rows="4" dir="auto" placeholder="Mendukung kriteria untuk bahasa Arab, Inggris, eksakta, dan resume."></textarea>
               </div>
 
@@ -677,6 +677,24 @@
       }
     }
 
+    function syncTypeLabels() {
+      const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
+      document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
+      document.getElementById('essay-rubric-box').classList.toggle('hidden', !isEssay);
+
+      document.getElementById('input-section-title').textContent = isEssay
+        ? '📥 Input Soal & Rubrik / Ketentuan Penilaian (Essay)'
+        : '📥 Input Soal & Kunci Jawaban (PG)';
+
+      document.getElementById('import-second-label').textContent = isEssay
+        ? '2. Dokumen Rubrik / Ketentuan Penilaian Essay (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)'
+        : '2. Dokumen Kunci Jawaban PG (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)';
+
+      document.getElementById('q-draft-points').value = isEssay
+        ? (document.getElementById('q-target-essay-score').value || 10)
+        : (document.getElementById('q-target-pg-score').value || 2);
+    }
+
     function toggleQuestionInputMode() {
       const mode = document.getElementById('q-input-mode').value;
       document.getElementById('mode-manual-box').classList.toggle('hidden', mode !== 'MANUAL');
@@ -694,30 +712,47 @@
 
     async function processTwoDocumentImport() {
       const soalFile = document.getElementById('import-soal-file')?.files?.[0];
-      const kunciFile = document.getElementById('import-kunci-file')?.files?.[0];
-      if (!soalFile || !kunciFile) {
-        showToast('Unggah kedua dokumen: Dokumen Soal dan Dokumen Kunci Jawaban.', 'error');
+      const secondFile = document.getElementById('import-kunci-file')?.files?.[0];
+      const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
+
+      if (!soalFile || !secondFile) {
+        showToast(
+          isEssay
+            ? 'Unggah kedua dokumen: Dokumen Soal dan Dokumen Rubrik / Ketentuan Penilaian.'
+            : 'Unggah kedua dokumen: Dokumen Soal dan Dokumen Kunci Jawaban.',
+          'error'
+        );
         return;
       }
-      const defaultType = document.getElementById('q-draft-type').value;
+
+      const defaultType = isEssay ? 'ESSAY' : 'PG';
       const defaultPoints = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
       const extSoal = (soalFile.name.split('.').pop() || '').toLowerCase();
-      const extKunci = (kunciFile.name.split('.').pop() || '').toLowerCase();
+      const extSecond = (secondFile.name.split('.').pop() || '').toLowerCase();
 
       try {
-        if ((extSoal === 'csv' || extSoal === 'txt') && (extKunci === 'csv' || extKunci === 'txt')) {
+        if ((extSoal === 'csv' || extSoal === 'txt') && (extSecond === 'csv' || extSecond === 'txt')) {
           const soalText = await soalFile.text();
-          const kunciText = await kunciFile.text();
-          const kunciMap = kunciText.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.toUpperCase());
+          const secondText = await secondFile.text();
+          const secondLines = secondText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
           const soalLines = soalText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
           let added = 0;
+
           soalLines.forEach((line, idx) => {
             if (idx === 0 && line.toLowerCase().includes('pertanyaan')) return;
             const cols = line.split(/[;,]/).map(c => c.replace(/^"|"$/g, '').trim());
             if (!cols[0]) return;
-            const rawKey = (kunciMap[added] || cols[5] || 'A').slice(0, 1);
-            const keyIdx = Math.max(0, LETTERS.indexOf(rawKey));
-            if (cols.length >= 5) {
+
+            if (isEssay) {
+              appState.draftQuestions.push({
+                type: 'ESSAY',
+                question: cols[0],
+                points: defaultPoints,
+                rubric: secondLines[added] || ''
+              });
+            } else {
+              const rawKey = (secondLines[added] || cols[5] || 'A').toUpperCase().slice(0, 1);
+              const keyIdx = Math.max(0, LETTERS.indexOf(rawKey));
               appState.draftQuestions.push({
                 type: 'PG',
                 question: cols[0],
@@ -725,29 +760,41 @@
                 correctIndex: keyIdx,
                 points: defaultPoints
               });
-            } else {
-              appState.draftQuestions.push({
-                type: defaultType,
-                question: cols[0],
-                points: defaultPoints,
-                keyAnswer: kunciMap[added] || ''
-              });
             }
             added++;
           });
+
           renderDraftQuestions();
-          showToast(added + ' butir soal & kunci berhasil dimuat.', 'success');
+          showToast(
+            isEssay
+              ? `${added} butir Essay & rubrik penilaian berhasil dimuat.`
+              : `${added} butir PG & kunci jawaban berhasil dimuat.`,
+            'success'
+          );
         } else {
-          appState.draftQuestions.push({
-            type: defaultType,
-            question: `[Dokumen Soal: ${soalFile.name}] + [Kunci: ${kunciFile.name}]`,
-            points: defaultPoints,
-            options: defaultType === 'PG' ? ['A', 'B', 'C', 'D', 'E'] : undefined,
-            correctIndex: defaultType === 'PG' ? 0 : undefined,
-            keyAnswer: 'Dokumen Kunci: ' + kunciFile.name
-          });
+          if (isEssay) {
+            appState.draftQuestions.push({
+              type: 'ESSAY',
+              question: `[Dokumen Soal Essay: ${soalFile.name}] + [Rubrik/Ketentuan: ${secondFile.name}]`,
+              points: defaultPoints,
+              rubric: 'Dokumen Rubrik / Ketentuan Penilaian: ' + secondFile.name
+            });
+          } else {
+            appState.draftQuestions.push({
+              type: 'PG',
+              question: `[Dokumen Soal PG: ${soalFile.name}] + [Kunci Jawaban: ${secondFile.name}]`,
+              points: defaultPoints,
+              options: ['A', 'B', 'C', 'D', 'E'],
+              correctIndex: 0
+            });
+          }
           renderDraftQuestions();
-          showToast('2 dokumen (Soal & Kunci) ditambahkan ke daftar soal.', 'success');
+          showToast(
+            isEssay
+              ? '2 dokumen (Soal & Rubrik Penilaian Essay) ditambahkan.'
+              : '2 dokumen (Soal & Kunci Jawaban PG) ditambahkan.',
+            'success'
+          );
         }
       } catch (err) {
         showToast('Gagal memproses dokumen: ' + err.message, 'error');
@@ -874,14 +921,7 @@
       }
     });
 
-    document.getElementById('q-draft-type').addEventListener('change', function () {
-      const isEssay = this.value === 'ESSAY';
-      document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
-      document.getElementById('essay-key-box').classList.toggle('hidden', !isEssay);
-      document.getElementById('q-draft-points').value = isEssay
-        ? (document.getElementById('q-target-essay-score').value || 10)
-        : (document.getElementById('q-target-pg-score').value || 2);
-    });
+    document.getElementById('q-draft-type').addEventListener('change', syncTypeLabels);
 
     function addDraftQuestion() {
       const type = document.getElementById('q-draft-type').value;
@@ -889,15 +929,17 @@
       const question = document.getElementById('q-draft-text').value.trim();
       if (!question) { showToast('Isi teks pertanyaan terlebih dahulu.', 'error'); return; }
       const item = { type, question, points, imageDataUrl: appState.draftImageDataUrl || '' };
+
       if (type === 'ESSAY') {
-        item.keyAnswer = document.getElementById('essay-key-input').value.trim();
-        document.getElementById('essay-key-input').value = '';
+        item.rubric = document.getElementById('essay-rubric-input').value.trim();
+        document.getElementById('essay-rubric-input').value = '';
       } else {
         const opts = [0, 1, 2, 3, 4].map(i => document.getElementById('opt-' + i).value.trim());
         item.options = opts.filter((v, i) => i < 4 || v !== '').map((v, idx) => v || ('Pilihan ' + LETTERS[idx]));
         item.correctIndex = Math.min(Number(document.getElementById('opt-correct').value || 0), item.options.length - 1);
         [0, 1, 2, 3, 4].forEach(i => { document.getElementById('opt-' + i).value = ''; });
       }
+
       appState.draftQuestions.push(item);
       appState.draftImageDataUrl = '';
       document.getElementById('q-draft-text').value = '';
@@ -1274,6 +1316,7 @@
       const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
       if (savedUrl) appState.gasUrl = savedUrl;
       updateScoreSummary();
+      syncTypeLabels();
       try {
         const savedUser = localStorage.getItem(STORAGE.USER_SESSION);
         if (savedUser && appState.gasUrl) {
