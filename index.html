@@ -42,18 +42,18 @@
     }
     .menu-card:hover { transform: translateY(-3px); }
     .login-card { width: 100%; max-width: 430px; padding: 28px; }
-    .dash-wrap { max-width: 1150px; margin: 0 auto; padding: 20px 16px 48px; }
-    .stack > * + * { margin-top: 18px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .dash-wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+    .stack > * + * { margin-top: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
     .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    label { display: block; font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 4px; }
     input, select, textarea {
       width: 100%;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      padding: 9px 11px;
+      padding: 8px 10px;
       font-size: 13px;
       background: #ffffff;
       color: #0f172a;
@@ -75,8 +75,16 @@
     .btn-emerald { background: #059669; color: #ffffff; }
     .btn-rose { background: #e11d48; color: #ffffff; }
     .btn-light { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
-    .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; }
-    .muted { font-size: 12px; color: #64748b; }
+    .pill-amber {
+      background: #fffbeb; color: #78350f; border: 1px solid #fcd34d;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+    .info-box {
+      background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px;
+      padding: 10px 12px; font-size: 12px; color: #115e59;
+    }
+    .muted { font-size: 11px; color: #64748b; }
     .title-md { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
@@ -115,16 +123,16 @@
         <button type="button" class="card menu-card" onclick="openRoleLogin('STUDENT')">
           <div style="font-size:28px; margin-bottom:8px;">🎓</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Siswa</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5;">
-            Kerjakan kuis PG &amp; Essay anti-cheat, kirim tugas (maks. 300 KB), dan pantau nilai serta umpan balik AI.
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
+            Kerjakan kuis PG &amp; Essay anti-cheat, kirim tugas/resume (maks. 300 KB), dan pantau nilai serta umpan balik AI.
           </p>
         </button>
 
         <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5;">
-            Buat Google Form PG &amp; Essay, kelola tugas kelas, perbarui kunci jawaban, dan rekap tabel penilaian AI.
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
+            Buat soal PG/Essay (manual atau upload Word/Excel/PDF), atur jumlah soal &amp; nilai per nomor, serta tugas resume.
           </p>
         </button>
       </div>
@@ -140,7 +148,7 @@
 
       <div>
         <h2 id="login-role-title" class="title-md" style="font-size:20px;">Portal Login</h2>
-        <p id="login-role-subtitle" class="muted" style="margin:4px 0 0;">Masukkan username dan password akun Anda.</p>
+        <p id="login-role-subtitle" class="muted" style="margin:4px 0 0; font-size:12px;">Masukkan username dan password akun Anda.</p>
       </div>
 
       <form id="role-login-form" class="stack">
@@ -192,71 +200,190 @@
       <!-- DASHBOARD GURU -->
       <div id="teacher-dashboard" class="hidden stack">
         <div class="grid-2">
+          <!-- PANEL KIRI: BUAT SOAL GFORM (PG & ESSAY) -->
           <div class="card stack" style="padding:20px;">
             <h2 class="title-md">⚡ Buat Soal Google Form (PG &amp; Essay)</h2>
-            <form id="gform-builder-form" class="stack" style="gap:10px;">
+
+            <form id="gform-builder-form" class="stack" style="gap:12px;">
               <div class="grid-3">
-                <input id="q-title" type="text" placeholder="Judul Ujian/Kuis" required />
-                <select id="q-class" required><option value="">-- Pilih Kelas --</option></select>
-                <input id="q-subject" type="text" value="SKI" placeholder="Mapel" />
+                <div>
+                  <label for="q-title">Judul Ujian / Kuis</label>
+                  <input id="q-title" type="text" placeholder="Contoh: PH 1" required />
+                </div>
+                <div>
+                  <label for="q-class">Pilih Kelas</label>
+                  <select id="q-class" required><option value="">-- Pilih Kelas --</option></select>
+                </div>
+                <div>
+                  <label for="q-subject">Mata Pelajaran</label>
+                  <input id="q-subject" type="text" value="SKI" placeholder="SKI" />
+                </div>
               </div>
 
-              <div class="row-gap">
-                <input id="q-due" type="date" style="flex:1; min-width:140px;" />
-                <select id="q-draft-type" style="width:auto;">
-                  <option value="PG">Pilihan Ganda</option>
-                  <option value="ESSAY">Essay / Uraian</option>
-                </select>
-                <input id="q-draft-points" type="number" min="1" value="10" style="width:76px;" />
+              <div class="grid-3">
+                <div>
+                  <label for="q-due">Batas Tanggal Pengerjaan</label>
+                  <input id="q-due" type="date" />
+                </div>
+                <div>
+                  <label for="q-draft-type">Jenis Soal</label>
+                  <select id="q-draft-type">
+                    <option value="PG">Pilihan Ganda (PG)</option>
+                    <option value="ESSAY">Essay / Uraian</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="q-draft-points">Nilai / Poin per Nomor</label>
+                  <input id="q-draft-points" type="number" min="1" value="10" oninput="updateScoreSummary()" />
+                </div>
               </div>
 
-              <input id="q-draft-text" type="text" placeholder="Tulis butir pertanyaan..." />
-
-              <div id="pg-options-box" class="grid-2" style="gap:8px;">
-                <input id="opt-0" type="text" placeholder="Pilihan A" />
-                <input id="opt-1" type="text" placeholder="Pilihan B" />
-                <input id="opt-2" type="text" placeholder="Pilihan C" />
-                <input id="opt-3" type="text" placeholder="Pilihan D" />
-                <select id="opt-correct" style="grid-column:1 / -1; background:#f8fafc;">
-                  <option value="0">Kunci Jawaban Benar: Pilihan A</option>
-                  <option value="1">Kunci Jawaban Benar: Pilihan B</option>
-                  <option value="2">Kunci Jawaban Benar: Pilihan C</option>
-                  <option value="3">Kunci Jawaban Benar: Pilihan D</option>
-                </select>
+              <!-- Rincian Jumlah Soal & Nilai per Nomor -->
+              <div class="info-box">
+                <div class="grid-2" style="gap:10px;">
+                  <div>
+                    <label for="q-target-pg-count" style="color:#0f766e;">Target Jumlah Soal PG</label>
+                    <input id="q-target-pg-count" type="number" min="0" value="0" oninput="updateScoreSummary()" />
+                  </div>
+                  <div>
+                    <label for="q-target-pg-score" style="color:#0f766e;">Nilai per Nomor PG</label>
+                    <input id="q-target-pg-score" type="number" min="1" value="2" oninput="updateScoreSummary()" />
+                  </div>
+                  <div>
+                    <label for="q-target-essay-count" style="color:#0f766e;">Target Jumlah Soal Essay</label>
+                    <input id="q-target-essay-count" type="number" min="0" value="0" oninput="updateScoreSummary()" />
+                  </div>
+                  <div>
+                    <label for="q-target-essay-score" style="color:#0f766e;">Nilai per Nomor Essay</label>
+                    <input id="q-target-essay-score" type="number" min="1" value="10" oninput="updateScoreSummary()" />
+                  </div>
+                </div>
+                <div id="score-plan-summary" style="margin-top:8px; font-weight:700;">
+                  Total Rencana: 0 PG (0 poin) + 0 Essay (0 poin) = 0 poin total
+                </div>
               </div>
 
-              <div id="essay-key-box" class="hidden">
-                <input id="essay-key-input" type="text" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI" />
+              <!-- Input Manual atau Upload Dokumen (Word / Excel / PDF) -->
+              <div class="sub-box stack" style="gap:10px;">
+                <div class="row">
+                  <strong style="font-size:12px;">📥 Input Soal &amp; Kunci Jawaban</strong>
+                  <select id="q-input-mode" style="width:auto;" onchange="toggleQuestionInputMode()">
+                    <option value="MANUAL">Input Manual</option>
+                    <option value="FILE">Upload Dokumen (Word / Excel / PDF)</option>
+                  </select>
+                </div>
+
+                <!-- MODE MANUAL -->
+                <div id="mode-manual-box" class="stack" style="gap:8px;">
+                  <div>
+                    <label for="q-draft-text">Butir Pertanyaan</label>
+                    <input id="q-draft-text" type="text" placeholder="Tulis butir pertanyaan..." />
+                  </div>
+
+                  <div id="pg-options-box" class="grid-2" style="gap:8px;">
+                    <input id="opt-0" type="text" placeholder="Pilihan A" />
+                    <input id="opt-1" type="text" placeholder="Pilihan B" />
+                    <input id="opt-2" type="text" placeholder="Pilihan C" />
+                    <input id="opt-3" type="text" placeholder="Pilihan D" />
+                    <select id="opt-correct" style="grid-column:1 / -1; background:#f8fafc;">
+                      <option value="0">Kunci Jawaban Benar: Pilihan A</option>
+                      <option value="1">Kunci Jawaban Benar: Pilihan B</option>
+                      <option value="2">Kunci Jawaban Benar: Pilihan C</option>
+                      <option value="3">Kunci Jawaban Benar: Pilihan D</option>
+                    </select>
+                  </div>
+
+                  <div id="essay-key-box" class="hidden">
+                    <label for="essay-key-input">Kunci Jawaban / Rubrik Essay</label>
+                    <input id="essay-key-input" type="text" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI" />
+                  </div>
+
+                  <div class="row">
+                    <button type="button" class="btn btn-dark" onclick="addDraftQuestion()">+ Tambah Butir Soal</button>
+                    <span id="draft-count-label" class="muted" style="font-weight:700;">0 butir soal</span>
+                  </div>
+                </div>
+
+                <!-- MODE UPLOAD DOKUMEN -->
+                <div id="mode-file-box" class="hidden stack" style="gap:8px;">
+                  <label for="import-question-file">Unggah Dokumen Soal (.docx, .doc, .xlsx, .xls, .csv, .pdf)</label>
+                  <input
+                    id="import-question-file"
+                    type="file"
+                    accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt"
+                    onchange="handleQuestionFileImport(event)"
+                  />
+                  <div class="muted" style="line-height:1.45;">
+                    File <b>.csv / Excel teks</b> dibaca otomatis langsung menjadi butir soal PG/Essay.
+                    File <b>Word (.docx/.doc) &amp; PDF</b> disimpan/dikirim ke backend untuk diekstrak sesuai jenis soal &amp; nilai per nomor yang Anda tentukan di atas.
+                  </div>
+                </div>
               </div>
 
-              <div class="row">
-                <button type="button" class="btn btn-dark" onclick="addDraftQuestion()">+ Tambah Butir Soal</button>
-                <span id="draft-count-label" class="muted" style="font-weight:700;">0 butir soal</span>
-              </div>
+              <div id="draft-questions-preview" style="max-height:160px; overflow-y:auto;" class="stack"></div>
 
-              <div id="draft-questions-preview" style="max-height:140px; overflow-y:auto;" class="stack"></div>
-
-              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Terbitkan Google Form &amp; Soal ke Siswa</button>
+              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">
+                Terbitkan Google Form &amp; Soal ke Siswa
+              </button>
             </form>
           </div>
 
+          <!-- PANEL KANAN: BUAT TUGAS KELAS / RESUME (DINILAI AI) -->
           <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📝 Buat Tugas Kelas (Dinilai AI)</h2>
+            <h2 class="title-md">📝 Buat Tugas Kelas / Resume (Dinilai AI)</h2>
             <form id="create-task-form" class="stack" style="gap:10px;">
-              <input id="task-title" type="text" placeholder="Judul Tugas" required />
-              <div class="grid-3">
-                <select id="task-class" required><option value="">-- Pilih Kelas --</option></select>
-                <input id="task-subject" type="text" value="SKI" placeholder="Mapel" />
-                <input id="task-max-score" type="number" min="1" value="100" placeholder="Skor Maks" />
+              <div>
+                <label for="task-title">Judul Tugas / Resume</label>
+                <input id="task-title" type="text" placeholder="Contoh: Resume Bab 2 Dakwah Walisongo" required />
               </div>
-              <input id="task-due" type="date" />
-              <textarea id="task-rubric" rows="3" placeholder="Rubrik / kriteria penilaian AI..."></textarea>
-              <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">+ Publikasikan Tugas</button>
+
+              <div class="grid-3">
+                <div>
+                  <label for="task-class">Pilih Kelas</label>
+                  <select id="task-class" required><option value="">-- Pilih Kelas --</option></select>
+                </div>
+                <div>
+                  <label for="task-subject">Mata Pelajaran</label>
+                  <input id="task-subject" type="text" value="SKI" placeholder="SKI" />
+                </div>
+                <div>
+                  <label for="task-max-score">Nilai Maksimal Tugas</label>
+                  <input id="task-max-score" type="number" min="1" value="100" placeholder="100" />
+                </div>
+              </div>
+
+              <div class="grid-3">
+                <div>
+                  <label for="task-due">Batas Pengumpulan</label>
+                  <input id="task-due" type="date" />
+                </div>
+                <div>
+                  <label for="task-min-chars">Min. Karakter (Resume)</label>
+                  <input id="task-min-chars" type="number" min="0" value="500" placeholder="500" />
+                </div>
+                <div>
+                  <label for="task-max-chars">Maks. Karakter (Resume)</label>
+                  <input id="task-max-chars" type="number" min="0" value="2500" placeholder="2500" />
+                </div>
+              </div>
+
+              <div>
+                <label for="task-rubric">Ketentuan &amp; Rubrik Penilaian AI</label>
+                <textarea
+                  id="task-rubric"
+                  rows="4"
+                  placeholder="Contoh: Resume minimal 500 karakter & maksimal 2.500 karakter. Dinilai dari kesesuaian materi, keaslian bahasa, dan kerapian struktur."
+                ></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">
+                + Publikasikan Tugas / Resume
+              </button>
             </form>
 
             <div style="padding-top:10px; border-top:1px solid #f1f5f9;">
               <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Daftar Soal &amp; Tugas Terbit</div>
-              <div id="teacher-assignments-list" style="max-height:150px; overflow-y:auto;" class="stack"></div>
+              <div id="teacher-assignments-list" style="max-height:170px; overflow-y:auto;" class="stack"></div>
             </div>
           </div>
         </div>
@@ -292,14 +419,21 @@
           </div>
 
           <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📤 Kirim Tugas (JPEG / PNG / PDF Maks. 300 KB)</h2>
+            <h2 class="title-md">📤 Kirim Tugas / Resume (JPEG / PNG / PDF Maks. 300 KB)</h2>
             <form id="student-submit-form" class="stack" style="gap:10px;">
-              <select id="sub-assignment-select" required><option value="">-- Pilih Tugas --</option></select>
-              <textarea id="sub-answer-text" rows="3" placeholder="Tulis jawaban uraian / ringkasan di sini..."></textarea>
+              <div>
+                <label for="sub-assignment-select">Pilih Tugas</label>
+                <select id="sub-assignment-select" onchange="updateStudentCharCounter()" required><option value="">-- Pilih Tugas --</option></select>
+              </div>
+              <div>
+                <label for="sub-answer-text">Jawaban Uraian / Teks Resume</label>
+                <textarea id="sub-answer-text" rows="4" oninput="updateStudentCharCounter()" placeholder="Tulis jawaban uraian / resume di sini..."></textarea>
+                <div id="sub-char-info" class="muted" style="margin-top:4px;">0 karakter</div>
+              </div>
               <div>
                 <label for="sub-file-input">Unggah File JPEG / PNG / PDF (Maksimal 300 KB)</label>
                 <input id="sub-file-input" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" onchange="validateStudentFileSize(event)" />
-                <div id="sub-file-info" class="muted" style="margin-top:4px; font-size:11px;">Batas ukuran: maksimal 300 KB.</div>
+                <div id="sub-file-info" class="muted" style="margin-top:4px;">Batas ukuran: maksimal 300 KB.</div>
               </div>
               <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Kirim Jawaban Tugas</button>
             </form>
@@ -446,6 +580,82 @@
       return data;
     }
 
+    function updateScoreSummary() {
+      const pgCount = Number(document.getElementById('q-target-pg-count')?.value || 0);
+      const pgScore = Number(document.getElementById('q-target-pg-score')?.value || 0);
+      const essayCount = Number(document.getElementById('q-target-essay-count')?.value || 0);
+      const essayScore = Number(document.getElementById('q-target-essay-score')?.value || 0);
+      const totalPg = pgCount * pgScore;
+      const totalEssay = essayCount * essayScore;
+      const grandTotal = totalPg + totalEssay;
+      const el = document.getElementById('score-plan-summary');
+      if (el) {
+        el.textContent = `Total Rencana: ${pgCount} PG (${totalPg} poin) + ${essayCount} Essay (${totalEssay} poin) = ${grandTotal} poin total`;
+      }
+    }
+
+    function toggleQuestionInputMode() {
+      const mode = document.getElementById('q-input-mode').value;
+      document.getElementById('mode-manual-box').classList.toggle('hidden', mode !== 'MANUAL');
+      document.getElementById('mode-file-box').classList.toggle('hidden', mode !== 'FILE');
+    }
+
+    async function handleQuestionFileImport(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const defaultType = document.getElementById('q-draft-type').value;
+      const defaultPoints = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
+
+      try {
+        if (ext === 'csv' || ext === 'txt') {
+          const text = await file.text();
+          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          let added = 0;
+          lines.forEach((line, idx) => {
+            if (idx === 0 && line.toLowerCase().includes('pertanyaan')) return;
+            const cols = line.split(/[;,]/).map(c => c.replace(/^"|"$/g, '').trim());
+            if (!cols[0]) return;
+            if (cols.length >= 6) {
+              const keyIdx = ['a', 'b', 'c', 'd'].indexOf((cols[5] || 'a').toLowerCase());
+              appState.draftQuestions.push({
+                type: 'PG',
+                question: cols[0],
+                options: [cols[1] || 'A', cols[2] || 'B', cols[3] || 'C', cols[4] || 'D'],
+                correctIndex: keyIdx >= 0 ? keyIdx : 0,
+                points: Number(cols[6] || defaultPoints)
+              });
+            } else {
+              appState.draftQuestions.push({
+                type: defaultType === 'ESSAY' ? 'ESSAY' : 'ESSAY',
+                question: cols[0],
+                points: Number(cols[2] || defaultPoints),
+                keyAnswer: cols[1] || ''
+              });
+            }
+            added++;
+          });
+          renderDraftQuestions();
+          showToast(added + ' butir soal berhasil diimpor dari ' + file.name, 'success');
+        } else {
+          appState.draftQuestions.push({
+            type: defaultType,
+            question: `[Lampiran Dokumen: ${file.name}] — Sesuai rincian nilai ${defaultPoints} poin per nomor`,
+            points: defaultPoints,
+            options: defaultType === 'PG' ? ['A', 'B', 'C', 'D'] : undefined,
+            correctIndex: defaultType === 'PG' ? 0 : undefined,
+            keyAnswer: 'Diambil dari dokumen ' + file.name
+          });
+          renderDraftQuestions();
+          showToast('Dokumen ' + file.name + ' berhasil ditambahkan ke antrian soal.', 'success');
+        }
+      } catch (err) {
+        showToast('Gagal membaca file: ' + err.message, 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
     function openRoleLogin(role) {
       appState.selectedRole = role;
       document.getElementById('menu-selection-view').classList.add('hidden');
@@ -570,6 +780,12 @@
       const isEssay = this.value === 'ESSAY';
       document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-key-box').classList.toggle('hidden', !isEssay);
+      const ptsInput = document.getElementById('q-draft-points');
+      if (isEssay) {
+        ptsInput.value = document.getElementById('q-target-essay-score').value || 10;
+      } else {
+        ptsInput.value = document.getElementById('q-target-pg-score').value || 2;
+      }
     });
 
     function addDraftQuestion() {
@@ -595,7 +811,7 @@
       document.getElementById('draft-count-label').textContent = appState.draftQuestions.length + ' butir soal';
       document.getElementById('draft-questions-preview').innerHTML = appState.draftQuestions.map((q, idx) => `
         <div class="row sub-box" style="padding:7px 10px;">
-          <span><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (${q.points} poin)</span>
+          <span><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (<b>${q.points} poin</b>)</span>
           <button type="button" class="btn btn-rose" style="padding:3px 7px; font-size:11px;" onclick="removeDraftQuestion(${idx})">✕</button>
         </div>
       `).join('');
@@ -633,17 +849,33 @@
       const className = document.getElementById('task-class').value;
       const subject = document.getElementById('task-subject').value.trim() || 'SKI';
       const maxScore = Number(document.getElementById('task-max-score').value || 100);
+      const minChars = Number(document.getElementById('task-min-chars').value || 0);
+      const maxChars = Number(document.getElementById('task-max-chars').value || 0);
       const dueDate = document.getElementById('task-due').value;
-      const rubric = document.getElementById('task-rubric').value.trim();
+      const baseRubric = document.getElementById('task-rubric').value.trim();
+
+      const charRule = (minChars > 0 || maxChars > 0)
+        ? `[Ketentuan Karakter Resume: Min ${minChars} karakter, Maks ${maxChars} karakter | Nilai Maksimal: ${maxScore}] `
+        : `[Nilai Maksimal: ${maxScore}] `;
+
       try {
         await callGas('create_assignment', {
-          title, type: 'ESSAY', className, subject, teacherUsername: appState.user.username, dueDate, maxScore, rubric
+          title,
+          type: 'ESSAY',
+          className,
+          subject,
+          teacherUsername: appState.user.username,
+          dueDate,
+          maxScore,
+          rubric: charRule + baseRubric
         });
         document.getElementById('create-task-form').reset();
         document.getElementById('task-subject').value = 'SKI';
         document.getElementById('task-max-score').value = '100';
+        document.getElementById('task-min-chars').value = '500';
+        document.getElementById('task-max-chars').value = '2500';
         await syncCurrentDashboard(false);
-        showToast('Tugas berhasil dipublikasikan.', 'success');
+        showToast('Tugas / Resume berhasil dipublikasikan.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -662,7 +894,7 @@
           <div class="row sub-box">
             <div>
               <strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span>
-              <div class="muted" style="font-size:11px;">Tipe: ${escapeHtml(a.type)} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
+              <div class="muted">Tipe: ${escapeHtml(a.type)} · Nilai Maks: ${escapeHtml(a.maxScore)}</div>
             </div>
             ${a.formUrl ? `<a href="${escapeAttr(a.formUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">Buka GForm ↗</a>` : ''}
           </div>
@@ -704,7 +936,8 @@
             <div class="row sub-box">
               <div>
                 <strong>${escapeHtml(a.title)}</strong>
-                <div class="muted" style="font-size:11px;">${escapeHtml(a.subject || 'SKI')} · Skor Maks: ${escapeHtml(a.maxScore)}</div>
+                <div class="muted">${escapeHtml(a.subject || 'SKI')} · Nilai Maks: ${escapeHtml(a.maxScore)}</div>
+                ${a.rubric ? `<div class="muted" style="margin-top:2px;">${escapeHtml(a.rubric)}</div>` : ''}
               </div>
               ${isQuiz
                 ? `<button type="button" class="btn btn-emerald" onclick="startAntiCheatExam('${escapeAttr(a.id)}')">Kerjakan Ujian</button>`
@@ -730,6 +963,12 @@
           </tr>
         `).join('')
         : '<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">Belum ada riwayat nilai.</td></tr>';
+    }
+
+    function updateStudentCharCounter() {
+      const txt = document.getElementById('sub-answer-text')?.value || '';
+      const infoEl = document.getElementById('sub-char-info');
+      if (infoEl) infoEl.textContent = `${txt.length} karakter`;
     }
 
     function validateStudentFileSize(event) {
@@ -776,6 +1015,7 @@
         appState.selectedFilePayload = null;
         document.getElementById('sub-file-info').textContent = 'Batas ukuran: maksimal 300 KB.';
         document.getElementById('sub-file-info').style.color = '#64748b';
+        updateStudentCharCounter();
         await syncCurrentDashboard(false);
         showToast(res.message || 'Tugas berhasil dikirim.', 'success');
       } catch (err) {
@@ -891,6 +1131,7 @@
     (function init() {
       const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
       if (savedUrl) appState.gasUrl = savedUrl;
+      updateScoreSummary();
       try {
         const savedUser = localStorage.getItem(STORAGE.USER_SESSION);
         if (savedUser && appState.gasUrl) {
