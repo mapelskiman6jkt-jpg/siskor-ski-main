@@ -295,9 +295,9 @@
                 </div>
               </div>
 
-              <!-- Rincian Jumlah Soal & Nilai per Nomor (SATU TEMPAT SAJA) -->
+              <!-- Rincian Jumlah Soal & Nilai per Nomor (MENYESUAIKAN JENIS SOAL) -->
               <div class="sub-box">
-                <div class="grid-2" style="gap:10px;">
+                <div id="pg-score-box" class="grid-2" style="gap:10px;">
                   <div>
                     <label for="q-target-pg-count">Target Jumlah Soal PG</label>
                     <input id="q-target-pg-count" type="number" min="0" value="0" oninput="updateScoreSummary(); saveTeacherDraft();" />
@@ -306,6 +306,9 @@
                     <label for="q-target-pg-score">Nilai per Nomor PG</label>
                     <input id="q-target-pg-score" type="number" min="1" value="2" oninput="updateScoreSummary(); saveTeacherDraft();" />
                   </div>
+                </div>
+
+                <div id="essay-score-box" class="hidden grid-2" style="gap:10px;">
                   <div>
                     <label for="q-target-essay-count">Target Jumlah Soal Essay</label>
                     <input id="q-target-essay-count" type="number" min="0" value="0" oninput="updateScoreSummary(); saveTeacherDraft();" />
@@ -315,8 +318,9 @@
                     <input id="q-target-essay-score" type="number" min="1" value="10" oninput="updateScoreSummary(); saveTeacherDraft();" />
                   </div>
                 </div>
+
                 <div id="score-plan-summary" style="margin-top:8px; font-size:12px; font-weight:700; color:#0f766e;">
-                  Total Rencana: 0 PG (0 poin) + 0 Essay (0 poin) = 0 poin total
+                  Total Rencana PG: 0 soal × 2 poin = 0 poin
                 </div>
               </div>
 
@@ -805,6 +809,7 @@
     }
 
     function updateScoreSummary() {
+      const isEssay = document.getElementById('q-draft-type')?.value === 'ESSAY';
       const pgCount = Number(document.getElementById('q-target-pg-count')?.value || 0);
       const pgScore = Number(document.getElementById('q-target-pg-score')?.value || 0);
       const essayCount = Number(document.getElementById('q-target-essay-count')?.value || 0);
@@ -812,13 +817,18 @@
       const totalPg = pgCount * pgScore;
       const totalEssay = essayCount * essayScore;
       const el = document.getElementById('score-plan-summary');
-      if (el) {
-        el.textContent = `Total Rencana: ${pgCount} PG (${totalPg} poin) + ${essayCount} Essay (${totalEssay} poin) = ${totalPg + totalEssay} poin total`;
+      if (!el) return;
+      if (isEssay) {
+        el.textContent = `Total Rencana Essay: ${essayCount} soal × ${essayScore} poin = ${totalEssay} poin`;
+      } else {
+        el.textContent = `Total Rencana PG: ${pgCount} soal × ${pgScore} poin = ${totalPg} poin`;
       }
     }
 
     function syncTypeLabels() {
       const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
+      document.getElementById('pg-score-box').classList.toggle('hidden', isEssay);
+      document.getElementById('essay-score-box').classList.toggle('hidden', !isEssay);
       document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-rubric-box').classList.toggle('hidden', !isEssay);
 
@@ -829,6 +839,8 @@
       document.getElementById('import-second-label').textContent = isEssay
         ? '2. Dokumen Rubrik / Ketentuan Penilaian Essay (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)'
         : '2. Dokumen Kunci Jawaban PG (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)';
+
+      updateScoreSummary();
     }
 
     function toggleQuestionInputMode() {
@@ -1500,7 +1512,6 @@
     (function init() {
       const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
       if (savedUrl) appState.gasUrl = savedUrl;
-      updateScoreSummary();
       syncTypeLabels();
       try {
         const savedUser = localStorage.getItem(STORAGE.USER_SESSION);
