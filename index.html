@@ -8,7 +8,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Amiri", "Traditional Arabic", sans-serif;
       background: linear-gradient(135deg, #0f172a 0%, #115e59 55%, #0f172a 100%);
       color: #1e293b;
       min-height: 100vh;
@@ -49,6 +49,11 @@
     .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     label { display: block; font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+    .check-label {
+      display: flex; align-items: center; gap: 6px; font-size: 12px;
+      font-weight: 600; color: #0f172a; margin: 0; cursor: pointer;
+    }
+    .check-label input { width: auto; }
     input, select, textarea {
       width: 100%;
       border: 1px solid #cbd5e1;
@@ -58,6 +63,11 @@
       background: #ffffff;
       color: #0f172a;
       font-family: inherit;
+    }
+    .rich-text {
+      unicode-bidi: plaintext;
+      white-space: pre-wrap;
+      line-height: 1.65;
     }
     input:focus, select:focus, textarea:focus { outline: 2px solid #0f766e; border-color: #0f766e; }
     .pass-box { position: relative; display: flex; align-items: center; }
@@ -84,6 +94,10 @@
       background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px;
       padding: 10px 12px; font-size: 12px; color: #115e59;
     }
+    .warn-box {
+      background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px;
+      padding: 14px; font-size: 13px; font-weight: 700; color: #991b1b; text-align: center;
+    }
     .muted { font-size: 11px; color: #64748b; }
     .title-md { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -93,10 +107,10 @@
       position: fixed; inset: 0; z-index: 900; background: rgba(2, 6, 23, 0.82);
       display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto;
     }
-    .modal-card { width: 100%; max-width: 680px; padding: 22px; max-height: 90vh; overflow-y: auto; }
+    .modal-card { width: 100%; max-width: 720px; padding: 22px; max-height: 92vh; overflow-y: auto; }
     #toast {
       position: fixed; bottom: 18px; right: 18px; z-index: 9999;
-      max-width: 380px; padding: 12px 16px; border-radius: 10px;
+      max-width: 400px; padding: 12px 16px; border-radius: 10px;
       color: #ffffff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
     }
     .toast-info { background: #0f172a; }
@@ -108,7 +122,7 @@
 
   <div id="toast" class="hidden toast-info"></div>
 
-  <!-- HALAMAN AWAL: HANYA 2 KARTU MENU -->
+  <!-- HALAMAN AWAL -->
   <section id="menu-selection-view" class="center-wrap">
     <div style="width:100%; max-width:780px;" class="stack">
       <div style="text-align:center; color:#ffffff;">
@@ -124,7 +138,7 @@
           <div style="font-size:28px; margin-bottom:8px;">🎓</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Siswa</div>
           <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
-            Kerjakan kuis PG &amp; Essay anti-cheat, kirim tugas/resume (maks. 300 KB), dan pantau nilai serta umpan balik AI.
+            Kerjakan kuis PG &amp; Essay anti-cheat dengan dukungan teks Arab, bahasa asing, gambar &amp; rumus eksakta, kirim tugas/resume (maks. 300 KB), dan pantau nilai.
           </p>
         </button>
 
@@ -132,14 +146,14 @@
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
           <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
-            Buat soal PG/Essay (manual atau upload Word/Excel/PDF), atur jumlah soal &amp; nilai per nomor, serta tugas resume.
+            Buat soal PG/Essay (manual atau 2 dokumen soal &amp; kunci), atur pengacakan soal/jawaban, jam mundur, email siswa, dan tugas resume.
           </p>
         </button>
       </div>
     </div>
   </section>
 
-  <!-- HALAMAN LOGIN PERAN -->
+  <!-- HALAMAN LOGIN -->
   <section id="role-login-view" class="hidden center-wrap">
     <div class="card login-card stack">
       <button type="button" class="btn btn-light" style="align-self:flex-start; padding:6px 10px;" onclick="backToRoleMenu()">
@@ -172,7 +186,7 @@
     </div>
   </section>
 
-  <!-- DASHBOARD GURU & SISWA -->
+  <!-- DASHBOARD -->
   <section id="dashboard-view" class="hidden dash-wrap">
     <div class="stack">
 
@@ -200,7 +214,7 @@
       <!-- DASHBOARD GURU -->
       <div id="teacher-dashboard" class="hidden stack">
         <div class="grid-2">
-          <!-- PANEL KIRI: BUAT SOAL GFORM (PG & ESSAY) -->
+          <!-- PANEL KIRI: BUAT SOAL PG & ESSAY -->
           <div class="card stack" style="padding:20px;">
             <h2 class="title-md">⚡ Buat Soal Google Form (PG &amp; Essay)</h2>
 
@@ -216,13 +230,13 @@
                 </div>
                 <div>
                   <label for="q-subject">Mata Pelajaran</label>
-                  <input id="q-subject" type="text" value="SKI" placeholder="SKI" />
+                  <input id="q-subject" type="text" value="SKI" placeholder="SKI / Arab / Matematika" />
                 </div>
               </div>
 
               <div class="grid-3">
                 <div>
-                  <label for="q-due">Batas Tanggal Pengerjaan</label>
+                  <label for="q-due">Batas Tanggal</label>
                   <input id="q-due" type="date" />
                 </div>
                 <div>
@@ -238,64 +252,100 @@
                 </div>
               </div>
 
-              <!-- Rincian Jumlah Soal & Nilai per Nomor -->
-              <div class="info-box">
+              <!-- Pengaturan Ujian: Acak PG, Email, Jam Mundur -->
+              <div class="info-box stack" style="gap:10px;">
                 <div class="grid-2" style="gap:10px;">
                   <div>
-                    <label for="q-target-pg-count" style="color:#0f766e;">Target Jumlah Soal PG</label>
+                    <label for="q-shuffle-mode" style="color:#0f766e;">Pengacakan Pilihan Ganda</label>
+                    <select id="q-shuffle-mode">
+                      <option value="BOTH">Acak Soal &amp; Jawaban (Nomor &amp; Huruf Opsi Ditukar)</option>
+                      <option value="ANSWERS_ONLY">Acak Jawaban Saja (Nomor Tetap, Huruf Opsi Ditukar)</option>
+                      <option value="NONE">Tidak Diacak (Urutan Asli Guru)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="q-duration-minutes" style="color:#0f766e;">Durasi Pengerjaan (Menit)</label>
+                    <input id="q-duration-minutes" type="number" min="1" max="360" value="45" />
+                  </div>
+                </div>
+
+                <div class="row-gap" style="gap:16px;">
+                  <label class="check-label">
+                    <input id="q-show-timer" type="checkbox" checked />
+                    Tampilkan Jam Mundur di Siswa
+                  </label>
+                  <label class="check-label">
+                    <input id="q-require-email" type="checkbox" />
+                    Sertakan Input Email Siswa
+                  </label>
+                </div>
+              </div>
+
+              <!-- Rincian Jumlah Soal & Nilai per Nomor -->
+              <div class="sub-box">
+                <div class="grid-2" style="gap:10px;">
+                  <div>
+                    <label for="q-target-pg-count">Target Jumlah Soal PG</label>
                     <input id="q-target-pg-count" type="number" min="0" value="0" oninput="updateScoreSummary()" />
                   </div>
                   <div>
-                    <label for="q-target-pg-score" style="color:#0f766e;">Nilai per Nomor PG</label>
+                    <label for="q-target-pg-score">Nilai per Nomor PG</label>
                     <input id="q-target-pg-score" type="number" min="1" value="2" oninput="updateScoreSummary()" />
                   </div>
                   <div>
-                    <label for="q-target-essay-count" style="color:#0f766e;">Target Jumlah Soal Essay</label>
+                    <label for="q-target-essay-count">Target Jumlah Soal Essay</label>
                     <input id="q-target-essay-count" type="number" min="0" value="0" oninput="updateScoreSummary()" />
                   </div>
                   <div>
-                    <label for="q-target-essay-score" style="color:#0f766e;">Nilai per Nomor Essay</label>
+                    <label for="q-target-essay-score">Nilai per Nomor Essay</label>
                     <input id="q-target-essay-score" type="number" min="1" value="10" oninput="updateScoreSummary()" />
                   </div>
                 </div>
-                <div id="score-plan-summary" style="margin-top:8px; font-weight:700;">
+                <div id="score-plan-summary" style="margin-top:8px; font-size:12px; font-weight:700; color:#0f766e;">
                   Total Rencana: 0 PG (0 poin) + 0 Essay (0 poin) = 0 poin total
                 </div>
               </div>
 
-              <!-- Input Manual atau Upload Dokumen (Word / Excel / PDF) -->
+              <!-- Input Manual atau 2 Dokumen (Soal + Kunci Jawaban) -->
               <div class="sub-box stack" style="gap:10px;">
                 <div class="row">
                   <strong style="font-size:12px;">📥 Input Soal &amp; Kunci Jawaban</strong>
                   <select id="q-input-mode" style="width:auto;" onchange="toggleQuestionInputMode()">
                     <option value="MANUAL">Input Manual</option>
-                    <option value="FILE">Upload Dokumen (Word / Excel / PDF)</option>
+                    <option value="FILE">Upload 2 Dokumen (Soal &amp; Kunci)</option>
                   </select>
                 </div>
 
                 <!-- MODE MANUAL -->
                 <div id="mode-manual-box" class="stack" style="gap:8px;">
                   <div>
-                    <label for="q-draft-text">Butir Pertanyaan</label>
-                    <input id="q-draft-text" type="text" placeholder="Tulis butir pertanyaan..." />
+                    <label for="q-draft-text">Butir Pertanyaan (Mendukung Arab, Asing &amp; Rumus Eksakta)</label>
+                    <textarea id="q-draft-text" rows="2" dir="auto" placeholder="Tulis pertanyaan... Contoh: ∫ x² dx atau teks Arab بِسْمِ اللّٰهِ"></textarea>
+                  </div>
+
+                  <div>
+                    <label for="q-draft-image">Lampiran Gambar Soal (Opsional, JPG/PNG)</label>
+                    <input id="q-draft-image" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleDraftImageChange(event)" />
                   </div>
 
                   <div id="pg-options-box" class="grid-2" style="gap:8px;">
-                    <input id="opt-0" type="text" placeholder="Pilihan A" />
-                    <input id="opt-1" type="text" placeholder="Pilihan B" />
-                    <input id="opt-2" type="text" placeholder="Pilihan C" />
-                    <input id="opt-3" type="text" placeholder="Pilihan D" />
+                    <input id="opt-0" type="text" dir="auto" placeholder="Pilihan A" />
+                    <input id="opt-1" type="text" dir="auto" placeholder="Pilihan B" />
+                    <input id="opt-2" type="text" dir="auto" placeholder="Pilihan C" />
+                    <input id="opt-3" type="text" dir="auto" placeholder="Pilihan D" />
+                    <input id="opt-4" type="text" dir="auto" placeholder="Pilihan E (opsional)" style="grid-column:1 / -1;" />
                     <select id="opt-correct" style="grid-column:1 / -1; background:#f8fafc;">
                       <option value="0">Kunci Jawaban Benar: Pilihan A</option>
                       <option value="1">Kunci Jawaban Benar: Pilihan B</option>
                       <option value="2">Kunci Jawaban Benar: Pilihan C</option>
                       <option value="3">Kunci Jawaban Benar: Pilihan D</option>
+                      <option value="4">Kunci Jawaban Benar: Pilihan E</option>
                     </select>
                   </div>
 
                   <div id="essay-key-box" class="hidden">
                     <label for="essay-key-input">Kunci Jawaban / Rubrik Essay</label>
-                    <input id="essay-key-input" type="text" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI" />
+                    <textarea id="essay-key-input" rows="2" dir="auto" placeholder="Poin kunci jawaban / rubrik Essay untuk penilaian AI"></textarea>
                   </div>
 
                   <div class="row">
@@ -304,23 +354,26 @@
                   </div>
                 </div>
 
-                <!-- MODE UPLOAD DOKUMEN -->
-                <div id="mode-file-box" class="hidden stack" style="gap:8px;">
-                  <label for="import-question-file">Unggah Dokumen Soal (.docx, .doc, .xlsx, .xls, .csv, .pdf)</label>
-                  <input
-                    id="import-question-file"
-                    type="file"
-                    accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt"
-                    onchange="handleQuestionFileImport(event)"
-                  />
+                <!-- MODE UPLOAD 2 DOKUMEN TERPISAH -->
+                <div id="mode-file-box" class="hidden stack" style="gap:10px;">
+                  <div>
+                    <label for="import-soal-file">1. Dokumen Soal (.docx, .doc, .xlsx, .xls, .csv, .pdf, Gambar)</label>
+                    <input id="import-soal-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" />
+                  </div>
+                  <div>
+                    <label for="import-kunci-file">2. Dokumen Kunci Jawaban (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)</label>
+                    <input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt" />
+                  </div>
+                  <button type="button" class="btn btn-dark" onclick="processTwoDocumentImport()">
+                    + Muat Dokumen Soal &amp; Kunci Jawaban
+                  </button>
                   <div class="muted" style="line-height:1.45;">
-                    File <b>.csv / Excel teks</b> dibaca otomatis langsung menjadi butir soal PG/Essay.
-                    File <b>Word (.docx/.doc) &amp; PDF</b> disimpan/dikirim ke backend untuk diekstrak sesuai jenis soal &amp; nilai per nomor yang Anda tentukan di atas.
+                    Mendukung teks Arab, Inggris, bahasa asing lain, gambar, dan rumus eksakta. Format CSV/TXT langsung terbaca menjadi butir soal &amp; kunci.
                   </div>
                 </div>
               </div>
 
-              <div id="draft-questions-preview" style="max-height:160px; overflow-y:auto;" class="stack"></div>
+              <div id="draft-questions-preview" style="max-height:170px; overflow-y:auto;" class="stack"></div>
 
               <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">
                 Terbitkan Google Form &amp; Soal ke Siswa
@@ -328,7 +381,7 @@
             </form>
           </div>
 
-          <!-- PANEL KANAN: BUAT TUGAS KELAS / RESUME (DINILAI AI) -->
+          <!-- PANEL KANAN: TUGAS KELAS / RESUME -->
           <div class="card stack" style="padding:20px;">
             <h2 class="title-md">📝 Buat Tugas Kelas / Resume (Dinilai AI)</h2>
             <form id="create-task-form" class="stack" style="gap:10px;">
@@ -348,7 +401,7 @@
                 </div>
                 <div>
                   <label for="task-max-score">Nilai Maksimal Tugas</label>
-                  <input id="task-max-score" type="number" min="1" value="100" placeholder="100" />
+                  <input id="task-max-score" type="number" min="1" value="100" />
                 </div>
               </div>
 
@@ -359,21 +412,17 @@
                 </div>
                 <div>
                   <label for="task-min-chars">Min. Karakter (Resume)</label>
-                  <input id="task-min-chars" type="number" min="0" value="500" placeholder="500" />
+                  <input id="task-min-chars" type="number" min="0" value="500" />
                 </div>
                 <div>
                   <label for="task-max-chars">Maks. Karakter (Resume)</label>
-                  <input id="task-max-chars" type="number" min="0" value="2500" placeholder="2500" />
+                  <input id="task-max-chars" type="number" min="0" value="2500" />
                 </div>
               </div>
 
               <div>
                 <label for="task-rubric">Ketentuan &amp; Rubrik Penilaian AI</label>
-                <textarea
-                  id="task-rubric"
-                  rows="4"
-                  placeholder="Contoh: Resume minimal 500 karakter & maksimal 2.500 karakter. Dinilai dari kesesuaian materi, keaslian bahasa, dan kerapian struktur."
-                ></textarea>
+                <textarea id="task-rubric" rows="4" dir="auto" placeholder="Mendukung kriteria untuk bahasa Arab, Inggris, eksakta, dan resume."></textarea>
               </div>
 
               <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">
@@ -426,8 +475,8 @@
                 <select id="sub-assignment-select" onchange="updateStudentCharCounter()" required><option value="">-- Pilih Tugas --</option></select>
               </div>
               <div>
-                <label for="sub-answer-text">Jawaban Uraian / Teks Resume</label>
-                <textarea id="sub-answer-text" rows="4" oninput="updateStudentCharCounter()" placeholder="Tulis jawaban uraian / resume di sini..."></textarea>
+                <label for="sub-answer-text">Jawaban Uraian / Teks Resume (Mendukung Arab, Asing &amp; Rumus)</label>
+                <textarea id="sub-answer-text" rows="4" dir="auto" oninput="updateStudentCharCounter()" placeholder="Tulis jawaban uraian, rumus, teks Arab/asing, atau resume di sini..."></textarea>
                 <div id="sub-char-info" class="muted" style="margin-top:4px;">0 karakter</div>
               </div>
               <div>
@@ -471,14 +520,23 @@
           <strong id="exam-title" style="font-size:16px;">Ujian</strong>
           <div id="exam-warning-count" style="font-size:12px; font-weight:700; color:#dc2626;">Pelanggaran Anti-Cheat: 0/3</div>
         </div>
-        <div id="exam-timer" style="background:#0f172a; color:#fff; font-family:monospace; font-weight:700; padding:6px 12px; border-radius:8px;">30:00</div>
+        <div id="exam-timer" style="background:#0f172a; color:#fff; font-family:monospace; font-weight:700; padding:6px 12px; border-radius:8px;">45:00</div>
+      </div>
+
+      <div id="exam-timeout-banner" class="hidden warn-box">
+        waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya
+      </div>
+
+      <div id="exam-email-box" class="hidden">
+        <label for="exam-student-email">Email Siswa (Wajib diisi)</label>
+        <input id="exam-student-email" type="email" placeholder="nama@email.com" />
       </div>
 
       <div id="exam-questions-container" class="stack"></div>
 
       <div class="row-gap" style="justify-content:flex-end; padding-top:10px; border-top:1px solid #e2e8f0;">
-        <button type="button" class="btn btn-light" onclick="closeExamModal(false)">Batal</button>
-        <button type="button" class="btn btn-emerald" onclick="submitExamAnswers(false)">Kumpulkan Jawaban</button>
+        <button type="button" class="btn btn-light" onclick="closeExamModal(false)">Tutup</button>
+        <button id="btn-submit-exam" type="button" class="btn btn-emerald" onclick="submitExamAnswers(false)">Kumpulkan Jawaban</button>
       </div>
     </div>
   </div>
@@ -516,6 +574,7 @@
 
   <script>
     const MAX_STUDENT_FILE_BYTES = 300 * 1024;
+    const LETTERS = ['A', 'B', 'C', 'D', 'E'];
     const STORAGE = {
       GAS_URL: 'siskor_gas_url_v1',
       USER_SESSION: 'siskor_user_session_v1'
@@ -529,10 +588,12 @@
       assignments: [],
       submissions: [],
       draftQuestions: [],
+      draftImageDataUrl: '',
       activeExam: null,
       examTimerInterval: null,
-      examSecondsLeft: 1800,
+      examSecondsLeft: 2700,
       antiCheatStrikes: 0,
+      examExpired: false,
       selectedFilePayload: null
     };
 
@@ -541,7 +602,7 @@
       el.textContent = msg;
       el.className = 'toast-' + type;
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { el.className = 'hidden'; }, 3600);
+      showToast._t = setTimeout(() => { el.className = 'hidden'; }, 4000);
     }
 
     function togglePasswordVisibility(inputId, btnEl) {
@@ -580,6 +641,29 @@
       return data;
     }
 
+    function seededRandom(seedStr) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return function () {
+        h += 0x6D2B79F5;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function shuffleWithSeed(arr, rng) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
     function updateScoreSummary() {
       const pgCount = Number(document.getElementById('q-target-pg-count')?.value || 0);
       const pgScore = Number(document.getElementById('q-target-pg-score')?.value || 0);
@@ -587,10 +671,9 @@
       const essayScore = Number(document.getElementById('q-target-essay-score')?.value || 0);
       const totalPg = pgCount * pgScore;
       const totalEssay = essayCount * essayScore;
-      const grandTotal = totalPg + totalEssay;
       const el = document.getElementById('score-plan-summary');
       if (el) {
-        el.textContent = `Total Rencana: ${pgCount} PG (${totalPg} poin) + ${essayCount} Essay (${totalEssay} poin) = ${grandTotal} poin total`;
+        el.textContent = `Total Rencana: ${pgCount} PG (${totalPg} poin) + ${essayCount} Essay (${totalEssay} poin) = ${totalPg + totalEssay} poin total`;
       }
     }
 
@@ -600,59 +683,74 @@
       document.getElementById('mode-file-box').classList.toggle('hidden', mode !== 'FILE');
     }
 
-    async function handleQuestionFileImport(event) {
+    function handleDraftImageChange(event) {
       const file = event.target.files?.[0];
+      appState.draftImageDataUrl = '';
       if (!file) return;
-      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const reader = new FileReader();
+      reader.onload = () => { appState.draftImageDataUrl = reader.result; };
+      reader.readAsDataURL(file);
+    }
+
+    async function processTwoDocumentImport() {
+      const soalFile = document.getElementById('import-soal-file')?.files?.[0];
+      const kunciFile = document.getElementById('import-kunci-file')?.files?.[0];
+      if (!soalFile || !kunciFile) {
+        showToast('Unggah kedua dokumen: Dokumen Soal dan Dokumen Kunci Jawaban.', 'error');
+        return;
+      }
       const defaultType = document.getElementById('q-draft-type').value;
       const defaultPoints = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
+      const extSoal = (soalFile.name.split('.').pop() || '').toLowerCase();
+      const extKunci = (kunciFile.name.split('.').pop() || '').toLowerCase();
 
       try {
-        if (ext === 'csv' || ext === 'txt') {
-          const text = await file.text();
-          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if ((extSoal === 'csv' || extSoal === 'txt') && (extKunci === 'csv' || extKunci === 'txt')) {
+          const soalText = await soalFile.text();
+          const kunciText = await kunciFile.text();
+          const kunciMap = kunciText.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.toUpperCase());
+          const soalLines = soalText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
           let added = 0;
-          lines.forEach((line, idx) => {
+          soalLines.forEach((line, idx) => {
             if (idx === 0 && line.toLowerCase().includes('pertanyaan')) return;
             const cols = line.split(/[;,]/).map(c => c.replace(/^"|"$/g, '').trim());
             if (!cols[0]) return;
-            if (cols.length >= 6) {
-              const keyIdx = ['a', 'b', 'c', 'd'].indexOf((cols[5] || 'a').toLowerCase());
+            const rawKey = (kunciMap[added] || cols[5] || 'A').slice(0, 1);
+            const keyIdx = Math.max(0, LETTERS.indexOf(rawKey));
+            if (cols.length >= 5) {
               appState.draftQuestions.push({
                 type: 'PG',
                 question: cols[0],
-                options: [cols[1] || 'A', cols[2] || 'B', cols[3] || 'C', cols[4] || 'D'],
-                correctIndex: keyIdx >= 0 ? keyIdx : 0,
-                points: Number(cols[6] || defaultPoints)
+                options: cols.slice(1, 6).filter(Boolean),
+                correctIndex: keyIdx,
+                points: defaultPoints
               });
             } else {
               appState.draftQuestions.push({
-                type: defaultType === 'ESSAY' ? 'ESSAY' : 'ESSAY',
+                type: defaultType,
                 question: cols[0],
-                points: Number(cols[2] || defaultPoints),
-                keyAnswer: cols[1] || ''
+                points: defaultPoints,
+                keyAnswer: kunciMap[added] || ''
               });
             }
             added++;
           });
           renderDraftQuestions();
-          showToast(added + ' butir soal berhasil diimpor dari ' + file.name, 'success');
+          showToast(added + ' butir soal & kunci berhasil dimuat.', 'success');
         } else {
           appState.draftQuestions.push({
             type: defaultType,
-            question: `[Lampiran Dokumen: ${file.name}] — Sesuai rincian nilai ${defaultPoints} poin per nomor`,
+            question: `[Dokumen Soal: ${soalFile.name}] + [Kunci: ${kunciFile.name}]`,
             points: defaultPoints,
-            options: defaultType === 'PG' ? ['A', 'B', 'C', 'D'] : undefined,
+            options: defaultType === 'PG' ? ['A', 'B', 'C', 'D', 'E'] : undefined,
             correctIndex: defaultType === 'PG' ? 0 : undefined,
-            keyAnswer: 'Diambil dari dokumen ' + file.name
+            keyAnswer: 'Dokumen Kunci: ' + kunciFile.name
           });
           renderDraftQuestions();
-          showToast('Dokumen ' + file.name + ' berhasil ditambahkan ke antrian soal.', 'success');
+          showToast('2 dokumen (Soal & Kunci) ditambahkan ke daftar soal.', 'success');
         }
       } catch (err) {
-        showToast('Gagal membaca file: ' + err.message, 'error');
-      } finally {
-        event.target.value = '';
+        showToast('Gagal memproses dokumen: ' + err.message, 'error');
       }
     }
 
@@ -780,12 +878,9 @@
       const isEssay = this.value === 'ESSAY';
       document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-key-box').classList.toggle('hidden', !isEssay);
-      const ptsInput = document.getElementById('q-draft-points');
-      if (isEssay) {
-        ptsInput.value = document.getElementById('q-target-essay-score').value || 10;
-      } else {
-        ptsInput.value = document.getElementById('q-target-pg-score').value || 2;
-      }
+      document.getElementById('q-draft-points').value = isEssay
+        ? (document.getElementById('q-target-essay-score').value || 10)
+        : (document.getElementById('q-target-pg-score').value || 2);
     });
 
     function addDraftQuestion() {
@@ -793,17 +888,20 @@
       const points = Math.max(1, Number(document.getElementById('q-draft-points').value || 10));
       const question = document.getElementById('q-draft-text').value.trim();
       if (!question) { showToast('Isi teks pertanyaan terlebih dahulu.', 'error'); return; }
+      const item = { type, question, points, imageDataUrl: appState.draftImageDataUrl || '' };
       if (type === 'ESSAY') {
-        const keyAnswer = document.getElementById('essay-key-input').value.trim();
-        appState.draftQuestions.push({ type: 'ESSAY', question, points, keyAnswer });
+        item.keyAnswer = document.getElementById('essay-key-input').value.trim();
         document.getElementById('essay-key-input').value = '';
       } else {
-        const options = [0, 1, 2, 3].map((i, idx) => document.getElementById('opt-' + i).value.trim() || ('Pilihan ' + ['A', 'B', 'C', 'D'][idx]));
-        const correctIndex = Number(document.getElementById('opt-correct').value || 0);
-        appState.draftQuestions.push({ type: 'PG', question, options, correctIndex, points });
-        [0, 1, 2, 3].forEach(i => { document.getElementById('opt-' + i).value = ''; });
+        const opts = [0, 1, 2, 3, 4].map(i => document.getElementById('opt-' + i).value.trim());
+        item.options = opts.filter((v, i) => i < 4 || v !== '').map((v, idx) => v || ('Pilihan ' + LETTERS[idx]));
+        item.correctIndex = Math.min(Number(document.getElementById('opt-correct').value || 0), item.options.length - 1);
+        [0, 1, 2, 3, 4].forEach(i => { document.getElementById('opt-' + i).value = ''; });
       }
+      appState.draftQuestions.push(item);
+      appState.draftImageDataUrl = '';
       document.getElementById('q-draft-text').value = '';
+      document.getElementById('q-draft-image').value = '';
       renderDraftQuestions();
     }
 
@@ -811,7 +909,7 @@
       document.getElementById('draft-count-label').textContent = appState.draftQuestions.length + ' butir soal';
       document.getElementById('draft-questions-preview').innerHTML = appState.draftQuestions.map((q, idx) => `
         <div class="row sub-box" style="padding:7px 10px;">
-          <span><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (<b>${q.points} poin</b>)</span>
+          <span class="rich-text"><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (<b>${q.points} poin</b>)</span>
           <button type="button" class="btn btn-rose" style="padding:3px 7px; font-size:11px;" onclick="removeDraftQuestion(${idx})">✕</button>
         </div>
       `).join('');
@@ -828,10 +926,19 @@
       const className = document.getElementById('q-class').value;
       const subject = document.getElementById('q-subject').value.trim() || 'SKI';
       const dueDate = document.getElementById('q-due').value;
+      const shuffleMode = document.getElementById('q-shuffle-mode').value;
+      const durationMinutes = Math.max(1, Number(document.getElementById('q-duration-minutes').value || 45));
+      const showTimer = document.getElementById('q-show-timer').checked;
+      const requireEmail = document.getElementById('q-require-email').checked;
+
       if (!appState.draftQuestions.length) { showToast('Tambahkan minimal 1 butir soal terlebih dahulu.', 'error'); return; }
+
+      const meta = { shuffleMode, durationMinutes, showTimer, requireEmail };
+      const payloadQuestions = appState.draftQuestions.map(q => Object.assign({}, q, { _examMeta: meta }));
+
       try {
         const res = await callGas('create_gform_quiz', {
-          title, className, subject, teacherUsername: appState.user.username, dueDate, questions: appState.draftQuestions
+          title, className, subject, teacherUsername: appState.user.username, dueDate, questions: payloadQuestions
         });
         appState.draftQuestions = [];
         renderDraftQuestions();
@@ -860,14 +967,7 @@
 
       try {
         await callGas('create_assignment', {
-          title,
-          type: 'ESSAY',
-          className,
-          subject,
-          teacherUsername: appState.user.username,
-          dueDate,
-          maxScore,
-          rubric: charRule + baseRubric
+          title, type: 'ESSAY', className, subject, teacherUsername: appState.user.username, dueDate, maxScore, rubric: charRule + baseRubric
         });
         document.getElementById('create-task-form').reset();
         document.getElementById('task-subject').value = 'SKI';
@@ -937,7 +1037,7 @@
               <div>
                 <strong>${escapeHtml(a.title)}</strong>
                 <div class="muted">${escapeHtml(a.subject || 'SKI')} · Nilai Maks: ${escapeHtml(a.maxScore)}</div>
-                ${a.rubric ? `<div class="muted" style="margin-top:2px;">${escapeHtml(a.rubric)}</div>` : ''}
+                ${a.rubric ? `<div class="muted rich-text" style="margin-top:2px;">${escapeHtml(a.rubric)}</div>` : ''}
               </div>
               ${isQuiz
                 ? `<button type="button" class="btn btn-emerald" onclick="startAntiCheatExam('${escapeAttr(a.id)}')">Kerjakan Ujian</button>`
@@ -1026,38 +1126,63 @@
     function startAntiCheatExam(assignmentId) {
       const asg = appState.assignments.find(a => String(a.id) === String(assignmentId));
       if (!asg) return;
-      let questions = [];
-      try { questions = JSON.parse(asg.questionsJson || '[]'); } catch (_) {}
-      if (!questions.length) { showToast('Butir soal belum tersedia.', 'error'); return; }
+      let rawQuestions = [];
+      try { rawQuestions = JSON.parse(asg.questionsJson || '[]'); } catch (_) {}
+      if (!rawQuestions.length) { showToast('Butir soal belum tersedia.', 'error'); return; }
 
-      appState.activeExam = { assignment: asg, questions };
+      const meta = rawQuestions[0]?._examMeta || { shuffleMode: 'NONE', durationMinutes: 45, showTimer: true, requireEmail: false };
+      const rng = seededRandom(`${appState.user.username}_${asg.id}`);
+
+      let prepared = rawQuestions.map((q, origIdx) => {
+        const baseOpts = Array.isArray(q.options) ? q.options.map((text, oIdx) => ({ text, origOptIdx: oIdx })) : [];
+        const finalOpts = (String(q.type || 'PG').toUpperCase() === 'PG' && (meta.shuffleMode === 'BOTH' || meta.shuffleMode === 'ANSWERS_ONLY'))
+          ? shuffleWithSeed(baseOpts, rng)
+          : baseOpts;
+        return Object.assign({}, q, { origIdx, displayOpts: finalOpts });
+      });
+
+      if (meta.shuffleMode === 'BOTH') {
+        prepared = shuffleWithSeed(prepared, rng);
+      }
+
+      appState.activeExam = { assignment: asg, questions: prepared, meta };
       appState.antiCheatStrikes = 0;
-      appState.examSecondsLeft = 1800;
+      appState.examExpired = false;
+      appState.examSecondsLeft = Math.max(1, Number(meta.durationMinutes || 45)) * 60;
 
       document.getElementById('exam-title').textContent = asg.title;
       document.getElementById('exam-warning-count').textContent = 'Pelanggaran Anti-Cheat: 0/3';
+      document.getElementById('exam-timeout-banner').classList.add('hidden');
+      document.getElementById('btn-submit-exam').disabled = false;
+      document.getElementById('exam-email-box').classList.toggle('hidden', !meta.requireEmail);
+      document.getElementById('exam-timer').classList.toggle('hidden', !meta.showTimer);
       document.getElementById('exam-modal').classList.remove('hidden');
+
       if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
       }
 
-      document.getElementById('exam-questions-container').innerHTML = questions.map((q, idx) => {
+      document.getElementById('exam-questions-container').innerHTML = prepared.map((q, displayIdx) => {
+        const imgHtml = q.imageDataUrl
+          ? `<img src="${escapeAttr(q.imageDataUrl)}" alt="Gambar Soal" style="max-width:100%; max-height:260px; border-radius:8px; margin-top:6px;" />`
+          : '';
         if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
           return `
             <div class="sub-box stack" style="gap:8px;">
-              <strong>${idx + 1}. [Essay] ${escapeHtml(q.question)} (${q.points || 20} poin)</strong>
-              <textarea id="exam-ans-${idx}" rows="3" placeholder="Ketik jawaban uraian Anda..."></textarea>
+              <strong class="rich-text">${displayIdx + 1}. [Essay] ${escapeHtml(q.question)} (${q.points || 10} poin)</strong>
+              ${imgHtml}
+              <textarea id="exam-ans-${displayIdx}" rows="3" dir="auto" placeholder="Ketik jawaban uraian, teks Arab/asing, atau rumus..."></textarea>
             </div>
           `;
         }
-        const opts = Array.isArray(q.options) ? q.options : ['A', 'B', 'C', 'D'];
         return `
           <div class="sub-box stack" style="gap:8px;">
-            <strong>${idx + 1}. [PG] ${escapeHtml(q.question)} (${q.points || 10} poin)</strong>
-            ${opts.map((opt, oIdx) => `
+            <strong class="rich-text">${displayIdx + 1}. [PG] ${escapeHtml(q.question)} (${q.points || 2} poin)</strong>
+            ${imgHtml}
+            ${q.displayOpts.map((opt, letterIdx) => `
               <label style="display:flex; align-items:center; gap:8px; margin:0; font-weight:500; cursor:pointer;">
-                <input type="radio" name="exam-pg-${idx}" value="${oIdx}" style="width:auto;" />
-                <span>${escapeHtml(opt)}</span>
+                <input type="radio" name="exam-pg-${displayIdx}" value="${opt.origOptIdx}" style="width:auto;" />
+                <span class="rich-text"><b>${LETTERS[letterIdx] || ''}.</b> ${escapeHtml(opt.text)}</span>
               </label>
             `).join('')}
           </div>
@@ -1065,17 +1190,25 @@
       }).join('');
 
       clearInterval(appState.examTimerInterval);
-      appState.examTimerInterval = setInterval(() => {
-        appState.examSecondsLeft--;
-        const m = String(Math.floor(Math.max(0, appState.examSecondsLeft) / 60)).padStart(2, '0');
-        const s = String(Math.max(0, appState.examSecondsLeft) % 60).padStart(2, '0');
-        document.getElementById('exam-timer').textContent = `${m}:${s}`;
-        if (appState.examSecondsLeft <= 0) submitExamAnswers(true);
-      }, 1000);
+      if (meta.showTimer) {
+        appState.examTimerInterval = setInterval(() => {
+          appState.examSecondsLeft--;
+          const m = String(Math.floor(Math.max(0, appState.examSecondsLeft) / 60)).padStart(2, '0');
+          const s = String(Math.max(0, appState.examSecondsLeft) % 60).padStart(2, '0');
+          document.getElementById('exam-timer').textContent = `${m}:${s}`;
+          if (appState.examSecondsLeft <= 0) {
+            clearInterval(appState.examTimerInterval);
+            appState.examExpired = true;
+            document.getElementById('exam-timeout-banner').classList.remove('hidden');
+            document.getElementById('btn-submit-exam').disabled = true;
+            showToast('waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya', 'error');
+          }
+        }, 1000);
+      }
     }
 
     document.addEventListener('visibilitychange', function () {
-      if (!appState.activeExam || !document.hidden) return;
+      if (!appState.activeExam || !document.hidden || appState.examExpired) return;
       appState.antiCheatStrikes++;
       document.getElementById('exam-warning-count').textContent = `Pelanggaran Anti-Cheat: ${appState.antiCheatStrikes}/3`;
       showToast(`Peringatan anti-cheat (${appState.antiCheatStrikes}/3): jangan berpindah tab/aplikasi!`, 'error');
@@ -1084,14 +1217,23 @@
 
     async function submitExamAnswers(autoSubmitted = false) {
       if (!appState.activeExam) return;
-      const { assignment, questions } = appState.activeExam;
-      const answersMap = {};
-      questions.forEach((q, idx) => {
+      if (appState.examExpired) {
+        showToast('waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya', 'error');
+        return;
+      }
+      const { assignment, questions, meta } = appState.activeExam;
+      const email = document.getElementById('exam-student-email')?.value.trim() || '';
+      if (meta.requireEmail && !email && !autoSubmitted) {
+        showToast('Mohon isi Email Siswa terlebih dahulu.', 'error');
+        return;
+      }
+      const answersMap = email ? { _email: email } : {};
+      questions.forEach((q, displayIdx) => {
         if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
-          answersMap['q_' + idx] = document.getElementById('exam-ans-' + idx)?.value || '';
+          answersMap['q_' + q.origIdx] = document.getElementById('exam-ans-' + displayIdx)?.value || '';
         } else {
-          const checked = document.querySelector(`input[name="exam-pg-${idx}"]:checked`);
-          answersMap['q_' + idx] = checked ? Number(checked.value) : -1;
+          const checked = document.querySelector(`input[name="exam-pg-${displayIdx}"]:checked`);
+          answersMap['q_' + q.origIdx] = checked ? Number(checked.value) : -1;
         }
       });
       try {
@@ -1111,7 +1253,7 @@
     }
 
     function closeExamModal(force = false) {
-      if (!force && appState.activeExam && !confirm('Batalkan pengerjaan ujian? Jawaban belum terkirim.')) return;
+      if (!force && appState.activeExam && !appState.examExpired && !confirm('Batalkan pengerjaan ujian? Jawaban belum terkirim.')) return;
       clearInterval(appState.examTimerInterval);
       appState.activeExam = null;
       document.getElementById('exam-modal').classList.add('hidden');
