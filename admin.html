@@ -4,452 +4,322 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SISKOR-SKI — Portal Admin Sekolah</title>
-  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
   <style>
+    * { box-sizing: border-box; }
     body {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+      color: #1e293b;
       min-height: 100vh;
     }
-    .glass-card {
+    .hidden { display: none !important; }
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
     }
+    .login-card { width: 100%; max-width: 440px; padding: 28px; }
+    .dash-wrap { max-width: 1150px; margin: 0 auto; padding: 20px 16px 48px; }
+    .stack > * + * { margin-top: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    input:focus, select:focus { outline: 2px solid #0f766e; border-color: #0f766e; }
+    .pass-box { position: relative; display: flex; align-items: center; }
+    .pass-box input { padding-right: 40px; }
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+      padding: 4px 6px;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-dark { background: #0f172a; color: #ffffff; }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-teal { background: #0f766e; color: #ffffff; }
+    .btn-teal:hover { background: #115e59; }
+    .btn-emerald { background: #059669; color: #ffffff; }
+    .btn-emerald:hover { background: #047857; }
+    .btn-rose { background: #e11d48; color: #ffffff; }
+    .btn-rose:hover { background: #be123c; }
+    .btn-light { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-light:hover { background: #f1f5f9; }
+    .pill-amber {
+      background: #fffbeb; color: #78350f; border: 1px solid #fcd34d;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pill-green {
+      background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    .muted { font-size: 12px; color: #64748b; }
+    .title-md { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; font-weight: 700; }
+    #toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 9999;
+      max-width: 380px; padding: 12px 16px; border-radius: 10px;
+      color: #ffffff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    .toast-info { background: #0f172a; }
+    .toast-success { background: #059669; }
+    .toast-error { background: #dc2626; }
   </style>
 </head>
-<body class="text-slate-800 antialiased">
+<body>
 
-  <!-- Toast Notifikasi -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl"></div>
+  <div id="toast" class="hidden toast-info"></div>
 
-  <!-- LOGIN VIEW ADMIN -->
-  <section id="login-view" class="min-h-screen flex items-center justify-center p-4">
-    <div class="glass-card w-full max-w-md p-6 sm:p-8">
-      <div class="text-center mb-6">
-        <div class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500 text-white font-bold text-lg shadow">
+  <!-- LOGIN ADMIN -->
+  <section id="login-view" class="login-wrap">
+    <div class="card login-card">
+      <div style="text-align:center; margin-bottom:20px;">
+        <div style="display:inline-flex; width:48px; height:48px; border-radius:12px; background:#f59e0b; color:#fff; font-weight:800; align-items:center; justify-content:center; font-size:18px;">
           AD
         </div>
-        <h1 class="mt-3 text-2xl font-bold text-slate-900">Portal Admin Sekolah</h1>
-        <p class="text-xs text-slate-500 mt-1">Kelola Kelas, Akun Guru/Siswa, Multi API Key Gemini &amp; Drive Bridge</p>
+        <h1 style="margin:10px 0 4px; font-size:22px; font-weight:800; color:#0f172a;">Portal Admin Sekolah</h1>
+        <p class="muted" style="margin:0;">Kelola Kelas, Akun Guru/Siswa, Multi API Key Gemini &amp; Drive Bridge</p>
       </div>
 
-      <form id="admin-login-form" class="space-y-4">
+      <form id="admin-login-form" class="stack">
         <div id="gas-url-login-box">
-          <label class="block text-xs font-semibold text-slate-700 mb-1">
-            URL Drive Bridge / GAS Web App (<code class="text-emerald-700">/exec</code>)
-          </label>
-          <input
-            id="login-gas-url"
-            type="text"
-            placeholder="[https://script.google.com/macros/s/.../exec](https://script.google.com/macros/s/.../exec)"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-          />
-          <p class="text-[11px] text-slate-500 mt-1">Cukup diisi sekali; otomatis dirapikan &amp; disimpan untuk sesi berikutnya.</p>
+          <label for="login-gas-url">URL Drive Bridge / GAS Web App (/exec)</label>
+          <input id="login-gas-url" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
+          <div class="muted" style="margin-top:4px; font-size:11px;">Cukup diisi sekali; otomatis dirapikan &amp; disimpan untuk sesi berikutnya.</div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Username Admin</label>
-          <input
-            id="login-username"
-            type="text"
-            value="admin"
-            required
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-          />
+          <label for="login-username">Username Admin</label>
+          <input id="login-username" type="text" value="admin" required />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Password Admin</label>
-          <div class="relative">
-            <input
-              id="login-password"
-              type="password"
-              required
-              placeholder="Masukkan password"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-slate-900 focus:outline-none"
-            />
-            <button
-              type="button"
-              onclick="togglePasswordVisibility('login-password', this)"
-              aria-label="Lihat atau sembunyikan password"
-              class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800"
-            >
-              👁️
-            </button>
+          <label for="login-password">Password Admin</label>
+          <div class="pass-box">
+            <input id="login-password" type="password" placeholder="Masukkan password" required />
+            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('login-password', this)" aria-label="Lihat password">👁️</button>
           </div>
         </div>
 
-        <button
-          id="btn-admin-login"
-          type="submit"
-          class="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition"
-        >
+        <button id="btn-admin-login" type="submit" class="btn btn-dark" style="width:100%; padding:11px; font-size:13px;">
           Masuk ke Dashboard Admin
         </button>
       </form>
 
-      <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <span>Default: <b>admin</b> / <b>admin123</b></span>
-        <a href="index.html" class="font-semibold text-emerald-700 hover:underline">Portal Guru &amp; Siswa →</a>
+      <div class="row" style="margin-top:18px; padding-top:14px; border-top:1px solid #f1f5f9;">
+        <span class="muted">Default: <b>admin</b> / <b>admin123</b></span>
+        <a href="index.html" style="font-size:12px; font-weight:700; color:#0f766e; text-decoration:none;">Portal Guru &amp; Siswa →</a>
       </div>
     </div>
   </section>
 
   <!-- DASHBOARD ADMIN -->
-  <section id="dashboard-view" class="hidden min-h-screen p-4 sm:p-6">
-    <div class="max-w-6xl mx-auto space-y-6">
+  <section id="dashboard-view" class="hidden dash-wrap">
+    <div class="stack">
 
-      <!-- Top Bar ala SISKOR-SKI -->
-      <header class="glass-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="h-11 w-11 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center text-base">
+      <header class="card row" style="padding:16px 20px;">
+        <div class="row-gap">
+          <div style="width:42px; height:42px; border-radius:10px; background:#0f766e; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">
             SK
           </div>
           <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg font-bold text-slate-900">SISKOR-SKI</h1>
-              <span class="rounded-md bg-amber-100 text-amber-800 text-[11px] font-bold px-2 py-0.5">ADMIN</span>
+            <div class="row-gap">
+              <strong style="font-size:17px;">SISKOR-SKI</strong>
+              <span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px;">ADMIN</span>
             </div>
-            <p id="admin-identity-label" class="text-xs text-slate-500">Administrator Sekolah</p>
+            <div id="admin-identity-label" class="muted">Administrator Sekolah</div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            id="badge-api-status"
-            type="button"
-            onclick="focusApiKeySection()"
-            class="rounded-full bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-          >
-            🔑 0 Key Tersimpan · gemini-3-flash-preview
-          </button>
-
-          <button
-            id="badge-bridge-status"
-            type="button"
-            onclick="focusBridgeSection()"
-            class="rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-          >
-            ✅ Drive Bridge Siap
-          </button>
-
-          <button
-            type="button"
-            onclick="refreshAdminData(true)"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            ↻ Muat Ulang
-          </button>
-
-          <button
-            type="button"
-            onclick="logoutAdmin()"
-            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-          >
-            Keluar
-          </button>
+        <div class="row-gap">
+          <button id="badge-api-status" type="button" class="pill-amber" onclick="focusApiKeySection()">🔑 0 Key · gemini-3-flash-preview</button>
+          <button id="badge-bridge-status" type="button" class="pill-green" onclick="focusBridgeSection()">✅ Drive Bridge Siap</button>
+          <button type="button" class="btn btn-light" onclick="refreshAdminData(true)">↻ Muat Ulang</button>
+          <button type="button" class="btn btn-rose" onclick="logoutAdmin()">Keluar</button>
         </div>
       </header>
 
-      <!-- Kontrol Utama & Antrian AI -->
-      <div class="glass-card p-5 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+      <!-- Kontrol Utama -->
+      <div class="card stack" style="padding:20px;">
+        <div class="row">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Pusat Kontrol Admin Sekolah</h2>
-            <p class="text-xs text-slate-500">Konfigurasi multi API Key Gemini, Drive Bridge GAS, retensi file setelah nilai terbit, kelas &amp; akun.</p>
+            <h2 class="title-md">Pusat Kontrol Admin Sekolah</h2>
+            <p class="muted" style="margin:3px 0 0;">Multi API Key Gemini, URL Drive Bridge GAS, retensi hapus file setelah nilai terbit, kelas &amp; akun.</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="queue-badge" class="rounded-lg bg-amber-100 text-amber-900 text-xs font-bold px-3 py-1.5">
-              0 Antre AI
-            </span>
-            <button
-              id="btn-auto-queue"
-              type="button"
-              onclick="toggleAutoQueue()"
-              class="rounded-lg bg-slate-100 border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-            >
-              ⚙ Auto-Nilai (1 Menit): OFF
-            </button>
-            <button
-              id="btn-run-queue"
-              type="button"
-              onclick="runAiQueueNow()"
-              class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              ✦ Proses Antrian Sekarang
-            </button>
+          <div class="row-gap">
+            <span id="queue-badge" style="background:#fef3c7; color:#92400e; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:700;">0 Antre AI</span>
+            <button id="btn-auto-queue" type="button" class="btn btn-light" onclick="toggleAutoQueue()">⚙ Auto-Nilai (1 Menit): OFF</button>
+            <button id="btn-run-queue" type="button" class="btn btn-emerald" onclick="runAiQueueNow()">✦ Proses Antrian Sekarang</button>
           </div>
         </div>
 
-        <!-- Pengaturan Multi API Key & Drive Bridge -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-          <!-- Multi API Key Gemini -->
-          <div id="api-key-section" class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-slate-800">🔑 Multi API Key Gemini (Bisa Simpan Banyak Key)</label>
-              <span id="key-count-label" class="text-[11px] font-semibold text-amber-800">0 Key</span>
+        <div class="grid-2">
+          <!-- Multi API Key -->
+          <div id="api-key-section" class="sub-box stack" style="gap:10px;">
+            <div class="row">
+              <strong style="font-size:12px;">🔑 Multi API Key Gemini (Simpan Banyak Key)</strong>
+              <span id="key-count-label" class="muted" style="font-weight:700; color:#92400e;">0 Key</span>
             </div>
 
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                id="new-api-key-input"
-                type="text"
-                placeholder="Tempel 1 atau banyak API Key (pisahkan baris/koma)..."
-                class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
-              />
-              <select
-                id="gemini-model-select"
-                class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium focus:border-slate-900 focus:outline-none"
-              >
+            <div class="row-gap">
+              <input id="new-api-key-input" type="text" placeholder="Tempel 1 atau banyak API Key (pisah baris/koma)..." style="flex:1; min-width:170px;" />
+              <select id="gemini-model-select" style="width:auto;">
                 <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
                 <option value="gemini-3.1-flash-lite-image">gemini-3.1-flash-lite-image</option>
               </select>
-              <button
-                type="button"
-                onclick="addApiKeys()"
-                class="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                + Simpan Key
-              </button>
+              <button type="button" class="btn btn-dark" onclick="addApiKeys()">+ Simpan Key</button>
             </div>
 
-            <div id="api-key-list" class="max-h-36 overflow-y-auto space-y-1.5 text-xs">
-              <p class="text-slate-400 italic">Belum ada API Key tersimpan.</p>
+            <div id="api-key-list" style="max-height:140px; overflow-y:auto;" class="stack">
+              <div class="muted" style="font-style:italic;">Belum ada API Key tersimpan.</div>
             </div>
           </div>
 
-          <!-- URL Drive Bridge GAS & Retensi Setelah Nilai Terbit -->
-          <div id="bridge-section" class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-            <label class="block text-xs font-bold text-slate-800">✅ URL Drive Bridge / Backend GAS (/exec)</label>
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                id="bridge-url-input"
-                type="text"
-                placeholder="[https://script.google.com/macros/s/.../exec](https://script.google.com/macros/s/.../exec)"
-                class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
-              />
-              <button
-                type="button"
-                onclick="saveAndTestBridge()"
-                class="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-              >
-                Simpan &amp; Tes
-              </button>
+          <!-- Drive Bridge & Retensi Setelah Nilai Terbit -->
+          <div id="bridge-section" class="sub-box stack" style="gap:10px;">
+            <label for="bridge-url-input" style="margin:0;">✅ URL Drive Bridge / Backend GAS (/exec)</label>
+            <div class="row-gap">
+              <input id="bridge-url-input" type="text" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:180px;" />
+              <button type="button" class="btn btn-teal" onclick="saveAndTestBridge()">Simpan &amp; Tes</button>
             </div>
 
-            <div class="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex flex-wrap items-center gap-1.5 text-slate-700">
-                <span>🗑 Hapus otomatis dokumen/link siswa maksimal</span>
-                <input
-                  id="cleanup-days-input"
-                  type="number"
-                  min="1"
-                  max="365"
-                  value="7"
-                  class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-semibold"
-                />
+            <div style="padding-top:10px; border-top:1px solid #e2e8f0;" class="row">
+              <div class="row-gap" style="font-size:12px;">
+                <span>🗑 Hapus file/link maks.</span>
+                <input id="cleanup-days-input" type="number" min="1" max="365" value="7" style="width:68px; text-align:center; padding:5px 8px;" />
                 <span>hari <b>setelah nilai diterbitkan</b>.</span>
               </div>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  onclick="saveRetentionDays()"
-                  class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
-                >
-                  Simpan Hari
-                </button>
-                <button
-                  type="button"
-                  onclick="runCleanupNow()"
-                  class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
-                >
-                  Bersihkan Sekarang
-                </button>
+              <div class="row-gap">
+                <button type="button" class="btn btn-dark" onclick="saveRetentionDays()">Simpan Hari</button>
+                <button type="button" class="btn btn-rose" onclick="runCleanupNow()">Bersihkan Sekarang</button>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Kelola Kelas & Template Excel per Kelas -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Buat Kelas & Mapel -->
-        <div class="glass-card p-5 space-y-4">
-          <h2 class="text-base font-bold text-slate-900">🏫 Buat Kelas &amp; Mata Pelajaran</h2>
-          <form id="create-class-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              id="class-name-input"
-              type="text"
-              required
-              placeholder="Nama Kelas (mis. XII-6)"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
-            />
-            <input
-              id="class-homeroom-input"
-              type="text"
-              placeholder="Wali Kelas (opsional)"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
-            />
-            <input
-              id="class-subjects-input"
-              type="text"
-              value="SKI"
-              placeholder="Mapel (mis. SKI)"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none"
-            />
-            <button
-              type="submit"
-              class="sm:col-span-3 rounded-lg bg-teal-700 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-            >
-              + Simpan Kelas &amp; Mapel
-            </button>
+      <!-- Kelas & Template Excel per Kelas -->
+      <div class="grid-2">
+        <div class="card stack" style="padding:20px;">
+          <h2 class="title-md">🏫 Buat Kelas &amp; Mata Pelajaran</h2>
+          <form id="create-class-form" class="stack" style="gap:10px;">
+            <div class="grid-3">
+              <input id="class-name-input" type="text" placeholder="Nama Kelas (mis. XII-6)" required />
+              <input id="class-homeroom-input" type="text" placeholder="Wali Kelas (opsional)" />
+              <input id="class-subjects-input" type="text" value="SKI" placeholder="Mapel (mis. SKI)" />
+            </div>
+            <button type="submit" class="btn btn-teal" style="width:100%;">+ Simpan Kelas &amp; Mapel</button>
           </form>
 
           <div>
-            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Daftar Kelas Aktif</h3>
-            <div id="classes-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <p class="text-slate-400">Memuat data kelas...</p>
+            <div class="muted" style="font-weight:700; text-transform:uppercase; margin-bottom:8px;">Daftar Kelas Aktif</div>
+            <div id="classes-list" class="grid-2" style="gap:8px;">
+              <div class="muted">Memuat data kelas...</div>
             </div>
           </div>
         </div>
 
-        <!-- Download & Upload Template Siswa per Kelas -->
-        <div class="glass-card p-5 space-y-4">
-          <h2 class="text-base font-bold text-slate-900">📥 Template Siswa per Kelas (Nama, NISN, Kelas)</h2>
-          <p class="text-xs text-slate-500">
-            Pilih kelas, unduh template CSV/Excel berisi <b>Nama, NISN, Kelas</b>, isi data siswa, lalu unggah kembali untuk membuat username &amp; password otomatis.
-          </p>
+        <div class="card stack" style="padding:20px;">
+          <h2 class="title-md">📥 Template Siswa per Kelas (Nama, NISN, Kelas)</h2>
+          <p class="muted" style="margin:0;">Pilih kelas, unduh template CSV berisi <b>Nama, NISN, Kelas</b>, isi data siswa, lalu unggah kembali untuk membuat username &amp; password otomatis.</p>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <select
-              id="template-class-select"
-              class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium focus:border-slate-900 focus:outline-none"
-            >
+          <div class="row-gap">
+            <select id="template-class-select" style="flex:1; min-width:160px;">
               <option value="">-- Pilih Kelas --</option>
             </select>
-            <button
-              type="button"
-              onclick="downloadStudentTemplate()"
-              class="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-            >
-              ⬇ Download Template (.csv)
-            </button>
+            <button type="button" class="btn btn-emerald" onclick="downloadStudentTemplate()">⬇ Download Template (.csv)</button>
           </div>
 
-          <div class="pt-2 border-t border-slate-100">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Unggah File Template Siswa (.csv / .txt)</label>
-            <input
-              id="upload-template-file"
-              type="file"
-              accept=".csv,.txt,text/csv,text/plain"
-              onchange="handleTemplateFileUpload(event)"
-              class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-800"
-            />
+          <div>
+            <label for="upload-template-file">Unggah File Template Siswa (.csv / .txt)</label>
+            <input id="upload-template-file" type="file" accept=".csv,.txt,text/csv,text/plain" onchange="handleTemplateFileUpload(event)" />
           </div>
 
-          <div id="generated-credentials-box" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-emerald-900">Akun Siswa Otomatis Dibuat</span>
-              <button
-                type="button"
-                onclick="exportGeneratedCredentialsCsv()"
-                class="rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
-              >
-                ⬇ Unduh Hasil Akun
-              </button>
+          <div id="generated-credentials-box" class="hidden sub-box" style="background:#ecfdf5; border-color:#a7f3d0;">
+            <div class="row" style="margin-bottom:8px;">
+              <strong style="font-size:12px; color:#065f46;">Akun Siswa Otomatis Dibuat</strong>
+              <button type="button" class="btn btn-emerald" style="padding:5px 10px; font-size:11px;" onclick="exportGeneratedCredentialsCsv()">⬇ Unduh Hasil Akun</button>
             </div>
-            <div id="generated-credentials-table" class="max-h-40 overflow-y-auto text-[11px] text-slate-800"></div>
+            <div id="generated-credentials-table" style="max-height:150px; overflow-y:auto;"></div>
           </div>
         </div>
       </div>
 
       <!-- Kelola Akun Guru & Siswa -->
-      <div class="glass-card p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-base font-bold text-slate-900">👥 Kelola Akun Guru &amp; Siswa</h2>
-          <input
-            id="user-search-input"
-            type="text"
-            oninput="renderUsersTable()"
-            placeholder="Cari nama, username, NISN, atau kelas..."
-            class="w-full sm:w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
-          />
+      <div class="card stack" style="padding:20px;">
+        <div class="row">
+          <h2 class="title-md">👥 Kelola Akun Guru &amp; Siswa</h2>
+          <input id="user-search-input" type="text" oninput="renderUsersTable()" placeholder="Cari nama, username, NISN, atau kelas..." style="max-width:260px;" />
         </div>
 
-        <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5">
-          <select
-            id="user-role-input"
-            class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium"
-          >
+        <form id="create-user-form" class="grid-3" style="gap:8px;">
+          <select id="user-role-input">
             <option value="TEACHER">GURU</option>
             <option value="STUDENT">SISWA</option>
           </select>
-          <input
-            id="user-name-input"
-            type="text"
-            required
-            placeholder="Nama Lengkap"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <input
-            id="user-nisn-input"
-            type="text"
-            placeholder="NISN / NIP (opsional)"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <input
-            id="user-class-input"
-            type="text"
-            placeholder="Kelas (mis. XII-6)"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <input
-            id="user-username-input"
-            type="text"
-            required
-            placeholder="Username"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <div class="flex gap-1.5">
-            <div class="relative flex-1">
-              <input
-                id="user-password-input"
-                type="password"
-                placeholder="Password (default 123456)"
-                class="w-full rounded-lg border border-slate-300 px-2.5 py-2 pr-8 text-xs"
-              />
-              <button
-                type="button"
-                onclick="togglePasswordVisibility('user-password-input', this)"
-                class="absolute inset-y-0 right-0 flex items-center px-2 text-xs text-slate-500"
-              >
-                👁️
-              </button>
+          <input id="user-name-input" type="text" placeholder="Nama Lengkap" required />
+          <input id="user-nisn-input" type="text" placeholder="NISN / NIP (opsional)" />
+          <input id="user-class-input" type="text" placeholder="Kelas (mis. XII-6)" />
+          <input id="user-username-input" type="text" placeholder="Username" required />
+          <div class="row-gap" style="gap:6px;">
+            <div class="pass-box" style="flex:1;">
+              <input id="user-password-input" type="password" placeholder="Password (default 123456)" />
+              <button type="button" class="eye-btn" onclick="togglePasswordVisibility('user-password-input', this)">👁️</button>
             </div>
-            <button
-              type="submit"
-              class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
-            >
-              Simpan
-            </button>
+            <button type="submit" class="btn btn-dark">Simpan</button>
           </div>
         </form>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+        <div style="overflow-x:auto;">
+          <table>
             <thead>
-              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th class="py-2.5 px-3">Role</th>
-                <th class="py-2.5 px-3">Nama</th>
-                <th class="py-2.5 px-3">NISN</th>
-                <th class="py-2.5 px-3">Kelas</th>
-                <th class="py-2.5 px-3">Username</th>
-                <th class="py-2.5 px-3 text-right">Aksi</th>
+              <tr>
+                <th>Role</th>
+                <th>Nama</th>
+                <th>NISN</th>
+                <th>Kelas</th>
+                <th>Username</th>
+                <th style="text-align:right;">Aksi</th>
               </tr>
             </thead>
-            <tbody id="users-table-body" class="divide-y divide-slate-100">
-              <tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada data.</td></tr>
+            <tbody id="users-table-body">
+              <tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Belum ada data.</td></tr>
             </tbody>
           </table>
         </div>
@@ -482,13 +352,9 @@
     function showToast(msg, type = 'info') {
       const el = document.getElementById('toast');
       el.textContent = msg;
-      el.className = 'fixed bottom-5 right-5 z-50 max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ';
-      if (type === 'error') el.className += 'bg-rose-600';
-      else if (type === 'success') el.className += 'bg-emerald-600';
-      else el.className += 'bg-slate-900';
-      el.classList.remove('hidden');
+      el.className = 'toast-' + type;
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('hidden'), 3600);
+      showToast._t = setTimeout(() => { el.className = 'hidden'; }, 3600);
     }
 
     function togglePasswordVisibility(inputId, btnEl) {
@@ -507,56 +373,26 @@
       let u = String(raw || '').trim();
       if (!u) return '';
       const lastProto = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://'));
-      if (lastProto > 0) {
-        u = u.slice(lastProto);
-      }
+      if (lastProto > 0) u = u.slice(lastProto);
       u = u.replace(/\s+/g, '');
-      if (u && !u.startsWith('http://') && !u.startsWith('https://')) {
-        u = 'https://' + u;
-      }
+      if (u && !u.startsWith('http://') && !u.startsWith('https://')) u = 'https://' + u;
       return u;
-    }
-
-    function getActiveGasUrl() {
-      const fromInput = document.getElementById('login-gas-url')
-        ? cleanGasUrl(document.getElementById('login-gas-url').value)
-        : '';
-      const fromBridgeInput = document.getElementById('bridge-url-input')
-        ? cleanGasUrl(document.getElementById('bridge-url-input').value)
-        : '';
-      const fromStorage = cleanGasUrl(localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
-      return fromBridgeInput || fromInput || state.gasUrl || fromStorage || '';
     }
 
     async function apiCall(action, payload = {}) {
       const url = cleanGasUrl(state.gasUrl || localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
-      if (!url) {
-        throw new Error('URL Drive Bridge / GAS (/exec) belum diisi.');
-      }
+      if (!url) throw new Error('URL Drive Bridge / GAS (/exec) belum diisi.');
 
-      const bodyData = Object.assign({ action }, payload);
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(bodyData),
+        body: JSON.stringify(Object.assign({ action }, payload)),
         redirect: 'follow'
       });
-
-      if (!res.ok) {
-        throw new Error('Gagal terhubung ke server GAS (HTTP ' + res.status + ').');
-      }
-
+      if (!res.ok) throw new Error('Gagal terhubung ke server GAS (HTTP ' + res.status + ').');
       const text = await res.text();
-      let data = null;
-      try {
-        data = JSON.parse(text);
-      } catch (_) {
-        throw new Error('Respons GAS bukan JSON valid. Pastikan Web App di-deploy sebagai Anyone.');
-      }
-
-      if (!data.ok) {
-        throw new Error(data.error || 'Terjadi kesalahan pada server GAS.');
-      }
+      const data = JSON.parse(text);
+      if (!data.ok) throw new Error(data.error || 'Terjadi kesalahan pada server GAS.');
       return data;
     }
 
@@ -622,24 +458,14 @@
       btn.textContent = 'Memverifikasi...';
 
       try {
-        const loginRes = await apiCall('login', {
-          username,
-          password,
-          expectedRole: 'ADMIN'
-        });
-
+        const loginRes = await apiCall('login', { username, password, expectedRole: 'ADMIN' });
         state.adminUser = loginRes.user;
         localStorage.setItem(STORAGE_KEYS.ADMIN_SESSION, JSON.stringify(state.adminUser));
-
         if (loginRes.publicSettings) {
           state.geminiModel = loginRes.publicSettings.geminiModel || state.geminiModel;
           state.cleanupDaysAfterGrade = Number(loginRes.publicSettings.cleanupDaysAfterGrade || 7);
         }
-
-        // Tampilkan dashboard cepat lalu sinkronkan data penuh
-        if (loadCache()) {
-          enterDashboard();
-        }
+        if (loadCache()) enterDashboard();
         await refreshAdminData(false);
         enterDashboard();
         showToast('Berhasil masuk ke Portal Admin.', 'success');
@@ -694,15 +520,14 @@
     }
 
     function renderTopBadges() {
-      const apiBadge = document.getElementById('badge-api-status');
       const count = state.geminiKeys.length;
       const activeNum = count > 0 ? ((state.activeKeyIndex % count) + 1) : 0;
-      apiBadge.textContent = count > 0
+      document.getElementById('badge-api-status').textContent = count > 0
         ? `🔑 ${count} Key (Aktif #${activeNum}) · ${state.geminiModel}`
-        : `🔑 0 Key Tersimpan · ${state.geminiModel}`;
-
-      const bridgeBadge = document.getElementById('badge-bridge-status');
-      bridgeBadge.textContent = state.gasUrl ? '✅ Drive Bridge Aktif' : '⚠ Drive Bridge Belum Diisi';
+        : `🔑 0 Key · ${state.geminiModel}`;
+      document.getElementById('badge-bridge-status').textContent = state.gasUrl
+        ? '✅ Drive Bridge Aktif'
+        : '⚠ Drive Bridge Belum Diisi';
     }
 
     function maskApiKey(k) {
@@ -714,24 +539,22 @@
     function renderApiKeysList() {
       const container = document.getElementById('api-key-list');
       document.getElementById('key-count-label').textContent = state.geminiKeys.length + ' Key';
-
       if (!state.geminiKeys.length) {
-        container.innerHTML = '<p class="text-slate-400 italic">Belum ada API Key Gemini tersimpan.</p>';
+        container.innerHTML = '<div class="muted" style="font-style:italic;">Belum ada API Key Gemini tersimpan.</div>';
         return;
       }
-
       container.innerHTML = state.geminiKeys.map((key, idx) => {
         const isActive = idx === (state.activeKeyIndex % state.geminiKeys.length);
         return `
-          <div class="flex items-center justify-between rounded-lg border ${isActive ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white'} px-2.5 py-1.5">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-slate-600">#${idx + 1}</span>
-              <span class="font-mono text-slate-800">${maskApiKey(key)}</span>
-              ${isActive ? '<span class="rounded bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5">AKTIF</span>' : ''}
+          <div class="row sub-box" style="padding:7px 10px; background:${isActive ? '#fffbeb' : '#ffffff'}; border-color:${isActive ? '#fcd34d' : '#e2e8f0'};">
+            <div class="row-gap">
+              <strong>#${idx + 1}</strong>
+              <span style="font-family:monospace;">${maskApiKey(key)}</span>
+              ${isActive ? '<span style="background:#d97706; color:#fff; font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px;">AKTIF</span>' : ''}
             </div>
-            <div class="flex items-center gap-1.5">
-              ${!isActive ? `<button type="button" onclick="setActiveApiKey(${idx})" class="text-[11px] font-semibold text-teal-700 hover:underline">Pakai</button>` : ''}
-              <button type="button" onclick="removeApiKey(${idx})" class="text-[11px] font-semibold text-rose-600 hover:underline">Hapus</button>
+            <div class="row-gap">
+              ${!isActive ? `<button type="button" class="btn btn-light" style="padding:4px 8px; font-size:11px;" onclick="setActiveApiKey(${idx})">Pakai</button>` : ''}
+              <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="removeApiKey(${idx})">Hapus</button>
             </div>
           </div>
         `;
@@ -742,10 +565,7 @@
       const rawInput = document.getElementById('new-api-key-input').value || '';
       const model = document.getElementById('gemini-model-select').value;
       const incoming = rawInput.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-
       const merged = Array.from(new Set([...state.geminiKeys, ...incoming]));
-      if (!merged.length && !model) return;
-
       try {
         const res = await apiCall('save_settings', {
           geminiKeys: merged,
@@ -784,10 +604,7 @@
       const nextKeys = state.geminiKeys.filter((_, i) => i !== idx);
       const nextActive = nextKeys.length ? Math.min(state.activeKeyIndex, nextKeys.length - 1) : 0;
       try {
-        const res = await apiCall('save_settings', {
-          geminiKeys: nextKeys,
-          activeKeyIndex: nextActive
-        });
+        const res = await apiCall('save_settings', { geminiKeys: nextKeys, activeKeyIndex: nextActive });
         state.geminiKeys = res.settings.geminiKeys || [];
         state.activeKeyIndex = Number(res.settings.activeKeyIndex || 0);
         saveCache();
@@ -807,13 +624,12 @@
       document.getElementById('bridge-url-input').value = cleaned;
       state.gasUrl = cleaned;
       localStorage.setItem(STORAGE_KEYS.GAS_URL, cleaned);
-
       try {
         await apiCall('ping');
         await apiCall('save_settings', { gasBridgeUrl: cleaned });
         saveCache();
         renderAll();
-        showToast('Drive Bridge aktif & tersimpan ke sistem.', 'success');
+        showToast('Drive Bridge aktif & tersimpan.', 'success');
       } catch (err) {
         showToast('Tes koneksi gagal: ' + err.message, 'error');
       }
@@ -867,9 +683,7 @@
       } else {
         state.autoQueueTimer = setInterval(() => {
           if (state.pendingQueueCount > 0) {
-            apiCall('process_ai_queue', { limit: 5 })
-              .then(() => refreshAdminData(false))
-              .catch(() => {});
+            apiCall('process_ai_queue', { limit: 5 }).then(() => refreshAdminData(false)).catch(() => {});
           }
         }, 60000);
         btn.textContent = '⚙ Auto-Nilai (1 Menit): ON';
@@ -907,26 +721,23 @@
       const listEl = document.getElementById('classes-list');
       const selectEl = document.getElementById('template-class-select');
       const prevSelected = selectEl.value;
-
       if (!state.classes.length) {
-        listEl.innerHTML = '<p class="text-slate-400 col-span-2">Belum ada kelas dibuat.</p>';
+        listEl.innerHTML = '<div class="muted">Belum ada kelas dibuat.</div>';
       } else {
         listEl.innerHTML = state.classes.map(c => {
-          const studentCount = state.users.filter(u => u.role === 'STUDENT' && String(u.className) === String(c.className)).length;
+          const count = state.users.filter(u => u.role === 'STUDENT' && String(u.className) === String(c.className)).length;
           return `
-            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <div class="font-bold text-slate-900">${escapeHtml(c.className)}</div>
-              <div class="text-[11px] text-slate-600 mt-0.5">Mapel: ${escapeHtml(c.subjects || 'SKI')} · ${studentCount} Siswa</div>
-              ${c.homeroom ? `<div class="text-[11px] text-slate-500">Wali: ${escapeHtml(c.homeroom)}</div>` : ''}
+            <div class="sub-box" style="padding:10px;">
+              <strong>${escapeHtml(c.className)}</strong>
+              <div class="muted" style="font-size:11px;">Mapel: ${escapeHtml(c.subjects || 'SKI')} · ${count} Siswa</div>
+              ${c.homeroom ? `<div class="muted" style="font-size:11px;">Wali: ${escapeHtml(c.homeroom)}</div>` : ''}
             </div>
           `;
         }).join('');
       }
-
       selectEl.innerHTML = '<option value="">-- Pilih Kelas --</option>' + state.classes.map(c =>
         `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)} (${escapeHtml(c.subjects || 'SKI')})</option>`
       ).join('');
-
       if (prevSelected) selectEl.value = prevSelected;
     }
 
@@ -936,11 +747,7 @@
         showToast('Pilih kelas terlebih dahulu sebelum mengunduh template.', 'error');
         return;
       }
-      const csvRows = [
-        'Nama,NISN,Kelas',
-        `"Contoh Siswa 1","0081234561","${cls}"`,
-        `"Contoh Siswa 2","0081234562","${cls}"`
-      ];
+      const csvRows = ['Nama,NISN,Kelas', `"Contoh Siswa 1","0081234561","${cls}"`, `"Contoh Siswa 2","0081234562","${cls}"`];
       const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -958,18 +765,11 @@
       for (let i = 0; i < line.length; i++) {
         const ch = line[i];
         if (ch === '"') {
-          if (inQuotes && line[i + 1] === '"') {
-            cur += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else { inQuotes = !inQuotes; }
         } else if ((ch === ',' || ch === ';') && !inQuotes) {
-          result.push(cur.trim());
-          cur = '';
-        } else {
-          cur += ch;
-        }
+          result.push(cur.trim()); cur = '';
+        } else { cur += ch; }
       }
       result.push(cur.trim());
       return result;
@@ -979,34 +779,23 @@
       const file = event.target.files?.[0];
       if (!file) return;
       const selectedClass = document.getElementById('template-class-select').value;
-
       try {
         const text = await file.text();
         const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        if (lines.length < 2) {
-          throw new Error('File template kosong atau tidak memiliki baris data siswa.');
-        }
-
+        if (lines.length < 2) throw new Error('File template kosong atau tidak memiliki baris data siswa.');
         const headerCols = parseCsvLine(lines[0]).map(h => h.toLowerCase());
         const nameIdx = headerCols.findIndex(h => h.includes('nama') || h.includes('name'));
         const nisnIdx = headerCols.findIndex(h => h.includes('nisn'));
         const classIdx = headerCols.findIndex(h => h.includes('kelas') || h.includes('class'));
-
         const students = [];
         for (let i = 1; i < lines.length; i++) {
           const cols = parseCsvLine(lines[i]);
           const name = nameIdx >= 0 ? cols[nameIdx] : cols[0];
           const nisn = nisnIdx >= 0 ? cols[nisnIdx] : cols[1];
           const className = (classIdx >= 0 ? cols[classIdx] : cols[2]) || selectedClass;
-          if (name) {
-            students.push({ name, nisn, className });
-          }
+          if (name) students.push({ name, nisn, className });
         }
-
-        if (!students.length) {
-          throw new Error('Tidak ada baris nama siswa yang valid ditemukan.');
-        }
-
+        if (!students.length) throw new Error('Tidak ada baris nama siswa yang valid ditemukan.');
         const res = await apiCall('bulk_import_students', { students });
         state.lastGeneratedAccounts = res.accounts || [];
         renderGeneratedCredentialsBox(state.lastGeneratedAccounts);
@@ -1022,30 +811,19 @@
     function renderGeneratedCredentialsBox(accounts) {
       const box = document.getElementById('generated-credentials-box');
       const wrap = document.getElementById('generated-credentials-table');
-      if (!accounts.length) {
-        box.classList.add('hidden');
-        return;
-      }
+      if (!accounts.length) { box.classList.add('hidden'); return; }
       box.classList.remove('hidden');
       wrap.innerHTML = `
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="border-b border-emerald-200 font-bold">
-              <th class="py-1 pr-2">Nama</th>
-              <th class="py-1 pr-2">NISN</th>
-              <th class="py-1 pr-2">Kelas</th>
-              <th class="py-1 pr-2">Username</th>
-              <th class="py-1">Password Awal</th>
-            </tr>
-          </thead>
+        <table>
+          <thead><tr><th>Nama</th><th>NISN</th><th>Kelas</th><th>Username</th><th>Password Awal</th></tr></thead>
           <tbody>
             ${accounts.map(a => `
-              <tr class="border-b border-emerald-100">
-                <td class="py-1 pr-2">${escapeHtml(a.name)}</td>
-                <td class="py-1 pr-2">${escapeHtml(a.nisn || '-')}</td>
-                <td class="py-1 pr-2">${escapeHtml(a.className || '-')}</td>
-                <td class="py-1 pr-2 font-mono font-semibold">${escapeHtml(a.username)}</td>
-                <td class="py-1 font-mono font-semibold">${escapeHtml(a.password)}</td>
+              <tr>
+                <td>${escapeHtml(a.name)}</td>
+                <td>${escapeHtml(a.nisn || '-')}</td>
+                <td>${escapeHtml(a.className || '-')}</td>
+                <td style="font-family:monospace; font-weight:700;">${escapeHtml(a.username)}</td>
+                <td style="font-family:monospace; font-weight:700;">${escapeHtml(a.password)}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -1076,7 +854,6 @@
       const className = document.getElementById('user-class-input').value.trim();
       const username = document.getElementById('user-username-input').value.trim();
       const password = document.getElementById('user-password-input').value.trim() || '123456';
-
       try {
         await apiCall('upsert_user', { role, name, nisn, className, username, password });
         document.getElementById('user-name-input').value = '';
@@ -1093,30 +870,22 @@
     function renderUsersTable() {
       const tbody = document.getElementById('users-table-body');
       const q = (document.getElementById('user-search-input')?.value || '').toLowerCase().trim();
-
-      const filtered = state.users.filter(u => {
-        if (!q) return true;
-        return [u.role, u.name, u.nisn, u.className, u.username].some(v =>
-          String(v || '').toLowerCase().includes(q)
-        );
-      });
-
+      const filtered = state.users.filter(u => !q || [u.role, u.name, u.nisn, u.className, u.username].some(v => String(v || '').toLowerCase().includes(q)));
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400">Tidak ada akun yang cocok.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Tidak ada akun yang cocok.</td></tr>';
         return;
       }
-
       tbody.innerHTML = filtered.map(u => {
         const isAdmin = String(u.role).toUpperCase() === 'ADMIN';
         return `
           <tr>
-            <td class="py-2.5 px-3 font-bold ${isAdmin ? 'text-amber-700' : 'text-teal-700'}">${escapeHtml(u.role)}</td>
-            <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(u.name)}</td>
-            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(u.nisn || '-')}</td>
-            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(u.className || '-')}</td>
-            <td class="py-2.5 px-3 font-mono text-slate-800">${escapeHtml(u.username)}</td>
-            <td class="py-2.5 px-3 text-right">
-              ${!isAdmin ? `<button type="button" onclick="deleteUserAccount('${escapeAttr(u.username)}')" class="text-rose-600 font-semibold hover:underline">Hapus</button>` : '<span class="text-slate-400">-</span>'}
+            <td style="font-weight:700; color:${isAdmin ? '#b45309' : '#0f766e'};">${escapeHtml(u.role)}</td>
+            <td style="font-weight:600;">${escapeHtml(u.name)}</td>
+            <td class="muted">${escapeHtml(u.nisn || '-')}</td>
+            <td class="muted">${escapeHtml(u.className || '-')}</td>
+            <td style="font-family:monospace;">${escapeHtml(u.username)}</td>
+            <td style="text-align:right;">
+              ${!isAdmin ? `<button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="deleteUserAccount('${escapeAttr(u.username)}')">Hapus</button>` : '<span class="muted">-</span>'}
             </td>
           </tr>
         `;
@@ -1134,18 +903,13 @@
     }
 
     function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function escapeAttr(str) {
       return String(str || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
     }
 
-    // Inisialisasi awal
     (function init() {
       const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
       if (savedUrl) {
@@ -1153,7 +917,6 @@
         document.getElementById('login-gas-url').value = savedUrl;
         document.getElementById('gas-url-login-box').classList.add('hidden');
       }
-
       try {
         const savedSession = localStorage.getItem(STORAGE_KEYS.ADMIN_SESSION);
         if (savedSession && state.gasUrl) {
