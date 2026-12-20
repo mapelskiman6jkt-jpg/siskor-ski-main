@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SISKOR-SKI — Portal Guru &amp; Siswa</title>
-  <script src="[https://unpkg.com/mammoth/mammoth.browser.min.js](https://unpkg.com/mammoth/mammoth.browser.min.js)"></script>
-  <script src="[https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js)"></script>
+  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -85,7 +85,7 @@
         <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Ekstrak otomatis 2 dokumen Word, Excel, PDF, JPEG, PNG jadi 1 GForm terpadu. Rubrik Essay/Resume/Tugas bisa ketik manual atau upload file.</p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Input soal manual atau dokumen. Rubrik penilaian Essay/Resume/Tugas bebas pilih manual atau upload Word/Excel/PDF/Gambar secara terpisah.</p>
         </button>
       </div>
     </div>
@@ -196,14 +196,18 @@
                 </div>
                 <div id="score-plan-summary" style="margin-top:8px; font-size:12px; font-weight:700; color:#0f766e;">Total Rencana PG: 10 soal × 10 poin = 100 poin</div>
               </div>
+
+              <!-- BOX INPUT SOAL (INDEPENDEN) -->
               <div class="sub-box stack" style="gap:10px;">
                 <div class="row">
-                  <strong id="input-section-title" style="font-size:12px;">📥 Input Soal &amp; Kunci Jawaban (PG)</strong>
+                  <strong id="input-section-title" style="font-size:12px;">📥 1. Input Soal &amp; Kunci Jawaban (PG)</strong>
                   <select id="q-input-mode" style="width:auto;" onchange="toggleQuestionInputMode(); saveTeacherDraft();">
-                    <option value="MANUAL">Input Manual</option>
-                    <option value="FILE">Upload 2 Dokumen (Word/Excel/PDF/JPG/PNG)</option>
+                    <option value="MANUAL">Input Soal Manual</option>
+                    <option value="FILE">Upload Dokumen Soal</option>
                   </select>
                 </div>
+
+                <!-- MODE MANUAL SOAL -->
                 <div id="mode-manual-box" class="stack" style="gap:8px;">
                   <div><label for="q-draft-text">Butir Pertanyaan</label><textarea id="q-draft-text" rows="2" dir="auto" oninput="saveTeacherDraft()"></textarea></div>
                   <div><label for="q-draft-image">Lampiran Gambar Soal (Opsional)</label><input id="q-draft-image" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleDraftImageChange(event)" /></div>
@@ -221,33 +225,42 @@
                       <option value="4">Kunci Benar: Pilihan E</option>
                     </select>
                   </div>
-                  <!-- RUBRIK ESSAY DENGAN PILIHAN MANUAL / UPLOAD -->
-                  <div id="essay-rubric-box" class="hidden stack" style="gap:8px;">
-                    <div class="row">
-                      <label style="margin:0;">Rubrik / Kriteria Penilaian Essay</label>
-                      <select id="essay-rubric-mode" style="width:auto;" onchange="toggleRubricMode('essay')">
-                        <option value="MANUAL">Ketik Manual</option>
-                        <option value="FILE">Upload MS Word / Excel / PDF / Gambar</option>
-                      </select>
-                    </div>
-                    <div id="essay-rubric-file-box" class="hidden row-gap">
-                      <input id="essay-rubric-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" style="flex:1;" />
-                      <button id="btn-extract-essay-rubric" type="button" class="btn btn-dark" onclick="extractRubricFromFile('essay')">Ekstrak ke Rubrik</button>
-                    </div>
-                    <textarea id="essay-rubric-input" rows="3" dir="auto" placeholder="Ketik kriteria penilaian atau ekstrak otomatis dari file Word/Excel/PDF..." oninput="saveTeacherDraft()"></textarea>
-                  </div>
-                  <div class="row">
-                    <button type="button" class="btn btn-dark" onclick="addDraftQuestion()">+ Tambah Butir Soal</button>
-                    <span id="draft-count-label" class="muted" style="font-weight:700;">0 butir soal</span>
-                  </div>
                 </div>
+
+                <!-- MODE UPLOAD DOKUMEN SOAL -->
                 <div id="mode-file-box" class="hidden stack" style="gap:10px;">
-                  <div><label for="import-soal-file">1. Dokumen Soal (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label><input id="import-soal-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" /></div>
-                  <div><label id="import-second-label" for="import-kunci-file">2. Dokumen Kunci Jawaban PG (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label><input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" /></div>
-                  <button id="btn-parse-docs" type="button" class="btn btn-dark" onclick="processTwoDocumentImport()">+ Ekstrak &amp; Pasangkan 2 Dokumen</button>
-                  <div class="muted" style="line-height:1.45;">Mendukung <strong>Word, Excel, PDF, JPEG, PNG, CSV, TXT</strong>. AI akan langsung membaca &amp; memasangkan setiap nomor soal dengan pilihan A–E dan kunci jawabannya menjadi 1 Google Form.</div>
+                  <div><label for="import-soal-file">Dokumen Soal (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label><input id="import-soal-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" /></div>
+                  <div id="pg-import-key-box">
+                    <label for="import-kunci-file">Dokumen Kunci Jawaban PG (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label>
+                    <input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" />
+                  </div>
+                  <div class="muted" style="line-height:1.45;">Mendukung <strong>Word, Excel, PDF, JPEG, PNG, CSV, TXT</strong>.</div>
                 </div>
               </div>
+
+              <!-- BOX KRITERIA / RUBRIK PENILAIAN ESSAY (INDEPENDEN: BERLAKU UNTUK SOAL MANUAL MAUPUN DOKUMEN) -->
+              <div id="essay-rubric-box" class="hidden sub-box stack" style="gap:8px;">
+                <div class="row">
+                  <strong style="font-size:12px;">📋 2. Kriteria / Rubrik Penilaian Essay</strong>
+                  <select id="essay-rubric-mode" style="width:auto;" onchange="toggleRubricMode('essay'); saveTeacherDraft();">
+                    <option value="MANUAL">Ketik Manual</option>
+                    <option value="FILE">Upload Dokumen (Word/Excel/PDF/Gambar)</option>
+                  </select>
+                </div>
+                <div id="essay-rubric-file-box" class="hidden row-gap">
+                  <input id="essay-rubric-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" style="flex:1;" />
+                  <button id="btn-extract-essay-rubric" type="button" class="btn btn-dark" onclick="extractRubricFromFile('essay')">Ekstrak ke Rubrik</button>
+                </div>
+                <textarea id="essay-rubric-input" rows="3" dir="auto" placeholder="Ketik kriteria penilaian manual atau ekstrak otomatis dari dokumen..." oninput="saveTeacherDraft()"></textarea>
+              </div>
+
+              <!-- TOMBOL AKSI TAMBAH / EKSTRAK -->
+              <div class="row">
+                <button id="btn-add-manual-q" type="button" class="btn btn-dark" onclick="addDraftQuestion()">+ Tambah Butir Soal</button>
+                <button id="btn-parse-docs" type="button" class="hidden btn btn-dark" onclick="processTwoDocumentImport()">+ Ekstrak &amp; Pasangkan Soal</button>
+                <span id="draft-count-label" class="muted" style="font-weight:700;">0 butir soal</span>
+              </div>
+
               <div id="draft-questions-preview" style="max-height:200px; overflow-y:auto;" class="stack"></div>
               <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Terbitkan 1 Google Form &amp; Soal ke Siswa</button>
             </form>
@@ -272,20 +285,19 @@
                 <div><label for="task-min-chars">Min. Karakter</label><input id="task-min-chars" type="number" min="0" value="500" /></div>
                 <div><label for="task-max-chars">Maks. Karakter</label><input id="task-max-chars" type="number" min="0" value="2500" /></div>
               </div>
-              <!-- RUBRIK TUGAS DENGAN PILIHAN MANUAL / UPLOAD -->
               <div class="sub-box stack" style="gap:8px;">
                 <div class="row">
                   <label style="margin:0;">Rubrik / Kriteria Penilaian AI</label>
                   <select id="task-rubric-mode" style="width:auto;" onchange="toggleRubricMode('task')">
                     <option value="MANUAL">Ketik Manual</option>
-                    <option value="FILE">Upload MS Word / Excel / PDF / Gambar</option>
+                    <option value="FILE">Upload Dokumen (Word/Excel/PDF/Gambar)</option>
                   </select>
                 </div>
                 <div id="task-rubric-file-box" class="hidden row-gap">
                   <input id="task-rubric-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" style="flex:1;" />
                   <button id="btn-extract-task-rubric" type="button" class="btn btn-dark" onclick="extractRubricFromFile('task')">Ekstrak ke Rubrik</button>
                 </div>
-                <textarea id="task-rubric" rows="4" dir="auto" placeholder="Ketik kriteria penilaian atau ekstrak otomatis dari file MS Word / Excel / PDF..."></textarea>
+                <textarea id="task-rubric" rows="4" dir="auto" placeholder="Ketik kriteria penilaian manual atau ekstrak otomatis dari dokumen..."></textarea>
               </div>
               <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">+ Publikasikan Tugas / Resume / Link</button>
             </form>
@@ -416,7 +428,6 @@
       return '';
     }
 
-    /* === PILIHAN MODE RUBRIK (MANUAL / UPLOAD WORD/EXCEL/PDF/GAMBAR) === */
     function toggleRubricMode(scope) {
       const isEssay = scope === 'essay';
       const mode = document.getElementById(isEssay ? 'essay-rubric-mode' : 'task-rubric-mode').value;
@@ -431,8 +442,7 @@
       const file = fileInput?.files?.[0];
       if (!file) { showToast('Pilih file rubrik (Word/Excel/PDF/Gambar) terlebih dahulu.', 'error'); return; }
 
-      btn.disabled = true;
-      btn.textContent = '⏳ Membaca...';
+      btn.disabled = true; btn.textContent = '⏳ Membaca...';
       try {
         const textOffice = await extractTextIfOffice(file);
         if (textOffice.trim()) {
@@ -441,21 +451,13 @@
           showToast('Rubrik berhasil diekstrak dari ' + file.name, 'success');
         } else {
           const base64 = await readFileAsBase64(file);
-          const res = await callGas('extract_rubric_document', {
-            fileName: file.name,
-            fileMime: file.type || 'application/octet-stream',
-            fileBase64: base64
-          });
+          const res = await callGas('extract_rubric_document', { fileName: file.name, fileMime: file.type || 'application/octet-stream', fileBase64: base64 });
           textarea.value = res.rubricText || '';
           if (isEssay) saveTeacherDraft();
           showToast(res.message || 'Rubrik berhasil diekstrak!', 'success');
         }
-      } catch (err) {
-        showToast('Gagal mengekstrak rubrik: ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Ekstrak ke Rubrik';
-      }
+      } catch (err) { showToast('Gagal mengekstrak rubrik: ' + err.message, 'error'); }
+      finally { btn.disabled = false; btn.textContent = 'Ekstrak ke Rubrik'; }
     }
 
     function getCurrentPointsPerQuestion() {
@@ -481,7 +483,8 @@
           showTimer: !!document.getElementById('q-show-timer')?.checked, requireEmail: !!document.getElementById('q-require-email')?.checked,
           targetPgCount: document.getElementById('q-target-pg-count')?.value || '10', targetPgScore: document.getElementById('q-target-pg-score')?.value || '10',
           targetEssayCount: document.getElementById('q-target-essay-count')?.value || '2', targetEssayScore: document.getElementById('q-target-essay-score')?.value || '25',
-          inputMode: document.getElementById('q-input-mode')?.value || 'MANUAL', draftQuestions: appState.draftQuestions
+          inputMode: document.getElementById('q-input-mode')?.value || 'MANUAL', essayRubricMode: document.getElementById('essay-rubric-mode')?.value || 'MANUAL',
+          essayRubricText: document.getElementById('essay-rubric-input')?.value || '', draftQuestions: appState.draftQuestions
         };
         localStorage.setItem(STORAGE.TEACHER_DRAFT, JSON.stringify(draft));
         const badge = document.getElementById('draft-saved-badge');
@@ -509,8 +512,10 @@
         if (d.targetEssayCount !== undefined) document.getElementById('q-target-essay-count').value = d.targetEssayCount;
         if (d.targetEssayScore !== undefined) document.getElementById('q-target-essay-score').value = d.targetEssayScore;
         if (d.inputMode) document.getElementById('q-input-mode').value = d.inputMode;
+        if (d.essayRubricMode) document.getElementById('essay-rubric-mode').value = d.essayRubricMode;
+        if (d.essayRubricText) document.getElementById('essay-rubric-input').value = d.essayRubricText;
         if (Array.isArray(d.draftQuestions)) appState.draftQuestions = d.draftQuestions;
-        toggleQuestionInputMode(); syncTypeLabels(); updateScoreSummary(); renderDraftQuestions();
+        toggleQuestionInputMode(); toggleRubricMode('essay'); syncTypeLabels(); updateScoreSummary(); renderDraftQuestions();
       } catch (_) {}
     }
 
@@ -529,16 +534,20 @@
       document.getElementById('pg-score-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-score-box').classList.toggle('hidden', !isEssay);
       document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
+      document.getElementById('pg-import-key-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-rubric-box').classList.toggle('hidden', !isEssay);
-      document.getElementById('input-section-title').textContent = isEssay ? '📥 Input Soal & Rubrik (Essay)' : '📥 Input Soal & Kunci Jawaban (PG)';
-      document.getElementById('import-second-label').textContent = isEssay ? '2. Dokumen Rubrik / Ketentuan Essay (.docx, .xlsx, .pdf, .jpg, .png, .txt)' : '2. Dokumen Kunci Jawaban PG (.docx, .xlsx, .pdf, .jpg, .png, .txt)';
+      document.getElementById('input-section-title').textContent = isEssay ? '📥 1. Input Soal Essay / Uraian' : '📥 1. Input Soal & Kunci Jawaban (PG)';
+      toggleQuestionInputMode();
       updateScoreSummary();
     }
 
     function toggleQuestionInputMode() {
       const mode = document.getElementById('q-input-mode').value;
-      document.getElementById('mode-manual-box').classList.toggle('hidden', mode !== 'MANUAL');
-      document.getElementById('mode-file-box').classList.toggle('hidden', mode !== 'FILE');
+      const isFile = mode === 'FILE';
+      document.getElementById('mode-manual-box').classList.toggle('hidden', isFile);
+      document.getElementById('mode-file-box').classList.toggle('hidden', !isFile);
+      document.getElementById('btn-add-manual-q').classList.toggle('hidden', isFile);
+      document.getElementById('btn-parse-docs').classList.toggle('hidden', !isFile);
     }
 
     function handleDraftImageChange(event) {
@@ -552,15 +561,33 @@
 
     async function processTwoDocumentImport() {
       const soalFile = document.getElementById('import-soal-file')?.files?.[0];
-      const keyFile = document.getElementById('import-kunci-file')?.files?.[0];
       const questionType = document.getElementById('q-draft-type').value;
+      const isEssay = questionType === 'ESSAY';
+      const keyFile = isEssay ? document.getElementById('essay-rubric-file')?.files?.[0] : document.getElementById('import-kunci-file')?.files?.[0];
+      const manualEssayRubric = document.getElementById('essay-rubric-input')?.value.trim() || '';
       const btn = document.getElementById('btn-parse-docs');
-      if (!soalFile || !keyFile) { showToast('Unggah kedua dokumen (Dokumen Soal dan Dokumen Kunci/Rubrik).', 'error'); return; }
 
-      btn.disabled = true; btn.textContent = '⏳ AI sedang membaca & memasangkan 2 dokumen...';
+      if (!soalFile) { showToast('Unggah dokumen soal terlebih dahulu.', 'error'); return; }
+      if (!isEssay && !keyFile) { showToast('Untuk PG, unggah juga Dokumen Kunci Jawaban PG.', 'error'); return; }
+
+      btn.disabled = true; btn.textContent = '⏳ AI sedang membaca dokumen...';
       try {
         const soalText = await extractTextIfOffice(soalFile);
-        const keyText = await extractTextIfOffice(keyFile);
+        let keyText = '';
+        let keyBase64 = '';
+        let keyName = '';
+        let keyMime = 'application/octet-stream';
+
+        if (isEssay && manualEssayRubric) {
+          keyText = manualEssayRubric;
+          keyName = 'rubrik-manual.txt';
+        } else if (keyFile) {
+          keyText = await extractTextIfOffice(keyFile);
+          keyBase64 = keyText ? '' : await readFileAsBase64(keyFile);
+          keyName = keyFile.name;
+          keyMime = keyFile.type || 'application/octet-stream';
+        }
+
         const res = await callGas('parse_two_documents', {
           questionType,
           pointsPerQuestion: getCurrentPointsPerQuestion(),
@@ -568,10 +595,10 @@
           soalMime: soalFile.type || 'application/octet-stream',
           soalText,
           soalBase64: soalText ? '' : await readFileAsBase64(soalFile),
-          keyName: keyFile.name,
-          keyMime: keyFile.type || 'application/octet-stream',
+          keyName,
+          keyMime,
           keyText,
-          keyBase64: keyText ? '' : await readFileAsBase64(keyFile)
+          keyBase64
         });
         if (Array.isArray(res.questions) && res.questions.length > 0) {
           appState.draftQuestions = appState.draftQuestions.concat(res.questions);
@@ -579,7 +606,7 @@
           showToast(res.message || `${res.questions.length} butir soal berhasil dipasangkan!`, 'success');
         } else { showToast('AI tidak menemukan butir soal pada dokumen tersebut.', 'error'); }
       } catch (err) { showToast('Gagal mengekstrak dokumen: ' + err.message, 'error'); }
-      finally { btn.disabled = false; btn.textContent = '+ Ekstrak & Pasangkan 2 Dokumen'; }
+      finally { btn.disabled = false; btn.textContent = '+ Ekstrak & Pasangkan Soal'; }
     }
 
     function openRoleLogin(role) {
@@ -652,8 +679,9 @@
       const question = document.getElementById('q-draft-text').value.trim();
       if (!question) { showToast('Isi teks pertanyaan terlebih dahulu.', 'error'); return; }
       const item = { type, question, points, imageDataUrl: appState.draftImageDataUrl || '' };
-      if (type === 'ESSAY') { item.rubric = document.getElementById('essay-rubric-input').value.trim(); document.getElementById('essay-rubric-input').value = ''; }
-      else {
+      if (type === 'ESSAY') {
+        item.rubric = document.getElementById('essay-rubric-input').value.trim();
+      } else {
         const opts = [0,1,2,3,4].map(i => document.getElementById('opt-' + i).value.trim());
         item.options = opts.filter((v, i) => i < 4 || v !== '').map((v, idx) => v || ('Pilihan ' + LETTERS[idx]));
         item.correctIndex = Math.min(Number(document.getElementById('opt-correct').value || 0), item.options.length - 1);
