@@ -49,6 +49,8 @@
     .status-queue { display: inline-block; background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700; }
     .status-done { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700; }
     .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+    .q-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; }
+    .q-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
     .info-box { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #115e59; }
     .warn-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; color: #991b1b; text-align: center; }
     .muted { font-size: 11px; color: #64748b; }
@@ -85,7 +87,7 @@
         <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Input soal manual atau dokumen. Rubrik penilaian Essay/Resume/Tugas bebas pilih manual atau upload Word/Excel/PDF/Gambar secara terpisah.</p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Input soal manual bernomor (1, 2, 3...) dengan tombol tambah, atau upload dokumen. Rubrik penilaian Essay bebas pilih manual atau dokumen.</p>
         </button>
       </div>
     </div>
@@ -207,24 +209,10 @@
                   </select>
                 </div>
 
-                <!-- MODE MANUAL SOAL -->
-                <div id="mode-manual-box" class="stack" style="gap:8px;">
-                  <div><label for="q-draft-text">Butir Pertanyaan</label><textarea id="q-draft-text" rows="2" dir="auto" oninput="saveTeacherDraft()"></textarea></div>
-                  <div><label for="q-draft-image">Lampiran Gambar Soal (Opsional)</label><input id="q-draft-image" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleDraftImageChange(event)" /></div>
-                  <div id="pg-options-box" class="grid-2" style="gap:8px;">
-                    <input id="opt-0" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan A" />
-                    <input id="opt-1" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan B" />
-                    <input id="opt-2" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan C" />
-                    <input id="opt-3" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan D" />
-                    <input id="opt-4" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan E (opsional)" style="grid-column:1 / -1;" />
-                    <select id="opt-correct" onchange="saveTeacherDraft()" style="grid-column:1 / -1; background:#f8fafc;">
-                      <option value="0">Kunci Benar: Pilihan A</option>
-                      <option value="1">Kunci Benar: Pilihan B</option>
-                      <option value="2">Kunci Benar: Pilihan C</option>
-                      <option value="3">Kunci Benar: Pilihan D</option>
-                      <option value="4">Kunci Benar: Pilihan E</option>
-                    </select>
-                  </div>
+                <!-- MODE MANUAL SOAL: LANGSUNG TAMPIL SOAL NOMOR 1, 2, 3... -->
+                <div id="mode-manual-box" class="stack" style="gap:10px;">
+                  <div id="manual-questions-list" class="stack" style="gap:10px;"></div>
+                  <button type="button" class="btn btn-dark" style="width:100%;" onclick="addNewManualQuestionCard()">+ Tambah Soal Nomor Berikutnya</button>
                 </div>
 
                 <!-- MODE UPLOAD DOKUMEN SOAL -->
@@ -234,11 +222,12 @@
                     <label for="import-kunci-file">Dokumen Kunci Jawaban PG (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label>
                     <input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" />
                   </div>
-                  <div class="muted" style="line-height:1.45;">Mendukung <strong>Word, Excel, PDF, JPEG, PNG, CSV, TXT</strong>.</div>
+                  <button id="btn-parse-docs" type="button" class="btn btn-dark" style="width:100%;" onclick="processTwoDocumentImport()">+ Ekstrak &amp; Pasangkan Soal dari Dokumen</button>
+                  <div id="file-extracted-preview" style="max-height:200px; overflow-y:auto;" class="stack"></div>
                 </div>
               </div>
 
-              <!-- BOX KRITERIA / RUBRIK PENILAIAN ESSAY (INDEPENDEN: BERLAKU UNTUK SOAL MANUAL MAUPUN DOKUMEN) -->
+              <!-- BOX KRITERIA / RUBRIK PENILAIAN ESSAY (INDEPENDEN: BERLAKU UNTUK MANUAL MAUPUN DOKUMEN) -->
               <div id="essay-rubric-box" class="hidden sub-box stack" style="gap:8px;">
                 <div class="row">
                   <strong style="font-size:12px;">📋 2. Kriteria / Rubrik Penilaian Essay</strong>
@@ -254,14 +243,11 @@
                 <textarea id="essay-rubric-input" rows="3" dir="auto" placeholder="Ketik kriteria penilaian manual atau ekstrak otomatis dari dokumen..." oninput="saveTeacherDraft()"></textarea>
               </div>
 
-              <!-- TOMBOL AKSI TAMBAH / EKSTRAK -->
               <div class="row">
-                <button id="btn-add-manual-q" type="button" class="btn btn-dark" onclick="addDraftQuestion()">+ Tambah Butir Soal</button>
-                <button id="btn-parse-docs" type="button" class="hidden btn btn-dark" onclick="processTwoDocumentImport()">+ Ekstrak &amp; Pasangkan Soal</button>
-                <span id="draft-count-label" class="muted" style="font-weight:700;">0 butir soal</span>
+                <span id="draft-count-label" class="muted" style="font-weight:700;">1 kolom soal siap diisi</span>
+                <button type="button" class="btn btn-light" onclick="clearAllDraftQuestions()">Kosongkan Semua Soal</button>
               </div>
 
-              <div id="draft-questions-preview" style="max-height:200px; overflow-y:auto;" class="stack"></div>
               <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Terbitkan 1 Google Form &amp; Soal ke Siswa</button>
             </form>
           </div>
@@ -380,8 +366,26 @@
   <script>
     const MAX_STUDENT_FILE_BYTES = 300 * 1024;
     const LETTERS = ['A', 'B', 'C', 'D', 'E'];
-    const STORAGE = { GAS_URL: 'siskor_gas_url_v1', USER_SESSION: 'siskor_user_session_v1', TEACHER_DRAFT: 'siskor_teacher_draft_v1' };
-    let appState = { gasUrl: '', selectedRole: 'STUDENT', user: null, classes: [], assignments: [], submissions: [], draftQuestions: [], draftImageDataUrl: '', activeExam: null, examTimerInterval: null, examSecondsLeft: 2700, antiCheatStrikes: 0, examExpired: false, selectedFilePayload: null };
+    const STORAGE = { GAS_URL: 'siskor_gas_url_v1', USER_SESSION: 'siskor_user_session_v1', TEACHER_DRAFT: 'siskor_teacher_draft_v2' };
+
+    function createEmptyQuestion(type = 'PG', points = 10) {
+      return {
+        type,
+        question: '',
+        points,
+        imageDataUrl: '',
+        options: ['', '', '', '', ''],
+        correctIndex: 0,
+        rubric: ''
+      };
+    }
+
+    let appState = {
+      gasUrl: '', selectedRole: 'STUDENT', user: null, classes: [], assignments: [], submissions: [],
+      manualQuestions: [createEmptyQuestion('PG', 10)],
+      fileQuestions: [],
+      activeExam: null, examTimerInterval: null, examSecondsLeft: 2700, antiCheatStrikes: 0, examExpired: false, selectedFilePayload: null
+    };
 
     function showToast(msg, type = 'info') {
       const el = document.getElementById('toast');
@@ -462,7 +466,7 @@
 
     function getCurrentPointsPerQuestion() {
       const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
-      return Math.max(1, Number(isEssay ? (document.getElementById('q-target-essay-score')?.value || 10) : (document.getElementById('q-target-pg-score')?.value || 2)));
+      return Math.max(1, Number(isEssay ? (document.getElementById('q-target-essay-score')?.value || 25) : (document.getElementById('q-target-pg-score')?.value || 10)));
     }
 
     function formatSubmissionStatus(s) {
@@ -472,6 +476,107 @@
         return { label: 'Dalam antrian penilaian', cls: 'status-queue' };
       }
       return { label: s.status || 'DINILAI', cls: 'status-done' };
+    }
+
+    /* ================= RENDER KARTU SOAL MANUAL (NO 1, 2, 3...) ================= */
+    function renderManualQuestionCards() {
+      const container = document.getElementById('manual-questions-list');
+      const currentType = document.getElementById('q-draft-type').value;
+      const isEssay = currentType === 'ESSAY';
+
+      if (!appState.manualQuestions.length) {
+        appState.manualQuestions.push(createEmptyQuestion(currentType, getCurrentPointsPerQuestion()));
+      }
+
+      container.innerHTML = appState.manualQuestions.map((q, idx) => {
+        const optsHtml = isEssay ? '' : `
+          <div class="grid-2" style="gap:6px; margin-top:6px;">
+            ${[0,1,2,3,4].map(oIdx => `
+              <input type="text" dir="auto" value="${escapeAttr(q.options?.[oIdx] || '')}"
+                placeholder="Pilihan ${LETTERS[oIdx]}${oIdx === 4 ? ' (opsional)' : ''}"
+                style="${oIdx === 4 ? 'grid-column:1 / -1;' : ''}"
+                oninput="updateManualOption(${idx}, ${oIdx}, this.value)" />
+            `).join('')}
+            <select style="grid-column:1 / -1; background:#f8fafc;" onchange="updateManualCorrect(${idx}, this.value)">
+              ${[0,1,2,3,4].map(oIdx => `<option value="${oIdx}" ${Number(q.correctIndex) === oIdx ? 'selected' : ''}>Kunci Benar: Pilihan ${LETTERS[oIdx]}</option>`).join('')}
+            </select>
+          </div>`;
+
+        return `
+          <div class="q-card">
+            <div class="q-card-head">
+              <strong style="font-size:12px; color:#0f766e;">Soal Nomor ${idx + 1} (${isEssay ? 'Essay' : 'PG'})</strong>
+              ${appState.manualQuestions.length > 1 ? `<button type="button" class="btn btn-rose" style="padding:3px 8px; font-size:11px;" onclick="removeManualQuestionCard(${idx})">Hapus No. ${idx + 1}</button>` : ''}
+            </div>
+            <textarea rows="2" dir="auto" placeholder="Tulis pertanyaan nomor ${idx + 1} di sini..." oninput="updateManualText(${idx}, this.value)">${escapeHtml(q.question || '')}</textarea>
+            <div style="margin-top:6px;">
+              <label>Lampiran Gambar Soal No. ${idx + 1} (Opsional)</label>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onchange="handleManualImageChange(${idx}, event)" />
+              ${q.imageDataUrl ? `<div class="muted" style="color:#059669; margin-top:2px;">✓ Gambar terlampir</div>` : ''}
+            </div>
+            ${optsHtml}
+          </div>`;
+      }).join('');
+
+      updateDraftCountLabel();
+    }
+
+    function addNewManualQuestionCard() {
+      const type = document.getElementById('q-draft-type').value;
+      appState.manualQuestions.push(createEmptyQuestion(type, getCurrentPointsPerQuestion()));
+      renderManualQuestionCards();
+      saveTeacherDraft();
+    }
+    function removeManualQuestionCard(idx) {
+      appState.manualQuestions.splice(idx, 1);
+      renderManualQuestionCards();
+      saveTeacherDraft();
+    }
+    function updateManualText(idx, val) { appState.manualQuestions[idx].question = val; saveTeacherDraft(); }
+    function updateManualOption(idx, optIdx, val) {
+      if (!Array.isArray(appState.manualQuestions[idx].options)) appState.manualQuestions[idx].options = ['', '', '', '', ''];
+      appState.manualQuestions[idx].options[optIdx] = val;
+      saveTeacherDraft();
+    }
+    function updateManualCorrect(idx, val) { appState.manualQuestions[idx].correctIndex = Number(val || 0); saveTeacherDraft(); }
+    function handleManualImageChange(idx, event) {
+      const file = event.target.files?.[0];
+      if (!file) { appState.manualQuestions[idx].imageDataUrl = ''; saveTeacherDraft(); return; }
+      const reader = new FileReader();
+      reader.onload = () => { appState.manualQuestions[idx].imageDataUrl = reader.result; saveTeacherDraft(); renderManualQuestionCards(); };
+      reader.readAsDataURL(file);
+    }
+
+    function renderFileExtractedPreview() {
+      document.getElementById('file-extracted-preview').innerHTML = appState.fileQuestions.map((q, idx) => {
+        const keyInfo = q.type === 'PG' ? ` · Kunci: <b>${LETTERS[q.correctIndex] || 'A'}</b>` : ' · Rubrik AI';
+        const optsInfo = (q.type === 'PG' && Array.isArray(q.options)) ? `<div class="muted" style="margin-top:2px;">${q.options.map((o, i) => `${LETTERS[i]}. ${escapeHtml(o)}`).join(' | ')}</div>` : '';
+        return `<div class="row sub-box" style="padding:7px 10px;"><div><span class="rich-text"><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (<b>${q.points} poin</b>${keyInfo})</span>${optsInfo}</div><button type="button" class="btn btn-rose" style="padding:3px 7px; font-size:11px;" onclick="removeFileQuestion(${idx})">✕</button></div>`;
+      }).join('');
+      updateDraftCountLabel();
+    }
+    function removeFileQuestion(idx) { appState.fileQuestions.splice(idx, 1); renderFileExtractedPreview(); saveTeacherDraft(); }
+
+    function clearAllDraftQuestions() {
+      if (!confirm('Kosongkan semua soal di draf saat ini?')) return;
+      const type = document.getElementById('q-draft-type').value;
+      appState.manualQuestions = [createEmptyQuestion(type, getCurrentPointsPerQuestion())];
+      appState.fileQuestions = [];
+      renderManualQuestionCards();
+      renderFileExtractedPreview();
+      saveTeacherDraft();
+    }
+
+    function updateDraftCountLabel() {
+      const mode = document.getElementById('q-input-mode')?.value || 'MANUAL';
+      const el = document.getElementById('draft-count-label');
+      if (!el) return;
+      if (mode === 'MANUAL') {
+        const filled = appState.manualQuestions.filter(q => String(q.question || '').trim() !== '').length;
+        el.textContent = `${appState.manualQuestions.length} kolom soal (${filled} terisi)`;
+      } else {
+        el.textContent = `${appState.fileQuestions.length} butir soal dari dokumen`;
+      }
     }
 
     function saveTeacherDraft() {
@@ -484,18 +589,21 @@
           targetPgCount: document.getElementById('q-target-pg-count')?.value || '10', targetPgScore: document.getElementById('q-target-pg-score')?.value || '10',
           targetEssayCount: document.getElementById('q-target-essay-count')?.value || '2', targetEssayScore: document.getElementById('q-target-essay-score')?.value || '25',
           inputMode: document.getElementById('q-input-mode')?.value || 'MANUAL', essayRubricMode: document.getElementById('essay-rubric-mode')?.value || 'MANUAL',
-          essayRubricText: document.getElementById('essay-rubric-input')?.value || '', draftQuestions: appState.draftQuestions
+          essayRubricText: document.getElementById('essay-rubric-input')?.value || '',
+          manualQuestions: appState.manualQuestions,
+          fileQuestions: appState.fileQuestions
         };
         localStorage.setItem(STORAGE.TEACHER_DRAFT, JSON.stringify(draft));
         const badge = document.getElementById('draft-saved-badge');
-        if (badge) badge.textContent = '💾 Tersimpan (' + appState.draftQuestions.length + ' soal)';
+        if (badge) badge.textContent = '💾 Draf tersimpan otomatis';
+        updateDraftCountLabel();
       } catch (_) {}
     }
 
     function restoreTeacherDraft() {
       try {
         const raw = localStorage.getItem(STORAGE.TEACHER_DRAFT);
-        if (!raw) return;
+        if (!raw) { renderManualQuestionCards(); return; }
         const d = JSON.parse(raw);
         if (d.title) document.getElementById('q-title').value = d.title;
         if (d.subject) document.getElementById('q-subject').value = d.subject;
@@ -514,9 +622,10 @@
         if (d.inputMode) document.getElementById('q-input-mode').value = d.inputMode;
         if (d.essayRubricMode) document.getElementById('essay-rubric-mode').value = d.essayRubricMode;
         if (d.essayRubricText) document.getElementById('essay-rubric-input').value = d.essayRubricText;
-        if (Array.isArray(d.draftQuestions)) appState.draftQuestions = d.draftQuestions;
-        toggleQuestionInputMode(); toggleRubricMode('essay'); syncTypeLabels(); updateScoreSummary(); renderDraftQuestions();
-      } catch (_) {}
+        if (Array.isArray(d.manualQuestions) && d.manualQuestions.length) appState.manualQuestions = d.manualQuestions;
+        if (Array.isArray(d.fileQuestions)) appState.fileQuestions = d.fileQuestions;
+        syncTypeLabels(); toggleRubricMode('essay'); updateScoreSummary(); renderManualQuestionCards(); renderFileExtractedPreview();
+      } catch (_) { renderManualQuestionCards(); }
     }
 
     function updateScoreSummary() {
@@ -533,11 +642,11 @@
       const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
       document.getElementById('pg-score-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-score-box').classList.toggle('hidden', !isEssay);
-      document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
       document.getElementById('pg-import-key-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-rubric-box').classList.toggle('hidden', !isEssay);
       document.getElementById('input-section-title').textContent = isEssay ? '📥 1. Input Soal Essay / Uraian' : '📥 1. Input Soal & Kunci Jawaban (PG)';
       toggleQuestionInputMode();
+      renderManualQuestionCards();
       updateScoreSummary();
     }
 
@@ -546,17 +655,7 @@
       const isFile = mode === 'FILE';
       document.getElementById('mode-manual-box').classList.toggle('hidden', isFile);
       document.getElementById('mode-file-box').classList.toggle('hidden', !isFile);
-      document.getElementById('btn-add-manual-q').classList.toggle('hidden', isFile);
-      document.getElementById('btn-parse-docs').classList.toggle('hidden', !isFile);
-    }
-
-    function handleDraftImageChange(event) {
-      const file = event.target.files?.[0];
-      appState.draftImageDataUrl = '';
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => { appState.draftImageDataUrl = reader.result; };
-      reader.readAsDataURL(file);
+      updateDraftCountLabel();
     }
 
     async function processTwoDocumentImport() {
@@ -573,11 +672,7 @@
       btn.disabled = true; btn.textContent = '⏳ AI sedang membaca dokumen...';
       try {
         const soalText = await extractTextIfOffice(soalFile);
-        let keyText = '';
-        let keyBase64 = '';
-        let keyName = '';
-        let keyMime = 'application/octet-stream';
-
+        let keyText = '', keyBase64 = '', keyName = '', keyMime = 'application/octet-stream';
         if (isEssay && manualEssayRubric) {
           keyText = manualEssayRubric;
           keyName = 'rubrik-manual.txt';
@@ -595,18 +690,15 @@
           soalMime: soalFile.type || 'application/octet-stream',
           soalText,
           soalBase64: soalText ? '' : await readFileAsBase64(soalFile),
-          keyName,
-          keyMime,
-          keyText,
-          keyBase64
+          keyName, keyMime, keyText, keyBase64
         });
         if (Array.isArray(res.questions) && res.questions.length > 0) {
-          appState.draftQuestions = appState.draftQuestions.concat(res.questions);
-          renderDraftQuestions(); saveTeacherDraft();
+          appState.fileQuestions = appState.fileQuestions.concat(res.questions);
+          renderFileExtractedPreview(); saveTeacherDraft();
           showToast(res.message || `${res.questions.length} butir soal berhasil dipasangkan!`, 'success');
         } else { showToast('AI tidak menemukan butir soal pada dokumen tersebut.', 'error'); }
       } catch (err) { showToast('Gagal mengekstrak dokumen: ' + err.message, 'error'); }
-      finally { btn.disabled = false; btn.textContent = '+ Ekstrak & Pasangkan Soal'; }
+      finally { btn.disabled = false; btn.textContent = '+ Ekstrak & Pasangkan Soal dari Dokumen'; }
     }
 
     function openRoleLogin(role) {
@@ -673,38 +765,39 @@
 
     document.getElementById('q-draft-type').addEventListener('change', () => { syncTypeLabels(); saveTeacherDraft(); });
 
-    function addDraftQuestion() {
-      const type = document.getElementById('q-draft-type').value;
-      const points = getCurrentPointsPerQuestion();
-      const question = document.getElementById('q-draft-text').value.trim();
-      if (!question) { showToast('Isi teks pertanyaan terlebih dahulu.', 'error'); return; }
-      const item = { type, question, points, imageDataUrl: appState.draftImageDataUrl || '' };
-      if (type === 'ESSAY') {
-        item.rubric = document.getElementById('essay-rubric-input').value.trim();
-      } else {
-        const opts = [0,1,2,3,4].map(i => document.getElementById('opt-' + i).value.trim());
-        item.options = opts.filter((v, i) => i < 4 || v !== '').map((v, idx) => v || ('Pilihan ' + LETTERS[idx]));
-        item.correctIndex = Math.min(Number(document.getElementById('opt-correct').value || 0), item.options.length - 1);
-        [0,1,2,3,4].forEach(i => { document.getElementById('opt-' + i).value = ''; });
-      }
-      appState.draftQuestions.push(item); appState.draftImageDataUrl = '';
-      document.getElementById('q-draft-text').value = ''; document.getElementById('q-draft-image').value = '';
-      renderDraftQuestions(); saveTeacherDraft(); showToast('Butir soal ditambahkan.', 'success');
-    }
-
-    function renderDraftQuestions() {
-      document.getElementById('draft-count-label').textContent = appState.draftQuestions.length + ' butir soal';
-      document.getElementById('draft-questions-preview').innerHTML = appState.draftQuestions.map((q, idx) => {
-        const keyInfo = q.type === 'PG' ? ` · Kunci: <b>${LETTERS[q.correctIndex] || 'A'}</b>` : ' · Rubrik AI';
-        const optsInfo = (q.type === 'PG' && Array.isArray(q.options)) ? `<div class="muted" style="margin-top:2px;">${q.options.map((o, i) => `${LETTERS[i]}. ${escapeHtml(o)}`).join(' | ')}</div>` : '';
-        return `<div class="row sub-box" style="padding:7px 10px;"><div><span class="rich-text"><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (<b>${q.points} poin</b>${keyInfo})</span>${optsInfo}</div><button type="button" class="btn btn-rose" style="padding:3px 7px; font-size:11px;" onclick="removeDraftQuestion(${idx})">✕</button></div>`;
-      }).join('');
-    }
-    function removeDraftQuestion(idx) { appState.draftQuestions.splice(idx, 1); renderDraftQuestions(); saveTeacherDraft(); }
-
     document.getElementById('gform-builder-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      if (!appState.draftQuestions.length) { showToast('Tambahkan atau ekstrak minimal 1 butir soal terlebih dahulu.', 'error'); return; }
+      const inputMode = document.getElementById('q-input-mode').value;
+      const currentType = document.getElementById('q-draft-type').value;
+      const isEssay = currentType === 'ESSAY';
+      const essayRubricText = document.getElementById('essay-rubric-input')?.value.trim() || '';
+      const pts = getCurrentPointsPerQuestion();
+
+      let finalQuestions = [];
+      if (inputMode === 'MANUAL') {
+        finalQuestions = appState.manualQuestions
+          .filter(q => String(q.question || '').trim() !== '')
+          .map(q => {
+            const base = { type: currentType, question: q.question.trim(), points: pts, imageDataUrl: q.imageDataUrl || '' };
+            if (isEssay) {
+              base.rubric = essayRubricText;
+            } else {
+              const rawOpts = Array.isArray(q.options) ? q.options : ['', '', '', '', ''];
+              const opts = rawOpts.map(v => String(v || '').trim()).filter((v, i) => i < 4 || v !== '').map((v, idx) => v || ('Pilihan ' + LETTERS[idx]));
+              base.options = opts;
+              base.correctIndex = Math.min(Number(q.correctIndex || 0), opts.length - 1);
+            }
+            return base;
+          });
+      } else {
+        finalQuestions = appState.fileQuestions.map(q => Object.assign({}, q, isEssay && essayRubricText ? { rubric: essayRubricText } : {}));
+      }
+
+      if (!finalQuestions.length) {
+        showToast(inputMode === 'MANUAL' ? 'Isi minimal teks pertanyaan pada Soal Nomor 1.' : 'Ekstrak minimal 1 butir soal dari dokumen terlebih dahulu.', 'error');
+        return;
+      }
+
       const title = document.getElementById('q-title').value.trim();
       const className = document.getElementById('q-class').value;
       const subject = document.getElementById('q-subject').value.trim() || 'SKI';
@@ -718,12 +811,17 @@
         startDate: document.getElementById('q-start-date').value,
         dueDate, dueTime, singleUnifiedForm: true
       };
+
       try {
         const res = await callGas('create_gform_quiz', {
           title, className, subject, teacherUsername: appState.user.username, dueDate: dueDate ? `${dueDate} ${dueTime} WIB` : '',
-          questions: appState.draftQuestions.map(q => Object.assign({}, q, { _examMeta: meta }))
+          questions: finalQuestions.map(q => Object.assign({}, q, { _examMeta: meta }))
         });
-        appState.draftQuestions = []; localStorage.removeItem(STORAGE.TEACHER_DRAFT); renderDraftQuestions();
+        appState.manualQuestions = [createEmptyQuestion(currentType, pts)];
+        appState.fileQuestions = [];
+        localStorage.removeItem(STORAGE.TEACHER_DRAFT);
+        renderManualQuestionCards();
+        renderFileExtractedPreview();
         document.getElementById('q-title').value = '';
         await syncCurrentDashboard(false);
         showToast(res.message || 'Google Form terpadu berhasil diterbitkan!', 'success');
