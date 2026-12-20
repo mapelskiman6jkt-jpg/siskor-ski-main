@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SISKOR-SKI — Portal Guru &amp; Siswa</title>
+  <script src="[https://unpkg.com/mammoth/mammoth.browser.min.js](https://unpkg.com/mammoth/mammoth.browser.min.js)"></script>
+  <script src="[https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js)"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -14,32 +16,10 @@
       min-height: 100vh;
     }
     .hidden { display: none !important; }
-    .center-wrap {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
-    }
-    .menu-grid {
-      width: 100%;
-      max-width: 780px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 20px;
-    }
-    .menu-card {
-      padding: 24px;
-      text-align: left;
-      cursor: pointer;
-      transition: transform 0.15s ease;
-    }
+    .center-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.28); }
+    .menu-grid { width: 100%; max-width: 780px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+    .menu-card { padding: 24px; text-align: left; cursor: pointer; transition: transform 0.15s ease; }
     .menu-card:hover { transform: translateY(-3px); }
     .login-card { width: 100%; max-width: 430px; padding: 28px; }
     .dash-wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
@@ -49,82 +29,36 @@
     .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     label { display: block; font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 4px; }
-    .check-label {
-      display: flex; align-items: center; gap: 6px; font-size: 12px;
-      font-weight: 600; color: #0f172a; margin: 0; cursor: pointer;
-    }
+    .check-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0f172a; margin: 0; cursor: pointer; }
     .check-label input { width: auto; }
-    input, select, textarea {
-      width: 100%;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-      background: #ffffff;
-      color: #0f172a;
-      font-family: inherit;
-    }
-    .rich-text {
-      unicode-bidi: plaintext;
-      white-space: pre-wrap;
-      line-height: 1.65;
-    }
+    input, select, textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13px; background: #fff; color: #0f172a; font-family: inherit; }
+    .rich-text { unicode-bidi: plaintext; white-space: pre-wrap; line-height: 1.65; }
     input:focus, select:focus, textarea:focus { outline: 2px solid #0f766e; border-color: #0f766e; }
     .pass-box { position: relative; display: flex; align-items: center; }
     .pass-box input { padding-right: 40px; }
-    .eye-btn {
-      position: absolute; right: 6px; background: transparent; border: none;
-      cursor: pointer; font-size: 15px; padding: 4px 6px;
-    }
-    .btn {
-      border: none; border-radius: 8px; padding: 9px 14px; font-size: 12px;
-      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .btn-dark { background: #0f172a; color: #ffffff; }
-    .btn-teal { background: #0f766e; color: #ffffff; }
-    .btn-emerald { background: #059669; color: #ffffff; }
-    .btn-rose { background: #e11d48; color: #ffffff; }
+    .eye-btn { position: absolute; right: 6px; background: transparent; border: none; cursor: pointer; font-size: 15px; padding: 4px 6px; }
+    .btn { border: none; border-radius: 8px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-teal { background: #0f766e; color: #fff; }
+    .btn-emerald { background: #059669; color: #fff; }
+    .btn-rose { background: #e11d48; color: #fff; }
     .btn-light { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
-    .pill-amber {
-      background: #fffbeb; color: #78350f; border: 1px solid #fcd34d;
-      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-    .pill-green {
-      background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7;
-      border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700;
-    }
-    .status-queue {
-      display: inline-block; background: #fffbeb; color: #92400e;
-      border: 1px solid #fcd34d; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700;
-    }
-    .status-done {
-      display: inline-block; background: #ecfdf5; color: #065f46;
-      border: 1px solid #6ee7b7; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700;
-    }
+    .pill-amber { background: #fffbeb; color: #78350f; border: 1px solid #fcd34d; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .pill-green { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
+    .status-queue { display: inline-block; background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700; }
+    .status-done { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700; }
     .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
-    .info-box {
-      background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px;
-      padding: 10px 12px; font-size: 12px; color: #115e59;
-    }
-    .warn-box {
-      background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px;
-      padding: 14px; font-size: 13px; font-weight: 700; color: #991b1b; text-align: center;
-    }
+    .info-box { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #115e59; }
+    .warn-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; color: #991b1b; text-align: center; }
     .muted { font-size: 11px; color: #64748b; }
     .title-md { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
     th { background: #f8fafc; color: #475569; font-weight: 700; }
-    .modal-backdrop {
-      position: fixed; inset: 0; z-index: 900; background: rgba(2, 6, 23, 0.82);
-      display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto;
-    }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 900; background: rgba(2,6,23,0.82); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
     .modal-card { width: 100%; max-width: 720px; padding: 22px; max-height: 92vh; overflow-y: auto; }
-    #toast {
-      position: fixed; bottom: 18px; right: 18px; z-index: 9999;
-      max-width: 420px; padding: 12px 16px; border-radius: 10px;
-      color: #ffffff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-    }
+    #toast { position: fixed; bottom: 18px; right: 18px; z-index: 9999; max-width: 420px; padding: 12px 16px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
     .toast-info { background: #0f172a; }
     .toast-success { background: #059669; }
     .toast-error { background: #dc2626; }
@@ -137,29 +71,21 @@
   <!-- HALAMAN AWAL -->
   <section id="menu-selection-view" class="center-wrap">
     <div style="width:100%; max-width:780px;" class="stack">
-      <div style="text-align:center; color:#ffffff;">
-        <div style="display:inline-flex; width:48px; height:48px; border-radius:12px; background:#10b981; font-weight:800; align-items:center; justify-content:center; font-size:18px;">
-          SK
-        </div>
+      <div style="text-align:center; color:#fff;">
+        <div style="display:inline-flex; width:48px; height:48px; border-radius:12px; background:#10b981; font-weight:800; align-items:center; justify-content:center; font-size:18px;">SK</div>
         <h1 style="margin:10px 0 4px; font-size:26px; font-weight:800;">SISKOR-SKI &amp; Form Generator</h1>
         <p style="margin:0; font-size:13px; color:#ccfbf1;">Pilih portal sesuai peran Anda untuk melanjutkan</p>
       </div>
-
       <div class="menu-grid">
         <button type="button" class="card menu-card" onclick="openRoleLogin('STUDENT')">
           <div style="font-size:28px; margin-bottom:8px;">🎓</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Siswa</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
-            Kerjakan kuis PG &amp; Essay anti-cheat langsung di aplikasi, kirim link Google Drive/Canva atau file JPEG/PNG/PPTX/Word/PDF (maks. 300 KB), dan pantau nilai.
-          </p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Kerjakan kuis PG &amp; Essay anti-cheat langsung di aplikasi, kirim link GDrive/Canva atau file JPEG/PNG/PPTX/Word/PDF (maks. 300 KB).</p>
         </button>
-
         <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">
-            Pasangkan 2 dokumen PG (Soal + Kunci) jadi 1 GForm terpadu, edit manual sebelum mulai, atur jadwal &amp; rubrik penilaian AI otomatis.
-          </p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Ekstrak otomatis 2 dokumen Word, Excel, PDF, JPEG, PNG jadi 1 GForm terpadu (lengkap soal + pilihan + kunci + poin + acak + timer).</p>
         </button>
       </div>
     </div>
@@ -168,32 +94,24 @@
   <!-- HALAMAN LOGIN -->
   <section id="role-login-view" class="hidden center-wrap">
     <div class="card login-card stack">
-      <button type="button" class="btn btn-light" style="align-self:flex-start; padding:6px 10px;" onclick="backToRoleMenu()">
-        ← Kembali ke pilihan menu
-      </button>
-
+      <button type="button" class="btn btn-light" style="align-self:flex-start; padding:6px 10px;" onclick="backToRoleMenu()">← Kembali ke pilihan menu</button>
       <div>
         <h2 id="login-role-title" class="title-md" style="font-size:20px;">Portal Login</h2>
         <p id="login-role-subtitle" class="muted" style="margin:4px 0 0; font-size:12px;">Masukkan username dan password akun Anda.</p>
       </div>
-
       <form id="role-login-form" class="stack">
         <div>
           <label for="login-username">Username</label>
           <input id="login-username" type="text" placeholder="Masukkan username" required />
         </div>
-
         <div>
           <label for="login-password">Password</label>
           <div class="pass-box">
             <input id="login-password" type="password" placeholder="Masukkan password" required />
-            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('login-password', this)" aria-label="Lihat password">👁️</button>
+            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('login-password', this)">👁️</button>
           </div>
         </div>
-
-        <button id="btn-role-login" type="submit" class="btn btn-teal" style="width:100%; padding:11px; font-size:13px;">
-          Masuk ke Dashboard
-        </button>
+        <button id="btn-role-login" type="submit" class="btn btn-teal" style="width:100%; padding:11px; font-size:13px;">Masuk ke Dashboard</button>
       </form>
     </div>
   </section>
@@ -201,12 +119,9 @@
   <!-- DASHBOARD -->
   <section id="dashboard-view" class="hidden dash-wrap">
     <div class="stack">
-
       <header class="card row" style="padding:16px 20px;">
         <div class="row-gap">
-          <div style="width:42px; height:42px; border-radius:10px; background:#0f766e; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">
-            SK
-          </div>
+          <div style="width:42px; height:42px; border-radius:10px; background:#0f766e; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">SK</div>
           <div>
             <div class="row-gap">
               <strong style="font-size:17px;">SISKOR-SKI</strong>
@@ -216,7 +131,6 @@
             <div id="dash-user-info" class="muted">-</div>
           </div>
         </div>
-
         <div class="row-gap">
           <button type="button" class="pill-amber" onclick="openChangeCredentialsModal()">🔑 Ganti Password</button>
           <button type="button" class="btn btn-light" onclick="syncCurrentDashboard(true)">↻ Sinkronkan</button>
@@ -227,62 +141,37 @@
       <!-- DASHBOARD GURU -->
       <div id="teacher-dashboard" class="hidden stack">
         <div class="grid-2">
-          <!-- PANEL KIRI: BUAT SOAL PG & ESSAY (1 GFORM TERPADU) -->
           <div class="card stack" style="padding:20px;">
             <div class="row">
               <h2 class="title-md">⚡ Buat Soal Google Form (PG &amp; Essay)</h2>
               <span id="draft-saved-badge" class="muted">Draf tersimpan otomatis</span>
             </div>
-
             <form id="gform-builder-form" class="stack" style="gap:12px;">
               <div class="grid-3">
-                <div>
-                  <label for="q-title">Judul Ujian / Kuis</label>
-                  <input id="q-title" type="text" placeholder="Contoh: PH 1" oninput="saveTeacherDraft()" required />
-                </div>
-                <div>
-                  <label for="q-class">Pilih Kelas</label>
-                  <select id="q-class" onchange="saveTeacherDraft()" required><option value="">-- Pilih Kelas --</option></select>
-                </div>
-                <div>
-                  <label for="q-subject">Mata Pelajaran</label>
-                  <input id="q-subject" type="text" value="SKI" placeholder="SKI / Arab / Matematika" oninput="saveTeacherDraft()" />
-                </div>
+                <div><label for="q-title">Judul Ujian / Kuis</label><input id="q-title" type="text" placeholder="Contoh: PH 1" oninput="saveTeacherDraft()" required /></div>
+                <div><label for="q-class">Pilih Kelas</label><select id="q-class" onchange="saveTeacherDraft()" required><option value="">-- Pilih Kelas --</option></select></div>
+                <div><label for="q-subject">Mata Pelajaran</label><input id="q-subject" type="text" value="SKI" oninput="saveTeacherDraft()" /></div>
               </div>
-
-              <!-- Jadwal Mulai, Akhir, Jam Berakhir -->
               <div class="grid-3">
-                <div>
-                  <label for="q-start-date">Tanggal Mulai</label>
-                  <input id="q-start-date" type="date" onchange="saveTeacherDraft()" />
-                </div>
-                <div>
-                  <label for="q-due">Tanggal Akhir</label>
-                  <input id="q-due" type="date" onchange="saveTeacherDraft()" />
-                </div>
-                <div>
-                  <label for="q-due-time">Jam Berakhir (WIB)</label>
-                  <input id="q-due-time" type="time" value="23:59" onchange="saveTeacherDraft()" />
-                </div>
+                <div><label for="q-start-date">Tanggal Mulai</label><input id="q-start-date" type="date" onchange="saveTeacherDraft()" /></div>
+                <div><label for="q-due">Tanggal Akhir</label><input id="q-due" type="date" onchange="saveTeacherDraft()" /></div>
+                <div><label for="q-due-time">Jam Berakhir (WIB)</label><input id="q-due-time" type="time" value="23:59" onchange="saveTeacherDraft()" /></div>
               </div>
-
               <div>
-                <label for="q-draft-type">Jenis Soal yang Sedang Ditambahkan</label>
+                <label for="q-draft-type">Jenis Soal</label>
                 <select id="q-draft-type">
                   <option value="PG">Pilihan Ganda (PG)</option>
                   <option value="ESSAY">Essay / Uraian</option>
                 </select>
               </div>
-
-              <!-- Pengaturan Ujian: Acak PG, Email, Jam Mundur -->
               <div class="info-box stack" style="gap:10px;">
                 <div class="grid-2" style="gap:10px;">
                   <div>
                     <label for="q-shuffle-mode" style="color:#0f766e;">Pengacakan Pilihan Ganda</label>
                     <select id="q-shuffle-mode" onchange="saveTeacherDraft()">
-                      <option value="BOTH">Acak Soal &amp; Jawaban (Nomor &amp; Huruf Opsi Ditukar)</option>
-                      <option value="ANSWERS_ONLY">Acak Jawaban Saja (Nomor Tetap, Huruf Opsi Ditukar)</option>
-                      <option value="NONE">Tidak Diacak (Urutan Asli Guru)</option>
+                      <option value="BOTH">Acak Soal &amp; Jawaban</option>
+                      <option value="ANSWERS_ONLY">Acak Jawaban Saja</option>
+                      <option value="NONE">Tidak Diacak</option>
                     </select>
                   </div>
                   <div>
@@ -290,70 +179,33 @@
                     <input id="q-duration-minutes" type="number" min="1" max="360" value="45" oninput="saveTeacherDraft()" />
                   </div>
                 </div>
-
                 <div class="row-gap" style="gap:16px;">
-                  <label class="check-label">
-                    <input id="q-show-timer" type="checkbox" checked onchange="saveTeacherDraft()" />
-                    Tampilkan Jam Mundur di Siswa
-                  </label>
-                  <label class="check-label">
-                    <input id="q-require-email" type="checkbox" onchange="saveTeacherDraft()" />
-                    Sertakan Input Email Siswa
-                  </label>
+                  <label class="check-label"><input id="q-show-timer" type="checkbox" checked onchange="saveTeacherDraft()" /> Tampilkan Jam Mundur</label>
+                  <label class="check-label"><input id="q-require-email" type="checkbox" onchange="saveTeacherDraft()" /> Sertakan Input Email Siswa</label>
                 </div>
               </div>
-
-              <!-- Rincian Jumlah Soal & Nilai per Nomor (MENYESUAIKAN JENIS SOAL) -->
               <div class="sub-box">
                 <div id="pg-score-box" class="grid-2" style="gap:10px;">
-                  <div>
-                    <label for="q-target-pg-count">Target Jumlah Soal PG</label>
-                    <input id="q-target-pg-count" type="number" min="0" value="0" oninput="updateScoreSummary(); saveTeacherDraft();" />
-                  </div>
-                  <div>
-                    <label for="q-target-pg-score">Nilai per Nomor PG</label>
-                    <input id="q-target-pg-score" type="number" min="1" value="2" oninput="updateScoreSummary(); saveTeacherDraft();" />
-                  </div>
+                  <div><label for="q-target-pg-count">Target Jumlah Soal PG</label><input id="q-target-pg-count" type="number" min="0" value="10" oninput="updateScoreSummary(); saveTeacherDraft();" /></div>
+                  <div><label for="q-target-pg-score">Nilai per Nomor PG</label><input id="q-target-pg-score" type="number" min="1" value="10" oninput="updateScoreSummary(); saveTeacherDraft();" /></div>
                 </div>
-
                 <div id="essay-score-box" class="hidden grid-2" style="gap:10px;">
-                  <div>
-                    <label for="q-target-essay-count">Target Jumlah Soal Essay</label>
-                    <input id="q-target-essay-count" type="number" min="0" value="0" oninput="updateScoreSummary(); saveTeacherDraft();" />
-                  </div>
-                  <div>
-                    <label for="q-target-essay-score">Nilai per Nomor Essay</label>
-                    <input id="q-target-essay-score" type="number" min="1" value="10" oninput="updateScoreSummary(); saveTeacherDraft();" />
-                  </div>
+                  <div><label for="q-target-essay-count">Target Jumlah Soal Essay</label><input id="q-target-essay-count" type="number" min="0" value="2" oninput="updateScoreSummary(); saveTeacherDraft();" /></div>
+                  <div><label for="q-target-essay-score">Nilai per Nomor Essay</label><input id="q-target-essay-score" type="number" min="1" value="25" oninput="updateScoreSummary(); saveTeacherDraft();" /></div>
                 </div>
-
-                <div id="score-plan-summary" style="margin-top:8px; font-size:12px; font-weight:700; color:#0f766e;">
-                  Total Rencana PG: 0 soal × 2 poin = 0 poin
-                </div>
+                <div id="score-plan-summary" style="margin-top:8px; font-size:12px; font-weight:700; color:#0f766e;">Total Rencana PG: 10 soal × 10 poin = 100 poin</div>
               </div>
-
-              <!-- Input Manual atau 2 Dokumen (Dipasangkan menjadi 1 GForm) -->
               <div class="sub-box stack" style="gap:10px;">
                 <div class="row">
                   <strong id="input-section-title" style="font-size:12px;">📥 Input Soal &amp; Kunci Jawaban (PG)</strong>
                   <select id="q-input-mode" style="width:auto;" onchange="toggleQuestionInputMode(); saveTeacherDraft();">
                     <option value="MANUAL">Input Manual</option>
-                    <option value="FILE">Upload 2 Dokumen (Dipasangkan)</option>
+                    <option value="FILE">Upload 2 Dokumen (Word/Excel/PDF/JPG/PNG)</option>
                   </select>
                 </div>
-
-                <!-- MODE MANUAL -->
                 <div id="mode-manual-box" class="stack" style="gap:8px;">
-                  <div>
-                    <label for="q-draft-text">Butir Pertanyaan (Mendukung Arab, Asing &amp; Rumus Eksakta)</label>
-                    <textarea id="q-draft-text" rows="2" dir="auto" oninput="saveTeacherDraft()" placeholder="Tulis pertanyaan... Contoh: ∫ x² dx atau teks Arab بِسْمِ اللّٰهِ"></textarea>
-                  </div>
-
-                  <div>
-                    <label for="q-draft-image">Lampiran Gambar Soal (Opsional, JPG/PNG)</label>
-                    <input id="q-draft-image" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleDraftImageChange(event)" />
-                  </div>
-
+                  <div><label for="q-draft-text">Butir Pertanyaan</label><textarea id="q-draft-text" rows="2" dir="auto" oninput="saveTeacherDraft()"></textarea></div>
+                  <div><label for="q-draft-image">Lampiran Gambar Soal (Opsional)</label><input id="q-draft-image" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleDraftImageChange(event)" /></div>
                   <div id="pg-options-box" class="grid-2" style="gap:8px;">
                     <input id="opt-0" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan A" />
                     <input id="opt-1" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan B" />
@@ -361,114 +213,57 @@
                     <input id="opt-3" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan D" />
                     <input id="opt-4" type="text" dir="auto" oninput="saveTeacherDraft()" placeholder="Pilihan E (opsional)" style="grid-column:1 / -1;" />
                     <select id="opt-correct" onchange="saveTeacherDraft()" style="grid-column:1 / -1; background:#f8fafc;">
-                      <option value="0">Kunci Jawaban Benar: Pilihan A</option>
-                      <option value="1">Kunci Jawaban Benar: Pilihan B</option>
-                      <option value="2">Kunci Jawaban Benar: Pilihan C</option>
-                      <option value="3">Kunci Jawaban Benar: Pilihan D</option>
-                      <option value="4">Kunci Jawaban Benar: Pilihan E</option>
+                      <option value="0">Kunci Benar: Pilihan A</option>
+                      <option value="1">Kunci Benar: Pilihan B</option>
+                      <option value="2">Kunci Benar: Pilihan C</option>
+                      <option value="3">Kunci Benar: Pilihan D</option>
+                      <option value="4">Kunci Benar: Pilihan E</option>
                     </select>
                   </div>
-
                   <div id="essay-rubric-box" class="hidden">
-                    <label for="essay-rubric-input">Rubrik / Ketentuan Penilaian Essay (Tanpa Kunci Jawaban)</label>
-                    <textarea id="essay-rubric-input" rows="3" dir="auto" oninput="saveTeacherDraft()" placeholder="Tulis kriteria/rubrik penilaian AI untuk nomor essay ini..."></textarea>
+                    <label for="essay-rubric-input">Rubrik / Ketentuan Penilaian Essay</label>
+                    <textarea id="essay-rubric-input" rows="3" dir="auto" oninput="saveTeacherDraft()"></textarea>
                   </div>
-
                   <div class="row">
                     <button type="button" class="btn btn-dark" onclick="addDraftQuestion()">+ Tambah Butir Soal</button>
                     <span id="draft-count-label" class="muted" style="font-weight:700;">0 butir soal</span>
                   </div>
                 </div>
-
-                <!-- MODE UPLOAD 2 DOKUMEN TERPISAH (JADI 1 GFORM) -->
                 <div id="mode-file-box" class="hidden stack" style="gap:10px;">
-                  <div>
-                    <label for="import-soal-file">1. Dokumen Soal (.docx, .doc, .xlsx, .xls, .csv, .pdf, Gambar)</label>
-                    <input id="import-soal-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" />
-                  </div>
-                  <div>
-                    <label id="import-second-label" for="import-kunci-file">2. Dokumen Kunci Jawaban PG (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)</label>
-                    <input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt" />
-                  </div>
-                  <button type="button" class="btn btn-dark" onclick="processTwoDocumentImport()">
-                    + Pasangkan 2 Dokumen Jadi 1 GForm
-                  </button>
-                  <div class="muted" style="line-height:1.45;">
-                    Soal dan kunci jawaban <strong>otomatis dipasangkan menjadi 1 Google Form tunggal</strong> beserta bobot nilai tiap nomor. Guru tidak perlu mencocokkan ulang secara manual kecuali ingin mengubahnya.
-                  </div>
+                  <div><label for="import-soal-file">1. Dokumen Soal (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label><input id="import-soal-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" /></div>
+                  <div><label id="import-second-label" for="import-kunci-file">2. Dokumen Kunci Jawaban PG (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label><input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" /></div>
+                  <button id="btn-parse-docs" type="button" class="btn btn-dark" onclick="processTwoDocumentImport()">+ Ekstrak &amp; Pasangkan 2 Dokumen</button>
+                  <div class="muted" style="line-height:1.45;">Mendukung <strong>Word, Excel, PDF, JPEG, PNG, CSV, TXT</strong>. AI akan langsung membaca &amp; memasangkan setiap nomor soal dengan pilihan A–E dan kunci jawabannya menjadi 1 Google Form.</div>
                 </div>
               </div>
-
-              <div id="draft-questions-preview" style="max-height:170px; overflow-y:auto;" class="stack"></div>
-
-              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">
-                Terbitkan 1 Google Form &amp; Soal ke Siswa
-              </button>
+              <div id="draft-questions-preview" style="max-height:200px; overflow-y:auto;" class="stack"></div>
+              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Terbitkan 1 Google Form &amp; Soal ke Siswa</button>
             </form>
           </div>
 
-          <!-- PANEL KANAN: TUGAS KELAS / RESUME / LINK TUGAS -->
           <div class="card stack" style="padding:20px;">
             <h2 class="title-md">📝 Buat Tugas Kelas / Resume / Link Tugas (Dinilai AI)</h2>
             <form id="create-task-form" class="stack" style="gap:10px;">
-              <div>
-                <label for="task-title">Judul Tugas / Resume / Link</label>
-                <input id="task-title" type="text" placeholder="Contoh: Infografis / Resume Bab 2" required />
-              </div>
-
+              <div><label for="task-title">Judul Tugas / Resume / Link</label><input id="task-title" type="text" required /></div>
               <div class="grid-3">
-                <div>
-                  <label for="task-class">Pilih Kelas</label>
-                  <select id="task-class" required><option value="">-- Pilih Kelas --</option></select>
-                </div>
-                <div>
-                  <label for="task-subject">Mata Pelajaran</label>
-                  <input id="task-subject" type="text" value="SKI" placeholder="SKI" />
-                </div>
-                <div>
-                  <label for="task-max-score">Nilai Maksimal</label>
-                  <input id="task-max-score" type="number" min="1" value="100" />
-                </div>
+                <div><label for="task-class">Pilih Kelas</label><select id="task-class" required><option value="">-- Pilih Kelas --</option></select></div>
+                <div><label for="task-subject">Mata Pelajaran</label><input id="task-subject" type="text" value="SKI" /></div>
+                <div><label for="task-max-score">Nilai Maksimal</label><input id="task-max-score" type="number" min="1" value="100" /></div>
               </div>
-
               <div class="grid-3">
-                <div>
-                  <label for="task-start-date">Tanggal Mulai</label>
-                  <input id="task-start-date" type="date" />
-                </div>
-                <div>
-                  <label for="task-due">Tanggal Akhir</label>
-                  <input id="task-due" type="date" />
-                </div>
-                <div>
-                  <label for="task-due-time">Jam Berakhir (WIB)</label>
-                  <input id="task-due-time" type="time" value="23:59" />
-                </div>
+                <div><label for="task-start-date">Tanggal Mulai</label><input id="task-start-date" type="date" /></div>
+                <div><label for="task-due">Tanggal Akhir</label><input id="task-due" type="date" /></div>
+                <div><label for="task-due-time">Jam Berakhir (WIB)</label><input id="task-due-time" type="time" value="23:59" /></div>
               </div>
-
               <div class="grid-2">
-                <div>
-                  <label for="task-min-chars">Min. Karakter (Resume)</label>
-                  <input id="task-min-chars" type="number" min="0" value="500" />
-                </div>
-                <div>
-                  <label for="task-max-chars">Maks. Karakter (Resume)</label>
-                  <input id="task-max-chars" type="number" min="0" value="2500" />
-                </div>
+                <div><label for="task-min-chars">Min. Karakter</label><input id="task-min-chars" type="number" min="0" value="500" /></div>
+                <div><label for="task-max-chars">Maks. Karakter</label><input id="task-max-chars" type="number" min="0" value="2500" /></div>
               </div>
-
-              <div>
-                <label for="task-rubric">Rubrik / Ketentuan Penilaian AI</label>
-                <textarea id="task-rubric" rows="4" dir="auto" placeholder="Contoh: Menilai orisinalitas, kesesuaian tema, dan kelengkapan isi dari link GDrive/Canva atau file JPEG/PNG/PPTX/Word/PDF."></textarea>
-              </div>
-
-              <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">
-                + Publikasikan Tugas / Resume / Link
-              </button>
+              <div><label for="task-rubric">Rubrik / Ketentuan Penilaian AI</label><textarea id="task-rubric" rows="4" dir="auto"></textarea></div>
+              <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">+ Publikasikan Tugas / Resume / Link</button>
             </form>
-
             <div style="padding-top:10px; border-top:1px solid #f1f5f9;">
-              <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Daftar Soal &amp; Tugas Terbit (Bisa Diedit Sebelum Mulai)</div>
+              <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Daftar Soal &amp; Tugas Terbit</div>
               <div id="teacher-assignments-list" style="max-height:190px; overflow-y:auto;" class="stack"></div>
             </div>
           </div>
@@ -478,19 +273,8 @@
           <h2 class="title-md">📊 Tabel Nilai &amp; Jawaban Siswa</h2>
           <div style="overflow-x:auto;">
             <table>
-              <thead>
-                <tr>
-                  <th>Siswa</th>
-                  <th>Kelas</th>
-                  <th>Soal / Tugas</th>
-                  <th>Link / Lampiran File</th>
-                  <th>Nilai</th>
-                  <th>Status &amp; Catatan AI</th>
-                </tr>
-              </thead>
-              <tbody id="teacher-submissions-body">
-                <tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Belum ada jawaban masuk.</td></tr>
-              </tbody>
+              <thead><tr><th>Siswa</th><th>Kelas</th><th>Soal / Tugas</th><th>Link / Lampiran</th><th>Nilai</th><th>Status &amp; Catatan AI</th></tr></thead>
+              <tbody id="teacher-submissions-body"><tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Belum ada jawaban masuk.</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -499,57 +283,28 @@
       <!-- DASHBOARD SISWA -->
       <div id="student-dashboard" class="hidden stack">
         <div class="grid-2">
+          <div class="card stack" style="padding:20px;"><h2 class="title-md">📚 Daftar Ujian GForm &amp; Tugas Kelas</h2><div id="student-assignments-list" class="stack"></div></div>
           <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📚 Daftar Ujian GForm &amp; Tugas Kelas</h2>
-            <div id="student-assignments-list" class="stack"></div>
-          </div>
-
-          <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📤 Kirim Tugas / Resume / Link (GDrive, Canva, JPEG, PNG, PPTX, Word, PDF)</h2>
+            <h2 class="title-md">📤 Kirim Tugas / Resume / Link</h2>
             <form id="student-submit-form" class="stack" style="gap:10px;">
-              <div>
-                <label for="sub-assignment-select">Pilih Tugas</label>
-                <select id="sub-assignment-select" onchange="updateStudentCharCounter()" required><option value="">-- Pilih Tugas --</option></select>
-              </div>
-              <div>
-                <label for="sub-task-link">Link Tugas (Google Drive / Canva — Opsional)</label>
-                <input id="sub-task-link" type="url" placeholder="https://drive.google.com/... atau https://www.canva.com/..." />
-              </div>
-              <div>
-                <label for="sub-answer-text">Jawaban Uraian / Teks Resume (Mendukung Arab, Asing &amp; Rumus)</label>
-                <textarea id="sub-answer-text" rows="4" dir="auto" oninput="updateStudentCharCounter()" placeholder="Tulis jawaban uraian, rumus, teks Arab/asing, atau resume di sini..."></textarea>
-                <div id="sub-char-info" class="muted" style="margin-top:4px;">0 karakter</div>
-              </div>
-              <div>
-                <label for="sub-file-input">Unggah File JPEG / PNG / PPTX / Word / PDF (Maksimal 300 KB)</label>
-                <input id="sub-file-input" type="file" accept=".jpg,.jpeg,.png,.pptx,.ppt,.doc,.docx,.pdf,image/jpeg,image/png,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" onchange="validateStudentFileSize(event)" />
-                <div id="sub-file-info" class="muted" style="margin-top:4px;">Format didukung: JPEG, PNG, PPTX, Word, PDF (maks. 300 KB).</div>
-              </div>
+              <div><label for="sub-assignment-select">Pilih Tugas</label><select id="sub-assignment-select" onchange="updateStudentCharCounter()" required><option value="">-- Pilih Tugas --</option></select></div>
+              <div><label for="sub-task-link">Link Tugas (GDrive / Canva — Opsional)</label><input id="sub-task-link" type="url" /></div>
+              <div><label for="sub-answer-text">Jawaban Uraian / Teks Resume</label><textarea id="sub-answer-text" rows="4" dir="auto" oninput="updateStudentCharCounter()"></textarea><div id="sub-char-info" class="muted" style="margin-top:4px;">0 karakter</div></div>
+              <div><label for="sub-file-input">Unggah File (Maks. 300 KB)</label><input id="sub-file-input" type="file" accept=".jpg,.jpeg,.png,.pptx,.ppt,.doc,.docx,.pdf" onchange="validateStudentFileSize(event)" /><div id="sub-file-info" class="muted" style="margin-top:4px;">JPEG, PNG, PPTX, Word, PDF (maks. 300 KB).</div></div>
               <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Kirim Jawaban / Link Tugas</button>
             </form>
           </div>
         </div>
-
         <div class="card stack" style="padding:20px;">
           <h2 class="title-md">🏆 Nilai &amp; Status Tugas Saya</h2>
           <div style="overflow-x:auto;">
             <table>
-              <thead>
-                <tr>
-                  <th>Tugas / Ujian</th>
-                  <th>Nilai</th>
-                  <th>Status</th>
-                  <th>Umpan Balik</th>
-                </tr>
-              </thead>
-              <tbody id="student-submissions-body">
-                <tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">Belum ada riwayat nilai.</td></tr>
-              </tbody>
+              <thead><tr><th>Tugas / Ujian</th><th>Nilai</th><th>Status</th><th>Umpan Balik</th></tr></thead>
+              <tbody id="student-submissions-body"><tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">Belum ada riwayat nilai.</td></tr></tbody>
             </table>
           </div>
         </div>
       </div>
-
     </div>
   </section>
 
@@ -557,24 +312,12 @@
   <div id="exam-modal" class="hidden modal-backdrop">
     <div class="card modal-card stack">
       <div class="row" style="padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
-        <div>
-          <strong id="exam-title" style="font-size:16px;">Ujian</strong>
-          <div id="exam-warning-count" style="font-size:12px; font-weight:700; color:#dc2626;">Pelanggaran Anti-Cheat: 0/3</div>
-        </div>
+        <div><strong id="exam-title" style="font-size:16px;">Ujian</strong><div id="exam-warning-count" style="font-size:12px; font-weight:700; color:#dc2626;">Pelanggaran Anti-Cheat: 0/3</div></div>
         <div id="exam-timer" style="background:#0f172a; color:#fff; font-family:monospace; font-weight:700; padding:6px 12px; border-radius:8px;">45:00</div>
       </div>
-
-      <div id="exam-timeout-banner" class="hidden warn-box">
-        waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya
-      </div>
-
-      <div id="exam-email-box" class="hidden">
-        <label for="exam-student-email">Email Siswa (Wajib diisi)</label>
-        <input id="exam-student-email" type="email" placeholder="nama@email.com" />
-      </div>
-
+      <div id="exam-timeout-banner" class="hidden warn-box">waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya</div>
+      <div id="exam-email-box" class="hidden"><label for="exam-student-email">Email Siswa (Wajib diisi)</label><input id="exam-student-email" type="email" /></div>
       <div id="exam-questions-container" class="stack"></div>
-
       <div class="row-gap" style="justify-content:flex-end; padding-top:10px; border-top:1px solid #e2e8f0;">
         <button type="button" class="btn btn-light" onclick="closeExamModal(false)">Tutup</button>
         <button id="btn-submit-exam" type="button" class="btn btn-emerald" onclick="submitExamAnswers(false)">Kumpulkan Jawaban</button>
@@ -587,28 +330,10 @@
     <div class="card modal-card stack" style="max-width:420px;">
       <h3 class="title-md">🔑 Ganti Username &amp; Password</h3>
       <form id="change-creds-form" class="stack">
-        <div>
-          <label for="cur-pass-input">Password Saat Ini</label>
-          <div class="pass-box">
-            <input id="cur-pass-input" type="password" required />
-            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('cur-pass-input', this)">👁️</button>
-          </div>
-        </div>
-        <div>
-          <label for="new-user-input">Username Baru (opsional)</label>
-          <input id="new-user-input" type="text" placeholder="Kosongkan jika tetap" />
-        </div>
-        <div>
-          <label for="new-pass-input">Password Baru</label>
-          <div class="pass-box">
-            <input id="new-pass-input" type="password" placeholder="Minimal 4 karakter" required />
-            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('new-pass-input', this)">👁️</button>
-          </div>
-        </div>
-        <div class="row-gap" style="justify-content:flex-end;">
-          <button type="button" class="btn btn-light" onclick="closeChangeCredentialsModal()">Batal</button>
-          <button type="submit" class="btn btn-teal">Simpan Perubahan</button>
-        </div>
+        <div><label for="cur-pass-input">Password Saat Ini</label><div class="pass-box"><input id="cur-pass-input" type="password" required /><button type="button" class="eye-btn" onclick="togglePasswordVisibility('cur-pass-input', this)">👁️</button></div></div>
+        <div><label for="new-user-input">Username Baru (opsional)</label><input id="new-user-input" type="text" /></div>
+        <div><label for="new-pass-input">Password Baru</label><div class="pass-box"><input id="new-pass-input" type="password" required /><button type="button" class="eye-btn" onclick="togglePasswordVisibility('new-pass-input', this)">👁️</button></div></div>
+        <div class="row-gap" style="justify-content:flex-end;"><button type="button" class="btn btn-light" onclick="closeChangeCredentialsModal()">Batal</button><button type="submit" class="btn btn-teal">Simpan Perubahan</button></div>
       </form>
     </div>
   </div>
@@ -616,118 +341,78 @@
   <script>
     const MAX_STUDENT_FILE_BYTES = 300 * 1024;
     const LETTERS = ['A', 'B', 'C', 'D', 'E'];
-    const STORAGE = {
-      GAS_URL: 'siskor_gas_url_v1',
-      USER_SESSION: 'siskor_user_session_v1',
-      TEACHER_DRAFT: 'siskor_teacher_draft_v1',
-      TEACHER_CACHE: 'siskor_teacher_cache_v1',
-      STUDENT_CACHE: 'siskor_student_cache_v1'
-    };
-
-    let appState = {
-      gasUrl: '',
-      selectedRole: 'STUDENT',
-      user: null,
-      classes: [],
-      assignments: [],
-      submissions: [],
-      draftQuestions: [],
-      draftImageDataUrl: '',
-      activeExam: null,
-      examTimerInterval: null,
-      examSecondsLeft: 2700,
-      antiCheatStrikes: 0,
-      examExpired: false,
-      selectedFilePayload: null
-    };
+    const STORAGE = { GAS_URL: 'siskor_gas_url_v1', USER_SESSION: 'siskor_user_session_v1', TEACHER_DRAFT: 'siskor_teacher_draft_v1', TEACHER_CACHE: 'siskor_teacher_cache_v1', STUDENT_CACHE: 'siskor_student_cache_v1' };
+    let appState = { gasUrl: '', selectedRole: 'STUDENT', user: null, classes: [], assignments: [], submissions: [], draftQuestions: [], draftImageDataUrl: '', activeExam: null, examTimerInterval: null, examSecondsLeft: 2700, antiCheatStrikes: 0, examExpired: false, selectedFilePayload: null };
 
     function showToast(msg, type = 'info') {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.className = 'toast-' + type;
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { el.className = 'hidden'; }, 4500);
+      showToast._t = setTimeout(() => { el.className = 'hidden'; }, 5000);
     }
-
-    function togglePasswordVisibility(inputId, btnEl) {
-      const inp = document.getElementById(inputId);
-      if (!inp) return;
-      if (inp.type === 'password') {
-        inp.type = 'text';
-        if (btnEl) btnEl.textContent = '🙈';
-      } else {
-        inp.type = 'password';
-        if (btnEl) btnEl.textContent = '👁️';
-      }
-    }
-
-    function cleanGasUrl(raw) {
-      let u = String(raw || '').trim();
-      if (!u) return '';
-      const lastProto = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://'));
-      if (lastProto > 0) u = u.slice(lastProto);
-      return u.replace(/\s+/g, '');
-    }
+    function togglePasswordVisibility(id, btn) { const inp = document.getElementById(id); if (!inp) return; inp.type = inp.type === 'password' ? 'text' : 'password'; if (btn) btn.textContent = inp.type === 'password' ? '👁️' : '🙈'; }
+    function cleanGasUrl(raw) { let u = String(raw || '').trim(); if (!u) return ''; const idx = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://')); if (idx > 0) u = u.slice(idx); return u.replace(/\s+/g, ''); }
 
     async function callGas(action, payload = {}) {
       const url = cleanGasUrl(appState.gasUrl || localStorage.getItem(STORAGE.GAS_URL) || '');
       if (!url) throw new Error('Koneksi backend belum dikonfigurasi oleh Admin.');
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ action }, payload)),
-        redirect: 'follow'
-      });
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, payload)), redirect: 'follow' });
       if (!res.ok) throw new Error('Kesalahan jaringan server (HTTP ' + res.status + ').');
-      const text = await res.text();
-      const data = JSON.parse(text);
+      const data = JSON.parse(await res.text());
       if (!data.ok) throw new Error(data.error || 'Permintaan gagal.');
       return data;
     }
 
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Gagal membaca file ' + file.name));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function extractTextIfOffice(file) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (ext === 'txt' || ext === 'csv') return await file.text();
+      if (ext === 'docx' && window.mammoth) {
+        const buf = await file.arrayBuffer();
+        const result = await window.mammoth.extractRawText({ arrayBuffer: buf });
+        return result.value || '';
+      }
+      if ((ext === 'xlsx' || ext === 'xls') && window.XLSX) {
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: 'array' });
+        return wb.SheetNames.map(name => `=== Sheet: ${name} ===\n` + window.XLSX.utils.sheet_to_csv(wb.Sheets[name])).join('\n');
+      }
+      return '';
+    }
+
     function getCurrentPointsPerQuestion() {
       const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
-      return Math.max(1, Number(
-        isEssay
-          ? (document.getElementById('q-target-essay-score')?.value || 10)
-          : (document.getElementById('q-target-pg-score')?.value || 2)
-      ));
+      return Math.max(1, Number(isEssay ? (document.getElementById('q-target-essay-score')?.value || 10) : (document.getElementById('q-target-pg-score')?.value || 2)));
     }
 
     function formatSubmissionStatus(s) {
       const rawStatus = String(s.status || '').toUpperCase();
       const hasScore = s.score !== '' && s.score !== null && s.score !== undefined;
-      if (!hasScore || rawStatus === 'PENDING' || rawStatus === 'QUEUED' || rawStatus === 'WAITING') {
+      if (!hasScore || rawStatus === 'PENDING' || rawStatus === 'QUEUED' || rawStatus === 'QUEUED_AI' || rawStatus === 'WAITING') {
         return { label: 'Dalam antrian penilaian', cls: 'status-queue' };
       }
       return { label: s.status || 'DINILAI', cls: 'status-done' };
     }
 
-    /* === AUTO-SAVE & RESTORE DRAF GURU === */
     function saveTeacherDraft() {
       try {
         const draft = {
-          title: document.getElementById('q-title')?.value || '',
-          className: document.getElementById('q-class')?.value || '',
-          subject: document.getElementById('q-subject')?.value || 'SKI',
-          startDate: document.getElementById('q-start-date')?.value || '',
-          dueDate: document.getElementById('q-due')?.value || '',
-          dueTime: document.getElementById('q-due-time')?.value || '23:59',
-          draftType: document.getElementById('q-draft-type')?.value || 'PG',
-          shuffleMode: document.getElementById('q-shuffle-mode')?.value || 'BOTH',
-          durationMinutes: document.getElementById('q-duration-minutes')?.value || '45',
-          showTimer: !!document.getElementById('q-show-timer')?.checked,
-          requireEmail: !!document.getElementById('q-require-email')?.checked,
-          targetPgCount: document.getElementById('q-target-pg-count')?.value || '0',
-          targetPgScore: document.getElementById('q-target-pg-score')?.value || '2',
-          targetEssayCount: document.getElementById('q-target-essay-count')?.value || '0',
-          targetEssayScore: document.getElementById('q-target-essay-score')?.value || '10',
-          inputMode: document.getElementById('q-input-mode')?.value || 'MANUAL',
-          draftText: document.getElementById('q-draft-text')?.value || '',
-          opts: [0, 1, 2, 3, 4].map(i => document.getElementById('opt-' + i)?.value || ''),
-          optCorrect: document.getElementById('opt-correct')?.value || '0',
-          essayRubric: document.getElementById('essay-rubric-input')?.value || '',
-          draftQuestions: appState.draftQuestions
+          title: document.getElementById('q-title')?.value || '', className: document.getElementById('q-class')?.value || '', subject: document.getElementById('q-subject')?.value || 'SKI',
+          startDate: document.getElementById('q-start-date')?.value || '', dueDate: document.getElementById('q-due')?.value || '', dueTime: document.getElementById('q-due-time')?.value || '23:59',
+          draftType: document.getElementById('q-draft-type')?.value || 'PG', shuffleMode: document.getElementById('q-shuffle-mode')?.value || 'BOTH', durationMinutes: document.getElementById('q-duration-minutes')?.value || '45',
+          showTimer: !!document.getElementById('q-show-timer')?.checked, requireEmail: !!document.getElementById('q-require-email')?.checked,
+          targetPgCount: document.getElementById('q-target-pg-count')?.value || '10', targetPgScore: document.getElementById('q-target-pg-score')?.value || '10',
+          targetEssayCount: document.getElementById('q-target-essay-count')?.value || '2', targetEssayScore: document.getElementById('q-target-essay-score')?.value || '25',
+          inputMode: document.getElementById('q-input-mode')?.value || 'MANUAL', draftQuestions: appState.draftQuestions
         };
         localStorage.setItem(STORAGE.TEACHER_DRAFT, JSON.stringify(draft));
         const badge = document.getElementById('draft-saved-badge');
@@ -755,88 +440,19 @@
         if (d.targetEssayCount !== undefined) document.getElementById('q-target-essay-count').value = d.targetEssayCount;
         if (d.targetEssayScore !== undefined) document.getElementById('q-target-essay-score').value = d.targetEssayScore;
         if (d.inputMode) document.getElementById('q-input-mode').value = d.inputMode;
-        if (d.draftText) document.getElementById('q-draft-text').value = d.draftText;
-        if (Array.isArray(d.opts)) {
-          d.opts.forEach((v, i) => {
-            const el = document.getElementById('opt-' + i);
-            if (el) el.value = v || '';
-          });
-        }
-        if (d.optCorrect !== undefined) document.getElementById('opt-correct').value = d.optCorrect;
-        if (d.essayRubric) document.getElementById('essay-rubric-input').value = d.essayRubric;
-        if (Array.isArray(d.draftQuestions)) {
-          appState.draftQuestions = d.draftQuestions;
-        }
-        toggleQuestionInputMode();
-        syncTypeLabels();
-        updateScoreSummary();
-        renderDraftQuestions();
-        if (d.className) {
-          setTimeout(() => {
-            const sel = document.getElementById('q-class');
-            if (sel && sel.querySelector(`option[value="${d.className}"]`)) sel.value = d.className;
-          }, 50);
-        }
+        if (Array.isArray(d.draftQuestions)) appState.draftQuestions = d.draftQuestions;
+        toggleQuestionInputMode(); syncTypeLabels(); updateScoreSummary(); renderDraftQuestions();
       } catch (_) {}
-    }
-
-    function saveRoleCache(role, payload) {
-      try {
-        const key = role === 'TEACHER' ? STORAGE.TEACHER_CACHE : STORAGE.STUDENT_CACHE;
-        localStorage.setItem(key, JSON.stringify(payload));
-      } catch (_) {}
-    }
-
-    function loadRoleCache(role) {
-      try {
-        const key = role === 'TEACHER' ? STORAGE.TEACHER_CACHE : STORAGE.STUDENT_CACHE;
-        const raw = localStorage.getItem(key);
-        if (!raw) return;
-        const data = JSON.parse(raw);
-        if (Array.isArray(data.classes)) appState.classes = data.classes;
-        if (Array.isArray(data.assignments)) appState.assignments = data.assignments;
-        if (Array.isArray(data.submissions)) appState.submissions = data.submissions;
-        if (role === 'TEACHER') renderTeacherDashboard();
-        else renderStudentDashboard();
-      } catch (_) {}
-    }
-
-    function seededRandom(seedStr) {
-      let h = 2166136261 >>> 0;
-      for (let i = 0; i < seedStr.length; i++) {
-        h ^= seedStr.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-      }
-      return function () {
-        h += 0x6D2B79F5;
-        let t = Math.imul(h ^ (h >>> 15), 1 | h);
-        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
-
-    function shuffleWithSeed(arr, rng) {
-      const copy = arr.slice();
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
     }
 
     function updateScoreSummary() {
       const isEssay = document.getElementById('q-draft-type')?.value === 'ESSAY';
       const pgCount = Number(document.getElementById('q-target-pg-count')?.value || 0);
       const pgScore = Number(document.getElementById('q-target-pg-score')?.value || 0);
-      const essayCount = Number(document.getElementById('q-target-essay-count')?.value || 0);
-      const essayScore = Number(document.getElementById('q-target-essay-score')?.value || 0);
+      const esCount = Number(document.getElementById('q-target-essay-count')?.value || 0);
+      const esScore = Number(document.getElementById('q-target-essay-score')?.value || 0);
       const el = document.getElementById('score-plan-summary');
-      if (!el) return;
-      if (isEssay) {
-        el.textContent = `Total Rencana Essay: ${essayCount} soal × ${essayScore} poin = ${essayCount * essayScore} poin`;
-      } else {
-        el.textContent = `Total Rencana PG: ${pgCount} soal × ${pgScore} poin = ${pgCount * pgScore} poin`;
-      }
+      if (el) el.textContent = isEssay ? `Total Rencana Essay: ${esCount} soal × ${esScore} poin = ${esCount * esScore} poin` : `Total Rencana PG: ${pgCount} soal × ${pgScore} poin = ${pgCount * pgScore} poin`;
     }
 
     function syncTypeLabels() {
@@ -845,15 +461,8 @@
       document.getElementById('essay-score-box').classList.toggle('hidden', !isEssay);
       document.getElementById('pg-options-box').classList.toggle('hidden', isEssay);
       document.getElementById('essay-rubric-box').classList.toggle('hidden', !isEssay);
-
-      document.getElementById('input-section-title').textContent = isEssay
-        ? '📥 Input Soal & Rubrik / Ketentuan Penilaian (Essay)'
-        : '📥 Input Soal & Kunci Jawaban (PG)';
-
-      document.getElementById('import-second-label').textContent = isEssay
-        ? '2. Dokumen Rubrik / Ketentuan Penilaian Essay (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)'
-        : '2. Dokumen Kunci Jawaban PG (.docx, .doc, .xlsx, .xls, .csv, .pdf, .txt)';
-
+      document.getElementById('input-section-title').textContent = isEssay ? '📥 Input Soal & Rubrik (Essay)' : '📥 Input Soal & Kunci Jawaban (PG)';
+      document.getElementById('import-second-label').textContent = isEssay ? '2. Dokumen Rubrik / Ketentuan Essay (.docx, .xlsx, .pdf, .jpg, .png, .txt)' : '2. Dokumen Kunci Jawaban PG (.docx, .xlsx, .pdf, .jpg, .png, .txt)';
       updateScoreSummary();
     }
 
@@ -872,92 +481,51 @@
       reader.readAsDataURL(file);
     }
 
+    /* === EKSTRAKSI AI MULTI-FORMAT (WORD, EXCEL, PDF, JPEG, PNG, CSV, TXT) === */
     async function processTwoDocumentImport() {
       const soalFile = document.getElementById('import-soal-file')?.files?.[0];
-      const secondFile = document.getElementById('import-kunci-file')?.files?.[0];
-      const isEssay = document.getElementById('q-draft-type').value === 'ESSAY';
+      const keyFile = document.getElementById('import-kunci-file')?.files?.[0];
+      const questionType = document.getElementById('q-draft-type').value;
+      const btn = document.getElementById('btn-parse-docs');
 
-      if (!soalFile || !secondFile) {
-        showToast(
-          isEssay
-            ? 'Unggah kedua dokumen: Dokumen Soal dan Dokumen Rubrik / Ketentuan Penilaian.'
-            : 'Unggah kedua dokumen: Dokumen Soal dan Dokumen Kunci Jawaban.',
-          'error'
-        );
+      if (!soalFile || !keyFile) {
+        showToast('Unggah kedua dokumen (Dokumen Soal dan Dokumen Kunci/Rubrik).', 'error');
         return;
       }
 
-      const defaultPoints = getCurrentPointsPerQuestion();
-      const extSoal = (soalFile.name.split('.').pop() || '').toLowerCase();
-      const extSecond = (secondFile.name.split('.').pop() || '').toLowerCase();
+      btn.disabled = true;
+      btn.textContent = '⏳ AI sedang membaca & memasangkan 2 dokumen...';
 
       try {
-        if ((extSoal === 'csv' || extSoal === 'txt') && (extSecond === 'csv' || extSecond === 'txt')) {
-          const soalText = await soalFile.text();
-          const secondText = await secondFile.text();
-          const secondLines = secondText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          const soalLines = soalText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          let added = 0;
+        const soalText = await extractTextIfOffice(soalFile);
+        const keyText = await extractTextIfOffice(keyFile);
+        const payload = {
+          questionType,
+          pointsPerQuestion: getCurrentPointsPerQuestion(),
+          soalName: soalFile.name,
+          soalMime: soalFile.type || 'application/octet-stream',
+          soalText: soalText,
+          soalBase64: soalText ? '' : await readFileAsBase64(soalFile),
+          keyName: keyFile.name,
+          keyMime: keyFile.type || 'application/octet-stream',
+          keyText: keyText,
+          keyBase64: keyText ? '' : await readFileAsBase64(keyFile)
+        };
 
-          soalLines.forEach((line, idx) => {
-            if (idx === 0 && line.toLowerCase().includes('pertanyaan')) return;
-            const cols = line.split(/[;,]/).map(c => c.replace(/^"|"$/g, '').trim());
-            if (!cols[0]) return;
-
-            if (isEssay) {
-              appState.draftQuestions.push({
-                type: 'ESSAY',
-                question: cols[0],
-                points: defaultPoints,
-                rubric: secondLines[added] || ''
-              });
-            } else {
-              const rawKey = (secondLines[added] || cols[5] || 'A').toUpperCase().slice(0, 1);
-              const keyIdx = Math.max(0, LETTERS.indexOf(rawKey));
-              appState.draftQuestions.push({
-                type: 'PG',
-                question: cols[0],
-                options: cols.slice(1, 6).filter(Boolean),
-                correctIndex: keyIdx,
-                points: defaultPoints
-              });
-            }
-            added++;
-          });
-
+        const res = await callGas('parse_two_documents', payload);
+        if (Array.isArray(res.questions) && res.questions.length > 0) {
+          appState.draftQuestions = appState.draftQuestions.concat(res.questions);
           renderDraftQuestions();
           saveTeacherDraft();
-          showToast(
-            isEssay
-              ? `${added} butir Essay & rubrik penilaian berhasil dipasangkan jadi 1 GForm.`
-              : `${added} butir PG & kunci jawaban berhasil dipasangkan jadi 1 GForm (${defaultPoints} poin/nomor).`,
-            'success'
-          );
+          showToast(res.message || `${res.questions.length} butir soal berhasil dipasangkan!`, 'success');
         } else {
-          if (isEssay) {
-            appState.draftQuestions.push({
-              type: 'ESSAY',
-              question: `[Paket Essay Terpadu: ${soalFile.name} ↔ Rubrik: ${secondFile.name}]`,
-              points: defaultPoints,
-              rubric: 'Dokumen Rubrik / Ketentuan Penilaian: ' + secondFile.name,
-              pairedSource: true
-            });
-          } else {
-            appState.draftQuestions.push({
-              type: 'PG',
-              question: `[Paket PG Terpadu: ${soalFile.name} ↔ Kunci: ${secondFile.name}]`,
-              points: defaultPoints,
-              options: ['A', 'B', 'C', 'D', 'E'],
-              correctIndex: 0,
-              pairedSource: true
-            });
-          }
-          renderDraftQuestions();
-          saveTeacherDraft();
-          showToast('2 dokumen berhasil dipasangkan menjadi 1 paket GForm.', 'success');
+          showToast('AI tidak menemukan butir soal pada dokumen tersebut.', 'error');
         }
       } catch (err) {
-        showToast('Gagal memproses dokumen: ' + err.message, 'error');
+        showToast('Gagal mengekstrak dokumen: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Ekstrak & Pasangkan 2 Dokumen';
       }
     }
 
@@ -966,37 +534,22 @@
       document.getElementById('menu-selection-view').classList.add('hidden');
       document.getElementById('role-login-view').classList.remove('hidden');
       document.getElementById('login-role-title').textContent = role === 'STUDENT' ? 'Portal Login Siswa' : 'Portal Login Guru';
-      document.getElementById('login-role-subtitle').textContent = role === 'STUDENT'
-        ? 'Masuk menggunakan username & password siswa Anda.'
-        : 'Masuk menggunakan username & password guru Anda.';
       document.getElementById('login-username').focus();
     }
-
-    function backToRoleMenu() {
-      document.getElementById('role-login-view').classList.add('hidden');
-      document.getElementById('menu-selection-view').classList.remove('hidden');
-    }
+    function backToRoleMenu() { document.getElementById('role-login-view').classList.add('hidden'); document.getElementById('menu-selection-view').classList.remove('hidden'); }
 
     document.getElementById('role-login-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const btn = document.getElementById('btn-role-login');
-      const username = document.getElementById('login-username').value.trim();
-      const password = document.getElementById('login-password').value;
-      btn.disabled = true;
-      btn.textContent = 'Memproses masuk...';
+      btn.disabled = true; btn.textContent = 'Memproses masuk...';
       try {
-        const res = await callGas('login', { username, password, expectedRole: appState.selectedRole });
+        const res = await callGas('login', { username: document.getElementById('login-username').value.trim(), password: document.getElementById('login-password').value, expectedRole: appState.selectedRole });
         appState.user = res.user;
         localStorage.setItem(STORAGE.USER_SESSION, JSON.stringify(appState.user));
         showDashboardView();
         await syncCurrentDashboard(false);
         showToast('Selamat datang, ' + (appState.user.name || appState.user.username) + '!', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Masuk ke Dashboard';
-      }
+      } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; btn.textContent = 'Masuk ke Dashboard'; }
     });
 
     function showDashboardView() {
@@ -1005,18 +558,9 @@
       document.getElementById('dashboard-view').classList.remove('hidden');
       const role = String(appState.user?.role || '').toUpperCase();
       document.getElementById('dash-role-badge').textContent = role;
-      document.getElementById('dash-user-info').textContent =
-        `${appState.user?.name || appState.user?.username} · Kelas: ${appState.user?.className || '-'}`;
-      if (role === 'TEACHER') {
-        document.getElementById('teacher-dashboard').classList.remove('hidden');
-        document.getElementById('student-dashboard').classList.add('hidden');
-        loadRoleCache('TEACHER');
-        restoreTeacherDraft();
-      } else {
-        document.getElementById('student-dashboard').classList.remove('hidden');
-        document.getElementById('teacher-dashboard').classList.add('hidden');
-        loadRoleCache('STUDENT');
-      }
+      document.getElementById('dash-user-info').textContent = `${appState.user?.name || appState.user?.username} · Kelas: ${appState.user?.className || '-'}`;
+      if (role === 'TEACHER') { document.getElementById('teacher-dashboard').classList.remove('hidden'); document.getElementById('student-dashboard').classList.add('hidden'); restoreTeacherDraft(); }
+      else { document.getElementById('student-dashboard').classList.remove('hidden'); document.getElementById('teacher-dashboard').classList.add('hidden'); }
     }
 
     async function syncCurrentDashboard(showToastFlag = false) {
@@ -1025,71 +569,31 @@
       try {
         if (role === 'TEACHER') {
           const data = await callGas('get_teacher_data', { username: appState.user.username });
-          appState.classes = data.classes || [];
-          appState.assignments = data.assignments || [];
-          appState.submissions = data.submissions || [];
-          saveRoleCache('TEACHER', data);
+          appState.classes = data.classes || []; appState.assignments = data.assignments || []; appState.submissions = data.submissions || [];
           renderTeacherDashboard();
         } else {
-          const data = await callGas('get_student_data', {
-            username: appState.user.username,
-            className: appState.user.className || ''
-          });
-          appState.assignments = data.assignments || [];
-          appState.submissions = data.submissions || [];
-          saveRoleCache('STUDENT', data);
+          const data = await callGas('get_student_data', { username: appState.user.username, className: appState.user.className || '' });
+          appState.assignments = data.assignments || []; appState.submissions = data.submissions || [];
           renderStudentDashboard();
         }
-        if (showToastFlag) showToast('Data tersinkronisasi & tersimpan.', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+        if (showToastFlag) showToast('Data tersinkronisasi.', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    function logoutUser() {
-      localStorage.removeItem(STORAGE.USER_SESSION);
-      appState.user = null;
-      document.getElementById('dashboard-view').classList.add('hidden');
-      document.getElementById('teacher-dashboard').classList.add('hidden');
-      document.getElementById('student-dashboard').classList.add('hidden');
-      document.getElementById('menu-selection-view').classList.remove('hidden');
-    }
-
-    function openChangeCredentialsModal() {
-      document.getElementById('creds-modal').classList.remove('hidden');
-    }
-
-    function closeChangeCredentialsModal() {
-      document.getElementById('creds-modal').classList.add('hidden');
-      document.getElementById('change-creds-form').reset();
-    }
+    function logoutUser() { localStorage.removeItem(STORAGE.USER_SESSION); appState.user = null; document.getElementById('dashboard-view').classList.add('hidden'); document.getElementById('menu-selection-view').classList.remove('hidden'); }
+    function openChangeCredentialsModal() { document.getElementById('creds-modal').classList.remove('hidden'); }
+    function closeChangeCredentialsModal() { document.getElementById('creds-modal').classList.add('hidden'); document.getElementById('change-creds-form').reset(); }
 
     document.getElementById('change-creds-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      const currentPassword = document.getElementById('cur-pass-input').value;
-      const newUsername = document.getElementById('new-user-input').value.trim();
-      const newPassword = document.getElementById('new-pass-input').value;
       try {
-        const res = await callGas('change_credentials', {
-          username: appState.user.username,
-          currentPassword,
-          newUsername,
-          newPassword
-        });
-        appState.user = res.user;
-        localStorage.setItem(STORAGE.USER_SESSION, JSON.stringify(appState.user));
-        closeChangeCredentialsModal();
-        showDashboardView();
-        showToast(res.message || 'Username & password berhasil diubah.', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+        const res = await callGas('change_credentials', { username: appState.user.username, currentPassword: document.getElementById('cur-pass-input').value, newUsername: document.getElementById('new-user-input').value.trim(), newPassword: document.getElementById('new-pass-input').value });
+        appState.user = res.user; localStorage.setItem(STORAGE.USER_SESSION, JSON.stringify(appState.user));
+        closeChangeCredentialsModal(); showDashboardView(); showToast('Password berhasil diubah.', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
     });
 
-    document.getElementById('q-draft-type').addEventListener('change', function () {
-      syncTypeLabels();
-      saveTeacherDraft();
-    });
+    document.getElementById('q-draft-type').addEventListener('change', () => { syncTypeLabels(); saveTeacherDraft(); });
 
     function addDraftQuestion() {
       const type = document.getElementById('q-draft-type').value;
@@ -1097,256 +601,115 @@
       const question = document.getElementById('q-draft-text').value.trim();
       if (!question) { showToast('Isi teks pertanyaan terlebih dahulu.', 'error'); return; }
       const item = { type, question, points, imageDataUrl: appState.draftImageDataUrl || '' };
-
-      if (type === 'ESSAY') {
-        item.rubric = document.getElementById('essay-rubric-input').value.trim();
-        document.getElementById('essay-rubric-input').value = '';
-      } else {
-        const opts = [0, 1, 2, 3, 4].map(i => document.getElementById('opt-' + i).value.trim());
+      if (type === 'ESSAY') { item.rubric = document.getElementById('essay-rubric-input').value.trim(); document.getElementById('essay-rubric-input').value = ''; }
+      else {
+        const opts = [0,1,2,3,4].map(i => document.getElementById('opt-' + i).value.trim());
         item.options = opts.filter((v, i) => i < 4 || v !== '').map((v, idx) => v || ('Pilihan ' + LETTERS[idx]));
         item.correctIndex = Math.min(Number(document.getElementById('opt-correct').value || 0), item.options.length - 1);
-        [0, 1, 2, 3, 4].forEach(i => { document.getElementById('opt-' + i).value = ''; });
+        [0,1,2,3,4].forEach(i => { document.getElementById('opt-' + i).value = ''; });
       }
-
-      appState.draftQuestions.push(item);
-      appState.draftImageDataUrl = '';
-      document.getElementById('q-draft-text').value = '';
-      document.getElementById('q-draft-image').value = '';
-      renderDraftQuestions();
-      saveTeacherDraft();
-      showToast('Butir soal ditambahkan & tersimpan otomatis.', 'success');
+      appState.draftQuestions.push(item); appState.draftImageDataUrl = '';
+      document.getElementById('q-draft-text').value = ''; document.getElementById('q-draft-image').value = '';
+      renderDraftQuestions(); saveTeacherDraft(); showToast('Butir soal ditambahkan.', 'success');
     }
 
     function renderDraftQuestions() {
       document.getElementById('draft-count-label').textContent = appState.draftQuestions.length + ' butir soal';
       document.getElementById('draft-questions-preview').innerHTML = appState.draftQuestions.map((q, idx) => {
-        const keyInfo = q.type === 'PG' ? ` · Kunci: ${LETTERS[q.correctIndex] || 'A'}` : ' · Rubrik AI';
-        return `
-          <div class="row sub-box" style="padding:7px 10px;">
-            <span class="rich-text"><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (<b>${q.points} poin</b>${keyInfo})</span>
-            <button type="button" class="btn btn-rose" style="padding:3px 7px; font-size:11px;" onclick="removeDraftQuestion(${idx})">✕</button>
-          </div>
-        `;
+        const keyInfo = q.type === 'PG' ? ` · Kunci: <b>${LETTERS[q.correctIndex] || 'A'}</b>` : ' · Rubrik AI';
+        const optsInfo = (q.type === 'PG' && Array.isArray(q.options)) ? `<div class="muted" style="margin-top:2px;">${q.options.map((o, i) => `${LETTERS[i]}. ${escapeHtml(o)}`).join(' | ')}</div>` : '';
+        return `<div class="row sub-box" style="padding:7px 10px;"><div><span class="rich-text"><strong>${idx + 1}. [${q.type}]</strong> ${escapeHtml(q.question)} (<b>${q.points} poin</b>${keyInfo})</span>${optsInfo}</div><button type="button" class="btn btn-rose" style="padding:3px 7px; font-size:11px;" onclick="removeDraftQuestion(${idx})">✕</button></div>`;
       }).join('');
     }
-
-    function removeDraftQuestion(idx) {
-      appState.draftQuestions.splice(idx, 1);
-      renderDraftQuestions();
-      saveTeacherDraft();
-    }
+    function removeDraftQuestion(idx) { appState.draftQuestions.splice(idx, 1); renderDraftQuestions(); saveTeacherDraft(); }
 
     document.getElementById('gform-builder-form').addEventListener('submit', async function (e) {
       e.preventDefault();
+      if (!appState.draftQuestions.length) { showToast('Tambahkan atau ekstrak minimal 1 butir soal terlebih dahulu.', 'error'); return; }
       const title = document.getElementById('q-title').value.trim();
       const className = document.getElementById('q-class').value;
       const subject = document.getElementById('q-subject').value.trim() || 'SKI';
-      const startDate = document.getElementById('q-start-date').value;
       const dueDate = document.getElementById('q-due').value;
       const dueTime = document.getElementById('q-due-time').value || '23:59';
-      const dueCombined = dueDate ? `${dueDate} ${dueTime} WIB` : '';
-      const shuffleMode = document.getElementById('q-shuffle-mode').value;
-      const durationMinutes = Math.max(1, Number(document.getElementById('q-duration-minutes').value || 45));
-      const showTimer = document.getElementById('q-show-timer').checked;
-      const requireEmail = document.getElementById('q-require-email').checked;
-
-      if (!appState.draftQuestions.length) { showToast('Tambahkan minimal 1 butir soal terlebih dahulu.', 'error'); return; }
-
-      const meta = { shuffleMode, durationMinutes, showTimer, requireEmail, startDate, dueDate, dueTime, singleUnifiedForm: true };
-      const payloadQuestions = appState.draftQuestions.map(q => Object.assign({}, q, { _examMeta: meta }));
-
+      const meta = {
+        shuffleMode: document.getElementById('q-shuffle-mode').value,
+        durationMinutes: Math.max(1, Number(document.getElementById('q-duration-minutes').value || 45)),
+        showTimer: document.getElementById('q-show-timer').checked,
+        requireEmail: document.getElementById('q-require-email').checked,
+        startDate: document.getElementById('q-start-date').value,
+        dueDate, dueTime, singleUnifiedForm: true
+      };
       try {
         const res = await callGas('create_gform_quiz', {
-          title, className, subject, teacherUsername: appState.user.username, dueDate: dueCombined, questions: payloadQuestions
+          title, className, subject, teacherUsername: appState.user.username, dueDate: dueDate ? `${dueDate} ${dueTime} WIB` : '',
+          questions: appState.draftQuestions.map(q => Object.assign({}, q, { _examMeta: meta }))
         });
-        appState.draftQuestions = [];
-        localStorage.removeItem(STORAGE.TEACHER_DRAFT);
-        renderDraftQuestions();
+        appState.draftQuestions = []; localStorage.removeItem(STORAGE.TEACHER_DRAFT); renderDraftQuestions();
         document.getElementById('q-title').value = '';
         await syncCurrentDashboard(false);
-        showToast(res.message || '1 Google Form terpadu (soal + kunci + poin) berhasil diterbitkan.', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+        showToast(res.message || 'Google Form terpadu berhasil diterbitkan!', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
     });
 
     document.getElementById('create-task-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      const title = document.getElementById('task-title').value.trim();
-      const className = document.getElementById('task-class').value;
-      const subject = document.getElementById('task-subject').value.trim() || 'SKI';
-      const maxScore = Number(document.getElementById('task-max-score').value || 100);
-      const startDate = document.getElementById('task-start-date').value;
       const dueDate = document.getElementById('task-due').value;
       const dueTime = document.getElementById('task-due-time').value || '23:59';
-      const minChars = Number(document.getElementById('task-min-chars').value || 0);
-      const maxChars = Number(document.getElementById('task-max-chars').value || 0);
-      const baseRubric = document.getElementById('task-rubric').value.trim();
-
-      const scheduleNote = (startDate || dueDate)
-        ? `[Jadwal: Mulai ${startDate || '-'} s.d. ${dueDate || '-'} pukul ${dueTime} WIB] `
-        : '';
-      const charRule = (minChars > 0 || maxChars > 0)
-        ? `[Ketentuan Karakter Resume: Min ${minChars} karakter, Maks ${maxChars} karakter | Nilai Maksimal: ${maxScore}] `
-        : `[Nilai Maksimal: ${maxScore}] `;
-      const formatNote = `[Format Diterima: Link GDrive / Canva / JPEG / PNG / PPTX / Word / PDF] `;
-
       try {
         await callGas('create_assignment', {
-          title,
-          type: 'ESSAY',
-          className,
-          subject,
-          teacherUsername: appState.user.username,
-          dueDate: dueDate ? `${dueDate} ${dueTime} WIB` : '',
-          maxScore,
-          rubric: scheduleNote + charRule + formatNote + baseRubric
+          title: document.getElementById('task-title').value.trim(), type: 'ESSAY',
+          className: document.getElementById('task-class').value, subject: document.getElementById('task-subject').value.trim() || 'SKI',
+          teacherUsername: appState.user.username, dueDate: dueDate ? `${dueDate} ${dueTime} WIB` : '',
+          maxScore: Number(document.getElementById('task-max-score').value || 100),
+          rubric: document.getElementById('task-rubric').value.trim()
         });
         document.getElementById('create-task-form').reset();
-        document.getElementById('task-subject').value = 'SKI';
-        document.getElementById('task-max-score').value = '100';
-        document.getElementById('task-due-time').value = '23:59';
-        document.getElementById('task-min-chars').value = '500';
-        document.getElementById('task-max-chars').value = '2500';
-        await syncCurrentDashboard(false);
-        showToast('Tugas / Resume / Link berhasil dipublikasikan.', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+        await syncCurrentDashboard(false); showToast('Tugas berhasil dipublikasikan.', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
     });
 
-    function extractLinkFromText(txt) {
-      const m = String(txt || '').match(/https?:\/\/[^\s]+/i);
-      return m ? m[0] : '';
-    }
+    function extractLinkFromText(txt) { const m = String(txt || '').match(/https?:\/\/[^\s]+/i); return m ? m[0] : ''; }
 
     function renderTeacherDashboard() {
-      const prevClass = document.getElementById('q-class')?.value || '';
-      const prevTaskClass = document.getElementById('task-class')?.value || '';
-      const classOptions = '<option value="">-- Pilih Kelas --</option>' + appState.classes.map(c =>
-        `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)}</option>`
-      ).join('');
-      document.getElementById('q-class').innerHTML = classOptions;
-      document.getElementById('task-class').innerHTML = classOptions;
-      if (prevClass) document.getElementById('q-class').value = prevClass;
-      if (prevTaskClass) document.getElementById('task-class').value = prevTaskClass;
+      const classOptions = '<option value="">-- Pilih Kelas --</option>' + appState.classes.map(c => `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)}</option>`).join('');
+      const qSel = document.getElementById('q-class'); const tSel = document.getElementById('task-class');
+      const prevQ = qSel.value; const prevT = tSel.value;
+      qSel.innerHTML = classOptions; tSel.innerHTML = classOptions;
+      if (prevQ) qSel.value = prevQ; if (prevT) tSel.value = prevT;
 
-      const asgListEl = document.getElementById('teacher-assignments-list');
-      asgListEl.innerHTML = appState.assignments.length
-        ? appState.assignments.map(a => `
-          <div class="row sub-box">
-            <div>
-              <strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span>
-              <div class="muted">Tipe: ${escapeHtml(a.type)} · Nilai Maks: ${escapeHtml(a.maxScore)}${a.dueDate ? ` · Batas: ${escapeHtml(a.dueDate)}` : ''}</div>
-            </div>
-            ${a.formUrl ? `<a href="${escapeAttr(a.formUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">Edit GForm / Soal ↗</a>` : ''}
-          </div>
-        `).join('')
+      document.getElementById('teacher-assignments-list').innerHTML = appState.assignments.length
+        ? appState.assignments.map(a => `<div class="row sub-box"><div><strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span><div class="muted">Tipe: ${escapeHtml(a.type)} · Nilai Maks: ${escapeHtml(a.maxScore)}</div></div>${a.editUrl ? `<a href="${escapeAttr(a.editUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">Edit GForm ↗</a>` : (a.formUrl ? `<a href="${escapeAttr(a.formUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">Buka GForm ↗</a>` : '')}</div>`).join('')
         : '<div class="muted">Belum ada soal atau tugas.</div>';
 
-      const subBody = document.getElementById('teacher-submissions-body');
-      subBody.innerHTML = appState.submissions.length
+      document.getElementById('teacher-submissions-body').innerHTML = appState.submissions.length
         ? appState.submissions.map(s => {
-          const st = formatSubmissionStatus(s);
-          const isCleaned = String(s.cleanedUp || 'false') === 'true';
-          const extLink = extractLinkFromText(s.answerText);
-          const linkHtml = extLink
-            ? `<a href="${escapeAttr(extLink)}" target="_blank" rel="noopener" style="color:#0284c7; font-weight:700; display:block;">Buka Link Tugas ↗</a>`
-            : '';
-          const fileCell = isCleaned
-            ? '<span class="muted" style="font-style:italic;">Dihapus otomatis (setelah nilai terbit)</span>'
-            : (s.fileUrl ? `<a href="${escapeAttr(s.fileUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">${escapeHtml(s.fileName || 'Lihat File')} ↗</a>` : '');
-          const combined = (linkHtml + fileCell) || '<span class="muted">-</span>';
-          return `
-            <tr>
-              <td style="font-weight:600;">${escapeHtml(s.studentName || s.studentUsername)}</td>
-              <td class="muted">${escapeHtml(s.className || '-')}</td>
-              <td>${escapeHtml(s.assignmentId)}</td>
-              <td>${combined}</td>
-              <td style="font-weight:700; color:#059669;">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
-              <td class="muted"><span class="${st.cls}">${escapeHtml(st.label)}</span> ${escapeHtml(s.feedback || '')}</td>
-            </tr>
-          `;
-        }).join('')
+            const st = formatSubmissionStatus(s);
+            const extLink = extractLinkFromText(s.answerText);
+            return `<tr><td style="font-weight:600;">${escapeHtml(s.studentName || s.studentUsername)}</td><td class="muted">${escapeHtml(s.className || '-')}</td><td>${escapeHtml(s.assignmentId)}</td><td>${extLink ? `<a href="${escapeAttr(extLink)}" target="_blank" rel="noopener" style="color:#0284c7; font-weight:700;">Buka Link ↗</a>` : (s.fileUrl ? `<a href="${escapeAttr(s.fileUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">${escapeHtml(s.fileName || 'File')} ↗</a>` : '-')}</td><td style="font-weight:700; color:#059669;">${s.score !== '' ? escapeHtml(s.score) : '-'}</td><td class="muted"><span class="${st.cls}">${escapeHtml(st.label)}</span> ${escapeHtml(s.feedback || '')}</td></tr>`;
+          }).join('')
         : '<tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Belum ada jawaban masuk.</td></tr>';
     }
 
     function renderStudentDashboard() {
       const listEl = document.getElementById('student-assignments-list');
       const selectEl = document.getElementById('sub-assignment-select');
-
-      if (!appState.assignments.length) {
-        listEl.innerHTML = '<div class="muted">Belum ada soal atau tugas untuk kelas Anda.</div>';
-        selectEl.innerHTML = '<option value="">-- Tidak ada tugas --</option>';
-      } else {
-        listEl.innerHTML = appState.assignments.map(a => {
-          const isQuiz = String(a.type) === 'GFORM_QUIZ';
-          return `
-            <div class="row sub-box">
-              <div>
-                <strong>${escapeHtml(a.title)}</strong>
-                <div class="muted">${escapeHtml(a.subject || 'SKI')} · Nilai Maks: ${escapeHtml(a.maxScore)}${a.dueDate ? ` · Batas: ${escapeHtml(a.dueDate)}` : ''}</div>
-                ${a.rubric ? `<div class="muted rich-text" style="margin-top:2px;">${escapeHtml(a.rubric)}</div>` : ''}
-              </div>
-              ${isQuiz
-                ? `<button type="button" class="btn btn-emerald" onclick="startAntiCheatExam('${escapeAttr(a.id)}')">Kerjakan Ujian</button>`
-                : `<span style="background:#ccfbf1; color:#115e59; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700;">Tugas Link/File</span>`}
-            </div>
-          `;
-        }).join('');
-
-        selectEl.innerHTML = '<option value="">-- Pilih Tugas --</option>' + appState.assignments
-          .filter(a => String(a.type) !== 'GFORM_QUIZ')
-          .map(a => `<option value="${escapeAttr(a.id)}">${escapeHtml(a.title)}</option>`)
-          .join('');
-      }
-
-      const subBody = document.getElementById('student-submissions-body');
-      subBody.innerHTML = appState.submissions.length
-        ? appState.submissions.map(s => {
-          const st = formatSubmissionStatus(s);
-          return `
-            <tr>
-              <td style="font-weight:600;">${escapeHtml(s.assignmentId)}</td>
-              <td style="font-weight:700; color:#059669;">${s.score !== '' ? escapeHtml(s.score) : '-'}</td>
-              <td><span class="${st.cls}">${escapeHtml(st.label)}</span></td>
-              <td class="muted">${escapeHtml(s.feedback || (st.label === 'Dalam antrian penilaian' ? 'Berhasil dikumpulkan. Sedang dinilai oleh AI.' : '-'))}</td>
-            </tr>
-          `;
-        }).join('')
+      listEl.innerHTML = appState.assignments.length
+        ? appState.assignments.map(a => `<div class="row sub-box"><div><strong>${escapeHtml(a.title)}</strong><div class="muted">${escapeHtml(a.subject || 'SKI')} · Nilai Maks: ${escapeHtml(a.maxScore)}</div></div>${String(a.type) === 'GFORM_QUIZ' ? `<button type="button" class="btn btn-emerald" onclick="startAntiCheatExam('${escapeAttr(a.id)}')">Kerjakan Ujian</button>` : `<span style="background:#ccfbf1; color:#115e59; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700;">Tugas</span>`}</div>`).join('')
+        : '<div class="muted">Belum ada soal atau tugas untuk kelas Anda.</div>';
+      selectEl.innerHTML = '<option value="">-- Pilih Tugas --</option>' + appState.assignments.filter(a => String(a.type) !== 'GFORM_QUIZ').map(a => `<option value="${escapeAttr(a.id)}">${escapeHtml(a.title)}</option>`).join('');
+      document.getElementById('student-submissions-body').innerHTML = appState.submissions.length
+        ? appState.submissions.map(s => { const st = formatSubmissionStatus(s); return `<tr><td style="font-weight:600;">${escapeHtml(s.assignmentId)}</td><td style="font-weight:700; color:#059669;">${s.score !== '' ? escapeHtml(s.score) : '-'}</td><td><span class="${st.cls}">${escapeHtml(st.label)}</span></td><td class="muted">${escapeHtml(s.feedback || '-')}</td></tr>`; }).join('')
         : '<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">Belum ada riwayat nilai.</td></tr>';
     }
 
-    function updateStudentCharCounter() {
-      const txt = document.getElementById('sub-answer-text')?.value || '';
-      const infoEl = document.getElementById('sub-char-info');
-      if (infoEl) infoEl.textContent = `${txt.length} karakter`;
-    }
-
+    function updateStudentCharCounter() { const el = document.getElementById('sub-char-info'); if (el) el.textContent = (document.getElementById('sub-answer-text')?.value || '').length + ' karakter'; }
     function validateStudentFileSize(event) {
-      const file = event.target.files?.[0];
-      const infoEl = document.getElementById('sub-file-info');
-      appState.selectedFilePayload = null;
-      if (!file) { infoEl.textContent = 'Format didukung: JPEG, PNG, PPTX, Word, PDF (maks. 300 KB).'; return; }
-      if (file.size > MAX_STUDENT_FILE_BYTES) {
-        event.target.value = '';
-        infoEl.textContent = `Ditolak: ukuran file ${Math.round(file.size / 1024)} KB melebihi batas 300 KB.`;
-        infoEl.style.color = '#dc2626';
-        showToast('Ukuran file maksimal 300 KB agar server tidak penuh.', 'error');
-        return;
-      }
-      infoEl.textContent = `File valid: ${file.name} (${Math.round(file.size / 1024)} KB)`;
-      infoEl.style.color = '#059669';
-      const reader = new FileReader();
-      reader.onload = function () {
-        appState.selectedFilePayload = {
-          fileName: file.name,
-          fileMimeType: file.type || 'application/octet-stream',
-          fileSize: file.size,
-          fileBase64: reader.result
-        };
-      };
-      reader.readAsDataURL(file);
+      const file = event.target.files?.[0]; appState.selectedFilePayload = null;
+      if (!file) return;
+      if (file.size > MAX_STUDENT_FILE_BYTES) { event.target.value = ''; showToast('Ukuran file maksimal 300 KB.', 'error'); return; }
+      const r = new FileReader();
+      r.onload = () => { appState.selectedFilePayload = { fileName: file.name, fileMimeType: file.type || 'application/octet-stream', fileSize: file.size, fileBase64: r.result }; };
+      r.readAsDataURL(file);
     }
 
     document.getElementById('student-submit-form').addEventListener('submit', async function (e) {
@@ -1354,65 +717,33 @@
       const assignmentId = document.getElementById('sub-assignment-select').value;
       const taskLink = document.getElementById('sub-task-link').value.trim();
       const rawText = document.getElementById('sub-answer-text').value.trim();
-      const answerText = taskLink
-        ? `[Link Tugas: ${taskLink}]\n${rawText}`.trim()
-        : rawText;
-
+      const answerText = taskLink ? `[Link Tugas: ${taskLink}]\n${rawText}`.trim() : rawText;
       if (!assignmentId) { showToast('Pilih tugas terlebih dahulu.', 'error'); return; }
-      if (!answerText && !appState.selectedFilePayload) {
-        showToast('Isi link tugas, teks jawaban, atau unggah file terlebih dahulu.', 'error');
-        return;
-      }
-
       try {
-        const payload = Object.assign({
-          assignmentId,
-          studentUsername: appState.user.username,
-          studentName: appState.user.name || appState.user.username,
-          className: appState.user.className || '',
-          answerText,
-          queueForAi: true
-        }, appState.selectedFilePayload || {});
-        await callGas('submit_assignment', payload);
-        document.getElementById('student-submit-form').reset();
-        appState.selectedFilePayload = null;
-        document.getElementById('sub-file-info').textContent = 'Format didukung: JPEG, PNG, PPTX, Word, PDF (maks. 300 KB).';
-        document.getElementById('sub-file-info').style.color = '#64748b';
-        updateStudentCharCounter();
-        await syncCurrentDashboard(false);
-        showToast('Berhasil dikumpulkan! Nilai Anda sedang dalam antrian penilaian AI.', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+        await callGas('submit_assignment', Object.assign({ assignmentId, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText }, appState.selectedFilePayload || {}));
+        document.getElementById('student-submit-form').reset(); appState.selectedFilePayload = null;
+        await syncCurrentDashboard(false); showToast('Berhasil dikumpulkan! Nilai Anda sedang dalam antrian penilaian AI.', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
     });
 
-    function startAntiCheatExam(assignmentId) {
-      const asg = appState.assignments.find(a => String(a.id) === String(assignmentId));
-      if (!asg) return;
-      let rawQuestions = [];
-      try { rawQuestions = JSON.parse(asg.questionsJson || '[]'); } catch (_) {}
-      if (!rawQuestions.length) { showToast('Butir soal belum tersedia.', 'error'); return; }
+    function seededRandom(seedStr) { let h = 2166136261 >>> 0; for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h += 0x6D2B79F5; let t = Math.imul(h ^ (h >>> 15), 1 | h); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    function shuffleWithSeed(arr, rng) { const c = arr.slice(); for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } return c; }
 
+    function startAntiCheatExam(assignmentId) {
+      const asg = appState.assignments.find(a => String(a.id) === String(assignmentId)); if (!asg) return;
+      let rawQuestions = []; try { rawQuestions = JSON.parse(asg.questionsJson || '[]'); } catch (_) {}
+      if (!rawQuestions.length) { showToast('Butir soal belum tersedia.', 'error'); return; }
       const meta = rawQuestions[0]?._examMeta || { shuffleMode: 'NONE', durationMinutes: 45, showTimer: true, requireEmail: false };
       const rng = seededRandom(`${appState.user.username}_${asg.id}`);
-
       let prepared = rawQuestions.map((q, origIdx) => {
         const baseOpts = Array.isArray(q.options) ? q.options.map((text, oIdx) => ({ text, origOptIdx: oIdx })) : [];
-        const finalOpts = (String(q.type || 'PG').toUpperCase() === 'PG' && (meta.shuffleMode === 'BOTH' || meta.shuffleMode === 'ANSWERS_ONLY'))
-          ? shuffleWithSeed(baseOpts, rng)
-          : baseOpts;
+        const finalOpts = (String(q.type || 'PG').toUpperCase() === 'PG' && (meta.shuffleMode === 'BOTH' || meta.shuffleMode === 'ANSWERS_ONLY')) ? shuffleWithSeed(baseOpts, rng) : baseOpts;
         return Object.assign({}, q, { origIdx, displayOpts: finalOpts });
       });
-
-      if (meta.shuffleMode === 'BOTH') {
-        prepared = shuffleWithSeed(prepared, rng);
-      }
-
+      if (meta.shuffleMode === 'BOTH') prepared = shuffleWithSeed(prepared, rng);
       appState.activeExam = { assignment: asg, questions: prepared, meta };
-      appState.antiCheatStrikes = 0;
-      appState.examExpired = false;
+      appState.antiCheatStrikes = 0; appState.examExpired = false;
       appState.examSecondsLeft = Math.max(1, Number(meta.durationMinutes || 45)) * 60;
-
       document.getElementById('exam-title').textContent = asg.title;
       document.getElementById('exam-warning-count').textContent = 'Pelanggaran Anti-Cheat: 0/3';
       document.getElementById('exam-timeout-banner').classList.add('hidden');
@@ -1420,124 +751,40 @@
       document.getElementById('exam-email-box').classList.toggle('hidden', !meta.requireEmail);
       document.getElementById('exam-timer').classList.toggle('hidden', !meta.showTimer);
       document.getElementById('exam-modal').classList.remove('hidden');
-
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
-
-      document.getElementById('exam-questions-container').innerHTML = prepared.map((q, displayIdx) => {
-        const imgHtml = q.imageDataUrl
-          ? `<img src="${escapeAttr(q.imageDataUrl)}" alt="Gambar Soal" style="max-width:100%; max-height:260px; border-radius:8px; margin-top:6px;" />`
-          : '';
-        if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
-          return `
-            <div class="sub-box stack" style="gap:8px;">
-              <strong class="rich-text">${displayIdx + 1}. [Essay] ${escapeHtml(q.question)} (${q.points || 10} poin)</strong>
-              ${imgHtml}
-              <textarea id="exam-ans-${displayIdx}" rows="3" dir="auto" placeholder="Ketik jawaban uraian, teks Arab/asing, atau rumus..."></textarea>
-            </div>
-          `;
-        }
-        return `
-          <div class="sub-box stack" style="gap:8px;">
-            <strong class="rich-text">${displayIdx + 1}. [PG] ${escapeHtml(q.question)} (${q.points || 2} poin)</strong>
-            ${imgHtml}
-            ${q.displayOpts.map((opt, letterIdx) => `
-              <label style="display:flex; align-items:center; gap:8px; margin:0; font-weight:500; cursor:pointer;">
-                <input type="radio" name="exam-pg-${displayIdx}" value="${opt.origOptIdx}" style="width:auto;" />
-                <span class="rich-text"><b>${LETTERS[letterIdx] || ''}.</b> ${escapeHtml(opt.text)}</span>
-              </label>
-            `).join('')}
-          </div>
-        `;
+      document.getElementById('exam-questions-container').innerHTML = prepared.map((q, dIdx) => {
+        if (String(q.type || 'PG').toUpperCase() === 'ESSAY') return `<div class="sub-box stack" style="gap:8px;"><strong class="rich-text">${dIdx + 1}. [Essay] ${escapeHtml(q.question)} (${q.points || 10} poin)</strong><textarea id="exam-ans-${dIdx}" rows="3" dir="auto"></textarea></div>`;
+        return `<div class="sub-box stack" style="gap:8px;"><strong class="rich-text">${dIdx + 1}. [PG] ${escapeHtml(q.question)} (${q.points || 2} poin)</strong>${q.displayOpts.map((opt, lIdx) => `<label style="display:flex; align-items:center; gap:8px; margin:0; font-weight:500; cursor:pointer;"><input type="radio" name="exam-pg-${dIdx}" value="${opt.origOptIdx}" style="width:auto;" /><span class="rich-text"><b>${LETTERS[lIdx] || ''}.</b> ${escapeHtml(opt.text)}</span></label>`).join('')}</div>`;
       }).join('');
-
       clearInterval(appState.examTimerInterval);
       if (meta.showTimer) {
         appState.examTimerInterval = setInterval(() => {
           appState.examSecondsLeft--;
-          const m = String(Math.floor(Math.max(0, appState.examSecondsLeft) / 60)).padStart(2, '0');
-          const s = String(Math.max(0, appState.examSecondsLeft) % 60).padStart(2, '0');
-          document.getElementById('exam-timer').textContent = `${m}:${s}`;
-          if (appState.examSecondsLeft <= 0) {
-            clearInterval(appState.examTimerInterval);
-            appState.examExpired = true;
-            document.getElementById('exam-timeout-banner').classList.remove('hidden');
-            document.getElementById('btn-submit-exam').disabled = true;
-            showToast('waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya', 'error');
-          }
+          document.getElementById('exam-timer').textContent = `${String(Math.floor(Math.max(0, appState.examSecondsLeft) / 60)).padStart(2, '0')}:${String(Math.max(0, appState.examSecondsLeft) % 60).padStart(2, '0')}`;
+          if (appState.examSecondsLeft <= 0) { clearInterval(appState.examTimerInterval); appState.examExpired = true; document.getElementById('exam-timeout-banner').classList.remove('hidden'); document.getElementById('btn-submit-exam').disabled = true; }
         }, 1000);
       }
     }
 
-    document.addEventListener('visibilitychange', function () {
-      if (!appState.activeExam || !document.hidden || appState.examExpired) return;
-      appState.antiCheatStrikes++;
-      document.getElementById('exam-warning-count').textContent = `Pelanggaran Anti-Cheat: ${appState.antiCheatStrikes}/3`;
-      showToast(`Peringatan anti-cheat (${appState.antiCheatStrikes}/3): jangan berpindah tab/aplikasi!`, 'error');
-      if (appState.antiCheatStrikes >= 3) submitExamAnswers(true);
-    });
-
     async function submitExamAnswers(autoSubmitted = false) {
-      if (!appState.activeExam) return;
-      if (appState.examExpired) {
-        showToast('waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya', 'error');
-        return;
-      }
+      if (!appState.activeExam || appState.examExpired) return;
       const { assignment, questions, meta } = appState.activeExam;
       const email = document.getElementById('exam-student-email')?.value.trim() || '';
-      if (meta.requireEmail && !email && !autoSubmitted) {
-        showToast('Mohon isi Email Siswa terlebih dahulu.', 'error');
-        return;
-      }
+      if (meta.requireEmail && !email && !autoSubmitted) { showToast('Mohon isi Email Siswa.', 'error'); return; }
       const answersMap = email ? { _email: email } : {};
-      questions.forEach((q, displayIdx) => {
-        if (String(q.type || 'PG').toUpperCase() === 'ESSAY') {
-          answersMap['q_' + q.origIdx] = document.getElementById('exam-ans-' + displayIdx)?.value || '';
-        } else {
-          const checked = document.querySelector(`input[name="exam-pg-${displayIdx}"]:checked`);
-          answersMap['q_' + q.origIdx] = checked ? Number(checked.value) : -1;
-        }
+      questions.forEach((q, dIdx) => {
+        if (String(q.type || 'PG').toUpperCase() === 'ESSAY') answersMap['q_' + q.origIdx] = document.getElementById('exam-ans-' + dIdx)?.value || '';
+        else { const checked = document.querySelector(`input[name="exam-pg-${dIdx}"]:checked`); answersMap['q_' + q.origIdx] = checked ? Number(checked.value) : -1; }
       });
       try {
-        await callGas('submit_assignment', {
-          assignmentId: assignment.id,
-          studentUsername: appState.user.username,
-          studentName: appState.user.name || appState.user.username,
-          className: appState.user.className || '',
-          answerText: JSON.stringify(answersMap),
-          queueForAi: true
-        });
-        closeExamModal(true);
-        await syncCurrentDashboard(false);
-        showToast(
-          autoSubmitted
-            ? 'Ujian dikumpulkan otomatis. Nilai sedang dalam antrian penilaian AI.'
-            : 'Berhasil dikumpulkan! Nilai Anda sedang dalam antrian penilaian AI.',
-          'success'
-        );
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+        await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
+        closeExamModal(true); await syncCurrentDashboard(false);
+        showToast('Berhasil dikumpulkan!', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    function closeExamModal(force = false) {
-      if (!force && appState.activeExam && !appState.examExpired && !confirm('Batalkan pengerjaan ujian? Jawaban belum terkirim.')) return;
-      clearInterval(appState.examTimerInterval);
-      appState.activeExam = null;
-      document.getElementById('exam-modal').classList.add('hidden');
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function escapeAttr(str) {
-      return String(str || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
-    }
+    function closeExamModal(force = false) { if (!force && appState.activeExam && !appState.examExpired && !confirm('Batalkan ujian?')) return; clearInterval(appState.examTimerInterval); appState.activeExam = null; document.getElementById('exam-modal').classList.add('hidden'); }
+    function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function escapeAttr(str) { return String(str || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;'); }
 
     (function init() {
       const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
@@ -1545,11 +792,7 @@
       syncTypeLabels();
       try {
         const savedUser = localStorage.getItem(STORAGE.USER_SESSION);
-        if (savedUser && appState.gasUrl) {
-          appState.user = JSON.parse(savedUser);
-          showDashboardView();
-          syncCurrentDashboard(false);
-        }
+        if (savedUser && appState.gasUrl) { appState.user = JSON.parse(savedUser); showDashboardView(); syncCurrentDashboard(false); }
       } catch (_) {}
     })();
   </script>
