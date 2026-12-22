@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SISKOR-SKI — Portal Guru &amp; Siswa</title>
+  <title>Siskor-elRaainy — Portal Guru &amp; Siswa</title>
   <script src="[https://unpkg.com/mammoth/mammoth.browser.min.js](https://unpkg.com/mammoth/mammoth.browser.min.js)"></script>
   <script src="[https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js)"></script>
   <style>
@@ -56,6 +56,10 @@
     .warn-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; color: #991b1b; text-align: center; }
     .muted { font-size: 11px; color: #64748b; }
     .title-md { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .app-logo-hero { max-height: 76px; width: auto; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.35)); }
+    .app-logo-header { height: 42px; width: auto; object-fit: contain; mix-blend-mode: multiply; }
+    .logo-fallback-hero { display: inline-flex; width: 52px; height: 52px; border-radius: 14px; background: #10b981; color: #fff; font-weight: 800; align-items: center; justify-content: center; font-size: 20px; }
+    .logo-fallback-header { width: 42px; height: 42px; border-radius: 10px; background: #0f766e; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
     th { background: #f8fafc; color: #475569; font-weight: 700; }
@@ -77,20 +81,22 @@
   <section id="menu-selection-view" class="center-wrap">
     <div style="width:100%; max-width:780px;" class="stack">
       <div style="text-align:center; color:#fff;">
-        <div style="display:inline-flex; width:48px; height:48px; border-radius:12px; background:#10b981; font-weight:800; align-items:center; justify-content:center; font-size:18px;">SK</div>
-        <h1 style="margin:10px 0 4px; font-size:26px; font-weight:800;">SISKOR-SKI &amp; Form Generator</h1>
-        <p style="margin:0; font-size:13px; color:#ccfbf1;">Sistem Ujian PG/Essay, Penugasan, Rekap Kelas &amp; Penilaian AI Terpadu</p>
+        <img src="logo-elraainy.png" alt="Logo Siskor-elRaainy" class="app-logo-hero"
+             onerror="this.classList.add('hidden'); document.getElementById('hero-logo-fallback').classList.remove('hidden');" />
+        <div id="hero-logo-fallback" class="hidden logo-fallback-hero">ER</div>
+        <h1 style="margin:10px 0 4px; font-size:26px; font-weight:800;">Siskor-elRaainy &amp; Form Generator</h1>
+        <p style="margin:0; font-size:13px; color:#ccfbf1;">Sistem Ujian PG/Essay, Penugasan, Rekap Kelas, Exambro &amp; Penilaian AI Terpadu</p>
       </div>
       <div class="menu-grid">
         <button type="button" class="card menu-card" onclick="openRoleLogin('STUDENT')">
           <div style="font-size:28px; margin-bottom:8px;">🎓</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Siswa</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Kerjakan kuis PG &amp; Essay anti-cheat, kirim Resume manual, copy-paste link (YouTube/Instagram/TikTok/GDrive), atau unggah file (maks. 5 MB).</p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Kerjakan kuis PG, Esai, &amp; Resume langsung di Exambro / mode layar penuh anti-cheat, kirim link, atau unggah file (maks. 5 MB).</p>
         </button>
         <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Buat soal PG &amp; Essay, tugas Resume/Link/Upload, pantau rekap nilai per kelas, atur kolom tabel, dan ekspor ke Excel/PDF.</p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Buat soal PG &amp; Essay, tugas Resume/Link/Upload, salin link Exambro per tugas, atur kolom tabel, dan ekspor ke Excel/PDF.</p>
         </button>
       </div>
     </div>
@@ -100,7 +106,11 @@
   <section id="role-login-view" class="hidden center-wrap">
     <div class="card login-card stack">
       <button type="button" class="btn btn-light" style="align-self:flex-start; padding:6px 10px;" onclick="backToRoleMenu()">← Kembali ke pilihan menu</button>
-      <h2 id="login-role-title" class="title-md" style="font-size:20px;">Portal Login</h2>
+      <div style="text-align:center;">
+        <img src="logo-elraainy.png" alt="Logo Siskor-elRaainy" style="height:50px; width:auto; object-fit:contain; mix-blend-mode:multiply;"
+             onerror="this.style.display='none';" />
+      </div>
+      <h2 id="login-role-title" class="title-md" style="font-size:20px; text-align:center;">Portal Login</h2>
       <form id="role-login-form" class="stack">
         <div><label for="login-username">Username</label><input id="login-username" type="text" required /></div>
         <div>
@@ -118,14 +128,16 @@
   <!-- DASHBOARD -->
   <section id="dashboard-view" class="hidden dash-wrap">
     <div class="stack">
-      <header class="card row" style="padding:16px 20px;">
+      <header class="card row" style="padding:14px 20px;">
         <div class="row-gap">
-          <div style="width:42px; height:42px; border-radius:10px; background:#0f766e; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">SK</div>
+          <img src="logo-elraainy.png" alt="Logo Siskor-elRaainy" class="app-logo-header"
+               onerror="this.classList.add('hidden'); document.getElementById('header-logo-fallback').classList.remove('hidden');" />
+          <div id="header-logo-fallback" class="hidden logo-fallback-header">ER</div>
           <div>
             <div class="row-gap">
-              <strong style="font-size:17px;">SISKOR-SKI</strong>
+              <strong style="font-size:17px;">Siskor-elRaainy</strong>
               <span id="dash-role-badge" style="background:#ccfbf1; color:#115e59; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px;">USER</span>
-              <span class="pill-green">💾 Maks. 5 MB/file · Nilai AI Langsung · Auto-Cleanup 7 Hari</span>
+              <span class="pill-green">💾 Maks. 5 MB/file · Exambro Ready · Auto-Cleanup 7 Hari</span>
             </div>
             <div id="dash-user-info" class="muted">-</div>
           </div>
@@ -139,6 +151,15 @@
 
       <!-- DASHBOARD GURU -->
       <div id="teacher-dashboard" class="hidden stack">
+        <!-- PENGATURAN PREFIX EXAMBRO SEKOLAH -->
+        <div class="card row" style="padding:14px 20px; background:#f0fdfa; border-color:#99f6e4;">
+          <div style="flex:1; min-width:260px;">
+            <label for="exambro-prefix-input" style="color:#0f766e;">🔒 Prefix Link Exambro Sekolah (Opsional — untuk PG, Esai &amp; Resume)</label>
+            <input id="exambro-prefix-input" type="text" placeholder="Contoh: seb:// atau [https://exambro-sekolah.sch.id/launch?url=](https://exambro-sekolah.sch.id/launch?url=) (kosongkan untuk mode layar penuh bawaan)" />
+          </div>
+          <button id="btn-save-exambro" type="button" class="btn btn-teal" style="align-self:flex-end;" onclick="saveExambroPrefix(this)">Simpan Prefix Exambro</button>
+        </div>
+
         <div class="grid-2">
           <!-- KIRI: BUILDER SOAL -->
           <div class="card stack" style="padding:20px;">
@@ -254,7 +275,7 @@
               <div>
                 <label for="task-method">2. Jenis / Metode Pengumpulan Tugas</label>
                 <select id="task-method" onchange="toggleTaskMethodFields()">
-                  <option value="MANUAL">Manual (Siswa mengetik resume / teks jawaban)</option>
+                  <option value="MANUAL">Manual / Resume (Langsung bisa dibuka di Exambro)</option>
                   <option value="LINK">Copy-Paste Link (YouTube / Instagram / TikTok / GDrive)</option>
                   <option value="UPLOAD">Unggah Gambar / Dokumen (JPEG, PNG, Word, Excel, PDF — maks. 5 MB)</option>
                 </select>
@@ -335,14 +356,14 @@
         <!-- DAFTAR SOAL & TUGAS + KONTROL ANTRIAN -->
         <div class="card stack" style="padding:20px;">
           <div class="row">
-            <h2 class="title-md">📌 Daftar Ujian &amp; Tugas Terbit</h2>
+            <h2 class="title-md">📌 Daftar Ujian &amp; Tugas Terbit (Salin Link Exambro)</h2>
             <div class="row-gap">
               <button id="btn-run-queue" type="button" class="btn btn-emerald" onclick="runAiQueueNow(this)">⚡ Proses Ulang Antrian AI</button>
               <button id="btn-cleanup" type="button" class="btn btn-light" onclick="runCleanupNow(this)">🧹 Bersihkan (&gt;7 Hari Dinilai)</button>
             </div>
           </div>
           <div id="queue-info-bar" class="info-box">Antrian AI menunggu (cadangan): <b>0</b> tugas. Penilaian AI berjalan otomatis saat siswa mengirim tugas.</div>
-          <div id="teacher-assignments-list" style="max-height:220px; overflow-y:auto;" class="stack"></div>
+          <div id="teacher-assignments-list" style="max-height:260px; overflow-y:auto;" class="stack"></div>
         </div>
 
         <!-- TABEL JAWABAN MASUK -->
@@ -376,12 +397,12 @@
       <div id="student-dashboard" class="hidden stack">
         <div class="grid-2">
           <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📚 Daftar Ujian GForm &amp; Tugas Kelas</h2>
+            <h2 class="title-md">📚 Daftar Ujian &amp; Tugas Kelas (Siap Exambro)</h2>
             <div id="student-assignments-list" class="stack"></div>
           </div>
 
           <div class="card stack" style="padding:20px;">
-            <h2 class="title-md">📤 Kirim Tugas</h2>
+            <h2 class="title-md">📤 Kirim Tugas (Link / Upload)</h2>
             <form id="student-submit-form" class="stack" style="gap:10px;">
               <div>
                 <label for="sub-assignment-select">Pilih Tugas</label>
@@ -430,11 +451,14 @@
     </div>
   </section>
 
-  <!-- MODAL UJIAN ANTI-CHEAT -->
+  <!-- MODAL UJIAN ANTI-CHEAT / EXAMBRO (PG, ESAI & RESUME) -->
   <div id="exam-modal" class="hidden modal-backdrop">
     <div class="card modal-card stack">
       <div class="row" style="padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
-        <div><strong id="exam-title" style="font-size:16px;">Ujian</strong><div id="exam-warning-count" style="font-size:12px; font-weight:700; color:#dc2626;">Pelanggaran Anti-Cheat: 0/3</div></div>
+        <div>
+          <strong id="exam-title" style="font-size:16px;">Ujian</strong>
+          <div id="exam-warning-count" style="font-size:12px; font-weight:700; color:#dc2626;">Mode Exambro / Anti-Cheat Aktif</div>
+        </div>
         <div id="exam-timer" style="background:#0f172a; color:#fff; font-family:monospace; font-weight:700; padding:6px 12px; border-radius:8px;">45:00</div>
       </div>
       <div id="exam-timeout-banner" class="hidden warn-box">waktu pengerjaan sudah habis hubungi guru mapel untuk membuka kembali soalnya</div>
@@ -481,14 +505,15 @@
   </div>
 
   <script>
-    const MAX_STUDENT_FILE_BYTES = 5 * 1024 * 1024; // 5 MB per file
+    const MAX_STUDENT_FILE_BYTES = 5 * 1024 * 1024;
     const QUEUE_TEXT = 'Masih dalam antrian penilaian mohon ditunggu';
     const LETTERS = ['A', 'B', 'C', 'D', 'E'];
     const STORAGE = {
       GAS_URL: 'siskor_gas_url_v1',
       USER_SESSION: 'siskor_user_session_v1',
       TEACHER_DRAFT: 'siskor_teacher_draft_v2',
-      CUSTOM_COLS: 'siskor_custom_export_cols_v1'
+      CUSTOM_COLS: 'siskor_custom_export_cols_v1',
+      PENDING_EXAM_ID: 'siskor_pending_exam_id_v1'
     };
 
     function createEmptyQuestion(type = 'PG', points = 10) {
@@ -497,6 +522,7 @@
 
     let appState = {
       gasUrl: '', selectedRole: 'STUDENT', user: null, classes: [], students: [], assignments: [], submissions: [], pendingQueueCount: 0,
+      exambroUrlPrefix: '',
       manualQuestions: [createEmptyQuestion('PG', 10)], fileQuestions: [],
       activeExam: null, examTimerInterval: null, examSecondsLeft: 2700, antiCheatStrikes: 0, examExpired: false,
       selectedFilePayload: null, activeTaskMeta: null,
@@ -509,10 +535,6 @@
       clearTimeout(showToast._t); showToast._t = setTimeout(() => { el.className = 'hidden'; }, 5000);
     }
 
-    /**
-     * Helper universal agar tombol apa pun yang diklik menampilkan:
-     * "⏳ sedang diproses harap menunggu..." dan setelah selesai memunculkan "PROSES selesai"
-     */
     async function runWithButtonState(btn, asyncFn) {
       const origText = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ sedang diproses harap menunggu...'; }
@@ -529,6 +551,45 @@
 
     function togglePasswordVisibility(id, btn) { const i = document.getElementById(id); i.type = i.type === 'password' ? 'text' : 'password'; btn.textContent = i.type === 'password' ? '👁️' : '🙈'; }
     function cleanGasUrl(raw) { let u = String(raw || '').trim(); const idx = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://')); if (idx > 0) u = u.slice(idx); return u.replace(/\s+/g, ''); }
+
+    /* ================= HELPER LINK EXAMBRO ================= */
+    function buildDirectExamUrl(assignmentId) {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?examId=${encodeURIComponent(assignmentId)}`;
+    }
+    function buildExambroLaunchUrl(assignmentId) {
+      const direct = buildDirectExamUrl(assignmentId);
+      const prefix = String(appState.exambroUrlPrefix || '').trim();
+      if (!prefix) return direct;
+      if (prefix.includes('?url=') || prefix.endsWith('=')) return prefix + encodeURIComponent(direct);
+      return prefix + direct;
+    }
+    async function saveExambroPrefix(btn) {
+      const val = document.getElementById('exambro-prefix-input').value.trim();
+      await runWithButtonState(btn, async () => {
+        await callGas('save_settings', { exambroUrlPrefix: val });
+        appState.exambroUrlPrefix = val;
+      });
+    }
+    function copyExambroLink(assignmentId) {
+      const link = buildExambroLaunchUrl(assignmentId);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => showToast('Link Exambro berhasil disalin!', 'success')).catch(() => prompt('Salin Link Exambro:', link));
+      } else {
+        prompt('Salin Link Exambro:', link);
+      }
+    }
+    function launchTaskInExambro(assignmentId) {
+      const prefix = String(appState.exambroUrlPrefix || '').trim();
+      const params = new URLSearchParams(window.location.search);
+      // Jika sekolah mengatur prefix Exambro dan halaman belum dibuka lewat ?examId=...
+      if (prefix && !params.get('examId')) {
+        const launchUrl = buildExambroLaunchUrl(assignmentId);
+        window.location.href = launchUrl;
+        return;
+      }
+      startAntiCheatExam(assignmentId);
+    }
 
     async function callGas(action, payload = {}) {
       const url = cleanGasUrl(appState.gasUrl || localStorage.getItem(STORAGE.GAS_URL) || '');
@@ -677,13 +738,12 @@
       const avgColIdx = 3 + assignments.length;
 
       rows.forEach((r, idx) => {
-        const rowNum = idx + 2;
         const rowArr = [idx + 1, r.name, r.className];
         assignments.forEach(a => {
           const val = r.scores[String(a.id)];
           rowArr.push(typeof val === 'number' ? val : '');
         });
-        rowArr.push(null); // placeholder rumus AVERAGE
+        rowArr.push(null);
         extraCols.forEach(() => rowArr.push(''));
         aoa.push(rowArr);
       });
@@ -701,7 +761,7 @@
 
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
-      window.XLSX.writeFile(wb, `Rekap_Nilai_${filterClass.replace(/\s+/g, '_')}.xlsx`);
+      window.XLSX.writeFile(wb, `Rekap_Nilai_Siskor_elRaainy_${filterClass.replace(/\s+/g, '_')}.xlsx`);
     }
 
     function exportRecapToPdf() {
@@ -709,7 +769,7 @@
       const tableHtml = document.getElementById('class-recap-table').outerHTML;
       const w = window.open('', '_blank', 'width=1024,height=720');
       if (!w) throw new Error('Pop-up diblokir browser. Izinkan pop-up untuk export PDF.');
-      w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>Rekap Nilai SISKOR-SKI — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+      w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai Siskor-elRaainy ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>Rekap Nilai Siskor-elRaainy — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
       w.document.close();
     }
 
@@ -911,7 +971,7 @@
     function methodLabel(m) {
       if (m === 'LINK') return 'Copy-Paste Link (YT/IG/TikTok/GDrive)';
       if (m === 'UPLOAD') return 'Unggah File (maks. 5 MB)';
-      return 'Manual (Ketik Teks / Resume)';
+      return 'Manual / Resume (Exambro Ready)';
     }
     function toggleTaskMethodFields() {
       document.getElementById('task-char-range-box').classList.toggle('hidden', document.getElementById('task-method').value !== 'MANUAL');
@@ -970,12 +1030,25 @@
         appState.assignments = d.assignments || [];
         appState.submissions = d.submissions || [];
         appState.pendingQueueCount = d.pendingQueueCount || 0;
+        appState.exambroUrlPrefix = d.exambroUrlPrefix || '';
+        const ep = document.getElementById('exambro-prefix-input');
+        if (ep) ep.value = appState.exambroUrlPrefix;
         renderTeacherDashboard();
       } else {
         const d = await callGas('get_student_data', { username: appState.user.username, className: appState.user.className || '' });
         appState.assignments = d.assignments || [];
         appState.submissions = d.submissions || [];
+        appState.exambroUrlPrefix = d.exambroUrlPrefix || '';
         renderStudentDashboard();
+
+        // Auto-open soal jika siswa masuk melalui link Exambro (?examId=...)
+        const pendingId = localStorage.getItem(STORAGE.PENDING_EXAM_ID);
+        if (pendingId) {
+          localStorage.removeItem(STORAGE.PENDING_EXAM_ID);
+          const alreadyDone = appState.submissions.some(s => String(s.assignmentId) === String(pendingId));
+          if (!alreadyDone) startAntiCheatExam(pendingId);
+          else showToast('Tugas/ujian ini sudah Anda kerjakan & kirim.', 'info');
+        }
       }
       if (showMsg) showToast('PROSES selesai: Data tersinkronisasi.', 'success');
     }
@@ -1072,11 +1145,18 @@
 
       document.getElementById('teacher-assignments-list').innerHTML = appState.assignments.length
         ? appState.assignments.map(a => {
+            const copyBtn = `<button type="button" class="btn btn-blue" style="padding:5px 10px; font-size:11px;" onclick="copyExambroLink('${escapeAttr(a.id)}')">🔒 Salin Link Exambro</button>`;
             if (String(a.type) === 'GFORM_QUIZ') {
-              return `<div class="row sub-box"><div><strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span><div class="muted">Ujian GForm (PG/Essay) · Nilai Maks: ${escapeHtml(a.maxScore)}</div></div>${a.editUrl ? `<a href="${escapeAttr(a.editUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700;">Edit GForm ↗</a>` : ''}</div>`;
+              return `<div class="row sub-box">
+                <div><strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span><div class="muted">Ujian GForm (PG/Essay) · Nilai Maks: ${escapeHtml(a.maxScore)}</div></div>
+                <div class="row-gap">${copyBtn}${a.editUrl ? `<a href="${escapeAttr(a.editUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700; font-size:12px;">Edit GForm ↗</a>` : ''}</div>
+              </div>`;
             }
             const meta = parseTaskMeta(a);
-            return `<div class="sub-box"><strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span><div class="muted">Metode: ${escapeHtml(methodLabel(meta.submissionMethod))} · Batas: ${escapeHtml(a.dueDate || '-')}</div></div>`;
+            return `<div class="row sub-box">
+              <div><strong>${escapeHtml(a.title)}</strong> <span style="color:#0f766e; font-weight:700;">[${escapeHtml(a.className)}]</span><div class="muted">Metode: ${escapeHtml(methodLabel(meta.submissionMethod))} · Batas: ${escapeHtml(a.dueDate || '-')}</div></div>
+              ${meta.submissionMethod === 'MANUAL' ? copyBtn : ''}
+            </div>`;
           }).join('')
         : '<div class="muted">Belum ada ujian atau tugas yang diterbitkan.</div>';
 
@@ -1106,17 +1186,18 @@
                   <strong>${escapeHtml(a.title)}</strong>
                   <div class="muted">${escapeHtml(a.subject || 'SKI')} · Ujian PG/Essay · Nilai Maks: ${escapeHtml(a.maxScore)}</div>
                 </div>
-                ${isDone ? doneBadge : `<button type="button" class="btn btn-emerald" onclick="startAntiCheatExam('${escapeAttr(a.id)}')">Kerjakan Ujian</button>`}
+                ${isDone ? doneBadge : `<button type="button" class="btn btn-emerald" onclick="launchTaskInExambro('${escapeAttr(a.id)}')">🔒 Kerjakan (Exambro)</button>`}
               </div>`;
             }
 
             const meta = parseTaskMeta(a);
-            return `<div class="sub-box stack" style="gap:4px;">
+            const isManualResume = (meta.submissionMethod || 'MANUAL') === 'MANUAL';
+            return `<div class="sub-box stack" style="gap:6px;">
               <div class="row">
                 <strong>${escapeHtml(a.title)}</strong>
                 <div class="row-gap">
                   <span class="pill-green">${escapeHtml(meta.submissionMethod || 'MANUAL')}</span>
-                  ${isDone ? doneBadge : ''}
+                  ${isDone ? doneBadge : (isManualResume ? `<button type="button" class="btn btn-teal" style="padding:5px 10px; font-size:11px;" onclick="launchTaskInExambro('${escapeAttr(a.id)}')">🔒 Kerjakan (Exambro)</button>` : '')}
                 </div>
               </div>
               <div class="muted">${escapeHtml(meta.instructions || '-')}</div>
@@ -1190,11 +1271,38 @@
       });
     });
 
-    /* ================= UJIAN ANTI-CHEAT ================= */
+    /* ================= UJIAN ANTI-CHEAT / EXAMBRO (PG, ESAI & RESUME) ================= */
     function seededRandom(seedStr) { let h = 2166136261 >>> 0; for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h += 0x6D2B79F5; let t = Math.imul(h ^ (h >>> 15), 1 | h); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
     function shuffleWithSeed(arr, rng) { const c = arr.slice(); for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } return c; }
+
     function startAntiCheatExam(assignmentId) {
-      const asg = appState.assignments.find(a => String(a.id) === String(assignmentId)); if (!asg) return;
+      const asg = appState.assignments.find(a => String(a.id) === String(assignmentId));
+      if (!asg) { showToast('Soal/tugas tidak ditemukan untuk kelas Anda.', 'error'); return; }
+
+      const isQuiz = String(asg.type) === 'GFORM_QUIZ';
+      if (!isQuiz) {
+        // Buka Tugas Resume / Manual di dalam modal Exambro Anti-Cheat
+        const meta = parseTaskMeta(asg);
+        appState.activeExam = { assignment: asg, isManualTask: true, meta };
+        appState.examExpired = false;
+        document.getElementById('exam-title').textContent = asg.title;
+        document.getElementById('exam-warning-count').textContent = 'Mode Exambro / Anti-Cheat Aktif (Resume)';
+        document.getElementById('exam-timeout-banner').classList.add('hidden');
+        document.getElementById('btn-submit-exam').disabled = false;
+        document.getElementById('exam-email-box').classList.add('hidden');
+        document.getElementById('exam-timer').classList.add('hidden');
+        document.getElementById('exam-modal').classList.remove('hidden');
+        document.getElementById('exam-questions-container').innerHTML = `
+          <div class="info-box"><b>Perintah / Tema:</b> ${escapeHtml(meta.instructions || '-')}<br/><b>Target Karakter:</b> ${meta.minChars || 0} – ${meta.maxChars || '∞'} karakter</div>
+          <div class="sub-box stack" style="gap:6px;">
+            <label for="exam-manual-resume">Ketik Jawaban Resume Anda:</label>
+            <textarea id="exam-manual-resume" rows="8" dir="auto" placeholder="Tulis resume Anda langsung di sini..." oninput="document.getElementById('exam-resume-count').textContent = this.value.length + ' karakter';"></textarea>
+            <div id="exam-resume-count" class="muted">0 karakter</div>
+          </div>`;
+        clearInterval(appState.examTimerInterval);
+        return;
+      }
+
       let rawQuestions = []; try { rawQuestions = JSON.parse(asg.questionsJson || '[]'); } catch (_) {}
       if (!rawQuestions.length) { showToast('Butir soal belum tersedia.', 'error'); return; }
       const meta = rawQuestions[0]?._examMeta || { shuffleMode: 'NONE', durationMinutes: 45, showTimer: true, requireEmail: false };
@@ -1205,10 +1313,10 @@
         return Object.assign({}, q, { origIdx, displayOpts: finalOpts });
       });
       if (meta.shuffleMode === 'BOTH') prepared = shuffleWithSeed(prepared, rng);
-      appState.activeExam = { assignment: asg, questions: prepared, meta }; appState.antiCheatStrikes = 0; appState.examExpired = false;
+      appState.activeExam = { assignment: asg, questions: prepared, meta, isManualTask: false }; appState.antiCheatStrikes = 0; appState.examExpired = false;
       appState.examSecondsLeft = Math.max(1, Number(meta.durationMinutes || 45)) * 60;
       document.getElementById('exam-title').textContent = asg.title;
-      document.getElementById('exam-warning-count').textContent = 'Pelanggaran Anti-Cheat: 0/3';
+      document.getElementById('exam-warning-count').textContent = 'Mode Exambro / Anti-Cheat · Pelanggaran: 0/3';
       document.getElementById('exam-timeout-banner').classList.add('hidden');
       document.getElementById('btn-submit-exam').disabled = false;
       document.getElementById('exam-email-box').classList.toggle('hidden', !meta.requireEmail);
@@ -1227,8 +1335,19 @@
         }, 1000);
       }
     }
+
     async function submitExamAnswers(autoSubmitted = false, btn = null) {
       if (!appState.activeExam || appState.examExpired) return;
+      if (appState.activeExam.isManualTask) {
+        const txt = (document.getElementById('exam-manual-resume')?.value || '').trim();
+        if (!txt) { showToast('Ketik jawaban resume terlebih dahulu.', 'error'); return; }
+        await runWithButtonState(btn, async () => {
+          await callGas('submit_assignment', { assignmentId: appState.activeExam.assignment.id, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: txt });
+          closeExamModal(true); await syncCurrentDashboard(false);
+        });
+        return;
+      }
+
       const { assignment, questions, meta } = appState.activeExam;
       const email = document.getElementById('exam-student-email')?.value.trim() || '';
       if (meta.requireEmail && !email && !autoSubmitted) { showToast('Mohon isi Email Siswa.', 'error'); return; }
@@ -1250,6 +1369,12 @@
     (function init() {
       const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
       if (savedUrl) appState.gasUrl = savedUrl;
+
+      // Tangkap parameter ?examId=... dari Exambro
+      const params = new URLSearchParams(window.location.search);
+      const examIdParam = params.get('examId');
+      if (examIdParam) localStorage.setItem(STORAGE.PENDING_EXAM_ID, examIdParam);
+
       syncTypeLabels();
       try {
         const u = localStorage.getItem(STORAGE.USER_SESSION);
