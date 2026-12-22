@@ -22,7 +22,7 @@
     .menu-card { padding: 24px; text-align: left; cursor: pointer; transition: transform 0.15s ease; }
     .menu-card:hover { transform: translateY(-3px); }
     .login-card { width: 100%; max-width: 430px; padding: 28px; }
-    .dash-wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+    .dash-wrap { max-width: 1200px; margin: 0 auto; padding: 20px 16px 48px; }
     .stack > * + * { margin-top: 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
@@ -38,10 +38,11 @@
     .pass-box input { padding-right: 40px; }
     .eye-btn { position: absolute; right: 6px; background: transparent; border: none; cursor: pointer; font-size: 15px; padding: 4px 6px; }
     .btn { border: none; border-radius: 8px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn:disabled { opacity: 0.7; cursor: wait; }
     .btn-dark { background: #0f172a; color: #fff; }
     .btn-teal { background: #0f766e; color: #fff; }
     .btn-emerald { background: #059669; color: #fff; }
+    .btn-blue { background: #0284c7; color: #fff; }
     .btn-rose { background: #e11d48; color: #fff; }
     .btn-light { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
     .pill-amber { background: #fffbeb; color: #78350f; border: 1px solid #fcd34d; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -60,10 +61,12 @@
     th { background: #f8fafc; color: #475569; font-weight: 700; }
     .modal-backdrop { position: fixed; inset: 0; z-index: 900; background: rgba(2,6,23,0.82); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
     .modal-card { width: 100%; max-width: 720px; padding: 22px; max-height: 92vh; overflow-y: auto; }
-    #toast { position: fixed; bottom: 18px; right: 18px; z-index: 9999; max-width: 420px; padding: 12px 16px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    #toast { position: fixed; bottom: 18px; right: 18px; z-index: 9999; max-width: 440px; padding: 12px 16px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
     .toast-info { background: #0f172a; }
     .toast-success { background: #059669; }
     .toast-error { background: #dc2626; }
+    .col-chip { display: inline-flex; align-items: center; gap: 6px; background: #e2e8f0; color: #0f172a; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .col-chip button { border: none; background: transparent; color: #dc2626; font-weight: 800; cursor: pointer; padding: 0; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -76,18 +79,18 @@
       <div style="text-align:center; color:#fff;">
         <div style="display:inline-flex; width:48px; height:48px; border-radius:12px; background:#10b981; font-weight:800; align-items:center; justify-content:center; font-size:18px;">SK</div>
         <h1 style="margin:10px 0 4px; font-size:26px; font-weight:800;">SISKOR-SKI &amp; Form Generator</h1>
-        <p style="margin:0; font-size:13px; color:#ccfbf1;">Sistem Ujian PG/Essay, Penugasan &amp; Penilaian AI Terpadu</p>
+        <p style="margin:0; font-size:13px; color:#ccfbf1;">Sistem Ujian PG/Essay, Penugasan, Rekap Kelas &amp; Penilaian AI Terpadu</p>
       </div>
       <div class="menu-grid">
         <button type="button" class="card menu-card" onclick="openRoleLogin('STUDENT')">
           <div style="font-size:28px; margin-bottom:8px;">🎓</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Siswa</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Kerjakan kuis PG &amp; Essay anti-cheat, kirim Resume manual, copy-paste link (YouTube/Instagram/TikTok/GDrive), atau unggah file (JPEG/PNG/PDF/Word/Excel maks. 300 KB).</p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Kerjakan kuis PG &amp; Essay anti-cheat, kirim Resume manual, copy-paste link (YouTube/Instagram/TikTok/GDrive), atau unggah file (maks. 5 MB).</p>
         </button>
         <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Buat soal PG &amp; Essay (input manual bernomor atau upload dokumen), buat tugas Resume/Link/Upload, pantau hasil AI otomatis, dan override nilai manual.</p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Buat soal PG &amp; Essay, tugas Resume/Link/Upload, pantau rekap nilai per kelas, atur kolom tabel, dan ekspor ke Excel/PDF.</p>
         </button>
       </div>
     </div>
@@ -122,14 +125,14 @@
             <div class="row-gap">
               <strong style="font-size:17px;">SISKOR-SKI</strong>
               <span id="dash-role-badge" style="background:#ccfbf1; color:#115e59; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px;">USER</span>
-              <span class="pill-green">💾 Auto-Save, Nilai AI Langsung &amp; Hapus 7 Hari Aktif</span>
+              <span class="pill-green">💾 Maks. 5 MB/file · Nilai AI Langsung · Auto-Cleanup 7 Hari</span>
             </div>
             <div id="dash-user-info" class="muted">-</div>
           </div>
         </div>
         <div class="row-gap">
           <button type="button" class="pill-amber" onclick="openChangeCredentialsModal()">🔑 Ganti Password</button>
-          <button type="button" class="btn btn-light" onclick="syncCurrentDashboard(true)">↻ Sinkronkan</button>
+          <button id="btn-sync-dash" type="button" class="btn btn-light" onclick="runWithButtonState(this, () => syncCurrentDashboard(true))">↻ Sinkronkan</button>
           <button type="button" class="btn btn-rose" onclick="logoutUser()">Keluar</button>
         </div>
       </header>
@@ -137,7 +140,7 @@
       <!-- DASHBOARD GURU -->
       <div id="teacher-dashboard" class="hidden stack">
         <div class="grid-2">
-          <!-- KIRI: BUILDER SOAL GOOGLE FORM (PG & ESSAY) -->
+          <!-- KIRI: BUILDER SOAL -->
           <div class="card stack" style="padding:20px;">
             <div class="row">
               <h2 class="title-md">⚡ Buat Soal Google Form (PG &amp; Essay)</h2>
@@ -193,7 +196,6 @@
                 <div id="score-plan-summary" style="margin-top:8px; font-size:12px; font-weight:700; color:#0f766e;">Total Rencana PG: 10 soal × 10 poin = 100 poin</div>
               </div>
 
-              <!-- BOX INPUT SOAL (INDEPENDEN) -->
               <div class="sub-box stack" style="gap:10px;">
                 <div class="row">
                   <strong id="input-section-title" style="font-size:12px;">📥 1. Input Soal &amp; Kunci Jawaban (PG)</strong>
@@ -212,12 +214,11 @@
                     <label for="import-kunci-file">Dokumen Kunci Jawaban PG (.docx, .xlsx, .xls, .csv, .pdf, .jpg, .png, .txt)</label>
                     <input id="import-kunci-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" />
                   </div>
-                  <button id="btn-parse-docs" type="button" class="btn btn-dark" style="width:100%;" onclick="processTwoDocumentImport()">+ Ekstrak &amp; Pasangkan Soal dari Dokumen</button>
+                  <button id="btn-parse-docs" type="button" class="btn btn-dark" style="width:100%;" onclick="processTwoDocumentImport(this)">+ Ekstrak &amp; Pasangkan Soal dari Dokumen</button>
                   <div id="file-extracted-preview" style="max-height:200px; overflow-y:auto;" class="stack"></div>
                 </div>
               </div>
 
-              <!-- BOX RUBRIK PENILAIAN ESSAY (INDEPENDEN) -->
               <div id="essay-rubric-box" class="hidden sub-box stack" style="gap:8px;">
                 <div class="row">
                   <strong style="font-size:12px;">📋 2. Kriteria / Rubrik Penilaian Essay</strong>
@@ -228,7 +229,7 @@
                 </div>
                 <div id="essay-rubric-file-box" class="hidden row-gap">
                   <input id="essay-rubric-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" style="flex:1;" />
-                  <button id="btn-extract-essay-rubric" type="button" class="btn btn-dark" onclick="extractRubricFromFile('essay')">Ekstrak</button>
+                  <button id="btn-extract-essay-rubric" type="button" class="btn btn-dark" onclick="extractRubricFromFile('essay', this)">Ekstrak</button>
                 </div>
                 <textarea id="essay-rubric-input" rows="3" dir="auto" placeholder="Ketik kriteria penilaian manual atau ekstrak dari dokumen..." oninput="saveTeacherDraft()"></textarea>
               </div>
@@ -238,11 +239,11 @@
                 <button type="button" class="btn btn-light" onclick="clearAllDraftQuestions()">Kosongkan Semua Soal</button>
               </div>
 
-              <button type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Terbitkan 1 Google Form &amp; Soal ke Siswa</button>
+              <button id="btn-publish-gform" type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Terbitkan 1 Google Form &amp; Soal ke Siswa</button>
             </form>
           </div>
 
-          <!-- KANAN: BUAT TUGAS BARU (RESUME / LINK / UPLOAD 300 KB) -->
+          <!-- KANAN: BUAT TUGAS BARU -->
           <div class="card stack" style="padding:20px;">
             <h2 class="title-md">📝 Buat Tugas Baru (Dinilai AI Otomatis)</h2>
             <form id="create-task-form" class="stack" style="gap:10px;">
@@ -255,7 +256,7 @@
                 <select id="task-method" onchange="toggleTaskMethodFields()">
                   <option value="MANUAL">Manual (Siswa mengetik resume / teks jawaban)</option>
                   <option value="LINK">Copy-Paste Link (YouTube / Instagram / TikTok / GDrive)</option>
-                  <option value="UPLOAD">Unggah Gambar / Dokumen (JPEG, PNG, Word, Excel, PDF — maks. 300 KB)</option>
+                  <option value="UPLOAD">Unggah Gambar / Dokumen (JPEG, PNG, Word, Excel, PDF — maks. 5 MB)</option>
                 </select>
               </div>
               <div id="task-char-range-box" class="grid-2" style="gap:10px;">
@@ -281,7 +282,7 @@
                 </div>
                 <div id="task-rubric-file-box" class="hidden row-gap">
                   <input id="task-rubric-file" type="file" accept=".docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,image/*" style="flex:1;" />
-                  <button id="btn-extract-task-rubric" type="button" class="btn btn-dark" onclick="extractRubricFromFile('task')">Ekstrak</button>
+                  <button id="btn-extract-task-rubric" type="button" class="btn btn-dark" onclick="extractRubricFromFile('task', this)">Ekstrak</button>
                 </div>
                 <textarea id="task-rubric" rows="3" placeholder="Tuliskan kriteria & bobot penilaian..." required></textarea>
               </div>
@@ -293,28 +294,61 @@
                   <div><label for="task-due-time">Jam Berakhir (WIB)</label><input id="task-due-time" type="time" value="23:59" required /></div>
                 </div>
               </div>
-              <button type="submit" class="btn btn-dark" style="width:100%; padding:11px;">+ Publikasikan Tugas ke Siswa</button>
+              <button id="btn-publish-task" type="submit" class="btn btn-dark" style="width:100%; padding:11px;">+ Publikasikan Tugas ke Siswa</button>
             </form>
           </div>
         </div>
 
-        <!-- DAFTAR SOAL & TUGAS + KONTROL ANTRIAN CADANGAN -->
+        <!-- REKAP NILAI PER KELAS & EKSPOR EXCEL/PDF -->
+        <div class="card stack" style="padding:20px;">
+          <div class="row">
+            <h2 class="title-md">📑 Rekap Nilai per Kelas &amp; Ekspor (Excel / PDF)</h2>
+            <div class="row-gap">
+              <select id="recap-class-filter" style="width:auto;" onchange="renderClassRecapTable()">
+                <option value="ALL">Semua Kelas</option>
+              </select>
+              <button id="btn-export-excel" type="button" class="btn btn-emerald" onclick="runWithButtonState(this, exportRecapToExcel)">📊 Export Excel (.xlsx)</button>
+              <button id="btn-export-pdf" type="button" class="btn btn-blue" onclick="runWithButtonState(this, exportRecapToPdf)">📄 Export PDF</button>
+            </div>
+          </div>
+
+          <div class="sub-box stack" style="gap:8px;">
+            <label style="margin:0;">Kustomisasi Kolom Ekspor (Tambah / Kurangi Kolom Tambahan)</label>
+            <div class="row-gap">
+              <input id="custom-col-input" type="text" placeholder="Contoh: Keterangan / Kehadiran / Sikap" style="flex:1; max-width:340px;" />
+              <button type="button" class="btn btn-dark" onclick="addCustomExportColumn()">+ Tambah Kolom</button>
+            </div>
+            <div id="custom-cols-list" class="row-gap"></div>
+            <div class="muted">Kolom default otomatis: <b>No, Nama Siswa, Kelas, [Nilai tiap Tugas/Ujian], Rata-Rata (rumus AVERAGE otomatis di Excel)</b>.</div>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table id="class-recap-table">
+              <thead id="class-recap-head"></thead>
+              <tbody id="class-recap-body">
+                <tr><td class="muted" style="text-align:center; padding:16px;">Belum ada data siswa atau nilai.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- DAFTAR SOAL & TUGAS + KONTROL ANTRIAN -->
         <div class="card stack" style="padding:20px;">
           <div class="row">
             <h2 class="title-md">📌 Daftar Ujian &amp; Tugas Terbit</h2>
             <div class="row-gap">
-              <button id="btn-run-queue" type="button" class="btn btn-emerald" onclick="runAiQueueNow()">⚡ Proses Ulang Antrian AI</button>
-              <button type="button" class="btn btn-light" onclick="runCleanupNow()">🧹 Bersihkan (&gt;7 Hari Dinilai)</button>
+              <button id="btn-run-queue" type="button" class="btn btn-emerald" onclick="runAiQueueNow(this)">⚡ Proses Ulang Antrian AI</button>
+              <button id="btn-cleanup" type="button" class="btn btn-light" onclick="runCleanupNow(this)">🧹 Bersihkan (&gt;7 Hari Dinilai)</button>
             </div>
           </div>
           <div id="queue-info-bar" class="info-box">Antrian AI menunggu (cadangan): <b>0</b> tugas. Penilaian AI berjalan otomatis saat siswa mengirim tugas.</div>
           <div id="teacher-assignments-list" style="max-height:220px; overflow-y:auto;" class="stack"></div>
         </div>
 
-        <!-- TABEL NILAI GURU -->
+        <!-- TABEL JAWABAN MASUK -->
         <div class="card stack" style="padding:20px;">
           <div class="row">
-            <h2 class="title-md">📊 Tabel Nilai &amp; Jawaban Siswa</h2>
+            <h2 class="title-md">📊 Log Jawaban &amp; Override Nilai Siswa</h2>
             <span class="muted">Guru dapat <b>Override / Ubah Nilai</b> hasil AI kapan saja</span>
           </div>
           <div style="overflow-x:auto;">
@@ -365,9 +399,9 @@
                 <div id="sub-link-platform" class="muted" style="margin-top:4px;">Pastikan link dapat diakses publik / guru.</div>
               </div>
               <div id="student-box-upload" class="hidden">
-                <label for="sub-file-input">Unggah Gambar (JPEG/PNG) / Word / Excel / PDF (Maks. 300 KB)</label>
+                <label for="sub-file-input">Unggah Gambar (JPEG/PNG) / Word / Excel / PDF (Maks. 5 MB)</label>
                 <input id="sub-file-input" type="file" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx,.csv" onchange="validateStudentFileSize(event)" />
-                <div id="sub-file-info" class="muted" style="margin-top:4px;">Ukuran maksimal 300 KB.</div>
+                <div id="sub-file-info" class="muted" style="margin-top:4px;">Ukuran maksimal 5 MB. Untuk video/file besar gunakan metode Link.</div>
               </div>
               <button id="btn-student-submit" type="submit" class="btn btn-teal" style="width:100%; padding:11px;">Kirim Tugas</button>
             </form>
@@ -408,7 +442,7 @@
       <div id="exam-questions-container" class="stack"></div>
       <div class="row-gap" style="justify-content:flex-end; padding-top:10px; border-top:1px solid #e2e8f0;">
         <button type="button" class="btn btn-light" onclick="closeExamModal(false)">Tutup</button>
-        <button id="btn-submit-exam" type="button" class="btn btn-emerald" onclick="submitExamAnswers(false)">Kumpulkan Jawaban</button>
+        <button id="btn-submit-exam" type="button" class="btn btn-emerald" onclick="submitExamAnswers(false, this)">Kumpulkan Jawaban</button>
       </div>
     </div>
   </div>
@@ -424,7 +458,7 @@
         <div><label for="grade-feedback-input">Catatan Guru</label><textarea id="grade-feedback-input" rows="3"></textarea></div>
         <div class="row-gap" style="justify-content:flex-end;">
           <button type="button" class="btn btn-light" onclick="closeGradeModal()">Batal</button>
-          <button type="submit" class="btn btn-emerald">Simpan Nilai</button>
+          <button id="btn-save-grade" type="submit" class="btn btn-emerald">Simpan Nilai</button>
         </div>
       </form>
     </div>
@@ -440,27 +474,33 @@
         <div><label for="new-pass-input">Password Baru</label><input id="new-pass-input" type="password" required /></div>
         <div class="row-gap" style="justify-content:flex-end;">
           <button type="button" class="btn btn-light" onclick="closeChangeCredentialsModal()">Batal</button>
-          <button type="submit" class="btn btn-teal">Simpan</button>
+          <button id="btn-save-creds" type="submit" class="btn btn-teal">Simpan</button>
         </div>
       </form>
     </div>
   </div>
 
   <script>
-    const MAX_STUDENT_FILE_BYTES = 300 * 1024;
+    const MAX_STUDENT_FILE_BYTES = 5 * 1024 * 1024; // 5 MB per file
     const QUEUE_TEXT = 'Masih dalam antrian penilaian mohon ditunggu';
     const LETTERS = ['A', 'B', 'C', 'D', 'E'];
-    const STORAGE = { GAS_URL: 'siskor_gas_url_v1', USER_SESSION: 'siskor_user_session_v1', TEACHER_DRAFT: 'siskor_teacher_draft_v2' };
+    const STORAGE = {
+      GAS_URL: 'siskor_gas_url_v1',
+      USER_SESSION: 'siskor_user_session_v1',
+      TEACHER_DRAFT: 'siskor_teacher_draft_v2',
+      CUSTOM_COLS: 'siskor_custom_export_cols_v1'
+    };
 
     function createEmptyQuestion(type = 'PG', points = 10) {
       return { type, question: '', points, imageDataUrl: '', options: ['', '', '', '', ''], correctIndex: 0, rubric: '' };
     }
 
     let appState = {
-      gasUrl: '', selectedRole: 'STUDENT', user: null, classes: [], assignments: [], submissions: [], pendingQueueCount: 0,
+      gasUrl: '', selectedRole: 'STUDENT', user: null, classes: [], students: [], assignments: [], submissions: [], pendingQueueCount: 0,
       manualQuestions: [createEmptyQuestion('PG', 10)], fileQuestions: [],
       activeExam: null, examTimerInterval: null, examSecondsLeft: 2700, antiCheatStrikes: 0, examExpired: false,
-      selectedFilePayload: null, activeTaskMeta: null
+      selectedFilePayload: null, activeTaskMeta: null,
+      customExportCols: []
     };
 
     function showToast(msg, type = 'info') {
@@ -468,6 +508,25 @@
       el.textContent = msg; el.className = 'toast-' + type;
       clearTimeout(showToast._t); showToast._t = setTimeout(() => { el.className = 'hidden'; }, 5000);
     }
+
+    /**
+     * Helper universal agar tombol apa pun yang diklik menampilkan:
+     * "⏳ sedang diproses harap menunggu..." dan setelah selesai memunculkan "PROSES selesai"
+     */
+    async function runWithButtonState(btn, asyncFn) {
+      const origText = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ sedang diproses harap menunggu...'; }
+      try {
+        const res = await asyncFn();
+        showToast('PROSES selesai', 'success');
+        return res;
+      } catch (err) {
+        showToast(err && err.message ? err.message : String(err), 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText; }
+      }
+    }
+
     function togglePasswordVisibility(id, btn) { const i = document.getElementById(id); i.type = i.type === 'password' ? 'text' : 'password'; btn.textContent = i.type === 'password' ? '👁️' : '🙈'; }
     function cleanGasUrl(raw) { let u = String(raw || '').trim(); const idx = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://')); if (idx > 0) u = u.slice(idx); return u.replace(/\s+/g, ''); }
 
@@ -498,6 +557,160 @@
         return wb.SheetNames.map(n => window.XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n');
       }
       return '';
+    }
+
+    /* ================= KUSTOMISASI KOLOM & EKSPOR REKAP KELAS ================= */
+    function loadCustomCols() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE.CUSTOM_COLS) || '[]');
+        appState.customExportCols = Array.isArray(saved) ? saved : [];
+      } catch (_) { appState.customExportCols = []; }
+      renderCustomColsChips();
+    }
+    function saveCustomCols() { localStorage.setItem(STORAGE.CUSTOM_COLS, JSON.stringify(appState.customExportCols)); }
+    function addCustomExportColumn() {
+      const inp = document.getElementById('custom-col-input');
+      const name = (inp.value || '').trim();
+      if (!name) return;
+      if (!appState.customExportCols.includes(name)) {
+        appState.customExportCols.push(name);
+        saveCustomCols();
+      }
+      inp.value = '';
+      renderCustomColsChips();
+      renderClassRecapTable();
+    }
+    function removeCustomExportColumn(idx) {
+      appState.customExportCols.splice(idx, 1);
+      saveCustomCols();
+      renderCustomColsChips();
+      renderClassRecapTable();
+    }
+    function renderCustomColsChips() {
+      const el = document.getElementById('custom-cols-list');
+      if (!el) return;
+      el.innerHTML = appState.customExportCols.length
+        ? appState.customExportCols.map((c, idx) => `<span class="col-chip">${escapeHtml(c)} <button type="button" onclick="removeCustomExportColumn(${idx})">✕</button></span>`).join('')
+        : '<span class="muted">Belum ada kolom tambahan.</span>';
+    }
+
+    function buildRecapData(filterClass) {
+      const fClass = String(filterClass || 'ALL').trim();
+      const filteredAssignments = appState.assignments.filter(a => fClass === 'ALL' || String(a.className || '') === fClass);
+      const stuMap = {};
+
+      appState.students.forEach(s => {
+        if (fClass !== 'ALL' && String(s.className || '') !== fClass) return;
+        const key = String(s.username || '').toLowerCase();
+        if (key) stuMap[key] = { username: s.username, name: s.name || s.username, className: s.className || '-', scores: {} };
+      });
+      appState.submissions.forEach(sub => {
+        if (fClass !== 'ALL' && String(sub.className || '') !== fClass) return;
+        const key = String(sub.studentUsername || '').toLowerCase();
+        if (!stuMap[key]) stuMap[key] = { username: sub.studentUsername, name: sub.studentName || sub.studentUsername, className: sub.className || '-', scores: {} };
+        if (sub.score !== '' && sub.score !== null && sub.score !== undefined && !isNaN(Number(sub.score))) {
+          stuMap[key].scores[String(sub.assignmentId)] = Number(sub.score);
+        }
+      });
+
+      const rows = Object.values(stuMap).sort((a, b) => {
+        const c = a.className.localeCompare(b.className);
+        return c !== 0 ? c : a.name.localeCompare(b.name);
+      });
+      return { assignments: filteredAssignments, rows };
+    }
+
+    function renderClassRecapTable() {
+      const filterEl = document.getElementById('recap-class-filter');
+      const filterClass = filterEl ? filterEl.value : 'ALL';
+      const { assignments, rows } = buildRecapData(filterClass);
+
+      const head = document.getElementById('class-recap-head');
+      const body = document.getElementById('class-recap-body');
+      const extraCols = appState.customExportCols || [];
+
+      head.innerHTML = `<tr>
+        <th>No</th>
+        <th>Nama Siswa</th>
+        <th>Kelas</th>
+        ${assignments.map(a => `<th>${escapeHtml(a.title)}</th>`).join('')}
+        <th>Rata-Rata</th>
+        ${extraCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}
+      </tr>`;
+
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="${4 + assignments.length + extraCols.length}" class="muted" style="text-align:center; padding:16px;">Belum ada data siswa/nilai pada filter kelas ini.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = rows.map((r, i) => {
+        const vals = assignments.map(a => r.scores[String(a.id)]).filter(v => typeof v === 'number');
+        const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '-';
+        return `<tr>
+          <td>${i + 1}</td>
+          <td style="font-weight:600;">${escapeHtml(r.name)}</td>
+          <td>${escapeHtml(r.className)}</td>
+          ${assignments.map(a => `<td>${typeof r.scores[String(a.id)] === 'number' ? r.scores[String(a.id)] : '-'}</td>`).join('')}
+          <td style="font-weight:800; color:#0f766e;">${avg}</td>
+          ${extraCols.map(() => `<td>-</td>`).join('')}
+        </tr>`;
+      }).join('');
+    }
+
+    function colIndexToLetter(idx) {
+      let n = idx + 1, s = '';
+      while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - m) / 26); }
+      return s;
+    }
+
+    function exportRecapToExcel() {
+      if (!window.XLSX) throw new Error('Library Excel (SheetJS) belum termuat.');
+      const filterClass = document.getElementById('recap-class-filter').value || 'ALL';
+      const { assignments, rows } = buildRecapData(filterClass);
+      const extraCols = appState.customExportCols || [];
+
+      const header = ['No', 'Nama Siswa', 'Kelas', ...assignments.map(a => a.title), 'Rata-Rata', ...extraCols];
+      const aoa = [header];
+
+      const startScoreCol = 3;
+      const endScoreCol = 3 + assignments.length - 1;
+      const avgColIdx = 3 + assignments.length;
+
+      rows.forEach((r, idx) => {
+        const rowNum = idx + 2;
+        const rowArr = [idx + 1, r.name, r.className];
+        assignments.forEach(a => {
+          const val = r.scores[String(a.id)];
+          rowArr.push(typeof val === 'number' ? val : '');
+        });
+        rowArr.push(null); // placeholder rumus AVERAGE
+        extraCols.forEach(() => rowArr.push(''));
+        aoa.push(rowArr);
+      });
+
+      const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+      if (assignments.length > 0) {
+        const startL = colIndexToLetter(startScoreCol);
+        const endL = colIndexToLetter(endScoreCol);
+        const avgL = colIndexToLetter(avgColIdx);
+        rows.forEach((_, idx) => {
+          const rowNum = idx + 2;
+          ws[avgL + rowNum] = { t: 'n', f: `IFERROR(AVERAGE(${startL}${rowNum}:${endL}${rowNum}),"")` };
+        });
+      }
+
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
+      window.XLSX.writeFile(wb, `Rekap_Nilai_${filterClass.replace(/\s+/g, '_')}.xlsx`);
+    }
+
+    function exportRecapToPdf() {
+      const filterClass = document.getElementById('recap-class-filter').value || 'ALL';
+      const tableHtml = document.getElementById('class-recap-table').outerHTML;
+      const w = window.open('', '_blank', 'width=1024,height=720');
+      if (!w) throw new Error('Pop-up diblokir browser. Izinkan pop-up untuk export PDF.');
+      w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>Rekap Nilai SISKOR-SKI — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+      w.document.close();
     }
 
     /* ================= BUILDER SOAL PG & ESSAY ================= */
@@ -628,18 +841,16 @@
       updateDraftCountLabel();
     }
 
-    async function processTwoDocumentImport() {
+    async function processTwoDocumentImport(btn) {
       const soalFile = document.getElementById('import-soal-file')?.files?.[0];
       const questionType = document.getElementById('q-draft-type').value;
       const isEssay = questionType === 'ESSAY';
       const keyFile = isEssay ? document.getElementById('essay-rubric-file')?.files?.[0] : document.getElementById('import-kunci-file')?.files?.[0];
       const manualEssayRubric = document.getElementById('essay-rubric-input')?.value.trim() || '';
-      const btn = document.getElementById('btn-parse-docs');
       if (!soalFile) { showToast('Unggah dokumen soal terlebih dahulu.', 'error'); return; }
       if (!isEssay && !keyFile) { showToast('Untuk PG, unggah juga Dokumen Kunci Jawaban PG.', 'error'); return; }
 
-      btn.disabled = true; btn.textContent = '⏳ AI sedang membaca dokumen...';
-      try {
+      await runWithButtonState(btn, async () => {
         const soalText = await extractTextIfOffice(soalFile);
         let keyText = '', keyBase64 = '', keyName = '', keyMime = 'application/octet-stream';
         if (isEssay && manualEssayRubric) { keyText = manualEssayRubric; keyName = 'rubrik-manual.txt'; }
@@ -649,16 +860,15 @@
         if (Array.isArray(res.questions) && res.questions.length > 0) {
           appState.fileQuestions = appState.fileQuestions.concat(res.questions);
           renderFileExtractedPreview(); saveTeacherDraft();
-          showToast(res.message || `${res.questions.length} butir soal berhasil dipasangkan!`, 'success');
-        } else showToast('AI tidak menemukan butir soal pada dokumen tersebut.', 'error');
-      } catch (err) { showToast('Gagal mengekstrak dokumen: ' + err.message, 'error'); }
-      finally { btn.disabled = false; btn.textContent = '+ Ekstrak & Pasangkan Soal dari Dokumen'; }
+        } else throw new Error('AI tidak menemukan butir soal pada dokumen tersebut.');
+      });
     }
 
     document.getElementById('q-draft-type').addEventListener('change', () => { syncTypeLabels(); saveTeacherDraft(); });
 
     document.getElementById('gform-builder-form').addEventListener('submit', async function (e) {
       e.preventDefault();
+      const btn = document.getElementById('btn-publish-gform');
       const inputMode = document.getElementById('q-input-mode').value;
       const currentType = document.getElementById('q-draft-type').value;
       const isEssay = currentType === 'ESSAY';
@@ -685,12 +895,12 @@
       const dueDate = document.getElementById('q-due').value;
       const dueTime = document.getElementById('q-due-time').value || '23:59';
       const meta = { shuffleMode: document.getElementById('q-shuffle-mode').value, durationMinutes: Math.max(1, Number(document.getElementById('q-duration-minutes').value || 45)), showTimer: document.getElementById('q-show-timer').checked, requireEmail: document.getElementById('q-require-email').checked, startDate: document.getElementById('q-start-date').value, dueDate, dueTime, singleUnifiedForm: true };
-      try {
-        const res = await callGas('create_gform_quiz', { title: document.getElementById('q-title').value.trim(), className: document.getElementById('q-class').value, subject: document.getElementById('q-subject').value.trim() || 'SKI', teacherUsername: appState.user.username, dueDate: dueDate ? `${dueDate} ${dueTime} WIB` : '', questions: finalQuestions.map(q => Object.assign({}, q, { _examMeta: meta })) });
+      await runWithButtonState(btn, async () => {
+        await callGas('create_gform_quiz', { title: document.getElementById('q-title').value.trim(), className: document.getElementById('q-class').value, subject: document.getElementById('q-subject').value.trim() || 'SKI', teacherUsername: appState.user.username, dueDate: dueDate ? `${dueDate} ${dueTime} WIB` : '', questions: finalQuestions.map(q => Object.assign({}, q, { _examMeta: meta })) });
         appState.manualQuestions = [createEmptyQuestion(currentType, pts)]; appState.fileQuestions = []; localStorage.removeItem(STORAGE.TEACHER_DRAFT);
         renderManualQuestionCards(); renderFileExtractedPreview(); document.getElementById('q-title').value = '';
-        await syncCurrentDashboard(false); showToast(res.message || 'Google Form terpadu berhasil diterbitkan!', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
+        await syncCurrentDashboard(false);
+      });
     });
 
     /* ================= TUGAS RESUME / LINK / UPLOAD ================= */
@@ -700,7 +910,7 @@
     }
     function methodLabel(m) {
       if (m === 'LINK') return 'Copy-Paste Link (YT/IG/TikTok/GDrive)';
-      if (m === 'UPLOAD') return 'Unggah File (maks. 300 KB)';
+      if (m === 'UPLOAD') return 'Unggah File (maks. 5 MB)';
       return 'Manual (Ketik Teks / Resume)';
     }
     function toggleTaskMethodFields() {
@@ -710,22 +920,20 @@
       const isEssay = scope === 'essay';
       document.getElementById(isEssay ? 'essay-rubric-file-box' : 'task-rubric-file-box').classList.toggle('hidden', document.getElementById(isEssay ? 'essay-rubric-mode' : 'task-rubric-mode').value !== 'FILE');
     }
-    async function extractRubricFromFile(scope) {
+    async function extractRubricFromFile(scope, btn) {
       const isEssay = scope === 'essay';
       const file = document.getElementById(isEssay ? 'essay-rubric-file' : 'task-rubric-file').files?.[0];
       if (!file) { showToast('Pilih file rubrik terlebih dahulu.', 'error'); return; }
       const textarea = document.getElementById(isEssay ? 'essay-rubric-input' : 'task-rubric');
-      const btn = document.getElementById(isEssay ? 'btn-extract-essay-rubric' : 'btn-extract-task-rubric');
-      btn.disabled = true; btn.textContent = '⏳...';
-      try {
+      await runWithButtonState(btn, async () => {
         const text = await extractTextIfOffice(file);
-        if (text.trim()) { textarea.value = text.trim(); if (isEssay) saveTeacherDraft(); showToast('Rubrik berhasil diekstrak.', 'success'); }
+        if (text.trim()) { textarea.value = text.trim(); if (isEssay) saveTeacherDraft(); }
         else {
           const b64 = await readFileAsBase64(file);
           const out = await callGas('extract_rubric_document', { fileName: file.name, fileMime: file.type, fileBase64: b64 });
-          textarea.value = out.rubricText || ''; if (isEssay) saveTeacherDraft(); showToast('Rubrik berhasil diekstrak dengan AI.', 'success');
+          textarea.value = out.rubricText || ''; if (isEssay) saveTeacherDraft();
         }
-      } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; btn.textContent = 'Ekstrak'; }
+      });
     }
 
     /* ================= LOGIN, DASHBOARD & SYNC ================= */
@@ -734,11 +942,12 @@
 
     document.getElementById('role-login-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      try {
+      const btn = document.getElementById('btn-role-login');
+      await runWithButtonState(btn, async () => {
         const res = await callGas('login', { username: document.getElementById('login-username').value.trim(), password: document.getElementById('login-password').value, expectedRole: appState.selectedRole });
         appState.user = res.user; localStorage.setItem(STORAGE.USER_SESSION, JSON.stringify(appState.user));
         showDashboardView(); await syncCurrentDashboard(false);
-      } catch (err) { showToast(err.message, 'error'); }
+      });
     });
 
     function showDashboardView() {
@@ -749,23 +958,26 @@
       const isTeacher = role === 'TEACHER';
       document.getElementById('teacher-dashboard').classList.toggle('hidden', !isTeacher);
       document.getElementById('student-dashboard').classList.toggle('hidden', isTeacher);
-      if (isTeacher) restoreTeacherDraft();
+      if (isTeacher) { restoreTeacherDraft(); loadCustomCols(); }
     }
 
     async function syncCurrentDashboard(showMsg = false) {
       if (!appState.user) return;
-      try {
-        if (String(appState.user.role).toUpperCase() === 'TEACHER') {
-          const d = await callGas('get_teacher_data', {});
-          appState.classes = d.classes || []; appState.assignments = d.assignments || []; appState.submissions = d.submissions || []; appState.pendingQueueCount = d.pendingQueueCount || 0;
-          renderTeacherDashboard();
-        } else {
-          const d = await callGas('get_student_data', { username: appState.user.username, className: appState.user.className || '' });
-          appState.assignments = d.assignments || []; appState.submissions = d.submissions || [];
-          renderStudentDashboard();
-        }
-        if (showMsg) showToast('Data tersinkronisasi.', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
+      if (String(appState.user.role).toUpperCase() === 'TEACHER') {
+        const d = await callGas('get_teacher_data', {});
+        appState.classes = d.classes || [];
+        appState.students = d.students || [];
+        appState.assignments = d.assignments || [];
+        appState.submissions = d.submissions || [];
+        appState.pendingQueueCount = d.pendingQueueCount || 0;
+        renderTeacherDashboard();
+      } else {
+        const d = await callGas('get_student_data', { username: appState.user.username, className: appState.user.className || '' });
+        appState.assignments = d.assignments || [];
+        appState.submissions = d.submissions || [];
+        renderStudentDashboard();
+      }
+      if (showMsg) showToast('PROSES selesai: Data tersinkronisasi.', 'success');
     }
 
     function logoutUser() { localStorage.removeItem(STORAGE.USER_SESSION); appState.user = null; document.getElementById('dashboard-view').classList.add('hidden'); document.getElementById('menu-selection-view').classList.remove('hidden'); }
@@ -774,18 +986,18 @@
 
     document.getElementById('change-creds-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      try {
+      await runWithButtonState(document.getElementById('btn-save-creds'), async () => {
         const res = await callGas('change_credentials', { username: appState.user.username, currentPassword: document.getElementById('cur-pass-input').value, newUsername: document.getElementById('new-user-input').value.trim(), newPassword: document.getElementById('new-pass-input').value });
         appState.user = res.user; localStorage.setItem(STORAGE.USER_SESSION, JSON.stringify(appState.user));
-        closeChangeCredentialsModal(); showToast('Password diubah.', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
+        closeChangeCredentialsModal();
+      });
     });
 
     document.getElementById('create-task-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const due = document.getElementById('task-due').value;
       const dueTime = document.getElementById('task-due-time').value || '23:59';
-      try {
+      await runWithButtonState(document.getElementById('btn-publish-task'), async () => {
         await callGas('create_assignment', {
           title: document.getElementById('task-title').value.trim(),
           submissionMethod: document.getElementById('task-method').value,
@@ -801,18 +1013,21 @@
           teacherUsername: appState.user.username
         });
         document.getElementById('create-task-form').reset(); toggleTaskMethodFields();
-        await syncCurrentDashboard(false); showToast('Tugas berhasil dipublikasikan.', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
+        await syncCurrentDashboard(false);
+      });
     });
 
-    async function runAiQueueNow() {
-      const btn = document.getElementById('btn-run-queue'); btn.disabled = true; btn.textContent = '⏳ Menilai...';
-      try { const res = await callGas('process_ai_queue', { limit: 15 }); await syncCurrentDashboard(false); showToast(res.message, 'success'); }
-      catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; btn.textContent = '⚡ Proses Ulang Antrian AI'; }
+    async function runAiQueueNow(btn) {
+      await runWithButtonState(btn, async () => {
+        await callGas('process_ai_queue', { limit: 15 });
+        await syncCurrentDashboard(false);
+      });
     }
-    async function runCleanupNow() {
-      try { const res = await callGas('cleanup_graded_files', { days: 7 }); await syncCurrentDashboard(false); showToast(res.message, 'success'); }
-      catch (err) { showToast(err.message, 'error'); }
+    async function runCleanupNow(btn) {
+      await runWithButtonState(btn, async () => {
+        await callGas('cleanup_graded_files', { days: 7 });
+        await syncCurrentDashboard(false);
+      });
     }
 
     function openGradeModal(idx) {
@@ -827,10 +1042,10 @@
 
     document.getElementById('manual-grade-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      try {
+      await runWithButtonState(document.getElementById('btn-save-grade'), async () => {
         await callGas('update_submission_grade', { submissionId: document.getElementById('grade-sub-id').value, score: Number(document.getElementById('grade-score-input').value), feedback: document.getElementById('grade-feedback-input').value.trim() });
-        closeGradeModal(); await syncCurrentDashboard(false); showToast('Nilai override berhasil disimpan.', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
+        closeGradeModal(); await syncCurrentDashboard(false);
+      });
     });
 
     function renderAttachmentCell(s) {
@@ -847,6 +1062,11 @@
       const qSel = document.getElementById('q-class'); const tSel = document.getElementById('task-class');
       const prevQ = qSel.value; const prevT = tSel.value; qSel.innerHTML = classOptions; tSel.innerHTML = classOptions;
       if (prevQ) qSel.value = prevQ; if (prevT) tSel.value = prevT;
+
+      const rSel = document.getElementById('recap-class-filter');
+      const prevR = rSel.value;
+      rSel.innerHTML = '<option value="ALL">Semua Kelas</option>' + appState.classes.map(c => `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)}</option>`).join('');
+      if (prevR) rSel.value = prevR;
 
       document.getElementById('queue-info-bar').innerHTML = `Antrian AI menunggu (cadangan): <b>${appState.pendingQueueCount}</b> tugas. Penilaian AI berjalan otomatis saat siswa mengirim tugas.`;
 
@@ -868,6 +1088,8 @@
             return `<tr><td style="font-weight:600;">${escapeHtml(s.studentName || s.studentUsername)}</td><td class="muted">${escapeHtml(s.className || '-')}</td><td>${escapeHtml(asgTitle[s.assignmentId] || s.assignmentId)}</td><td>${renderAttachmentCell(s)}</td><td>${scoreCell}</td><td class="muted">${escapeHtml(hasScore ? (s.feedback || '-') : '-')}</td><td><button type="button" class="btn btn-light" style="padding:4px 8px; font-size:11px;" onclick="openGradeModal(${idx})">${hasScore ? 'Override Nilai' : 'Beri Nilai'}</button></td></tr>`;
           }).join('')
         : '<tr><td colspan="7" class="muted" style="text-align:center; padding:16px;">Belum ada jawaban masuk.</td></tr>';
+
+      renderClassRecapTable();
     }
 
     function renderStudentDashboard() {
@@ -940,7 +1162,16 @@
 
     function updateStudentCharCounter() { const len = (document.getElementById('sub-answer-text')?.value || '').length; const meta = appState.activeTaskMeta; document.getElementById('sub-char-info').textContent = (meta && (meta.minChars || meta.maxChars)) ? `${len} karakter (wajib ${meta.minChars || 0} – ${meta.maxChars || '∞'})` : `${len} karakter`; }
     function detectStudentLinkPlatform() { const v = (document.getElementById('sub-task-link')?.value || '').toLowerCase(); const el = document.getElementById('sub-link-platform'); if (!v) { el.textContent = 'Pastikan link dapat diakses publik / guru.'; return; } const p = v.includes('youtube') || v.includes('youtu.be') ? 'YouTube' : v.includes('tiktok') ? 'TikTok' : v.includes('instagram') ? 'Instagram' : v.includes('drive.google') ? 'GDrive' : 'Tautan'; el.textContent = `✓ Link ${p} terdeteksi`; }
-    function validateStudentFileSize(event) { const file = event.target.files?.[0]; appState.selectedFilePayload = null; if (!file) return; if (file.size > MAX_STUDENT_FILE_BYTES) { event.target.value = ''; showToast('Ukuran file maksimal 300 KB.', 'error'); return; } document.getElementById('sub-file-info').textContent = `✓ ${file.name} (${Math.ceil(file.size / 1024)} KB)`; const r = new FileReader(); r.onload = () => { appState.selectedFilePayload = { fileName: file.name, fileMimeType: file.type || 'application/octet-stream', fileSize: file.size, fileBase64: r.result }; }; r.readAsDataURL(file); }
+    function validateStudentFileSize(event) {
+      const file = event.target.files?.[0]; appState.selectedFilePayload = null;
+      if (!file) return;
+      if (file.size > MAX_STUDENT_FILE_BYTES) { event.target.value = ''; showToast('Ukuran file maksimal 5 MB. Untuk video/file besar gunakan metode Link.', 'error'); return; }
+      const kb = Math.ceil(file.size / 1024);
+      document.getElementById('sub-file-info').textContent = `✓ ${file.name} (${kb > 1024 ? (kb / 1024).toFixed(2) + ' MB' : kb + ' KB'})`;
+      const r = new FileReader();
+      r.onload = () => { appState.selectedFilePayload = { fileName: file.name, fileMimeType: file.type || 'application/octet-stream', fileSize: file.size, fileBase64: r.result }; };
+      r.readAsDataURL(file);
+    }
 
     document.getElementById('student-submit-form').addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -950,13 +1181,13 @@
       let answerText = '';
       if (method === 'MANUAL') { answerText = document.getElementById('sub-answer-text').value.trim(); if (!answerText) { showToast('Ketik jawaban resume terlebih dahulu.', 'error'); return; } }
       else if (method === 'LINK') { const link = document.getElementById('sub-task-link').value.trim(); if (!link) { showToast('Copy-paste link tugas terlebih dahulu.', 'error'); return; } answerText = link; }
-      else if (method === 'UPLOAD' && !appState.selectedFilePayload) { showToast('Pilih file (maks. 300 KB) terlebih dahulu.', 'error'); return; }
-      const btn = document.getElementById('btn-student-submit'); btn.disabled = true; btn.textContent = 'Mengirim & Menilai...';
-      try {
-        const res = await callGas('submit_assignment', Object.assign({ assignmentId, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText }, appState.selectedFilePayload || {}));
+      else if (method === 'UPLOAD' && !appState.selectedFilePayload) { showToast('Pilih file (maks. 5 MB) terlebih dahulu.', 'error'); return; }
+
+      await runWithButtonState(document.getElementById('btn-student-submit'), async () => {
+        await callGas('submit_assignment', Object.assign({ assignmentId, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText }, appState.selectedFilePayload || {}));
         document.getElementById('student-submit-form').reset(); appState.selectedFilePayload = null; onStudentSelectTask();
-        await syncCurrentDashboard(false); showToast(res.message || ('Tugas terkirim! ' + QUEUE_TEXT), 'success');
-      } catch (err) { showToast(err.message, 'error'); } finally { btn.disabled = false; btn.textContent = 'Kirim Tugas'; }
+        await syncCurrentDashboard(false);
+      });
     });
 
     /* ================= UJIAN ANTI-CHEAT ================= */
@@ -996,7 +1227,7 @@
         }, 1000);
       }
     }
-    async function submitExamAnswers(autoSubmitted = false) {
+    async function submitExamAnswers(autoSubmitted = false, btn = null) {
       if (!appState.activeExam || appState.examExpired) return;
       const { assignment, questions, meta } = appState.activeExam;
       const email = document.getElementById('exam-student-email')?.value.trim() || '';
@@ -1006,10 +1237,10 @@
         if (String(q.type || 'PG').toUpperCase() === 'ESSAY') answersMap['q_' + q.origIdx] = document.getElementById('exam-ans-' + dIdx)?.value || '';
         else { const checked = document.querySelector(`input[name="exam-pg-${dIdx}"]:checked`); answersMap['q_' + q.origIdx] = checked ? Number(checked.value) : -1; }
       });
-      try {
-        const res = await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
-        closeExamModal(true); await syncCurrentDashboard(false); showToast(res.message || ('Berhasil dikumpulkan! ' + QUEUE_TEXT), 'success');
-      } catch (err) { showToast(err.message, 'error'); }
+      await runWithButtonState(btn, async () => {
+        await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
+        closeExamModal(true); await syncCurrentDashboard(false);
+      });
     }
     function closeExamModal(force = false) { if (!force && appState.activeExam && !appState.examExpired && !confirm('Batalkan ujian?')) return; clearInterval(appState.examTimerInterval); appState.activeExam = null; document.getElementById('exam-modal').classList.add('hidden'); }
 
