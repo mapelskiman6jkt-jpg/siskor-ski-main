@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Siskor-elRaainy — Portal Guru &amp; Siswa</title>
-  <script src="[https://unpkg.com/mammoth/mammoth.browser.min.js](https://unpkg.com/mammoth/mammoth.browser.min.js)"></script>
-  <script src="[https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js)"></script>
+  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -175,7 +175,7 @@
         <div class="card row" style="padding:14px 20px; background:#f0fdfa; border-color:#99f6e4;">
           <div style="flex:1; min-width:260px;">
             <label for="exambro-prefix-input" style="color:#0f766e;">🔒 Prefix Link Exambro Sekolah (Opsional — untuk PG, Esai &amp; Resume)</label>
-            <input id="exambro-prefix-input" type="text" placeholder="Contoh: seb:// atau [https://exambro-sekolah.sch.id/launch?url=](https://exambro-sekolah.sch.id/launch?url=) (kosongkan untuk mode layar penuh bawaan)" />
+            <input id="exambro-prefix-input" type="text" placeholder="Contoh: seb:// atau https://exambro-sekolah.sch.id/launch?url= (kosongkan untuk mode layar penuh bawaan)" />
           </div>
           <button id="btn-save-exambro" type="button" class="btn btn-teal" style="align-self:flex-end;" onclick="saveExambroPrefix(this)">Simpan Prefix Exambro</button>
         </div>
@@ -1534,7 +1534,7 @@
             const h=part.querySelector('h2');
             return makeCard(part,h?h.textContent.trim():'Fitur Guru');
           });
-          node.replaceWith(...cards);
+          parts.forEach((part,index)=>part.replaceWith(cards[index]));
         }
         return;
       }
