@@ -1493,7 +1493,34 @@
         else { const checked = document.querySelector(`input[name="exam-pg-${dIdx}"]:checked`); answersMap['q_' + q.origIdx] = checked ? Number(checked.value) : -1; }
       });
       await runWithButtonState(btn, async () => {
-        await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.u(function(){
+        await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.username,
+
+        studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
+        closeExamModal(true); await syncCurrentDashboard(false);
+      });
+    }
+    function closeExamModal(force = false) { if (!force && appState.activeExam && !appState.examExpired && !confirm('Batalkan ujian?')) return; clearInterval(appState.examTimerInterval); appState.activeExam = null; document.getElementById('exam-modal').classList.add('hidden'); }
+
+    function escapeHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function escapeAttr(s) { return String(s || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;'); }
+
+    (function init() {
+      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
+      if (savedUrl) appState.gasUrl = savedUrl;
+
+      // Tangkap parameter ?examId=... dari Exambro
+      const params = new URLSearchParams(window.location.search);
+      const examIdParam = params.get('examId');
+      if (examIdParam) localStorage.setItem(STORAGE.PENDING_EXAM_ID, examIdParam);
+
+      syncTypeLabels();
+      try {
+        const u = localStorage.getItem(STORAGE.USER_SESSION);
+        if (u && appState.gasUrl) { appState.user = JSON.parse(u); showDashboardView(); syncCurrentDashboard(false); }
+      } catch (_) {}
+    })();
+
+(function(){
   function initTeacherCardDashboard(){
     const root=document.getElementById('teacher-dashboard');
     if(!root || root.dataset.cardDashboardReady==='1') return;
@@ -1546,31 +1573,6 @@
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initTeacherCardDashboard);
   else initTeacherCardDashboard();
 })();
-
-        studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
-        closeExamModal(true); await syncCurrentDashboard(false);
-      });
-    }
-    function closeExamModal(force = false) { if (!force && appState.activeExam && !appState.examExpired && !confirm('Batalkan ujian?')) return; clearInterval(appState.examTimerInterval); appState.activeExam = null; document.getElementById('exam-modal').classList.add('hidden'); }
-
-    function escapeHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-    function escapeAttr(s) { return String(s || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;'); }
-
-    (function init() {
-      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
-      if (savedUrl) appState.gasUrl = savedUrl;
-
-      // Tangkap parameter ?examId=... dari Exambro
-      const params = new URLSearchParams(window.location.search);
-      const examIdParam = params.get('examId');
-      if (examIdParam) localStorage.setItem(STORAGE.PENDING_EXAM_ID, examIdParam);
-
-      syncTypeLabels();
-      try {
-        const u = localStorage.getItem(STORAGE.USER_SESSION);
-        if (u && appState.gasUrl) { appState.user = JSON.parse(u); showDashboardView(); syncCurrentDashboard(false); }
-      } catch (_) {}
-    })();
   </script>
 </body>
 </html>
