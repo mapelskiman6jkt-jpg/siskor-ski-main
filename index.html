@@ -151,6 +151,26 @@
 
       <!-- DASHBOARD GURU -->
       <div id="teacher-dashboard" class="hidden stack">
+        <!-- MANAJEMEN PAKET UJIAN: ARSIP, AKTIVASI, DUPLIKASI -->
+        <div class="card stack" style="padding:18px 20px;">
+          <div class="row">
+            <div>
+              <h2 class="title-md">🗂️ Manajemen Paket Ujian &amp; Arsip Bank Soal</h2>
+              <div class="muted">Atur status tayang, arsipkan paket, atau salin paket ke tahun ajaran berikutnya.</div>
+            </div>
+            <button type="button" class="btn btn-light" onclick="loadExamPackages(true)">↻ Muat Paket</button>
+          </div>
+          <div class="row-gap" style="align-items:flex-end;">
+            <div style="min-width:180px; flex:1;">
+              <label for="exam-package-year">Tahun Ajaran</label>
+              <input id="exam-package-year" type="text" placeholder="Contoh: 2026/2027" />
+            </div>
+            <div class="muted" style="flex:2; min-width:220px;">Paket lama tanpa metadata tetap dipertahankan. Status awalnya ditampilkan sebagai AKTIF.</div>
+          </div>
+          <div id="exam-package-status" class="info-box">Memuat daftar paket ujian…</div>
+          <div id="exam-packages-list" class="stack"></div>
+        </div>
+
         <!-- PENGATURAN PREFIX EXAMBRO SEKOLAH -->
         <div class="card row" style="padding:14px 20px; background:#f0fdfa; border-color:#99f6e4;">
           <div style="flex:1; min-width:260px;">
@@ -522,7 +542,7 @@
 
     let appState = {
       gasUrl: '', selectedRole: 'STUDENT', user: null, classes: [], students: [], assignments: [], submissions: [], pendingQueueCount: 0,
-      exambroUrlPrefix: '',
+      exambroUrlPrefix: '', examPackages: [],
       manualQuestions: [createEmptyQuestion('PG', 10)], fileQuestions: [],
       activeExam: null, examTimerInterval: null, examSecondsLeft: 2700, antiCheatStrikes: 0, examExpired: false,
       selectedFilePayload: null, activeTaskMeta: null,
@@ -1031,6 +1051,7 @@
         appState.submissions = d.submissions || [];
         appState.pendingQueueCount = d.pendingQueueCount || 0;
         appState.exambroUrlPrefix = d.exambroUrlPrefix || '';
+        await loadExamPackages(false);
         const ep = document.getElementById('exambro-prefix-input');
         if (ep) ep.value = appState.exambroUrlPrefix;
         renderTeacherDashboard();
@@ -1130,6 +1151,104 @@
       return parts.length ? parts.join('<br/>') : '-';
     }
 
+    async function loadExamPackages(showMessage = false) {
+      const statusEl = document.getElementById('exam-package-status');
+      if (statusEl) statusEl.textContent = 'Memuat daftar paket ujian…';
+      try {
+        const res = await callGas('list_exam_packages', { teacherUsername: appState.user?.username || '' });
+        const all = Array.isArray(res.packages) ? res.packages : [];
+        const me = String(appState.user?.username || '');
+        appState.examPackages = all.filter(p => !p.teacherUsername || String(p.teacherUsername) === me);
+        renderExamPackages();
+        if (showMessage) showToast('Daftar paket ujian berhasil dimuat.', 'success');
+      } catch (err) {
+        appState.examPackages = [];
+        if (statusEl) statusEl.textContent = 'Fitur manajemen paket belum dapat dimuat: ' + (err.message || String(err));
+        renderExamPackages();
+        if (showMessage) showToast(err.message || String(err), 'error');
+      }
+    }
+
+    function renderExamPackages() {
+      const list = document.getElementById('exam-packages-list');
+      const statusEl = document.getElementById('exam-package-status');
+      if (!list || !statusEl) return;
+      const items = Array.isArray(appState.examPackages) ? appState.examPackages : [];
+      statusEl.textContent = items.length + ' paket ujian ditemukan.';
+      if (!items.length) {
+        list.innerHTML = '<div class="muted">Belum ada paket ujian yang dapat dikelola, atau backend belum menyediakan action list_exam_packages.</div>';
+        return;
+      }
+      list.innerHTML = items.map((p, i) => {
+        const status = String(p.status || 'ACTIVE').toUpperCase();
+        const year = String(p.academicYear || '');
+        return `<div class="sub-box stack" style="gap:8px;">
+          <div class="row">
+            <div style="min-width:0;">
+              <strong>${escapeHtml(p.title || 'Tanpa judul')}</strong>
+              <div class="muted">${escapeHtml(p.className || '-')} · ${escapeHtml(p.subject || 'SKI')} · Tahun: ${escapeHtml(year || 'Belum ditentukan')}</div>
+              <div class="muted">Status: <b>${escapeHtml(status)}</b>${p.archived ? ' · DIARSIPKAN' : ''}</div>
+            </div>
+            <span class="pill-green">${escapeHtml(p.type || 'PAKET')}</span>
+          </div>
+          <div class="row-gap" style="align-items:flex-end; flex-wrap:wrap;">
+            <div style="min-width:145px; flex:1;">
+              <label for="exam-package-status-${i}">Status paket</label>
+              <select id="exam-package-status-${i}">
+                <option value="DRAFT" ${status === 'DRAFT' ? 'selected' : ''}>DRAFT</option>
+                <option value="ACTIVE" ${status === 'ACTIVE' ? 'selected' : ''}>ACTIVE</option>
+                <option value="INACTIVE" ${status === 'INACTIVE' ? 'selected' : ''}>INACTIVE</option>
+                <option value="CLOSED" ${status === 'CLOSED' ? 'selected' : ''}>CLOSED</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-teal" onclick="setExamPackageStatus('${escapeAttr(p.id)}', ${i})">Simpan Status</button>
+            <button type="button" class="btn btn-light" onclick="cloneExamPackage('${escapeAttr(p.id)}')">⧉ Duplikasi</button>
+            <button type="button" class="btn btn-rose" onclick="archiveExamPackage('${escapeAttr(p.id)}')">Arsipkan</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function setExamPackageStatus(assignmentId, index) {
+      const select = document.getElementById('exam-package-status-' + index);
+      const status = String(select?.value || '').toUpperCase();
+      const academicYear = document.getElementById('exam-package-year')?.value.trim() || '';
+      if (!confirm('Ubah status paket ini menjadi ' + status + '?')) return;
+      await runWithButtonState(null, async () => {
+        await callGas('set_exam_package_status', { assignmentId, status, academicYear, teacherUsername: appState.user.username });
+        await loadExamPackages(false);
+        await syncCurrentDashboard(false);
+      });
+    }
+
+    async function archiveExamPackage(assignmentId) {
+      if (!confirm('Arsipkan paket ini? Paket tidak akan ditampilkan kepada siswa.')) return;
+      const academicYear = document.getElementById('exam-package-year')?.value.trim() || '';
+      await runWithButtonState(null, async () => {
+        await callGas('archive_exam_package', { assignmentId, academicYear, teacherUsername: appState.user.username });
+        await loadExamPackages(false);
+        await syncCurrentDashboard(false);
+      });
+    }
+
+    async function cloneExamPackage(assignmentId) {
+      const academicYear = prompt('Tahun ajaran tujuan salinan (contoh: 2026/2027):', document.getElementById('exam-package-year')?.value.trim() || '');
+      if (academicYear === null || !academicYear.trim()) return;
+      const source = appState.examPackages.find(p => String(p.id) === String(assignmentId));
+      const title = prompt('Judul paket salinan:', (source?.title || 'Paket Ujian') + ' - Salinan');
+      if (title === null || !title.trim()) return;
+      await runWithButtonState(null, async () => {
+        const res = await callGas('clone_exam_package', {
+          assignmentId, title: title.trim(), academicYear: academicYear.trim(),
+          className: source?.className || '', subject: source?.subject || 'SKI',
+          teacherUsername: appState.user.username, dueDate: ''
+        });
+        await loadExamPackages(false);
+        await syncCurrentDashboard(false);
+        showToast(res.message || 'Paket berhasil diduplikasi sebagai DRAFT.', 'success');
+      });
+    }
+
     function renderTeacherDashboard() {
       const classOptions = '<option value="">-- Pilih Kelas --</option>' + appState.classes.map(c => `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)}</option>`).join('');
       const qSel = document.getElementById('q-class'); const tSel = document.getElementById('task-class');
@@ -1142,6 +1261,7 @@
       if (prevR) rSel.value = prevR;
 
       document.getElementById('queue-info-bar').innerHTML = `Antrian AI menunggu (cadangan): <b>${appState.pendingQueueCount}</b> tugas. Penilaian AI berjalan otomatis saat siswa mengirim tugas.`;
+      renderExamPackages();
 
       document.getElementById('teacher-assignments-list').innerHTML = appState.assignments.length
         ? appState.assignments.map(a => {
