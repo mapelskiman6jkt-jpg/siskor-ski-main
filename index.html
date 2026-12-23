@@ -1520,59 +1520,6 @@
       } catch (_) {}
     })();
 
-(function(){
-  function initTeacherCardDashboard(){
-    const root=document.getElementById('teacher-dashboard');
-    if(!root || root.dataset.cardDashboardReady==='1') return;
-    root.dataset.cardDashboardReady='1';
-    const iconFor=t=>/paket ujian|arsip bank soal/i.test(t)?'🗂️':/exambro/i.test(t)?'🔒':/google form|buat soal/i.test(t)?'📝':/tugas baru/i.test(t)?'📚':/rekap nilai|ekspor/i.test(t)?'📊':/daftar ujian|tugas terbit/i.test(t)?'📋':/log jawaban|override nilai/i.test(t)?'🧾':'⚙️';
-    const subtitleFor=t=>/paket ujian|arsip bank soal/i.test(t)?'Kelola paket, status, duplikasi, dan arsip':/exambro/i.test(t)?'Atur tautan peluncuran ujian':/google form|buat soal/i.test(t)?'Susun dan terbitkan soal ujian':/tugas baru/i.test(t)?'Buat tugas dan atur penilaian AI':/rekap nilai|ekspor/i.test(t)?'Lihat rekap kelas dan unduh laporan':/daftar ujian|tugas terbit/i.test(t)?'Kelola ujian, tugas, dan antrean penilaian':'Lihat jawaban masuk dan kelola koreksi nilai'};
-    function makeCard(content,title){
-      const card=document.createElement('section');
-      card.className='teacher-feature-card';
-      const button=document.createElement('button');
-      button.type='button';button.className='teacher-feature-toggle';
-      button.setAttribute('aria-expanded','false');
-      const heading=document.createElement('span');heading.className='teacher-feature-heading';
-      const icon=document.createElement('span');icon.className='teacher-feature-icon';icon.textContent=iconFor(title);
-      const words=document.createElement('span');
-      const name=document.createElement('span');name.className='teacher-feature-title';name.textContent=title;
-      const desc=document.createElement('span');desc.className='teacher-feature-subtitle';desc.textContent=subtitleFor(title);
-      words.append(name,desc);heading.append(icon,words);
-      const chevron=document.createElement('span');chevron.className='teacher-feature-chevron';chevron.textContent='⌄';chevron.setAttribute('aria-hidden','true');
-      button.append(heading,chevron);
-      const body=document.createElement('div');body.className='teacher-feature-content';
-      body.appendChild(content);card.append(button,body);
-      button.addEventListener('click',()=>{
-        const open=!card.classList.contains('is-open');
-        card.classList.toggle('is-open',open);button.setAttribute('aria-expanded',String(open));
-      });
-      return card;
-    }
-    const children=Array.from(root.children);
-    children.forEach((node)=>{
-      if(node.classList.contains('grid-2')){
-        const parts=Array.from(node.children).filter(el=>el.classList.contains('card'));
-        if(parts.length>=2){
-          const cards=parts.map(part=>{
-            const h=part.querySelector('h2');
-            return makeCard(part,h?h.textContent.trim():'Fitur Guru');
-          });
-          parts.forEach((part,index)=>part.replaceWith(cards[index]));
-        }
-        return;
-      }
-      if(!node.classList.contains('card')) return;
-      const h=node.querySelector('h2, label');
-      if(!h) return;
-      const title=h.textContent.trim().replace(/\\s+/g,' ');
-      const card=makeCard(node,title);
-      node.replaceWith(card);
-    });
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initTeacherCardDashboard);
-  else initTeacherCardDashboard();
-})();
   </script>
 </body>
 </html>
