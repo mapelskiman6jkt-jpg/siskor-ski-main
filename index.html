@@ -789,7 +789,24 @@
       const tableHtml = document.getElementById('class-recap-table').outerHTML;
       const w = window.open('', '_blank', 'width=1024,height=720');
       if (!w) throw new Error('Pop-up diblokir browser. Izinkan pop-up untuk export PDF.');
-      w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai Siskor-elRaainy ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>Rekap Nilai Siskor-elRaainy — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+      w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai Siskor-elRaainy ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}
+/* Dashboard Guru berbasis kartu yang dapat dibuka/tutup */
+.teacher-feature-card{border:1px solid #dbe4ee;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 3px 12px rgba(15,23,42,.045);margin:0 0 14px}
+.teacher-feature-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border:0;background:#f8fafc;color:#0f172a;text-align:left;cursor:pointer;font:inherit}
+.teacher-feature-toggle:hover{background:#f1f5f9}
+.teacher-feature-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.teacher-feature-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:#e0f2fe;font-size:21px}
+.teacher-feature-title{font-size:15px;font-weight:800;line-height:1.35}
+.teacher-feature-subtitle{font-size:12px;color:#64748b;margin-top:3px;font-weight:500}
+.teacher-feature-chevron{font-size:20px;transition:transform .18s ease;color:#475569}
+.teacher-feature-card.is-open .teacher-feature-chevron{transform:rotate(180deg)}
+.teacher-feature-content{padding:14px;display:none;border-top:1px solid #e2e8f0}
+.teacher-feature-card.is-open .teacher-feature-content{display:block}
+.teacher-feature-content>.card{margin:0}
+.teacher-feature-content>.grid-2{margin:0}
+@media(max-width:640px){.teacher-feature-toggle{padding:13px}.teacher-feature-content{padding:10px}.teacher-feature-icon{width:38px;height:38px;flex-basis:38px}}
+
+</style></head><body><h2>Rekap Nilai Siskor-elRaainy — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
       w.document.close();
     }
 
@@ -1477,7 +1494,64 @@
         else { const checked = document.querySelector(`input[name="exam-pg-${dIdx}"]:checked`); answersMap['q_' + q.origIdx] = checked ? Number(checked.value) : -1; }
       });
       await runWithButtonState(btn, async () => {
-        await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.username, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
+        await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.u
+<script>
+(function(){
+  function initTeacherCardDashboard(){
+    const root=document.getElementById('teacher-dashboard');
+    if(!root || root.dataset.cardDashboardReady==='1') return;
+    root.dataset.cardDashboardReady='1';
+    const iconFor=t=>/paket ujian|arsip bank soal/i.test(t)?'🗂️':/exambro/i.test(t)?'🔒':/google form|buat soal/i.test(t)?'📝':/tugas baru/i.test(t)?'📚':/rekap nilai|ekspor/i.test(t)?'📊':/daftar ujian|tugas terbit/i.test(t)?'📋':/log jawaban|override nilai/i.test(t)?'🧾':'⚙️';
+    const subtitleFor=t=>/paket ujian|arsip bank soal/i.test(t)?'Kelola paket, status, duplikasi, dan arsip':/exambro/i.test(t)?'Atur tautan peluncuran ujian':/google form|buat soal/i.test(t)?'Susun dan terbitkan soal ujian':/tugas baru/i.test(t)?'Buat tugas dan atur penilaian AI':/rekap nilai|ekspor/i.test(t)?'Lihat rekap kelas dan unduh laporan':/daftar ujian|tugas terbit/i.test(t)?'Kelola ujian, tugas, dan antrean penilaian':'Lihat jawaban masuk dan kelola koreksi nilai'};
+    function makeCard(content,title){
+      const card=document.createElement('section');
+      card.className='teacher-feature-card';
+      const button=document.createElement('button');
+      button.type='button';button.className='teacher-feature-toggle';
+      button.setAttribute('aria-expanded','false');
+      const heading=document.createElement('span');heading.className='teacher-feature-heading';
+      const icon=document.createElement('span');icon.className='teacher-feature-icon';icon.textContent=iconFor(title);
+      const words=document.createElement('span');
+      const name=document.createElement('span');name.className='teacher-feature-title';name.textContent=title;
+      const desc=document.createElement('span');desc.className='teacher-feature-subtitle';desc.textContent=subtitleFor(title);
+      words.append(name,desc);heading.append(icon,words);
+      const chevron=document.createElement('span');chevron.className='teacher-feature-chevron';chevron.textContent='⌄';chevron.setAttribute('aria-hidden','true');
+      button.append(heading,chevron);
+      const body=document.createElement('div');body.className='teacher-feature-content';
+      body.appendChild(content);card.append(button,body);
+      button.addEventListener('click',()=>{
+        const open=!card.classList.contains('is-open');
+        card.classList.toggle('is-open',open);button.setAttribute('aria-expanded',String(open));
+      });
+      return card;
+    }
+    const children=Array.from(root.children);
+    children.forEach((node)=>{
+      if(node.classList.contains('grid-2')){
+        const parts=Array.from(node.children).filter(el=>el.classList.contains('card'));
+        if(parts.length>=2){
+          const cards=parts.map(part=>{
+            const h=part.querySelector('h2');
+            return makeCard(part,h?h.textContent.trim():'Fitur Guru');
+          });
+          node.replaceWith(...cards);
+        }
+        return;
+      }
+      if(!node.classList.contains('card')) return;
+      const h=node.querySelector('h2, label');
+      if(!h) return;
+      const title=h.textContent.trim().replace(/\\s+/g,' ');
+      const card=makeCard(node,title);
+      node.replaceWith(card);
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initTeacherCardDashboard);
+  else initTeacherCardDashboard();
+})();
+</script>
+
+sername, studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
         closeExamModal(true); await syncCurrentDashboard(false);
       });
     }
