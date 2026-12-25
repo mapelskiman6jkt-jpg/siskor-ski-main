@@ -7,7 +7,7 @@ import type {
 
 export class TenantAuthorizationError extends Error {
   readonly statusCode: 400 | 401 | 403 | 404;
-  constructor(statusCode: 401 | 403 | 404, message: string) {
+  constructor(statusCode: 400 | 401 | 403 | 404, message: string) {
     super(message);
     this.name = 'TenantAuthorizationError';
     this.statusCode = statusCode;
@@ -42,7 +42,12 @@ export async function resolveSchoolPrincipal(
 
   const assignments = await repository.listActiveClassAssignments(schoolId, actorUid);
   const classIds = assignments
-    .filter((item) => item.schoolId === schoolId && item.uid === actorUid && item.status === 'active')
+    .filter((item) =>
+      item.schoolId === schoolId &&
+      item.uid === actorUid &&
+      item.status === 'active' &&
+      item.role === membership.role
+    )
     .map((item) => item.classId);
 
   return { uid: actorUid, schoolId, role: membership.role, classIds: [...new Set(classIds)] };
