@@ -33,5 +33,10 @@ jobs:
         run: npm run test:firestore-tenant-repository
       - name: Run Firebase target safety tests
         run: npm run test:firebase-target-config
+      - name: Run isolated Firebase Auth and Firestore emulator smoke test
+        env:
+          FIREBASE_EMULATOR_MODE: "true"
+          FIREBASE_PROJECT_ID: siskor-ski-emulator
+        run: npx --yes firebase-tools emulators:exec --project siskor-ski-emulator --only auth,firestore "npm run test:firebase-emulator-smoke"
       - name: Run TypeScript validation
         run: npm run lint
