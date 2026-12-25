@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type App, applicationDefault, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { type App, applicationDefault, cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { type Auth, getAuth } from 'firebase-admin/auth';
 import { type Firestore, getFirestore } from 'firebase-admin/firestore';
 
@@ -68,8 +68,13 @@ export function getFirebaseAdminApp(): App {
       return cachedApp;
     }
 
+    const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+    const credential = serviceAccountJson
+      ? cert(JSON.parse(serviceAccountJson))
+      : applicationDefault();
+
     cachedApp = initializeApp({
-      credential: applicationDefault(),
+      credential,
       projectId,
     });
     return cachedApp;
