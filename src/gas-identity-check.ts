@@ -29,7 +29,7 @@ ensureAnonymousAuth().then((user) => {
     'UID sesi: ' + user.uid,
     'Email sesi: ' + (user.email || '(anonim/tidak ada email)'),
     'Provider: ' + (providers.join(', ') || 'anonymous'),
-  ].join('\\n');
+  ].join('\n');
 }).catch((error) => {
   sessionEl.textContent = 'Gagal menyiapkan sesi Firebase: ' + (error instanceof Error ? error.message : String(error));
   button.disabled = true;
@@ -52,10 +52,10 @@ button.addEventListener('click', async () => {
       'Email terverifikasi: ' + (data.emailVerified === true ? 'Ya' : 'Tidak'),
       'Provider: ' + ((data.providerIds || []).join(', ') || 'anonymous'),
       'Kesimpulan: ' + (matches ? 'GAS memverifikasi UID sesi Firebase yang sama.' : 'Jangan lanjut ke pengujian tenant; periksa konfigurasi akun.'),
-    ].join('\\n');
+    ].join('\n');
   } catch (error) {
-    resultEl.textContent = 'PENGUJIAN GAGAL\\n' + (error instanceof Error ? error.message : String(error)) +
-      '\\n\\nBelum ada bukti bahwa browser berhasil berkomunikasi dengan endpoint secure_v2.';
+    resultEl.textContent = 'PENGUJIAN GAGAL\n' + (error instanceof Error ? error.message : String(error)) +
+      '\n\nBelum ada bukti bahwa browser berhasil berkomunikasi dengan endpoint secure_v2.';
   } finally {
     button.disabled = false;
     button.textContent = 'Uji ulang identitas ke GAS';
