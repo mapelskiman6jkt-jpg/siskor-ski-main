@@ -1,0 +1,32 @@
+name: Validate GAS identity diagnostic Pages
+
+on:
+  push:
+    branches: ["test/gas-identity-pages"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Build frontend
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /siskor-ski-main/
+          VITE_GAS_WEB_APP_URL: https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec
+      - name: Verify diagnostic page output
+        run: test -s dist/gas-identity-check.html
