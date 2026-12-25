@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import mammoth from 'mammoth';
 import {
   AlertCircle,
+  BookOpen,
   Clock,
   Download,
   KeyRound,
@@ -35,6 +36,7 @@ import { ThreeColumnUploadSection } from './components/ThreeColumnUploadSection.
 import { ClassGradebookView } from './components/ClassGradebookView.tsx';
 import { RubricManagerModal } from './components/RubricManagerModal.tsx';
 import { RubricSelectorPanel } from './components/RubricSelectorPanel.tsx';
+import { QuestionBankModal } from './components/QuestionBankModal.tsx';
 import { ensureAnonymousAuth, subscribeAuthState } from './lib/firebaseClient.ts';
 import {
   apiDeleteJson,
@@ -396,6 +398,7 @@ export default function App() {
   const [unmatchedSubmissions, setUnmatchedSubmissions] = useState<SubmissionItem[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRubricModalOpen, setIsRubricModalOpen] = useState(false);
+  const [isQuestionBankOpen, setIsQuestionBankOpen] = useState(false);
 
   const [rubrics, setRubrics] = useState<RubricDefinition[]>([]);
   const [loadingRubrics, setLoadingRubrics] = useState(false);
@@ -1803,6 +1806,13 @@ export default function App() {
             >
               Kelola Rubrik
             </button>
+            <button
+              type="button"
+              onClick={() => setIsQuestionBankOpen(true)}
+              className="text-teal-800 dark:text-teal-300 hover:text-teal-950 dark:hover:text-teal-200 font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Bank Soal
+            </button>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -1932,6 +1942,14 @@ export default function App() {
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Kelola Rubrik Kustom</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsQuestionBankOpen(true)}
+                className="md:hidden px-3.5 py-2 text-xs font-semibold text-teal-800 dark:text-teal-300 crystal-card rounded-xl whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Bank Soal</span>
               </button>
             </div>
           </div>
@@ -2090,6 +2108,11 @@ export default function App() {
           onRubricsChanged={() => {
             void fetchAvailableRubrics();
           }}
+        />
+        <QuestionBankModal
+          isOpen={isQuestionBankOpen}
+          onClose={() => setIsQuestionBankOpen(false)}
+          classNames={rosters.map((r) => r.className)}
         />
       </main>
     </div>
