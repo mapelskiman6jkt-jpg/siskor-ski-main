@@ -1202,3 +1202,14 @@ Karena itu, migrasi GAS dilakukan **secara aditif dan bertahap**, bukan menggant
 - Ditambahkan pengujian untuk allowlist/deny-by-default, parsing JSON, batas ukuran, metode, dan pencegahan token di URL.
 - Batas penting: fungsi ini belum menggantikan `doGet()`/`doPost()` lama dan belum menjadi endpoint aktif. Mengaktifkannya sekarang akan memutus alur lama; karena itu belum dilakukan.
 - Status CI commit terbaru belum tersedia: pemeriksaan workflow dan combined status untuk commit `0428575da79a78eb8ab112707bdf61fba69b9cdd` belum mengembalikan run/status. Jangan anggap tes terbaru lulus sebelum Actions berjalan dan hasilnya diperiksa.
+
+
+### B6–B7 — Penghubung identitas legacy dan pembacaan profil sekolah (25 Desember 2026)
+- `gas/LegacyIdentityBridge.gs` menambahkan pemetaan baca-saja antara UID Firebase yang sudah diverifikasi, schoolId aktif, dan satu ID akun pada sheet Users legacy. Pemetaan wajib dibuat melalui prosedur operator; tidak ada endpoint browser untuk membuat atau mengubahnya.
+- `sksGetOwnLegacyProfile_()` hanya mengembalikan profil akun pemanggil yang sudah disanitasi; password dan secret tidak pernah dikembalikan.
+- `sksListTenantProfiles_()` menambahkan pembacaan profil dengan batas peran: Admin Sekolah hanya anggota aktif sekolahnya; Guru hanya dirinya dan siswa aktif yang terdaftar pada kelas yang ditugaskan; Siswa hanya profilnya sendiri.
+- Pembacaan roster mensyaratkan satu membership aktif, satu mapping UID yang aktif, satu akun legacy yang cocok, serta kecocokan peran. Data yang ambigu atau tidak terpetakan tidak dikirim.
+- Ditambahkan delapan pengujian untuk mapping, profil sendiri, penolakan role mismatch, dan cakupan roster Admin/Guru/Siswa. Pengujian ini terdaftar pada workflow CI.
+- Workflow #71 pada commit sebelumnya berhasil. Untuk perubahan B7 yang lebih baru, hasil CI belum muncul saat pemeriksaan terakhir; status B7 masih menunggu konfirmasi CI.
+- Modul belum dihubungkan ke doGet()/doPost() atau sksHandleSecureAction_(). Tidak ada perubahan pada handler lama, URL, spreadsheet produksi, atau data. Belum ada operasi tulis roster/pengguna.
+- Batas berikutnya: sebelum membaca daftar tugas/submission legacy, perlu menambahkan mapping pemilik untuk assignment dan submission, lalu memeriksa class assignment/enrollment dan ownership pada setiap record. Tidak boleh menggunakan filter username/className dari browser sebagai pengganti relasi UID yang terverifikasi.
