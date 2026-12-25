@@ -38,7 +38,7 @@ import { ClassGradebookView } from './components/ClassGradebookView.tsx';
 import { RubricManagerModal } from './components/RubricManagerModal.tsx';
 import { RubricSelectorPanel } from './components/RubricSelectorPanel.tsx';
 import { QuestionBankModal } from './components/QuestionBankModal.tsx';
-import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle, subscribeAuthState } from './lib/firebaseClient.ts';
+import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle, signInToGoogleWorkspace, subscribeAuthState } from './lib/firebaseClient.ts';
 import {
   apiDeleteJson,
   apiDownloadBlob,
@@ -665,10 +665,25 @@ export default function App() {
       window.location.assign(oauth.authorizationUrl);
     } catch (err: any) {
       const code = typeof err?.code === 'string' ? err.code : '';
+      if (code === 'auth/credential-already-in-use') {
+        const switchWorkspace = window.confirm(
+          'Akun Google ini sudah memiliki ruang kerja SISKOR. Masuk ke ruang kerja tersebut pada perangkat ini? Ruang kerja anonim yang sedang terbuka di perangkat ini tidak akan digabungkan.'
+        );
+        if (switchWorkspace) {
+          try {
+            await signInToGoogleWorkspace();
+            window.location.reload();
+            return;
+          } catch (signInError: any) {
+            setErrorMessage(signInError?.message || 'Gagal masuk ke ruang kerja Google yang sudah ada.');
+            return;
+          }
+        }
+      }
       const message = code === 'auth/operation-not-allowed'
         ? 'Penyedia Google belum diaktifkan pada Firebase Authentication. Aktifkan Google di Firebase Console terlebih dahulu.'
         : code === 'auth/credential-already-in-use'
-          ? 'Akun Google ini sudah terhubung ke ruang kerja lain. Gunakan akun Google yang belum terikat ke ruang kerja berbeda.'
+          ? 'Koneksi dibatalkan. Ruang kerja saat ini tetap digunakan.'
           : (err?.message || 'Gagal menghubungkan akun Google.');
       setErrorMessage(message);
     } finally {
