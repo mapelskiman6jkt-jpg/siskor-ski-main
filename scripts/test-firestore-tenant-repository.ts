@@ -6,10 +6,12 @@ import { createFirestoreTenantRepository } from '../server/firestoreTenantReposi
 type Doc = Record<string, unknown>;
 function fakeFirestore(input: {
   schools?: Record<string, Doc>;
+  classes?: Record<string, Doc>;
   members?: Record<string, Doc>;
   assignments?: Doc[];
 }) {
   const schools = input.schools ?? {};
+  const classes = input.classes ?? {};
   const members = input.members ?? {};
   const assignments = input.assignments ?? [];
   const snapshot = (id: string, data: Doc | undefined) => ({
@@ -36,10 +38,10 @@ function fakeFirestore(input: {
           return {
             async get() { return snapshot(id, schools[id]); },
             collection(child: string) {
-              assert.ok(child === 'members' || child === 'classAssignments');
+              assert.ok(child === 'classes' || child === 'members' || child === 'classAssignments');
               return {
                 doc(uid: string) {
-                  return { async get() { return snapshot(uid, members[uid]); } };
+                  return { async get() { return snapshot(uid, child === 'classes' ? classes[uid] : members[uid]); } };
                 },
                 where(field: string, op: string, value: unknown) {
                   assert.equal(child, 'classAssignments');
@@ -63,6 +65,21 @@ test('reads only a valid active school record', async () => {
     schoolId: 'alpha', name: 'MAN Contoh', status: 'active',
   });
   assert.equal(await repo.getSchool('missing'), null);
+});
+
+test('reads only valid active school classes and rejects mismatched or archived records', async () => {
+  const repo = createFirestoreTenantRepository(fakeFirestore({
+    classes: {
+      'X-A': { schoolId: 'alpha', classId: 'X-A', name: ' X IPA 1 ', status: 'active' },
+      'FOREIGN': { schoolId: 'beta', classId: 'FOREIGN', name: 'Foreign', status: 'active' },
+      'ARCHIVED': { schoolId: 'alpha', classId: 'ARCHIVED', name: 'Old class', status: 'archived' },
+    },
+  }));
+  assert.deepEqual(await repo.getSchoolClass('alpha', 'X-A'), {
+    schoolId: 'alpha', classId: 'X-A', name: 'X IPA 1', status: 'active',
+  });
+  assert.equal(await repo.getSchoolClass('alpha', 'FOREIGN'), null);
+  assert.equal(await repo.getSchoolClass('alpha', 'ARCHIVED')?.then((x) => x?.status), 'archived');
 });
 
 test('fails closed for malformed school and membership documents', async () => {
