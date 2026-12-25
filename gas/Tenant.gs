@@ -204,6 +204,10 @@ function sksHandleSecureAction_(params) {
     if (action === 'tenant_context') {
       return sksBuildTenantContext_(input);
     }
+    if (action === 'tenant_tasks_submissions') {
+      var readPrincipal = sksRequireTenantContext_(input);
+      return sksListTenantTasksAndSubmissions_(readPrincipal);
+    }
     if (action === 'grade_update') {
       // The principal is resolved from the verified Firebase token and active
       // school membership. Client-supplied uid/role fields are never authority.
@@ -248,6 +252,12 @@ function sksHandleSecureEvent_(event) {
   try {
     var method = String(event && event.httpMethod || 'GET').toUpperCase();
     var params = sksParseSecureRequest_(event);
+    // Legacy Code.gs can forward a namespaced action without colliding with
+    // its existing action names. The secureAction value is still allowlisted below.
+    if (String(params.action || '') === 'secure_v2') {
+      params.action = String(params.secureAction || '').trim();
+      delete params.secureAction;
+    }
     if (method === 'GET' && String(params.action || '') !== 'ping') {
       return { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Aksi terautentikasi harus menggunakan POST.' } };
     }
