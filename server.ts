@@ -89,6 +89,7 @@ import {
   disconnectGoogle,
   getGoogleIntegrationStatus,
 } from './server/googleIntegrationStore.ts';
+import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -477,9 +478,9 @@ app.delete('/api/question-bank/:questionId', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Import Bank Soal from uploaded files or public Google Drive/Docs/Sheets links
+// Import Bank Soal from uploaded files or the authenticated user's Google Drive
 // ---------------------------------------------------------------------------
-async function fetchPublicGoogleDriveFile(rawUrl: string): Promise<{ buffer: Buffer; fileName: string }> {
+async function fetchGoogleDriveFileForUser(uid: string, rawUrl: string): Promise<{ buffer: Buffer; fileName: string }> {
   let input: URL;
   try { input = new URL(rawUrl); } catch { throw new Error('Tautan Google Drive tidak valid.'); }
   const host = input.hostname.toLowerCase();
@@ -489,45 +490,44 @@ async function fetchPublicGoogleDriveFile(rawUrl: string): Promise<{ buffer: Buf
   const id = input.pathname.match(/\/(?:file|document|spreadsheets)\/d\/([a-zA-Z0-9_-]+)/)?.[1]
     || input.searchParams.get('id');
   if (!id || !/^[a-zA-Z0-9_-]{10,}$/.test(id)) throw new Error('ID file tidak ditemukan pada tautan Google.');
-  let target: URL;
-  let fileName = 'bank-soal';
-  if (host === 'docs.google.com' && input.pathname.includes('/document/')) {
-    target = new URL(`https://docs.google.com/document/d/${id}/export?format=docx`);
-    fileName = 'bank-soal.docx';
-  } else if ((host === 'docs.google.com' || host === 'sheets.google.com') && input.pathname.includes('/spreadsheets/')) {
-    target = new URL(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`);
-    fileName = 'bank-soal.xlsx';
+  
+  // Uses the connected user's own Drive grant; private files are supported
+  // when that Google account has permission to read the file.
+  const accessToken = await getGoogleAccessToken(uid);
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const metadataResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=name,mimeType`, { headers });
+  const metadata = await metadataResponse.json() as { name?: string; mimeType?: string; error?: { message?: string } };
+  if (!metadataResponse.ok || !metadata.mimeType) {
+    throw new Error(metadata.error?.message || 'File tidak ditemukan atau akun Google yang terhubung tidak memiliki akses.');
+  }
+
+  let downloadUrl: string;
+  let fileName = metadata.name || 'bank-soal';
+  if (metadata.mimeType === 'application/vnd.google-apps.document') {
+    downloadUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/export?mimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document`;
+    fileName = fileName.replace(/\.[^.]+$/, '') + '.docx';
+  } else if (metadata.mimeType === 'application/vnd.google-apps.spreadsheet') {
+    downloadUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`;
+    fileName = fileName.replace(/\.[^.]+$/, '') + '.xlsx';
   } else {
-    target = new URL(`https://drive.google.com/uc?export=download&id=${id}`);
+    downloadUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`;
   }
-  let response: Response | undefined;
-  for (let attempt=0; attempt<5; attempt++) {
-    response = await fetch(target, { redirect: 'manual', headers: { 'User-Agent': 'SISKOR-SKI-QuestionBank-Importer/1.0' } });
-    if ([301,302,303,307,308].includes(response.status)) {
-      const location = response.headers.get('location');
-      if (!location) throw new Error('Google Drive mengembalikan pengalihan tanpa alamat tujuan.');
-      const next = new URL(location, target);
-      if (!['drive.google.com','docs.google.com','googleusercontent.com','drive.usercontent.google.com','docs.googleusercontent.com'].some(h => next.hostname === h || next.hostname.endsWith('.'+h))) {
-        throw new Error('Pengalihan unduhan ditolak demi keamanan.');
-      }
-      target = next;
-      continue;
-    }
-    break;
+
+  const response = await fetch(downloadUrl, { headers });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({})) as { error?: { message?: string } };
+    throw new Error(error.error?.message || 'Google Drive gagal mengunduh file. Periksa izin akun yang terhubung.');
   }
-  if (!response || !response.ok) throw new Error('File tidak dapat diunduh. Pastikan akses Google Drive diatur "Siapa saja yang memiliki link – Viewer".');
   const contentType = response.headers.get('content-type') || '';
-  if (/text\/html/i.test(contentType)) throw new Error('Google mengembalikan halaman akses/konfirmasi, bukan file. Pastikan file dapat diakses publik dan gunakan tautan file yang benar.');
   const buffer = Buffer.from(await response.arrayBuffer());
-  if (!buffer.length || buffer.length > 20*1024*1024) throw new Error('Ukuran file kosong atau melebihi batas 20 MB.');
-  const disposition = response.headers.get('content-disposition') || '';
-  const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
-  if (match) fileName = decodeURIComponent(match[1].replace(/"/g,''));
+  if (!buffer.length || buffer.length > 20 * 1024 * 1024) {
+    throw new Error('Ukuran file kosong atau melebihi batas 20 MB.');
+  }
   if (!/\.(xlsx|xls|csv|docx)$/i.test(fileName)) {
-    if (fileName==='bank-soal.docx' || fileName==='bank-soal.xlsx') { /* known Google export */ }
-    else if (/spreadsheet|excel/i.test(contentType)) fileName='bank-soal.xlsx';
-    else if (/wordprocessingml/i.test(contentType)) fileName='bank-soal.docx';
-    else throw new Error('Jenis file Google Drive tidak dikenali. Gunakan Google Docs, Google Sheets, XLSX, XLS, CSV, atau DOCX.');
+    if (/spreadsheet|excel/i.test(contentType)) fileName += '.xlsx';
+    else if (/wordprocessingml/i.test(contentType)) fileName += '.docx';
+    else if (/text\/csv/i.test(contentType)) fileName += '.csv';
+    else throw new Error('Jenis file tidak didukung. Gunakan Google Docs, Google Sheets, XLSX, XLS, CSV, atau DOCX.');
   }
   return { buffer, fileName };
 }
@@ -542,7 +542,7 @@ app.post('/api/question-bank/import', upload.single('file'), async (req, res) =>
       buffer = req.file.buffer;
       fileName = req.file.originalname || 'bank-soal.xlsx';
     } else if (typeof req.body?.sourceUrl === 'string' && req.body.sourceUrl.trim()) {
-      ({ buffer, fileName } = await fetchPublicGoogleDriveFile(req.body.sourceUrl.trim()));
+      ({ buffer, fileName } = await fetchGoogleDriveFileForUser(uid, req.body.sourceUrl.trim()));
     } else {
       res.status(400).json({ error: 'Unggah file atau masukkan tautan Google Drive/Docs/Sheets.' }); return;
     }
