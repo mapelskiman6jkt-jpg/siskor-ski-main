@@ -15,6 +15,7 @@ export default defineConfig(() => {
         input: {
           legacy: path.resolve(__dirname, 'index.html'),
           workspace: path.resolve(__dirname, 'workspace.html'),
+          gasIdentityCheck: path.resolve(__dirname, 'gas-identity-check.html'),
         },
       },
     },
