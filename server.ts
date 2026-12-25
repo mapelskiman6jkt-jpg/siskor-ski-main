@@ -162,7 +162,7 @@ app.get('/api/integrations/google/callback', async (req, res) => {
       res.redirect(target.toString());
       return;
     }
-    const uid = await completeGoogleOAuth(String(req.query.state || ''), String(req.query.code || ''));
+    await completeGoogleOAuth(String(req.query.state || ''), String(req.query.code || ''));
     const target = new URL(appUrl);
     target.searchParams.set('google_connection', 'success');
     // The UID is intentionally not exposed in the browser redirect URL.
