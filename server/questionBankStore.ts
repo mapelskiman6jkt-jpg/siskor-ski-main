@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getAdminFirestore } from './firebaseAdmin.ts';
+import type { QueryDocumentSnapshot, Transaction } from 'firebase-admin/firestore';
 import { formatNowWIB } from './deadlineEngine.ts';
 
 export type BankQuestionType = 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
@@ -74,9 +75,9 @@ function normalizeInput(input: Partial<BankQuestion>, existing?: BankQuestion): 
 
 export async function listBankQuestions(uid: string, filters: Record<string, string> = {}): Promise<BankQuestion[]> {
   const snap = await collectionFor(uid).orderBy('updatedAtWIB', 'desc').limit(500).get();
-  let rows = snap.docs.map(d => d.data() as BankQuestion);
+  let rows = snap.docs.map((d: QueryDocumentSnapshot) => d.data() as BankQuestion);
   for (const [key, value] of Object.entries(filters)) {
-    if (value) rows = rows.filter(row => String((row as any)[key] ?? '').toLowerCase().includes(value.toLowerCase()));
+    if (value) rows = rows.filter((row: BankQuestion) => String((row as any)[key] ?? '').toLowerCase().includes(value.toLowerCase()));
   }
   return rows;
 }
@@ -97,7 +98,7 @@ export async function createBankQuestion(uid: string, input: Partial<BankQuestio
 
 export async function updateBankQuestion(uid: string, questionId: string, input: Partial<BankQuestion>): Promise<BankQuestion> {
   const ref = collectionFor(uid).doc(questionId);
-  return getAdminFirestore().runTransaction(async tx => {
+  return getAdminFirestore().runTransaction(async (tx: Transaction) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new QuestionBankNotFoundError('Soal tidak ditemukan.');
     const old = snap.data() as BankQuestion;
