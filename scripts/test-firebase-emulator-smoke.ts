@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import express from 'express';
+import type { AddressInfo } from 'node:net';
 import { getAdminAuth, getAdminFirestore, getFirebaseTargetInfo } from '../server/firebaseAdmin.ts';
 import { createFirestoreTenantRepository } from '../server/firestoreTenantRepository.ts';
+import { requireAuth } from '../server/authMiddleware.ts';
+import { createSchoolContextRouter } from '../server/schoolContextRouter.ts';
 import {
   requireExistingSchoolClass,
   requireGradeEditAccess,
@@ -89,6 +93,55 @@ async function main(): Promise<void> {
     ]);
 
     const repository = createFirestoreTenantRepository(db);
+
+    // Exercise the real Express authentication middleware and school context route.
+    const api = express();
+    api.use(express.json());
+    api.use('/api', requireAuth);
+    api.use('/api/schools', createSchoolContextRouter(repository));
+    const httpServer = api.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve, reject) => {
+      httpServer.once('listening', resolve);
+      httpServer.once('error', reject);
+    });
+    try {
+      const address = httpServer.address() as AddressInfo;
+      const baseUrl = `http://127.0.0.1:${address.port}`;
+      const teacherContextResponse = await fetch(
+        `${baseUrl}/api/schools/${schoolId}/context?uid=${adminUid}`,
+        { headers: { authorization: `Bearer ${teacherToken}` } }
+      );
+      assert.equal(teacherContextResponse.status, 200);
+      assert.deepEqual(await teacherContextResponse.json(), {
+        schoolId,
+        role: 'teacher',
+        classIds: [classId],
+      });
+
+      const adminContextResponse = await fetch(
+        `${baseUrl}/api/schools/${schoolId}/context`,
+        { headers: { authorization: `Bearer ${adminToken}` } }
+      );
+      assert.equal(adminContextResponse.status, 200);
+      assert.deepEqual(await adminContextResponse.json(), {
+        schoolId,
+        role: 'school_admin',
+        classIds: [],
+      });
+
+      const anonymousResponse = await fetch(`${baseUrl}/api/schools/${schoolId}/context`);
+      assert.equal(anonymousResponse.status, 401);
+
+      const foreignContextResponse = await fetch(
+        `${baseUrl}/api/schools/${foreignSchoolId}/context`,
+        { headers: { authorization: `Bearer ${teacherToken}` } }
+      );
+      assert.equal(foreignContextResponse.status, 404);
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        httpServer.close((error) => error ? reject(error) : resolve());
+      });
+    }
     const teacher = await resolveSchoolPrincipal(teacherUid, schoolId, repository);
     const admin = await resolveSchoolPrincipal(adminUid, schoolId, repository);
     const student = await resolveSchoolPrincipal(studentUid, schoolId, repository);
