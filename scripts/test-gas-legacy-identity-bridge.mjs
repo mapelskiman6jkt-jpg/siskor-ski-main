@@ -148,3 +148,16 @@ test('submission mapping must match the linked assignment class',()=>{
  const result=harness(broken).sksListTenantTasksAndSubmissions_({uid:teacher,schoolId:'school-a',role:'teacher'});
  assert.equal(result.data.submissions.length,0);
 });
+
+test('rejects cross-school duplicate assignment and submission ownership links',()=>{
+ const broken={
+  ...taskData,
+  AssignmentTenantLinks:[...taskData.AssignmentTenantLinks,
+   {schoolId:'school-b',assignmentId:'A1',classId:'X-OUT',teacherUid:'outside',status:'ACTIVE'}],
+  SubmissionTenantLinks:[...taskData.SubmissionTenantLinks,
+   {schoolId:'school-b',submissionId:'S1',assignmentId:'A1',classId:'X-OUT',studentUid:'outside',status:'ACTIVE'}]
+ };
+ const result=harness(broken).sksListTenantTasksAndSubmissions_({uid:teacher,schoolId:'school-a',role:'teacher'});
+ assert.equal(result.data.assignments.length,0);
+ assert.equal(result.data.submissions.length,0);
+});
