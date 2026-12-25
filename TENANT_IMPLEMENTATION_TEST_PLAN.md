@@ -415,3 +415,10 @@ The next additive implementation checkpoint is complete on `audit/gas-feature-pr
 ### 13.1 Firestore adapter test coverage added
 
 A dedicated fake-Firestore test suite has now been added at `scripts/test-firestore-tenant-repository.ts`. It checks valid school reads, malformed school/membership rejection, exact membership identity and status handling, and filtering/rejection of cross-school, wrong-UID, inactive, invalid-role, and blank-class assignments. The audit workflow now runs this suite as a separate step. Its result is pending; do not count these tests as passed until the new workflow completes successfully.
+
+
+### 13.2 Existing-class verification hardening
+
+A further authorization gap was identified during review: the original class-access helper allowed a school administrator through without proving that the requested class document existed. The additive tenant repository now includes `getSchoolClass(schoolId, classId)`, reading only `schools/{schoolId}/classes/{classId}` and validating exact school/class IDs, non-empty name, and class status. The new `requireExistingSchoolClass` helper rejects missing, mismatched, blank, or archived classes before a route grants class-level access. A test now covers the Admin Sekolah case. This helper must be called by any future class-scoped route; the existing helper alone is not sufficient for school-admin class access.
+
+The Firestore adapter suite also now checks class document identity and status. These new checks are included in the audit workflow; their CI result is pending at this checkpoint. No existing endpoint uses this new code yet.
