@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  UserRound,
 } from 'lucide-react';
 import {
   ClassAssessment,
@@ -37,7 +38,7 @@ import { ClassGradebookView } from './components/ClassGradebookView.tsx';
 import { RubricManagerModal } from './components/RubricManagerModal.tsx';
 import { RubricSelectorPanel } from './components/RubricSelectorPanel.tsx';
 import { QuestionBankModal } from './components/QuestionBankModal.tsx';
-import { ensureAnonymousAuth, subscribeAuthState } from './lib/firebaseClient.ts';
+import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle, subscribeAuthState } from './lib/firebaseClient.ts';
 import {
   apiDeleteJson,
   apiDownloadBlob,
@@ -359,6 +360,8 @@ interface ApiHealthStatus {
 
 export default function App() {
   const [isAuthReady, setIsAuthReady] = useState(false);
+  const [linkedGoogleEmail, setLinkedGoogleEmail] = useState<string | null>(null);
+  const [isLinkingGoogle, setIsLinkingGoogle] = useState(false);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
 
@@ -631,6 +634,7 @@ export default function App() {
     let isMounted = true;
     const unsubscribe = subscribeAuthState((user) => {
       if (isMounted && user) {
+        setLinkedGoogleEmail(user.providerData.some((provider) => provider.providerId === 'google.com') ? user.email : null);
         setIsAuthReady(true);
       }
     });
@@ -642,6 +646,26 @@ export default function App() {
       unsubscribe();
     };
   }, [loadWorkspaceBootstrap]);
+
+  const handleConnectGoogleAccount = async () => {
+    setIsLinkingGoogle(true);
+    setErrorMessage(null);
+    try {
+      const linked = await linkCurrentWorkspaceToGoogle();
+      setLinkedGoogleEmail(linked.email);
+      setErrorMessage(null);
+    } catch (err: any) {
+      const code = typeof err?.code === 'string' ? err.code : '';
+      const message = code === 'auth/operation-not-allowed'
+        ? 'Login Google belum diaktifkan pada Firebase Authentication. Aktifkan penyedia Google di Firebase Console terlebih dahulu.'
+        : code === 'auth/credential-already-in-use'
+          ? 'Akun Google ini sudah terhubung ke ruang kerja lain. Demi mencegah perpindahan atau pencampuran data, akun tidak dipindahkan otomatis.'
+          : (err?.message || 'Gagal menghubungkan akun Google.');
+      setErrorMessage(message);
+    } finally {
+      setIsLinkingGoogle(false);
+    }
+  };
 
   const handleDeleteClass = async (className: string) => {
     setErrorMessage(null);
@@ -1816,6 +1840,18 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleConnectGoogleAccount()}
+              disabled={isLinkingGoogle || Boolean(linkedGoogleEmail)}
+              title={linkedGoogleEmail ? `Akun terhubung: ${linkedGoogleEmail}` : 'Hubungkan akun Google pribadi untuk mengamankan dan mempertahankan ruang kerja'}
+              className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-teal-900 dark:text-teal-100 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 disabled:opacity-80 rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {isLinkingGoogle ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserRound className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{linkedGoogleEmail ? linkedGoogleEmail : 'Hubungkan Google'}</span>
+              <span className="sm:hidden">{linkedGoogleEmail ? 'Terhubung' : 'Google'}</span>
+            </button>
+
             <button
               type="button"
               disabled={assessmentCount === 0 || isExportingZip}
