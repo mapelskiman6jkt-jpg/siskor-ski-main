@@ -1178,3 +1178,10 @@ Karena itu, migrasi GAS dilakukan **secara aditif dan bertahap**, bukan menggant
 - `scripts/test-gas-tenant-authorization.mjs` menambahkan pengujian kebijakan isolasi tersebut.
 
 **Batas status:** B2 adalah fondasi kebijakan dan penyimpanan, bukan integrasi operasional. Belum ada penulisan data sekolah/keanggotaan melalui UI, belum ada migrasi data legacy, belum ada route yang menghubungkan modul tenant ke seluruh aksi lama, dan belum ada uji dua akun pada deployment GAS nyata. Jangan menjalankan `sksTenantEnsureSchema_()` pada spreadsheet produksi sebelum skema dan target spreadsheet dikonfirmasi. Jangan mengaktifkan router lama sebelum setiap action dipetakan ke pemeriksaan principal, role, school, class, dan ownership.
+
+
+### B3 — Penguncian konteks tenant dan database GAS
+- Ditambahkan `sksRequireTenantContext_(params)`: token Firebase diverifikasi lebih dulu, kemudian UID hasil verifikasi dicocokkan dengan keanggotaan aktif sekolah. Nilai `uid` dan `role` yang dikirim browser tidak digunakan sebagai sumber otorisasi.
+- Modul tenant tidak lagi memakai `getSpreadsheet_()` yang dapat membuat spreadsheet baru secara otomatis. Ia mensyaratkan `SISKOR_SPREADSHEET_ID` yang sudah ditetapkan; jika belum ada atau tidak dapat dibuka, proses berhenti (fail closed).
+- Pengujian tambahan memeriksa database tanpa konfigurasi ditolak dan manipulasi UID/role browser tidak mengubah principal.
+- Ini tetap belum mengaktifkan operasi tenant atau mengubah `handleRequest_()`. Fungsi legacy belum aman dipanggil hanya dengan menambahkan token; setiap action harus dipetakan dan diotorisasi dahulu.
