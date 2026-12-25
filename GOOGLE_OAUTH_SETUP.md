@@ -21,7 +21,7 @@ The existing `GEMINI_API_KEY` remains a backend-only application key for central
 ## Google Cloud configuration
 
 1. Select the Google Cloud project that owns the OAuth application.
-2. Enable Google Drive API and Gmail API.
+2. Enable Google Drive API. Gmail API is not needed because Gmail mailbox access and sending are not implemented.
 3. Configure the OAuth consent screen with the app name, support contact, developer contact, and authorized domains.
 4. Create an OAuth client with application type **Web application**.
 5. Add the frontend domain under Authorized JavaScript origins if Firebase popup identity linking is used.
@@ -31,7 +31,7 @@ The existing `GEMINI_API_KEY` remains a backend-only application key for central
    - `https://www.googleapis.com/auth/drive.readonly`
 8. During testing, add test-user Google accounts to the OAuth consent screen. Before general public use, complete Google's verification requirements for the scopes and publish the consent screen as appropriate.
 
-Google may classify Drive and Gmail permissions as sensitive/restricted. Production availability can require app verification and a privacy policy explaining data access, retention, and deletion.
+Google may classify Drive permissions as sensitive/restricted. Production availability can require app verification and a privacy policy explaining data access, retention, and deletion.
 
 ## Firebase Authentication
 
