@@ -110,3 +110,68 @@ test('tenant context derives UID and role from verified token and membership, no
   assert.equal(principal.role, 'student');
   assert.notEqual(principal.uid, 'attacker-uid');
 });
+
+test('read-only tenant context returns only classes visible to the verified role', () => {
+  const rows = {
+    Schools: [
+      { schoolId: 'S1', name: 'Sekolah Satu', ...active },
+      { schoolId: 'S2', name: 'Sekolah Dua', ...active }
+    ],
+    SchoolMembers: [{ schoolId: 'S1', uid: 'uid-a', role: 'teacher', ...active }],
+    SchoolClasses: [
+      { schoolId: 'S1', classId: 'X', name: 'X IPA', ...active },
+      { schoolId: 'S1', classId: 'Y', name: 'XI IPS', ...active },
+      { schoolId: 'S2', classId: 'Z', name: 'XII', ...active }
+    ],
+    ClassAssignments: [
+      { schoolId: 'S1', classId: 'X', teacherUid: 'uid-a', ...active },
+      { schoolId: 'S2', classId: 'Z', teacherUid: 'uid-a', ...active }
+    ]
+  };
+  const c = harness(rows);
+  c.requireFirebasePrincipal_ = () => ({ uid: 'uid-a', email: 'teacher@example.com' });
+  const result = c.sksBuildTenantContext_({
+    idToken: 'verified-token', schoolId: 'S1', uid: 'spoofed', role: 'school_admin'
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.school.name, 'Sekolah Satu');
+  assert.equal(result.data.principal.role, 'teacher');
+  assert.deepEqual(JSON.parse(JSON.stringify(result.data.classes)), [
+    { classId: 'X', name: 'X IPA' }
+  ]);
+  assert.equal(JSON.stringify(result).includes('XI IPS'), false);
+  assert.equal(JSON.stringify(result).includes('XII'), false);
+});
+
+test('read-only tenant context scopes student and school admin class lists', () => {
+  const rows = {
+    Schools: [{ schoolId: 'S1', name: 'Sekolah Satu', ...active }],
+    SchoolMembers: [
+      { schoolId: 'S1', uid: 'student-a', role: 'student', ...active },
+      { schoolId: 'S1', uid: 'admin-a', role: 'school_admin', ...active }
+    ],
+    SchoolClasses: [
+      { schoolId: 'S1', classId: 'X', name: 'X IPA', ...active },
+      { schoolId: 'S1', classId: 'Y', name: 'XI IPS', ...active }
+    ],
+    StudentEnrollments: [
+      { schoolId: 'S1', classId: 'X', studentUid: 'student-a', ...active },
+      { schoolId: 'S1', classId: 'Y', studentUid: 'student-b', ...active }
+    ]
+  };
+  const student = harness(rows);
+  student.requireFirebasePrincipal_ = () => ({ uid: 'student-a' });
+  assert.deepEqual(JSON.parse(JSON.stringify(student.sksBuildTenantContext_({
+    idToken: 'token', schoolId: 'S1'
+  }).data.classes)), [{ classId: 'X', name: 'X IPA' }]);
+
+  const admin = harness(rows);
+  admin.requireFirebasePrincipal_ = () => ({ uid: 'admin-a' });
+  assert.deepEqual(JSON.parse(JSON.stringify(admin.sksBuildTenantContext_({
+    idToken: 'token', schoolId: 'S1'
+  }).data.classes)), [
+    { classId: 'X', name: 'X IPA' },
+    { classId: 'Y', name: 'XI IPS' }
+  ]);
+});
+
