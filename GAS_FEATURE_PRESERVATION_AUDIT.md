@@ -1160,3 +1160,21 @@ Karena itu, migrasi GAS dilakukan **secara aditif dan bertahap**, bukan menggant
 - Fitur Google Form, paket ujian, portal guru/siswa, penilaian infografis, ASAS, rubrik, bank soal, ekspor, dan antrean tetap masuk daftar kesetaraan wajib.
 
 **Status:** keputusan arsitektur dikunci; implementasi GAS v2 belum dipasang pada deployment aktif. Tahap berikutnya adalah membangun identity gateway dan tenant data layer di jalur GAS, kemudian menguji kontrak browser-GAS sebelum integrasi UI.
+
+
+## Catatan implementasi lanjutan — 25 Desember 2026
+
+### B1 — Gateway identitas GAS
+- `gas/Identity.gs` menambahkan verifikasi token melalui Firebase Identity Toolkit `accounts:lookup`, kemudian mencocokkan klaim project, issuer, UID, waktu berlaku, dan batas pencabutan.
+- Gateway ini belum dipasang pada router legacy. Tidak ada aksi legacy yang dianggap aman hanya karena gateway tersedia.
+- Uji otomatis gateway berjalan di CI.
+
+### B2 — Fondasi otorisasi tenant GAS (additive, belum aktif)
+- `gas/Tenant.gs` menambahkan skema baru yang terpisah dari sheet legacy: Schools, SchoolMembers, SchoolClasses, ClassAssignments, StudentEnrollments, GradeAudit, dan PlatformOperators.
+- Pembuatan skema hanya membuat sheet/header yang belum ada. Jika sheet dengan nama tersebut sudah ada tetapi header berbeda, proses berhenti dengan `TENANT_SCHEMA_MISMATCH`; header atau data yang ada tidak ditimpa.
+- Resolusi peran hanya menerima principal hasil verifikasi Firebase dan keanggotaan aktif yang tepat satu. Peran browser, UID browser, dan school ID browser tidak dapat menjadi bukti otorisasi.
+- Guru dibatasi pada kelas yang ditugaskan; siswa pada kelas dengan enrollment aktif; Admin Sekolah dapat mengakses kelas tetapi ditolak untuk mengubah nilai; pencatatan audit perubahan nilai dibatasi pada guru pengampu.
+- Tidak ada endpoint browser untuk membuat sekolah, keanggotaan, atau Platform Operator. Provisioning operator tetap prosedur manual terpisah.
+- `scripts/test-gas-tenant-authorization.mjs` menambahkan pengujian kebijakan isolasi tersebut.
+
+**Batas status:** B2 adalah fondasi kebijakan dan penyimpanan, bukan integrasi operasional. Belum ada penulisan data sekolah/keanggotaan melalui UI, belum ada migrasi data legacy, belum ada route yang menghubungkan modul tenant ke seluruh aksi lama, dan belum ada uji dua akun pada deployment GAS nyata. Jangan menjalankan `sksTenantEnsureSchema_()` pada spreadsheet produksi sebelum skema dan target spreadsheet dikonfirmasi. Jangan mengaktifkan router lama sebelum setiap action dipetakan ke pemeriksaan principal, role, school, class, dan ownership.
