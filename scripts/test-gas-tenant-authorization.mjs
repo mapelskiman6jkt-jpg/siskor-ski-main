@@ -5,10 +5,10 @@ import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../gas/Tenant.gs', import.meta.url), 'utf8');
 function harness(rows) {
-  const context = { console, JSON, Date, String, Array, Error, Utilities: { getUuid: () => 'uuid-test' } };
+  const context = { console, JSON, Date, String, Array, Error, Utilities: { getUuid: () => 'uuid-test' }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => '' }) }, SpreadsheetApp: { openById: () => ({}) } };
   vm.createContext(context);
   vm.runInContext(source, context);
-  context.sksTenantRows_ = name => rows[name] || [];
+  context.sksTenantRows_ = name => rows[name] || [];\n  context.sksGetConfiguredTenantSpreadsheet_ = () => ({});
   return context;
 }
 const active = { status: 'ACTIVE' };
@@ -71,7 +71,7 @@ test('grade audit requires assigned teacher and records before/after values', ()
     SchoolClasses: [{ schoolId: 'S1', classId: 'X', ...active }],
     ClassAssignments: [{ schoolId: 'S1', classId: 'X', teacherUid: 'teacher-a', ...active }]
   });
-  c.getSpreadsheet_ = () => ({ getSheetByName: () => ({ appendRow: row => calls.push(row) }) });
+  c.sksGetConfiguredTenantSpreadsheet_ = () => ({ getSheetByName: () => ({ appendRow: row => calls.push(row) }) });
   const teacher = { uid: 'teacher-a', schoolId: 'S1', role: 'teacher' };
   assert.equal(c.sksAppendGradeAudit_(teacher, {
     classId: 'X', studentUid: 'student-a', submissionId: 'sub-1',
@@ -83,4 +83,26 @@ test('grade audit requires assigned teacher and records before/after values', ()
   assert.throws(() => c.sksAppendGradeAudit_({ uid: 'admin-a', schoolId: 'S1', role: 'school_admin' }, {
     classId: 'X', studentUid: 'student-a', submissionId: 'sub-1'
   }), /FORBIDDEN/);
+});
+
+test('tenant database helper fails closed instead of creating a new spreadsheet', () => {
+  const c = harness({});
+  assert.throws(() => c.sksGetConfiguredTenantSpreadsheet_(), /TENANT_DATABASE_NOT_CONFIGURED/);
+});
+
+test('tenant context derives UID and role from verified token and membership, not browser role', () => {
+  const c = harness({
+    Schools: [{ schoolId: 'S1', ...active }],
+    SchoolMembers: [{ schoolId: 'S1', uid: 'verified-uid', role: 'student', ...active }]
+  });
+  c.requireFirebasePrincipal_ = params => {
+    assert.equal(params.idToken, 'signed-token');
+    return { uid: 'verified-uid', email: 'student@example.com' };
+  };
+  const principal = c.sksRequireTenantContext_({
+    idToken: 'signed-token', schoolId: 'S1', uid: 'attacker-uid', role: 'school_admin'
+  });
+  assert.equal(principal.uid, 'verified-uid');
+  assert.equal(principal.role, 'student');
+  assert.notEqual(principal.uid, 'attacker-uid');
 });
