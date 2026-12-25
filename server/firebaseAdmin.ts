@@ -33,7 +33,7 @@ function readAppletFirebaseConfig(): AppletFirebaseConfig {
 
 function isLocalEmulatorHost(value: string | undefined): boolean {
   if (!value) return false;
-  return /^(localhost|127\\.0\\.0\\.1|\\[::1\\]):\\d{2,5}$/.test(value.trim());
+  return /^(localhost|127\.0\.0\.1|\[::1\]):\d{2,5}$/.test(value.trim());
 }
 
 export function resolveTargetConfig(): { projectId: string; databaseId: string; emulator: boolean } {
