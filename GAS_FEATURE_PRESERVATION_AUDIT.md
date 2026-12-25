@@ -740,3 +740,92 @@ Test tenant-isolation yang tersedia hanya menguji pemisahan dua UID personal unt
 - Cross-role authorization: **BELUM DIIMPLEMENTASIKAN/DIUJI DARI BUKTI YANG TERSEDIA**.
 - Migration plan additive tanpa menghapus workspace lama: **DIREKOMENDASIKAN**.
 - Perubahan runtime/database: **TIDAK ADA**.
+
+
+## 12. Audit rinci Code.gs legacy dan pemetaan fitur HTML
+
+Tanggal: 25 Desember 2026. Sumber yang diperiksa: file Library `SISKOR_SKI_Code_GS_LENGKAP_REVISI(1).gs` (781 baris), serta `index.html` dan `admin.html` pada branch audit. Ini pembacaan kode statis; belum menjalankan deployment GAS atau pengujian akun nyata.
+
+### A. Struktur penyimpanan dan autentikasi GAS lama
+
+**Temuan langsung dari kode:**
+
+1. `doGet(e)` dan `doPost(e)` sama-sama langsung menuju `handleRequest_(e)`. Dispatcher menjalankan `ensureDatabase_()` lalu memilih aksi dari `params.action`. Tidak terlihat middleware autentikasi/otorisasi sebelum dispatcher menjalankan handler.
+2. `getSpreadsheet_()` mengambil satu ID spreadsheet dari Script Properties (`SISKOR_SPREADSHEET_ID`) dan membuat satu spreadsheet bernama `SISKOR_SKI_DATABASE` bila belum tersedia. Sheet Users, Classes, Assignments, Submissions, Settings, AiQueue, dan ExamPackageMeta berada pada database bersama ini; tidak ada pemisahan berdasarkan UID/tenant.
+3. `ensureDatabase_()` membuat akun admin default `admin / admin123` jika tidak menemukan admin. Ini kredensial bawaan berisiko dan tidak boleh dibawa ke produksi.
+4. Kolom Users menyimpan `password` dan `handleLogin_` membandingkannya langsung dengan input. `handleChangeCredentials_` juga membaca dan menulis password mentah. Belum ada hashing, salt, session token, expiry, revocation, atau rate limit login pada file yang diperiksa.
+5. `handleLogin_` hanya mengembalikan objek user setelah pencocokan username/password. Tidak terlihat penerbitan token sesi yang kemudian diwajibkan pada request berikutnya. Karena itu login UI bukan bukti autentikasi request backend.
+6. `handleGetSettings_` mengembalikan `geminiKeys` berisi nilai kunci hasil parsing Settings kepada pemanggil. Ini kebocoran secret ke klien bila endpoint dapat dipanggil publik.
+7. Tidak ditemukan kolom tenantId, ownerUid, Firebase UID, membership, atau relasi role-ke-kelas pada skema sheet.
+
+### B. Temuan otorisasi per aksi
+
+| Handler / aksi | Bukti perilaku saat ini | Risiko / syarat sebelum dipakai |
+|---|---|---|
+| `get_settings`, `save_settings` | Membaca dan mengubah pengaturan global, termasuk daftar kunci Gemini. | Harus admin terverifikasi; rahasia tidak boleh dikembalikan ke browser. |
+| `get_admin_data` | Mengembalikan seluruh pengguna, kelas, dan ringkasan antrean. | Harus dibatasi admin tenant; saat ini tidak ada pemeriksaan role/tenant. |
+| `create_class`, `upsert_user`, `bulk_import_students`, `delete_user` | Menambah/mengimpor/menghapus data langsung pada sheet bersama. | Tidak ada pemeriksaan admin server-side; impor perlu validasi duplikasi dan sekolah/kelas. |
+| `get_teacher_data` | Mengembalikan semua kelas, semua siswa, semua tugas, semua submission, dan antrean dari spreadsheet bersama. | Guru tidak dibatasi pada kelas/tugas yang ditugaskan. |
+| `create_assignment`, `create_gform_quiz` | Menerima `teacherUsername` dari payload; menyimpan tugas/Form pada database bersama. | Username dari browser bukan identitas; perlu principal dan class membership server-side. |
+| `get_student_data` | Memfilter submission berdasarkan `username` dan kelas yang dikirim pemanggil; tugas dipilih dari kelas payload. | Siswa dapat mencoba mengganti username/kelas karena identitas tidak diverifikasi dari sesi server. |
+| `submit_assignment` | Menerima studentUsername, studentName, className, assignmentId, teks, dan berkas dari payload; menyimpan file ke satu folder Drive bersama. | Perlu verifikasi akun siswa, assignment aktif, kelas, kepemilikan, batas waktu, dan batas ukuran; jangan percaya identitas dari payload. |
+| `publish_grade` / `update_submission_grade` | Mencari submission hanya berdasarkan ID, lalu mengubah nilai/feedback/status. | Tidak memeriksa apakah pemanggil guru pemilik tugas atau anggota kelas. |
+| `process_ai_queue`, `cleanup_graded_files` | Memproses antrean dan menghapus file dari sumber global; trigger terjadwal juga memanggil fungsi global. | Perlu scope tenant, lock, audit, idempotensi, dan perlindungan agar trigger tidak menyentuh data sekolah lain. |
+| `list_exam_packages` | Filter guru opsional menggunakan `teacherUsername` dari payload. | Filter bukan kontrol akses; jika parameter kosong, daftar dapat mencakup seluruh paket. |
+| `archive_exam_package`, `clone_exam_package`, `set_exam_package_status` | Mengubah metadata paket berdasarkan assignment ID; `updatedBy`/teacherUsername berasal dari payload. | Tidak ada pemeriksaan ownership guru terhadap paket sumber/tujuan. |
+
+### C. Pemetaan aksi yang benar-benar dipanggil UI lama
+
+**`index.html` — UI Guru/Siswa:**
+- `login`, `change_credentials`
+- `get_teacher_data`, `get_student_data`
+- `create_assignment`, `submit_assignment`, `update_submission_grade`
+- `parse_two_documents`, `extract_rubric_document`, `create_gform_quiz`
+- `process_ai_queue`, `cleanup_graded_files`
+- `list_exam_packages`, `set_exam_package_status`, `archive_exam_package`, `clone_exam_package`
+- Ada pemanggilan `save_settings` pada halaman ini; cakupan UI/pengguna yang dapat mengaksesnya perlu dikontrol oleh backend, bukan hanya visibilitas tombol.
+
+**`admin.html` — UI Admin:**
+- `login`, `get_admin_data`, `save_settings`, `ping`
+- `cleanup_graded_files`, `process_ai_queue`
+- `create_class`, `bulk_import_students`, `upsert_user`, `delete_user`
+
+Catatan: daftar di atas berasal dari pencarian literal pemanggilan aksi pada kedua file HTML. Itu menginventarisasi aksi yang dipanggil, bukan membuktikan alur UI berhasil dijalankan atau aman.
+
+### D. Fitur legacy yang perlu dipertahankan sebagai kontrak fungsional
+
+| Area | Fitur yang wajib ada pada target akhir | Bukti kode legacy |
+|---|---|---|
+| Akun dan peran | Login Admin/Guru/Siswa, ubah kredensial, profil, role, kelas siswa, mata pelajaran guru | Users sheet, `handleLogin_`, `handleChangeCredentials_`, `sanitizeUser_` |
+| Admin sekolah | Dashboard data, buat kelas, tambah/edit akun, impor massal siswa, hapus akun | Admin handlers dan admin.html |
+| Pengaturan AI | Daftar kunci Gemini, kunci aktif/rotasi, model, masa retensi file | Settings sheet, `handleGetSettings_`, `handleSaveSettings_` |
+| Dashboard guru | Daftar kelas/siswa/tugas/submission, antrean penilaian | `handleGetTeacherData_` |
+| Penugasan | Tugas Resume/Link/Upload, instruksi, tanggal mulai/tenggat, batas karakter, rubrik, nilai maksimum | `handleCreateAssignment_` |
+| Pembuatan ujian | Ekstraksi dua dokumen soal+kunci, ekstraksi rubrik, Google Form kuis PG/Essay, poin dan URL Form | `handleParseTwoDocuments_`, `handleExtractRubricDocument_`, `handleCreateGFormQuiz_` |
+| Siswa | Daftar tugas aktif, riwayat submission, jawaban teks/tautan/file | `handleGetStudentData_`, `handleSubmitAssignment_` |
+| Penilaian | Penilaian AI, antrean, koreksi/publikasi nilai dan feedback | `handleSubmitAssignment_`, `handleProcessAiQueue_`, `handlePublishGrade_` |
+| Paket ujian | List, archive, clone per tahun ajaran, status DRAFT/ACTIVE/INACTIVE/CLOSED | `sksListExamPackages_` dan handler terkait |
+| Retensi | Pembersihan file setelah beberapa hari dari penilaian; trigger harian | `handleCleanupGradedFiles_`, `dailyCleanupTrigger` |
+| Otomasi | Trigger pemrosesan antrean AI | `processAiQueueTrigger` |
+
+### E. Keputusan keamanan dan migrasi
+
+- **GAS legacy saat ini tidak layak dipublikasikan sebagai backend multi-pengguna.** Kesimpulan ini berdasarkan kode: tidak ada autentikasi per request, penyimpanan satu database bersama, password plaintext, admin default, dan handler yang mempercayai identitas/role dari payload.
+- Jangan sekadar menambahkan pemeriksaan username di browser atau menyembunyikan tombol. Pemeriksaan harus dilakukan pada server sebelum setiap baca/tulis.
+- Jangan mempertahankan skema password plaintext atau akun default. Jika akun lama perlu dipertahankan, lakukan proses migrasi kredensial yang aman dan wajib reset password; jangan menyalin password mentah ke sistem baru.
+- Gemini API key harus disimpan hanya di server/Script Properties atau secret store yang sesuai; respons publik hanya boleh memuat status konfigurasi dan jumlah kunci, bukan nilai kunci.
+- Data sheet lama perlu diperlakukan sebagai sumber legacy tunggal yang sensitif. Sebelum migrasi, backup dan inventarisasi; jangan memindahkan/menghapus baris atau mengubah sheet produksi dalam tahap audit.
+- Fitur Google Form, paket ujian, akun, kelas, dashboard Guru/Siswa/Admin, submission, antrean, retensi, dan pengaturan AI harus menjadi item eksplisit dalam regression suite. Jangan menganggap fitur ini tergantikan hanya karena React memiliki fitur penilaian infografis.
+- Untuk target sekolah multi-akun, wajib ada tenant sekolah, membership UID-role, class membership, dan ownership submission. Identitas guru/siswa harus ditentukan dari principal server, bukan field `teacherUsername` atau `studentUsername` yang dikirim browser.
+
+### Status audit Code.gs
+
+- File Code.gs legacy berhasil ditemukan dan dibaca: **YA**.
+- Seluruh 781 baris diperiksa secara statis: **YA**.
+- Aksi UI pada index.html/admin.html dipetakan: **YA, berdasarkan pemanggilan literal**.
+- Autentikasi per-request pada GAS legacy: **TIDAK TERLIHAT**.
+- Pemisahan data per pengguna/sekolah pada GAS legacy: **TIDAK ADA PADA SKEMA YANG DIPERIKSA**.
+- Uji runtime GAS / dua akun: **BELUM DILAKUKAN**.
+- Perubahan Code.gs, spreadsheet, aplikasi, atau deployment: **TIDAK ADA**.
+- Tahap 3: **TETAP DIBLOKIR** sampai identitas, tenant, role, dan ownership dirancang serta diuji.
+
