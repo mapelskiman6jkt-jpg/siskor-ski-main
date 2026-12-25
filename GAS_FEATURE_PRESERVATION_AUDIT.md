@@ -1019,3 +1019,86 @@ Butir yang belum ditetapkan: siapa pemegang Super Admin platform, apakah Admin S
 - [ ] Uji regresi seluruh fitur legacy dan fitur React lulus.
 
 **Keputusan:** tahap 3 tetap **BELUM BOLEH DIMULAI**. Langkah berikutnya setelah rancangan disetujui adalah membuat spesifikasi teknis per endpoint/store dan test plan yang dapat dieksekusi; belum mengubah runtime, database, deployment, atau branch utama.
+
+
+---
+
+## 16. Peta endpoint React menuju pemeriksaan tenant/role
+
+**Sumber pemeriksaan:** deklarasi route pada `server.ts` di branch audit. Ini adalah rancangan kontrol akses untuk tahap implementasi, bukan klaim bahwa role sekolah sudah aktif. Seluruh endpoint API yang berada setelah middleware `requireAuth` saat ini dibatasi pada Firebase UID/workspace pribadi; aturan di bawah menambahkan pemeriksaan sekolah dan kelas ketika mode tenant diaktifkan.
+
+### 16.1 Endpoint umum dan integrasi
+
+| Endpoint saat ini | Kebutuhan tenant/role saat menjadi portal sekolah |
+|---|---|
+| `GET /api/health` | Tetap hanya status minimal publik. Diagnostik Gemini, statistik rotasi, dan detail operasional hanya untuk operator berwenang. |
+| `GET /api/integrations/google/callback` | Callback OAuth tetap terikat state sekali pakai dan UID pemulai. Tidak boleh menerima `schoolId` sebagai pengganti identitas pemilik OAuth. |
+| `GET /api/integrations/google/connect` | Firebase UID terverifikasi; koneksi Drive melekat pada akun pengguna, bukan token bersama sekolah. |
+| `GET /api/integrations/google/status` | Hanya status integrasi milik UID pemanggil. |
+| `DELETE /api/integrations/google` | Hanya boleh mencabut integrasi milik UID pemanggil. |
+| `GET /api/workspace/bootstrap` | Personal workspace tetap hanya milik UID. Untuk portal sekolah, endpoint bootstrap tenant terpisah harus memverifikasi membership aktif dan hanya mengirim data sesuai role. |
+| `GET /api/workspace/assessments/:className/students/:studentKey` | Admin: sekolahnya; Guru: kelas yang ditugaskan; Siswa: hanya identitas dirinya. Jangan memakai `className` atau `studentKey` dari URL sebagai bukti hak akses. |
+| `DELETE /api/workspace/classes/:classId` | Admin Sekolah dengan tenant match. Guru/Siswa ditolak kecuali kebijakan khusus yang eksplisit. |
+| `DELETE /api/workspace/reports/:reportId` | Admin Sekolah atau pemilik laporan yang berwenang; pastikan reportId benar-benar berada di tenant dan kelas yang dimaksud. |
+
+### 16.2 Endpoint pekerjaan, rubrik, dan bank soal
+
+| Endpoint saat ini | Pemeriksaan yang wajib ditambahkan |
+|---|---|
+| `GET /api/jobs` | Daftar hanya job tenant dan kelas yang dapat dilihat role pemanggil. |
+| `POST /api/jobs/assignments` | Guru hanya untuk kelas yang ditugaskan; Admin sesuai kebijakan sekolah. Validasi file, tenant, classId, dan assignment target di server. |
+| `POST /api/jobs/:jobId/cancel` | Pemilik job atau Admin berwenang dalam tenant; jangan cukup mengandalkan jobId. |
+| `DELETE /api/jobs/completed` | Admin/pemilik sesuai cakupan tenant; operasi massal tidak boleh lintas sekolah. |
+| `GET /api/rubrics`, `GET /api/rubrics/:rubricId` | Rubrik global/personal/sekolah harus dibedakan jelas; hanya tampilkan scope yang boleh dibaca. |
+| `POST /api/rubrics`, `PUT /api/rubrics/:rubricId`, `DELETE /api/rubrics/:rubricId` | Guru boleh mengelola rubrik miliknya atau rubrik kelas yang ditugaskan; Admin sesuai kebijakan. Rubrik sekolah bersama perlu aturan owner dan audit perubahan. |
+| `GET /api/question-bank`, `GET /api/question-bank/:questionId` | Filter berdasarkan scope personal/sekolah dan membership aktif. |
+| `POST /api/question-bank`, `PUT /api/question-bank/:questionId`, `DELETE /api/question-bank/:questionId` | Pemilik atau pengelola bank soal dalam tenant; tidak boleh mengubah bank soal tenant lain. |
+| `POST /api/question-bank/import` | Validasi role, ukuran/jenis file, tenant tujuan, serta hasil parsing sebelum disimpan. |
+
+### 16.3 Endpoint roster, tugas, nilai, dan pengumpulan
+
+| Endpoint saat ini | Pemeriksaan yang wajib ditambahkan |
+|---|---|
+| `POST /api/rosters/upload` | Admin Sekolah atau operator roster yang ditunjuk. Roster menjadi data calon siswa; bukan bukti bahwa pemilik akun sudah terverifikasi. |
+| `POST /api/rosters/replace/:reportId` | Pastikan report berada di tenant pemanggil dan role boleh mengganti roster. Simpan versi lama dan audit. |
+| `POST /api/assignments/report/:reportId/replace` | Guru hanya pada kelas/tugas yang ditugaskan; Admin sesuai kebijakan. Validasi kepemilikan report di server. |
+| `POST /api/assignments/grade` | Guru hanya dapat menilai submission kelas/tugas yang ditugaskan. Nilai, identitas siswa, dan hubungan submission harus dibaca/divalidasi dari database, bukan dipercaya dari file atau payload. |
+| `POST /api/asas/upload`, `POST /api/asas/replace/:reportId` | Guru hanya untuk kelas yang ditugaskan; Admin sesuai kebijakan. Nilai ASAS harus terikat ke siswa/kelas yang tervalidasi. |
+| `POST /api/assessments/:className/students/:studentKey/submissions/:submissionId/replace` | Guru pemilik penugasan kelas atau Admin berwenang; siswa hanya boleh mengganti submission miliknya melalui endpoint siswa yang dibatasi khusus. |
+| `DELETE /api/assessments/:className/students/:studentKey/submissions/:submissionId` | Penghapusan harus dibatasi ke Guru berwenang/Admin dan dicatat; siswa tidak boleh menghapus bukti setelah aturan deadline/retensi tanpa kebijakan eksplisit. |
+| `POST /api/assessments/recalculate` | Guru hanya kelas yang ditugaskan; validasi nilai ASAS, siswa, kelas, timestamp patch, alasan, expectedVersion, dan idempotency di server. |
+| `POST /api/assessments/unmatched/assign` | Hanya Guru kelas terkait/Admin; assignment harus mencocokkan bukti dan roster yang sah. Tidak boleh mengalihkan submission lintas tenant. |
+| `POST /api/ai-command` | Guru hanya data kelas/tugas yang ditugaskan. Batasi command terhadap data tenant dan hindari prompt yang dapat membaca data tenant lain. |
+
+### 16.4 Endpoint ekspor
+
+| Endpoint saat ini | Pemeriksaan yang wajib ditambahkan |
+|---|---|
+| `POST /api/export/file` | Data sumber harus sudah disaring menurut role/tenant sebelum dibuat menjadi file. |
+| `POST /api/export/docx` | Sama seperti ekspor file; validasi kelas dan siswa pada server. |
+| `POST /api/export/all-zip` | Pemeriksaan paling ketat: filter tenant dan kelas harus diterapkan di server, bukan hanya parameter filter dari browser. Uji eksplisit bahwa ZIP kelas A tidak memuat data kelas B atau tenant lain. |
+
+### 16.5 Kontrak request/response yang harus dipakai
+
+- Browser boleh mengirim `schoolId`, `classId`, `assignmentId`, dan filter tampilan sebagai *selector*, tetapi server wajib memverifikasi setiap selector terhadap membership dan relasi objek.
+- Browser tidak boleh menetapkan `uid`, `actorUid`, `role`, `teacherUid`, atau `studentUid` sebagai identitas yang dipercaya. Identitas actor selalu berasal dari token; identitas target berasal dari record server yang telah diotorisasi.
+- Endpoint yang mengembalikan daftar wajib menerapkan filter tenant/kelas sebelum serialisasi response. Menyembunyikan record di frontend tidak cukup.
+- Operasi tulis wajib memvalidasi versi/konflik, batas nilai, status objek, serta audit actor dan alasan bila relevan.
+- Respons akses yang ditolak tidak boleh membocorkan apakah objek milik tenant lain itu ada. Gunakan pola 404 atau 403 yang konsisten sesuai kebijakan anti-enumerasi.
+- Error dan log tidak boleh memuat Firebase ID token, refresh token Google, API key, isi dokumen siswa yang tidak diperlukan, atau URL privat lengkap.
+
+### 16.6 Urutan implementasi yang aman setelah desain disetujui
+
+1. Tambahkan skema School/Membership/ClassMembership sebagai lapisan baru; jangan ubah path workspace lama.
+2. Tambahkan resolver principal server: `uid` dari token + `schoolId` yang tervalidasi + role/status dari database.
+3. Tambahkan helper otorisasi terpusat (mis. requireActiveMembership, requireSchoolRole, requireClassAssignment, requireStudentSelf) dan unit test helper.
+4. Terapkan endpoint baca terlebih dahulu, lalu endpoint tulis per kelompok fitur. Setiap kelompok harus lulus uji negatif sebelum kelompok berikutnya.
+5. Tambahkan audit log dan uji ekspor/ZIP lintas kelas/tenant.
+6. Jalankan test suite dua UID dan role dengan dua akun uji; token disimpan sebagai secret CI atau fixture lokal yang aman, tidak ditempel di laporan.
+7. Aktifkan portal sekolah hanya untuk data uji/tenant uji. Workspace pribadi dan endpoint lama tetap tersedia selama masa transisi.
+8. Jalankan regresi fitur SISKOR, termasuk upload roster, tugas, rubrik, bank soal, ASAS, penilaian, koreksi, audit nilai, AI queue, ekspor, dan Google Drive.
+9. Baru setelah hasil terverifikasi dan ada persetujuan pengguna, rencanakan rollout produksi.
+
+### 16.7 Batas pekerjaan dan gerbang
+
+Peta endpoint ini tidak mengubah endpoint yang ada dan tidak mengaktifkan role sekolah. **Tidak ada perubahan runtime, Firestore, secret, atau deployment pada langkah ini.** Sebelum implementasi diperlukan keputusan kebijakan §15.8 dan spesifikasi test fixture. Tahap 3 tetap ditahan sampai uji runtime dan regresi benar-benar dijalankan serta lulus.
