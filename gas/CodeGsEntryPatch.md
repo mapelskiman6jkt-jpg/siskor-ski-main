@@ -46,11 +46,12 @@ Kirim sebagai POST JSON dengan content type sederhana `text/plain;charset=utf-8`
 ```
 
 Aksi yang saat ini diizinkan:
+- `identity_self` — mengembalikan UID dan status dasar identitas Firebase milik pemanggil yang tokennya terverifikasi; tidak menerima UID/role dari browser.
 - `tenant_context` — konteks sekolah dan kelas sesuai membership.
 - `tenant_tasks_submissions` — tugas dan pengumpulan sesuai peran/kelas/akun.
 - `grade_update` — perubahan nilai hanya oleh guru pengampu, dengan idempotensi dan audit before/after.
 
-Aksi selain daftar tersebut tetap ditolak oleh router aman. Jangan mengirim token melalui URL atau mengirim UID/role browser sebagai bukti identitas.
+Aksi selain daftar tersebut tetap ditolak oleh router aman. `ping` hanya untuk pemeriksaan ketersediaan layanan dan tidak membuktikan autentikasi. Jangan mengirim token melalui URL atau mengirim UID/role browser sebagai bukti identitas.
 
 ## Konfigurasi dan batas aktivasi
 
