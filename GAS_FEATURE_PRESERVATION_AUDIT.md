@@ -157,3 +157,62 @@ Pemeriksaan terhadap file legacy `SISKOR_SKI_Code_GS_LENGKAP_REVISI.gs` menemuka
 Ada dua kelompok yang berbeda: (1) fitur backend React/Express saat ini, dan (2) fitur portal lama yang tertanam di Code.gs. Migrasi tidak boleh hanya menyalin salah satunya lalu menganggap pekerjaan selesai. Buat matriks per fitur yang mencatat: lokasi UI pemanggil, aksi/API saat ini, struktur data, hak akses, padanan target GAS, dan bukti uji.
 
 Untuk fitur Google Form/kuis, manajemen pengguna/kelas, dashboard guru/siswa, dan paket ujian, status padanan di React harus ditandai **BELUM DIVERIFIKASI** sampai kode UI dan alur end-to-end diperiksa. Jangan menyatakan fitur telah digabung atau setara hanya berdasarkan nama fungsi.
+
+
+## Pencocokan kode aktual: React/Express vs HTML/GAS lama
+
+Pemeriksaan kode pada baseline `main` menunjukkan endpoint Express yang terdaftar eksplisit saat audit adalah:
+
+- `GET /api/health`
+- Google OAuth: `GET /api/integrations/google/callback`, `/connect`, `/status`; `DELETE /api/integrations/google`
+- Workspace: `GET /api/workspace/bootstrap`, `GET /api/workspace/assessments/:className/students/:studentKey`, `DELETE /api/workspace/classes/:classId`, `DELETE /api/workspace/reports/:reportId`
+- Jobs: `GET /api/jobs`, `POST /api/jobs/assignments`, `POST /api/jobs/:jobId/cancel`, `DELETE /api/jobs/completed`
+- Rubrik: `GET/POST /api/rubrics`, `GET/PUT/DELETE /api/rubrics/:rubricId`
+- Bank soal: `GET/POST /api/question-bank`, `GET/PUT/DELETE /api/question-bank/:questionId`, `POST /api/question-bank/import`
+- Dokumen dan penilaian: `POST /api/rosters/upload`, `/api/rosters/replace/:reportId`, `/api/assignments/report/:reportId/replace`, `/api/assignments/grade`, `/api/asas/upload`, `/api/asas/replace/:reportId`, `/api/assessments/recalculate`, `/api/ai-command`, `/api/assessments/unmatched/assign`, serta route replace/delete submission per siswa.
+- Ekspor: `POST /api/export/file`, `/api/export/docx`, `/api/export/all-zip`.
+
+### Matriks fitur lama dan status yang benar-benar terverifikasi
+
+| Fitur legacy GAS | Bukti pada HTML lama | Padanan eksplisit pada Express React | Status migrasi |
+|---|---|---|---|
+| Login username/password dengan pemilihan role | `index.html` memanggil `login` | Firebase Auth + workspace API, bukan aksi login lama | Perlu rekonsiliasi; jangan pertahankan password plaintext |
+| Ubah kredensial | `change_credentials` dipanggil di `index.html` | Tidak ditemukan route ubah username/password lama | Belum ada padanan setara terverifikasi |
+| Dashboard guru dan siswa | `get_teacher_data`, `get_student_data` dipanggil di `index.html` | Workspace bootstrap dan detail siswa; model UI berbeda | Perlu uji kesetaraan tiap panel dan hak akses |
+| Buat tugas guru | `create_assignment` dipanggil di `index.html` | Assignment grading/job upload tersedia, tetapi bukan bukti endpoint create task yang sama | Belum ada padanan setara terverifikasi |
+| Ekstrak rubrik dokumen | `extract_rubric_document` dipanggil di `index.html` | Rubrik kustom tersedia; alur ekstraksi dokumen lama tidak teridentifikasi sebagai route terpisah | Belum ada padanan setara terverifikasi |
+| Parse dokumen soal + kunci | `parse_two_documents` dipanggil di `index.html` | Question bank import ada, tetapi kesetaraan ekstraksi dua dokumen belum terbukti | Belum ada padanan setara terverifikasi |
+| Buat Google Form kuis | `create_gform_quiz` dipanggil di `index.html` | Tidak ditemukan route pembuatan Google Form di Express | Fitur lama belum terbukti tersedia di React |
+| Update kunci Google Form | Handler ada di Code.gs; pemanggil UI pada `index.html` belum ditemukan dalam pencarian literal | Tidak ditemukan route khusus | Perlu telusuri UI dan uji perilaku; jangan klaim aktif |
+| Kumpulkan tugas siswa | `submit_assignment` dipanggil beberapa kali di `index.html` | Job assignment upload pada React memiliki alur berbeda | Perlu rekonsiliasi data dan UX |
+| Guru publikasi/koreksi nilai | `update_submission_grade` dipanggil di `index.html` | Recalculate dan koreksi submission ada pada React, tetapi kontrak dan audit trail berbeda | Perlu uji kesetaraan |
+| Proses AI queue dan cleanup | Trigger/aksi ada di Code.gs; pemanggil legacy ada di `index.html` | Job queue React dan penyimpanan submission punya implementasi sendiri | Perlu bandingkan retry, status, retensi, dan pemulihan |
+| Paket ujian (list/archive/clone/status) | Keempat aksi dipanggil di `index.html` | Tidak ditemukan route paket ujian pada Express | Fitur lama belum terbukti tersedia di React |
+| Admin data, buat kelas, kelola/impor/hapus pengguna | Handler ada di Code.gs; tidak ditemukan panggilan `callGas` terkait pada `index.html` atau `admin.html` dengan pencarian ini | Workspace React tidak otomatis setara dengan portal admin lama | Perlu audit UI admin terpisah; belum boleh dianggap hilang atau selesai |
+| Pengaturan Gemini / rotasi key / retensi | Handler ada di Code.gs; pemanggil sebagian terlihat untuk pengaturan tertentu | Gemini key manager React ada di server; kontrak pengaturan UI harus diperiksa | Jangan menampilkan secret ke browser; perlu pemetaan aman |
+| Simpan URL Exambro | `save_settings` dipanggil di `index.html` untuk `exambroUrlPrefix` | Tidak ditemukan field/route setara pada Express saat audit ini | Belum ada padanan terverifikasi |
+
+**Penting:** pencarian pemanggil literal bukan bukti fitur tidak ada di tempat lain. Status "belum terverifikasi" berarti belum boleh dihapus atau dinyatakan setara sampai seluruh UI dan alur pengguna diuji.
+
+## Temuan keamanan kritis pada Code.gs legacy
+
+File GAS lama yang diperiksa tidak aman untuk langsung dijadikan API multi-pengguna:
+
+- `Users` menyimpan kolom `password` dalam bentuk teks biasa dan login membandingkan password langsung.
+- Saat database dibuat, kode otomatis menambahkan akun default `admin / admin123`.
+- `get_admin_data`, `get_teacher_data`, `create_class`, `upsert_user`, `delete_user`, `publish_grade`, `process_ai_queue`, dan beberapa operasi lain tidak menerima identitas terverifikasi untuk otorisasi per pengguna.
+- `get_teacher_data` membaca semua kelas, siswa, tugas, dan submission dari spreadsheet bersama.
+- `get_student_data` menyaring berdasarkan username yang dikirim browser; username dari request bukan bukti identitas.
+- `handleSaveSettings_` menyimpan kunci Gemini di Sheet dan `handleGetSettings_` mengembalikan daftar kunci ke pemanggil.
+- `handleSubmitAssignment_` menyimpan file ke satu folder Drive bersama dan mengandalkan username/className yang dikirim klien.
+- `handlePublishGrade_` mencari submission berdasarkan ID tanpa pemeriksaan bahwa guru yang memanggil berhak mengubahnya.
+- `sksArchiveExamPackage_`, `sksCloneExamPackage_`, `sksSetExamPackageStatus_` juga belum menunjukkan pemeriksaan kepemilikan paket di server.
+
+Karena itu, file legacy hanya menjadi **referensi fitur dan perilaku**, bukan kode yang aman untuk langsung dipublikasikan. Migrasi harus memperbaiki autentikasi, hashing kredensial bila kredensial lokal masih dipakai, penyimpanan secret, otorisasi per objek, dan pemisahan Drive/Sheet per tenant. Jangan mengaktifkan ulang endpoint legacy ke publik sebelum perbaikan dan uji keamanan.
+
+## Langkah audit berikutnya
+
+1. Audit seluruh UI `admin.html` dan seluruh fungsi JavaScript-nya untuk memastikan apakah manajemen pengguna/kelas/pengaturan memang dipakai atau merupakan panel yang belum tersambung.
+2. Audit React untuk mencari fitur UI yang ada tetapi tidak terhubung ke endpoint atau fitur legacy yang belum ada padanannya.
+3. Buat spesifikasi kontrak tiap fitur yang hilang/belum setara sebelum implementasi GAS.
+4. Siapkan rancangan autentikasi GAS yang dapat memverifikasi identitas secara tepercaya. Jika tidak dapat memenuhi standar ini dengan GAS saja, hentikan cutover dan evaluasi opsi backend aman lain yang tidak menimbulkan biaya tak terduga.
