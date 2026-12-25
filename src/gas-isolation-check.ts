@@ -42,7 +42,7 @@ function setBusy(busy: boolean) {
 }
 function gasUrl() {
   const value = gasUrlEl.value.trim();
-  if (!/^https:\\/\\/script\\.google\\.com\\/macros\\/s\\/[^/]+\\/exec(?:\\?.*)?$/.test(value)) {
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(?:\?.*)?$/.test(value)) {
     throw new Error('Masukkan URL deployment GAS pengujian yang valid dan berakhiran /exec.');
   }
   return value;
