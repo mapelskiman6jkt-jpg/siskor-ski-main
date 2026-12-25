@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -31,7 +31,6 @@ jobs:
 
       - name: TypeScript validation (frontend and backend)
         run: npm run lint
-        continue-on-error: true
 
       - name: Build frontend (dist)
         run: npm run build
