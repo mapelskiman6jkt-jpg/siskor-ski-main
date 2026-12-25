@@ -1,5 +1,6 @@
 import type {
   ClassAssignmentRecord,
+  SchoolClassRecord,
   SchoolPrincipal,
   SchoolRole,
   TenantRepository,
@@ -117,4 +118,24 @@ export function requireGradeEditAccess(
     throw new TenantAuthorizationError(403, 'Only the assigned teacher can edit grades.');
   }
   requireClassAccess(principal, classId, assignments);
+}
+
+/** Confirms that the class exists and is active before any role-specific access check. */
+export async function requireExistingSchoolClass(
+  principal: SchoolPrincipal,
+  classId: string,
+  repository: TenantRepository
+): Promise<SchoolClassRecord> {
+  const normalizedClassId = String(classId || '').trim();
+  if (!normalizedClassId) throw new TenantAuthorizationError(404, 'Class not found.');
+  const schoolClass = await repository.getSchoolClass(principal.schoolId, normalizedClassId);
+  if (
+    !schoolClass ||
+    schoolClass.schoolId !== principal.schoolId ||
+    schoolClass.classId !== normalizedClassId ||
+    schoolClass.status !== 'active'
+  ) {
+    throw new TenantAuthorizationError(404, 'Class not found.');
+  }
+  return schoolClass;
 }
