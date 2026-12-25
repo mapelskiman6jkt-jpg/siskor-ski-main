@@ -5,7 +5,7 @@ export type GasSecureAction =
   | 'identity_self'
   | 'tenant_context'
   | 'tenant_tasks_submissions'
-  | 'grade_update';
+  | 'grade_update'\n  | 'isolation_test_write'\n  | 'isolation_test_read'\n  | 'isolation_test_cleanup';
 
 export interface GasSecureEnvelope {
   action: 'secure_v2';
@@ -139,4 +139,11 @@ export function updateGasTenantGrade<T = any>(
     throw new GasSecureError('REQUEST_ID_REQUIRED', 'requestId idempotensi wajib diisi.');
   }
   return sendGasRequest<T>('grade_update', { ...input, schoolId });
+}
+/** Test-only isolated workspace access. Available only when the GAS test flag and separate test spreadsheet are configured. */
+export function runGasIsolationTest<T = any>(
+  operation: 'isolation_test_write' | 'isolation_test_read' | 'isolation_test_cleanup',
+  payload: Record<string, unknown>
+): Promise<T> {
+  return sendGasRequest<T>(operation, payload);
 }
