@@ -30,9 +30,9 @@ Jangan mengubah atau menghapus properti produksi yang sudah ada. Pastikan ID spr
 
 ## 4. Deploy sebagai versi uji
 
-Buat deployment Web App **terpisah** untuk pengujian, jangan memperbarui deployment produksi. Jalankan sebagai pemilik skrip dan atur akses sesuai kebutuhan pengujian. Catat URL /exec deployment uji. Jangan menonaktifkan deployment produksi.
+Buat deployment Web App **terpisah** untuk pengujian, jangan memperbarui deployment produksi. Buat versi baru dari kode yang sudah ditinjau, lalu buat deployment baru yang menunjuk ke versi tersebut. Jalankan sebagai pemilik skrip dan atur akses sesuai kebutuhan pengujian. Catat URL `/exec` deployment uji. Jangan menonaktifkan atau mengubah deployment produksi.
 
-> Catatan: konfigurasi deployment terpisah memakai project/script yang sama, sehingga Script Properties tetap sama. Aktifkan flag test hanya selama pengujian, lalu segera ubah menjadi `false` setelah selesai. Jangan biarkan flag aktif untuk penggunaan umum.
+> Catatan penting: deployment terpisah tetap berada dalam project Apps Script yang sama, sehingga Script Properties dibagi oleh semua deployment. Deployment produksi yang lama tetap menjalankan versi kode lamanya, sedangkan URL deployment uji menjalankan versi baru. Aktifkan flag test hanya selama pengujian, jangan mengubah properti produksi, dan segera nonaktifkan flag setelah selesai.
 
 ## 5. Kontrak permintaan
 
