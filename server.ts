@@ -97,6 +97,16 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Netlify rewrites /api/* to /.netlify/functions/api/:splat.
+// Normalize that internal function path back to the Express /api route prefix.
+app.use((req, _res, next) => {
+  const functionPrefix = '/.netlify/functions/api';
+  if (req.url === functionPrefix || req.url.startsWith(functionPrefix + '/')) {
+    req.url = '/api' + req.url.slice(functionPrefix.length);
+  }
+  next();
+});
+
 // Universal CORS & Preflight handling
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
