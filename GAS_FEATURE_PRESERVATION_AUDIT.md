@@ -318,3 +318,80 @@ Pemeriksaan file komponen pada baseline `main` mengonfirmasi rincian berikut.
 - Filter kelas pada UI dan ekspor harus divalidasi lagi di server agar tidak menjadi kebocoran lintas workspace.
 - Form input timestamp yang terlihat di UI tidak boleh otomatis dianggap bukti waktu penyerahan; aturan verifikasi deadline tetap mengikuti mesin deadline dan bukti sumber.
 - Inventaris ini adalah pembacaan source code, bukan hasil pengujian interaktif pada browser produksi.
+
+## Audit identitas dan otorisasi per peran: temuan dari Code.gs legacy
+
+Sumber yang diperiksa: file Library SISKOR_SKI_Code_GS_LENGKAP_REVISI.gs dan source React/Express pada branch main. Temuan legacy berikut adalah risiko nyata pada kode yang diperiksa; jangan dipakai sebagai pola implementasi baru.
+
+### Model identitas yang sekarang ditemukan
+
+| Lapisan | Identitas saat ini | Apa yang dibuktikan | Kekurangan / status |
+|---|---|---|---|
+| React Firebase | UID dari Firebase ID token yang diverifikasi server | Identitas sesi Firebase; data workspace React dipisah berdasarkan UID | Belum sama dengan akun sekolah/peran Admin-Guru-Siswa legacy. |
+| React Google Drive | OAuth Google ditautkan ke UID Firebase; email dibandingkan dengan email sesi | Akun Google pemilik token Drive yang tersimpan | Mengamankan akses file Drive yang dimiliki/diizinkan akun itu; bukan otomatis menentukan kelas atau peran sekolah. |
+| Legacy GAS | username/password dari sheet Users | Hanya kecocokan nilai username dan password yang dikirim browser | Password plaintext; tidak ada token sesi bertanda tangan/per-request identity yang diverifikasi. |
+| Legacy peran | kolom role pada sheet Users dan expectedRole saat login | Pemeriksaan role saat login saja | Handler lain tidak membuktikan bahwa pemanggil masih pemilik sesi/peran tersebut. |
+| Legacy siswa | username dan className yang dikirim client | Nilai yang diklaim browser | Bukan bukti identitas siswa atau keanggotaan kelas. |
+
+### Matriks hak akses target (rancangan, belum implementasi)
+
+| Kapabilitas | Super Admin / Admin Sekolah | Guru | Siswa |
+|---|---|---|---|
+| Kelola pengguna dan kelas | Ya, sesuai cakupan sekolah | Tidak; hanya melihat kelas yang ditugaskan | Tidak |
+| Kelola mapel dan konfigurasi sekolah | Ya | Hanya mapel/kelas yang ditugaskan, sesuai kebijakan | Tidak |
+| Buat tugas / paket ujian / Google Form | Dapat mengelola atau memantau sesuai kebijakan | Ya, hanya untuk kelas dan mapel yang ditugaskan | Tidak |
+| Lihat daftar tugas | Seluruh cakupan sekolah sesuai kebijakan | Kelas yang ditugaskan | Hanya tugas yang ditujukan kepada kelas/akun siswa |
+| Kirim jawaban / lampiran | Tidak sebagai siswa | Tidak sebagai siswa | Hanya atas identitas sendiri dan tugas yang masih menerima submission |
+| Lihat submission dan nilai | Cakupan administrasi yang sah | Hanya siswa/submission kelas yang ditugaskan | Hanya submission dan nilai milik sendiri |
+| Koreksi/publikasi nilai | Dapat mengawasi sesuai kebijakan | Hanya submission yang menjadi tanggung jawabnya | Tidak |
+| Rubrik dan bank soal | Administrasi/cakupan sekolah | Milik sendiri atau dibagikan ke kelas/mapel yang ditugaskan | Hanya akses yang diperlukan untuk mengerjakan tugas/ujian |
+| Konfigurasi Gemini/API key dan retensi | Admin berwenang saja; rahasia tidak pernah dikirim ke browser | Tidak dapat membaca secret | Tidak dapat membaca secret |
+| Antrean AI dan pembersihan file | Admin berwenang / worker server | Hanya status job yang diizinkan | Tidak |
+
+Catatan: istilah Super Admin, Admin Sekolah, Guru, dan Siswa harus dipetakan ke role ID yang sudah ada di produk dan kebijakan sekolah. Matriks ini bukan keputusan untuk menghapus atau mengubah role lama.
+
+### Batas data yang wajib ditegakkan server
+
+1. Workspace React: semua operasi membaca/menulis data harus memakai UID hasil verifikasi token, bukan UID/email yang dikirim body, query, path, atau localStorage.
+2. Sekolah/tenant: jika beberapa sekolah memakai satu deployment, setiap data sekolah perlu tenantId yang ditentukan server dan setiap membership harus diverifikasi; UID saja hanya memisahkan akun, belum otomatis membentuk ruang sekolah bersama.
+3. Guru: setiap request harus memeriksa membership/penugasan guru pada kelas, mapel, dan tugas yang dituju.
+4. Siswa: setiap request harus memeriksa bahwa akun siswa terikat pada record siswa dan kelas yang benar. Username/NISN dari browser tidak boleh menjadi identitas otoritatif.
+5. Submission: server harus mengambil pemilik submission dan assignment dari database; jangan percaya studentUsername, className, teacherUsername, assignmentId, atau submissionId tanpa pemeriksaan relasi/ownership.
+6. Google Drive: token Drive tetap per akun Google yang terhubung. Jangan memakai token Drive pemilik aplikasi untuk membaca file privat milik semua pengguna.
+7. Admin dan secret: hak admin harus diverifikasi dari klaim/role server-side yang tidak dapat diubah client. Secret Gemini/OAuth hanya di server/Script Properties/secret manager dan tidak pernah dikirim lewat endpoint settings.
+
+### Risiko kritis yang ditemukan pada Code.gs lama
+
+- handleLogin_ membandingkan password plaintext dari sheet Users dan mengembalikan profil user; tidak menerbitkan sesi/token yang kemudian diverifikasi pada setiap action.
+- ensureDatabase_ membuat akun default admin/admin123 jika tidak ditemukan. Ini harus dinonaktifkan pada desain baru dan kredensial lama harus dianggap tidak aman.
+- handleGetSettings_ mengembalikan daftar Gemini API key asli kepada pemanggil; penyamaran pada UI Admin tidak melindungi secret.
+- handleSaveSettings_, handleGetAdminData_, handleCreateClass_, handleUpsertUser_, handleBulkImportStudents_, dan handleDeleteUser_ tidak memeriksa sesi Admin pada setiap permintaan.
+- handleGetTeacherData_ mengembalikan daftar siswa, kelas, tugas, dan submission dari spreadsheet bersama; tidak memfilter data berdasarkan guru yang terautentikasi.
+- handleCreateAssignment_ menerima teacherUsername dari client dan menyimpannya tanpa verifikasi identitas/penugasan kelas.
+- handleGetStudentData_ memfilter submission memakai username dan kelas dari client, bukan identitas sesi yang tervalidasi.
+- handleSubmitAssignment_ menerima studentUsername, nama, dan kelas dari client; file masuk ke satu folder Drive bersama.
+- handlePublishGrade_ mencari submission hanya berdasarkan ID, tanpa memverifikasi bahwa pemanggil guru berwenang atas kelas/tugas itu.
+- Fungsi antrean AI dan cleanup memproses data global spreadsheet/Drive; harus dibatasi sebagai worker server/admin yang terotorisasi, bukan action publik.
+- Fungsi paket ujian list/archive/clone/status juga menerima teacherUsername dari client dan tidak memverifikasi kepemilikan paket atau peran pemanggil.
+
+### Urutan implementasi aman yang direkomendasikan
+
+A. Tetapkan sumber identitas autentik: Firebase UID untuk React dan mekanisme sesi terverifikasi untuk GAS; jangan menerima username/role dari payload sebagai bukti identitas.
+
+B. Buat registri akun sekolah dan membership: hubungan authUid -> tenantId -> role -> teacher/student profile -> class memberships. Perubahan role/membership hanya oleh admin berwenang.
+
+C. Buat satu helper otorisasi server untuk memeriksa role, tenant, kelas, mapel, assignment, dan ownership submission sebelum setiap operasi. Terapkan deny-by-default.
+
+D. Pisahkan penyimpanan metadata dan file berdasarkan tenant/owner/assignment. File siswa hanya dapat diakses pihak yang berwenang; gunakan Drive folder terpisah atau ACL yang sesuai.
+
+E. Migrasikan fungsi legacy satu per satu sebagai adapter layanan dengan kontrak data kompatibel, bukan mengganti semua action sekaligus. Pertahankan nama/kemampuan UI selama masa transisi.
+
+F. Uji dua sekolah (bila multi-tenant), dua guru di kelas berbeda, dua siswa di kelas berbeda, serta Admin; lakukan percobaan akses silang dengan ID valid milik akun lain dan token kedaluwarsa/tidak sah.
+
+### Keputusan keselamatan
+
+- Tidak aman menghubungkan frontend lama ke Code.gs lama sebagai solusi multi-user.
+- Tidak aman membuat satu akun Google/Drive milik pemilik aplikasi menjadi identitas semua siswa/guru.
+- Tidak aman menjadikan role yang dikirim browser sebagai dasar otorisasi.
+- Belum diputuskan apakah GAS dapat menjadi satu-satunya backend untuk semua fitur React. Perlu prototipe terisolasi untuk token verification, upload, antrean persisten/polling, dan kuota sebelum keputusan.
+- Belum ada perubahan pada kode runtime, spreadsheet, Drive, API URL, autentikasi produksi, atau deployment.
