@@ -305,6 +305,9 @@ function sksUpdateTenantSubmissionGrade_(principal, input) {
   var data = input && typeof input === 'object' ? input : {};
   var submissionId = String(data.submissionId || '').trim();
   var requestId = String(data.requestId || '').trim();
+  if (data.score === null || data.score === undefined || String(data.score).trim() === '') {
+    throw new Error('BAD_REQUEST: Nilai wajib diisi dengan angka.');
+  }
   var score = Number(data.score);
   var feedback = String(data.feedback || '').trim();
   if (!submissionId || submissionId.length > 160) throw new Error('BAD_REQUEST: Submission ID tidak valid.');
