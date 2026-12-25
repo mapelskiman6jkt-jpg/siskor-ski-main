@@ -1119,3 +1119,44 @@ The owner-approved initial tenant policies are recorded in the tenant implementa
 The CI install also reports Firebase package engine warnings under Node 22 (some packages request Node >=24.12.0) and 4 dependency vulnerabilities (1 moderate, 3 high). These require a separate compatibility/security review; no force upgrade has been applied.
 
 **Stage 3 status: BLOCKED.** Continue on the audit branch with isolated emulator/staging configuration, endpoint tests, and read-only route design. Do not merge, deploy, change Firestore rules, create production school data, or alter existing application features without the required release gates and explicit approval.
+
+## Keputusan arsitektur yang dikunci — 25 Desember 2026
+
+Atas arahan pemilik aplikasi, skenario target **tidak berubah**:
+
+- **Frontend:** GitHub Pages (build React/Vite yang sudah ada).
+- **Backend utama:** Google Apps Script Web App (GAS).
+- **Penyimpanan:** Google Sheets/Drive untuk data dan berkas GAS, dengan pemisahan identitas dan otorisasi per pengguna/sekolah.
+- **Netlify dan Render:** tidak digunakan sebagai backend target; tidak ada deployment ke layanan tersebut.
+- **Firebase Auth:** tetap dipakai sebagai identitas login pada frontend selama proses integrasi; ID token wajib diverifikasi server-side oleh GAS sebelum suatu operasi diizinkan.
+- **Firebase/Firestore:** tidak dihapus atau di-reset selama migrasi. Data dan modul yang masih digunakan tetap dipertahankan sampai kesetaraan GAS terbukti.
+
+### Gerbang keamanan sebelum GAS boleh menerima operasi aplikasi
+
+Code.gs legacy yang ditemukan belum boleh langsung dijadikan backend publik untuk frontend React karena:
+1. Spreadsheet saat ini bersifat global dan belum memiliki pembatasan kepemilikan data per UID.
+2. Password tersimpan sebagai teks biasa dan terdapat akun admin bawaan.
+3. Aksi lama menerima username/role dari request dan beberapa handler tidak membuktikan kepemilikan objek di sisi server.
+4. Endpoint pengaturan mengembalikan Gemini API keys ke klien.
+5. Operasi kelas, siswa, tugas, submission, nilai, antrean, dan Drive belum seluruhnya terikat pada identitas Firebase yang diverifikasi.
+
+Karena itu, migrasi GAS dilakukan **secara aditif dan bertahap**, bukan mengganti URL API atau menempel Code.gs lama begitu saja. Setiap aksi harus memperoleh principal dari token Firebase yang telah diverifikasi, lalu memeriksa role, membership, kepemilikan kelas/tugas/submission, dan ruang kerja pada sisi server. UID, role, username, classId, dan schoolId dari browser tidak boleh menjadi bukti otorisasi.
+
+### Urutan implementasi yang dipilih
+
+1. **GAS identity gateway:** kontrak request dari GitHub Pages, validasi token Firebase di sisi GAS, pemetaan UID ke akun/membership, penolakan token kosong/kedaluwarsa/salah proyek.
+2. **Tenant data layer:** pemisahan data personal dan sekolah; migrasi skema dengan kolom/relasi pemilik tanpa menghapus data lama; audit perubahan.
+3. **Port API bertahap:** workspace/bootstrap dan integrasi Google lebih dulu, lalu rubrik/bank soal, roster/upload, penilaian/ASAS, antrean, koreksi, dan ekspor.
+4. **Adaptasi browser-GAS:** uji CORS, metode request, payload JSON, upload file, unduhan binary, polling antrean, dan pemulihan timeout dari GitHub Pages yang sebenarnya.
+5. **Uji dua akun:** seluruh operasi baca/tulis/hapus dan file Drive diuji silang sebelum frontend diarahkan ke endpoint GAS baru.
+6. **Cutover terkendali:** hanya setelah seluruh kontrak endpoint dan uji regresi lulus. Endpoint lama dan jalur rollback tidak dihapus sebelum cutover tervalidasi.
+
+### Batas aman saat ini
+
+- URL GAS yang sudah dipakai oleh frontend lama tidak diganti.
+- src/lib/apiClient.ts belum diarahkan ke GAS karena kontrak Express saat ini memakai Bearer header, multipart upload, NDJSON streaming, dan binary download; semuanya memerlukan adapter GAS yang diuji.
+- Tidak ada spreadsheet produksi yang dibuat ulang, dipindahkan, atau dihapus.
+- Tidak ada kredensial/API key yang dipindahkan ke frontend.
+- Fitur Google Form, paket ujian, portal guru/siswa, penilaian infografis, ASAS, rubrik, bank soal, ekspor, dan antrean tetap masuk daftar kesetaraan wajib.
+
+**Status:** keputusan arsitektur dikunci; implementasi GAS v2 belum dipasang pada deployment aktif. Tahap berikutnya adalah membangun identity gateway dan tenant data layer di jalur GAS, kemudian menguji kontrak browser-GAS sebelum integrasi UI.
