@@ -49,7 +49,7 @@ async function runP1BTestSuite() {
 
   // Baseline workspace check
   const initialSnaps = await db.collection('workspaces').listDocuments();
-  const initialBaselineUids = initialSnaps.map((s) => s.id).sort();
+  const initialBaselineUids = initialSnaps.map((s: { id: string }) => s.id).sort();
   console.log(`[BASE] Jumlah workspace awal: ${initialBaselineUids.length}`);
 
   // Create isolated synthetic test user via Firebase Auth REST API (anonymous signUp)
@@ -925,7 +925,7 @@ async function runP1BTestSuite() {
 
     // Final verification of workspace count
     const finalSnaps = await db.collection('workspaces').listDocuments();
-    const finalUids = finalSnaps.map((s) => s.id).sort();
+    const finalUids = finalSnaps.map((s: { id: string }) => s.id).sort();
     console.log(`[VERIFIKASI AKHIR] Workspace count: ${finalUids.length} (Expected: ${initialBaselineUids.length})`);
     if (finalUids.length !== initialBaselineUids.length) {
       console.error('  ⚠️ PERINGATAN: Workspace count mismatch!');
