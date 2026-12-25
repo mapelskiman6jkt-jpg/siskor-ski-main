@@ -6,6 +6,9 @@ This integration is per Firebase workspace. Each user authorizes their own Googl
 
 Set these values in the backend hosting provider's secret/environment-variable settings:
 
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: Firebase service-account JSON for the SISKOR-SKI backend. Store as a secret in the hosting provider; never commit it.
+- `FIREBASE_PROJECT_ID`: `siskor-ski`.
+- `GEMINI_API_KEY`: the application owner's Gemini API key, backend only, if centralized AI grading is enabled.
 - `GOOGLE_OAUTH_CLIENT_ID`: OAuth 2.0 Web application client ID from Google Cloud.
 - `GOOGLE_OAUTH_CLIENT_SECRET`: OAuth client secret. Backend only.
 - `GOOGLE_OAUTH_REDIRECT_URI`: exact backend callback URL:
@@ -37,7 +40,7 @@ Enable the Google provider in Firebase Authentication for project `siskor-ski`. 
 
 ## Important deployment requirement
 
-The OAuth callback and authenticated API routes must run on a real Node.js backend with Firebase Admin credentials and the environment variables above. GitHub Pages only serves static frontend files. The current Netlify `netlify/functions/api.ts` is a placeholder and does not mount `server.ts`; deploying only GitHub Pages or that placeholder will not activate OAuth.
+The OAuth callback and authenticated API routes must run on a real Node.js backend with Firebase Admin credentials and the environment variables above. GitHub Pages only serves static frontend files and cannot run the Express backend. The Netlify function has now been changed to mount the Express app, but the site must still be deployed to a Netlify account and configured with all backend secrets before OAuth can work. The GitHub Pages address by itself will not activate these APIs.
 
 ## Security and user behavior
 
