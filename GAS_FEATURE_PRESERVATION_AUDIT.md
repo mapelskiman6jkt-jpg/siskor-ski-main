@@ -1213,3 +1213,12 @@ Karena itu, migrasi GAS dilakukan **secara aditif dan bertahap**, bukan menggant
 - Workflow #71 pada commit sebelumnya berhasil. Untuk perubahan B7 yang lebih baru, hasil CI belum muncul saat pemeriksaan terakhir; status B7 masih menunggu konfirmasi CI.
 - Modul belum dihubungkan ke doGet()/doPost() atau sksHandleSecureAction_(). Tidak ada perubahan pada handler lama, URL, spreadsheet produksi, atau data. Belum ada operasi tulis roster/pengguna.
 - Batas berikutnya: sebelum membaca daftar tugas/submission legacy, perlu menambahkan mapping pemilik untuk assignment dan submission, lalu memeriksa class assignment/enrollment dan ownership pada setiap record. Tidak boleh menggunakan filter username/className dari browser sebagai pengganti relasi UID yang terverifikasi.
+
+
+### B8 — Pembacaan tugas dan submission legacy dengan ownership tenant (25 Desember 2026)
+- Ditambahkan `sksListTenantTasksAndSubmissions_()` sebagai pembacaan read-only; tidak memanggil handler legacy yang mempercayai username/className dari browser.
+- Fungsi mensyaratkan sheet mapping operator `AssignmentTenantLinks(schoolId,assignmentId,classId,teacherUid,status)` dan `SubmissionTenantLinks(schoolId,submissionId,assignmentId,classId,studentUid,status)`. Jika mapping belum tersedia, fungsi mengembalikan daftar kosong dan `migrationReady:false`; tidak menebak pemilik berdasarkan username lama.
+- Admin Sekolah dibatasi pada kelas aktif sekolahnya; Guru dibatasi pada kelas penugasan dan siswa dengan enrollment aktif; Siswa dibatasi pada kelas enrollment aktif dan submission miliknya sendiri.
+- Setiap assignment/submission harus punya satu mapping yang tidak ambigu dan record legacy yang cocok. Mapping submission harus konsisten dengan assignment dan classId; kolom kredensial, fileId internal, dan data queue tidak dikirim.
+- Ditambahkan pengujian tenant scope untuk Guru/Siswa/Admin, mapping belum tersedia, serta ketidaksesuaian classId submission. Perubahan B8 masih menunggu CI terbaru; belum dinyatakan lulus.
+- Modul tetap belum terhubung ke router atau deployment aktif. Tidak ada sheet mapping yang dibuat otomatis, tidak ada migrasi data, dan tidak ada perubahan pada fitur/handler lama.
