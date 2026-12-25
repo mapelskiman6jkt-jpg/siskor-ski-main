@@ -8,6 +8,7 @@ const headers = {
   LegacyIdentityLinks:['schoolId','uid','legacyUserId','status','createdAt','createdBy'],
   Users:['id','username','password','role','name','nisn','className','subjects','mustChangePass','createdAt'],
   SchoolMembers:['schoolId','uid','role','status'],
+  SchoolClasses:['schoolId','classId','name','status'],
   ClassAssignments:['schoolId','classId','teacherUid','status'],
   StudentEnrollments:['schoolId','classId','studentUid','status'],
   Assignments:['id','title','type','className','subject','teacherUsername','dueDate','maxScore','rubric','formId','formUrl','editUrl','questionsJson','createdAt'],
@@ -25,7 +26,8 @@ function harness(data={}) {
   Object.keys(headers).forEach(name=>{if(data[name]) sheets[name]=makeSheet(headers[name],data[name]);});
   const context={String,Array,Error,JSON,
     sksGetConfiguredTenantSpreadsheet_:()=>({getSheetByName:name=>sheets[name]||null}),
-    sksTenantRows_:name=>data[name]||[]};
+    sksTenantRows_:name=>data[name]||[],
+    sksTenantActive_:value=>String(value||'').trim().toUpperCase()==='ACTIVE'};
   vm.createContext(context); vm.runInContext(source,context); return context;
 }
 const principal={uid:'firebase-u1',schoolId:'school-a',role:'teacher'};
@@ -96,6 +98,11 @@ test('school admin sees only active members of own school',()=>{
 
 const taskData = {
  SchoolMembers: memberRows,
+ SchoolClasses:[
+  {schoolId:'school-a',classId:'X-A',name:'Kelas X-A',status:'ACTIVE'},
+  {schoolId:'school-a',classId:'X-B',name:'Kelas X-B',status:'ACTIVE'},
+  {schoolId:'school-b',classId:'X-OUT',name:'Kelas luar',status:'ACTIVE'}
+ ],
  ClassAssignments:[{schoolId:'school-a',classId:'X-A',teacherUid:teacher,status:'ACTIVE'}],
  StudentEnrollments:[
   {schoolId:'school-a',classId:'X-A',studentUid:studentA,status:'ACTIVE'},
