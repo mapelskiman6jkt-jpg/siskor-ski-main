@@ -79,3 +79,82 @@ function sksGetOwnLegacyProfile_(principal) {
     }
   };
 }
+
+
+/**
+ * Lists sanitized school profiles with strict role scope.
+ * Admin: active school members. Teacher: self + active students in assigned
+ * classes. Student: self only. Every returned profile requires a unique active
+ * UID-to-legacy-user mapping; unmapped/ambiguous identities are omitted.
+ */
+function sksListTenantProfiles_(principal) {
+  if (!principal || !principal.uid || !principal.schoolId ||
+      ['school_admin','teacher','student'].indexOf(principal.role) < 0) {
+    throw new Error('UNAUTHENTICATED: Principal tenant wajib terverifikasi.');
+  }
+  var members = sksTenantRows_('SchoolMembers').filter(function(member) {
+    return String(member.schoolId) === principal.schoolId &&
+      String(member.status || '').toUpperCase() === 'ACTIVE';
+  });
+  var allowedUids = {};
+  if (principal.role === 'school_admin') {
+    members.forEach(function(member) { allowedUids[String(member.uid)] = true; });
+  } else if (principal.role === 'teacher') {
+    allowedUids[principal.uid] = true;
+    var assignedClassIds = {};
+    sksTenantRows_('ClassAssignments').forEach(function(row) {
+      if (String(row.schoolId) === principal.schoolId &&
+          String(row.teacherUid) === principal.uid &&
+          String(row.status || '').toUpperCase() === 'ACTIVE') {
+        assignedClassIds[String(row.classId)] = true;
+      }
+    });
+    sksTenantRows_('StudentEnrollments').forEach(function(row) {
+      if (String(row.schoolId) === principal.schoolId &&
+          assignedClassIds[String(row.classId)] &&
+          String(row.status || '').toUpperCase() === 'ACTIVE') {
+        allowedUids[String(row.studentUid)] = true;
+      }
+    });
+  } else {
+    allowedUids[principal.uid] = true;
+  }
+
+  var links = sksReadSheetObjects_(sksGetConfiguredTenantSpreadsheet_().getSheetByName('LegacyIdentityLinks'));
+  var users = sksReadSheetObjects_(sksGetConfiguredTenantSpreadsheet_().getSheetByName('Users'));
+  var profiles = [];
+  Object.keys(allowedUids).forEach(function(uid) {
+    var memberMatches = members.filter(function(member) { return String(member.uid) === uid; });
+    if (memberMatches.length !== 1) return;
+    var linkMatches = links.filter(function(link) {
+      return String(link.schoolId) === principal.schoolId && String(link.uid) === uid &&
+        String(link.status || '').toUpperCase() === 'ACTIVE';
+    });
+    if (linkMatches.length !== 1) return;
+    var userMatches = users.filter(function(user) {
+      return String(user.id) === String(linkMatches[0].legacyUserId);
+    });
+    if (userMatches.length !== 1) return;
+    var user = userMatches[0];
+    var memberRole = String(memberMatches[0].role || '').toLowerCase();
+    var expectedRole = memberRole === 'school_admin' ? 'ADMIN' :
+      memberRole === 'teacher' ? 'TEACHER' : memberRole === 'student' ? 'STUDENT' : '';
+    if (!expectedRole || String(user.role || '').toUpperCase() !== expectedRole) return;
+    profiles.push({
+      uid: uid,
+      role: memberRole,
+      id: String(user.id || ''),
+      username: String(user.username || ''),
+      name: String(user.name || ''),
+      nisn: String(user.nisn || ''),
+      className: String(user.className || ''),
+      subjects: String(user.subjects || ''),
+      mustChangePass: String(user.mustChangePass || 'false') === 'true'
+    });
+  });
+  profiles.sort(function(a, b) {
+    if (a.role !== b.role) return a.role.localeCompare(b.role);
+    return a.name.localeCompare(b.name);
+  });
+  return { ok: true, data: { profiles: profiles } };
+}
