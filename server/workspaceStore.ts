@@ -10,6 +10,7 @@ import type {
   UploadedFileReport,
 } from '../shared/types.ts';
 import { getAdminFirestore } from './firebaseAdmin.ts';
+import type { Firestore, CollectionReference } from 'firebase-admin/firestore';
 import {
   computeAtsFromInfographics,
   computeMainRaportAverage,
@@ -118,8 +119,8 @@ async function touchWorkspace(uid: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function deleteCollectionRecursive(
-  db: FirebaseFirestore.Firestore,
-  collectionRef: FirebaseFirestore.CollectionReference,
+  db: Firestore,
+  collectionRef: CollectionReference,
   batchSize = 200
 ): Promise<void> {
   const snap = await collectionRef.limit(batchSize).get();
