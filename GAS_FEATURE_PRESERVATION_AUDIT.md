@@ -244,3 +244,46 @@ Aksi yang terkonfirmasi dipanggil dari `admin.html` antara lain `login`, `get_ad
 - Admin action harus memakai role/permission yang diverifikasi server setiap request, bukan hanya menyembunyikan tombol atau mengandalkan role dari browser.
 
 **Kesimpulan tambahan:** `admin.html` dan `index.html` merupakan dua antarmuka legacy yang masih mengandalkan backend GAS. Jangan mematikan endpoint legacy atau mengganti URL mereka sebelum fitur Portal Admin, guru, dan siswa telah dipindahkan dan diuji pada sistem pengganti.
+
+
+## Audit UI React: pemetaan fitur yang benar-benar tampak pada aplikasi
+
+Pemeriksaan lanjutan dilakukan pada baseline `main`, terutama `src/App.tsx` dan daftar komponen `src/components/`. Ini adalah inventaris UI yang ditemukan dari kode, bukan klaim bahwa semua alur sudah berhasil diuji di browser.
+
+### Area kerja React yang teridentifikasi
+
+| Area UI / komponen | Kemampuan yang tampak dari integrasi kode | Catatan preservasi dan pengujian |
+|---|---|---|
+| Header dan identitas ruang kerja | Status ruang kerja, koneksi akun Google, tema terang/gelap, unduh ZIP seluruh hasil | Hubungkan identitas terverifikasi dengan semua operasi; jangan jadikan email/label UI sebagai otorisasi. |
+| `ThreeColumnUploadSection` | Unggah roster, berkas tugas/infografis, antrean berkas pengganti, unggah dan penggantian berkas ASAS, pilih kelas target, hapus kelas/laporan | Uji setiap jalur upload, replace, delete, validasi tipe/ukuran, dan pemisahan file per UID. |
+| `RubricSelectorPanel` | Memilih rubrik kustom untuk proses penilaian | Rubrik yang dipilih harus tetap terikat ke workspace pemilik dan versi yang benar. |
+| `RubricManagerModal` | Pengelolaan rubrik kustom | Uji CRUD, konflik versi, bobot, kriteria, dan persistensi lintas perangkat. |
+| `QuestionBankModal` | Bank soal dan impor soal; tersedia dukungan integrasi Google Drive pada alur terkait | Uji akses file privat memakai akun Google masing-masing, serta impor dan penyimpanan per workspace. |
+| `BackgroundQueuePanel` | Status antrean/job latar belakang | Uji status, progress, retry, cancel, pembersihan job, pemulihan setelah timeout, dan larangan akses silang. |
+| `ClassGradebookView` | Buku nilai per kelas, ekspor file/ZIP, ekspor semua, hitung ulang nilai, ganti/hapus submission, penanganan submission belum cocok | Uji otorisasi per kelas dan per submission, nilai 0 vs null, filter ekspor, audit perubahan, serta konflik versi. |
+| `StudentDetailDrawer` | Detail siswa (komponen ditemukan; rincian perilaku perlu audit lanjutan) | Jangan menyatakan seluruh fungsi detail sudah terpetakan sebelum komponen dan event-nya diperiksa. |
+| `KetentuanPanel` | Panel ketentuan/informasi penggunaan (komponen ditemukan) | Dipertahankan; tidak termasuk sasaran perubahan pada audit ini. |
+
+### Perbedaan mendasar dua aplikasi yang harus dipertahankan
+
+1. React/Express saat ini menyediakan satu antarmuka kerja penilaian untuk guru/operator, dengan ruang kerja Firebase per UID.
+2. Portal legacy `index.html` menyediakan pilihan masuk Guru dan Siswa. Dashboard Guru mencakup pembuatan Google Form PG/Essay, pembuatan tugas Resume/Link/Upload, pengaturan Exambro, daftar paket ujian, pengelolaan submission, dan nilai. Dashboard Siswa mencakup daftar tugas, pengerjaan ujian/kuis, pengumpulan jawaban, dan riwayat submission.
+3. Portal legacy `admin.html` menyediakan administrasi akun, kelas, mapel, impor siswa, konfigurasi Gemini, antrean, dan retensi file.
+4. Karena model identitas dan penyimpanan legacy masih berbagi spreadsheet/Drive dan autentikasinya belum aman, fitur-fitur legacy harus **dipertahankan secara fungsional tetapi dibangun ulang dengan otorisasi server**, bukan menyalin mekanisme keamanan lamanya.
+
+### Gap UI yang perlu ditutup sebelum migrasi/cutover
+
+- Belum ditemukan padanan UI React yang setara untuk portal login terpisah Guru/Siswa dan dashboard Siswa.
+- Belum ditemukan padanan eksplisit untuk membuat Google Form kuis/ujian dan memperbarui kunci jawabannya.
+- Belum ditemukan padanan eksplisit untuk paket ujian (list, status, archive, clone).
+- Belum ditemukan padanan eksplisit untuk administrasi akun/kelas/mapel dan impor massal siswa dari Portal Admin legacy.
+- Alur pembuatan tugas dan pengumpulan siswa pada legacy tidak boleh disamakan begitu saja dengan unggah batch tugas/ASAS pada React.
+- Ekspor rekap legacy (Excel/PDF dengan kolom tambahan yang diatur pengguna) perlu dibandingkan dengan ekspor React; keduanya belum terbukti identik.
+- Pengaturan prefix Exambro, draft soal lokal, dan template/unduhan kredensial dari Admin harus ditelusuri sebagai fitur tersendiri.
+
+### Status bukti
+
+- Pemeriksaan ini berbasis kode sumber `main`; belum merupakan uji klik end-to-end pada deployment publik.
+- Tidak ada klaim bahwa akun A/B telah berhasil diuji silang.
+- Belum ada perubahan API URL, database, autentikasi aktif, atau deployment.
+- Semua gap di atas masuk daftar preservasi dan harus diselesaikan sebelum Tahap 3.
