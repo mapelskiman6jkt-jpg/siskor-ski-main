@@ -368,3 +368,45 @@ No Firestore collection is created by this plan. No runtime file is changed by t
 - [ ] Staging tenant fixtures and cross-account runtime tests.
 
 **Safety boundary:** no existing grade engine, deadline engine, parser, export engine, Google OAuth flow, workspace store, UI, database, secret, or deployment was changed by this checkpoint. Do not connect these helpers to production routes until the tests run and the owner approves the remaining policy.
+
+
+---
+
+## 13. Firestore adapter checkpoint — 2026-12-25
+
+The next additive implementation checkpoint is complete on `audit/gas-feature-preservation`.
+
+### Verified in CI
+
+- Added `server/firestoreTenantRepository.ts`, a read-only adapter using the agreed additive paths:
+  - `schools/{schoolId}`
+  - `schools/{schoolId}/members/{uid}`
+  - `schools/{schoolId}/classAssignments/{assignmentId}`
+- The adapter validates school status/name, exact membership schoolId and UID, allowed role/status values, and class-assignment schoolId/UID/role/status/classId before returning records.
+- The adapter performs reads only. It does not create collections/documents, migrate workspaces, or modify existing personal workspace data.
+- Workflow run `51780792444` completed successfully for commit `8cd4da012d63a16ded86a5d68eb53b2e8c1a5a0e`.
+- CI executed the tenant authorization suite: 10 passed, 0 failed.
+- CI executed `tsc --noEmit`: passed.
+
+### Important limits / open checks
+
+- This successful workflow proves compilation and the current pure authorization tests; it does not prove Firestore data isolation under real Firebase accounts.
+- The Firestore adapter is not wired into Express routes or background workers.
+- No school documents, memberships, class assignments, or test accounts have been created in Firebase.
+- Query/index behavior and malformed Firestore document handling still need dedicated adapter tests with a fake Firestore implementation before route integration.
+- Existing legacy GAS endpoints and current personal workspace endpoints remain unchanged.
+- CI dependency audit reported 4 vulnerabilities (1 moderate, 3 high), and package engine warnings were observed. Do not run `npm audit fix --force` or upgrade runtime/dependencies without a separate compatibility review.
+
+### Current release gates
+
+1. [x] Owner-approved initial school role and grade/class-transfer policies.
+2. [x] Pure tenant authorization helpers and 10 passing unit tests.
+3. [x] Read-only Firestore repository adapter added and TypeScript-checked.
+4. [ ] Dedicated Firestore adapter tests (valid records, malformed records, wrong tenant/UID, inactive records, query filtering).
+5. [ ] Additive school-scoped read-only pilot endpoint; existing `/api/workspace/*` endpoints remain untouched.
+6. [ ] Staging-only test school and at least two independent authenticated accounts.
+7. [ ] Live cross-account and role-boundary tests, including membership suspension and class reassignment.
+8. [ ] Regression test of existing SKI features and legacy compatibility.
+9. [ ] Final diff/security review and explicit owner approval before any production rollout.
+
+**Decision:** Stage 3 is still blocked. Do not merge this branch, deploy a school tenant feature, change Firestore rules, create production tenant records, or alter existing grading/queue/export endpoints until gates 4–9 are satisfied. Continue only with additive tests and isolated staging work.
