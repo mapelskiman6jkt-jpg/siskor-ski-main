@@ -3,6 +3,7 @@ import { getAdminFirestore } from './firebaseAdmin.ts';
 import type {
   ClassAssignmentRecord,
   MembershipStatus,
+  SchoolClassRecord,
   SchoolMembershipRecord,
   SchoolRecord,
   SchoolRole,
@@ -26,6 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * Additive path contract:
  *   schools/{schoolId}
+ *   schools/{schoolId}/classes/{classId}
  *   schools/{schoolId}/members/{uid}
  *   schools/{schoolId}/classAssignments/{assignmentId}
  *
@@ -49,6 +51,31 @@ export function createFirestoreTenantRepository(
         !['active', 'suspended', 'closed'].includes(String(status))
       ) return null;
       return { schoolId: snapshot.id, name: name.trim(), status: status as SchoolRecord['status'] };
+    },
+
+    async getSchoolClass(schoolId: string, classId: string): Promise<SchoolClassRecord | null> {
+      const snapshot = await db
+        .collection('schools')
+        .doc(schoolId)
+        .collection('classes')
+        .doc(classId)
+        .get();
+      if (!snapshot.exists) return null;
+      const data: unknown = snapshot.data();
+      if (!isRecord(data)) return null;
+      if (
+        data.schoolId !== schoolId ||
+        data.classId !== classId ||
+        typeof data.name !== 'string' ||
+        !data.name.trim() ||
+        !['active', 'archived'].includes(String(data.status))
+      ) return null;
+      return {
+        schoolId,
+        classId,
+        name: data.name.trim(),
+        status: data.status as SchoolClassRecord['status'],
+      };
     },
 
     async getMembership(
