@@ -17,7 +17,7 @@ Ini adalah harness uji terisolasi, bukan bukti bahwa seluruh endpoint lama SISKO
 1. Buka proyek Apps Script yang sama dengan Web App SISKOR.
 2. Tambahkan file baru bernama `SISKOR_GAS_IsolationTest.gs`.
 3. Salin seluruh isi file ini dari repository.
-4. Ganti file `SISKOR_GAS_SecureModules.gs` dengan versi pada branch uji ini, karena dispatcher-nya ditambah tiga aksi test-only. Jangan mengganti `Code.gs` dan jangan menghapus file lain.
+4. Tambahkan blok dispatcher kecil sesuai `ISOLATION_DISPATCH_PATCH.md` ke dalam fungsi `sksHandleSecureAction_(params)`. Jangan mengganti seluruh file `SISKOR_GAS_SecureModules.gs`, jangan mengubah `Code.gs`, dan jangan menghapus file lain.
 5. Simpan.
 
 ## 3. Script Properties (uji saja)
