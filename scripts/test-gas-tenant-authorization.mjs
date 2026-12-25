@@ -8,7 +8,8 @@ function harness(rows) {
   const context = { console, JSON, Date, String, Array, Error, Utilities: { getUuid: () => 'uuid-test' }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => '' }) }, SpreadsheetApp: { openById: () => ({}) } };
   vm.createContext(context);
   vm.runInContext(source, context);
-  context.sksTenantRows_ = name => rows[name] || [];\n  context.sksGetConfiguredTenantSpreadsheet_ = () => ({});
+  context.sksTenantRows_ = name => rows[name] || [];
+  context.sksGetConfiguredTenantSpreadsheet_ = () => ({});
   return context;
 }
 const active = { status: 'ACTIVE' };
