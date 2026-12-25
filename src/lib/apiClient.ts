@@ -29,15 +29,12 @@ export async function apiFetch(
 ): Promise<Response> {
   const targetUrl = resolveApiUrl(url);
 
-  let token: string | null = null;
-  try {
-    token = await getFreshIdToken();
-  } catch {
-    token = 'guest_preview_user';
-  }
+  // Never fall back to a shared guest identity: every workspace API call
+  // must be associated with the authenticated Firebase user.
+  const token = await getFreshIdToken();
 
   const headers = new Headers(init?.headers || {});
-  headers.set('Authorization', `Bearer ${token || 'guest_preview_user'}`);
+  headers.set('Authorization', `Bearer ${token}`);
 
   let res: Response;
   try {
@@ -49,7 +46,7 @@ export async function apiFetch(
     throw new ApiError(err?.message || 'Gagal menghubungi server (Failed to fetch).', 0);
   }
 
-  if (res.status === 401 && retryOn401 && token && token !== 'guest_preview_user') {
+  if (res.status === 401 && retryOn401) {
     try {
       const refreshedToken = await getFreshIdToken(true);
       headers.set('Authorization', `Bearer ${refreshedToken}`);
