@@ -6,7 +6,7 @@ import type {
 } from '../shared/tenantTypes.ts';
 
 export class TenantAuthorizationError extends Error {
-  readonly statusCode: 401 | 403 | 404;
+  readonly statusCode: 400 | 401 | 403 | 404;
   constructor(statusCode: 401 | 403 | 404, message: string) {
     super(message);
     this.name = 'TenantAuthorizationError';
@@ -25,7 +25,7 @@ export async function resolveSchoolPrincipal(
 ): Promise<SchoolPrincipal> {
   if (!actorUid) throw new TenantAuthorizationError(401, 'Authentication required.');
   const schoolId = String(requestedSchoolId || '').trim();
-  if (!schoolId) throw new TenantAuthorizationError(400 as 403, 'School context required.');
+  if (!schoolId) throw new TenantAuthorizationError(400, 'School context required.');
 
   const school = await repository.getSchool(schoolId);
   if (!school || school.status !== 'active') {
