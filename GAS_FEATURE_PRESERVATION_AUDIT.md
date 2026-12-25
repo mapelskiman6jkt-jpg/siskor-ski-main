@@ -122,3 +122,38 @@ Porting tidak boleh berhenti pada daftar endpoint. Perilaku internal modul berik
 Untuk menjaga fitur dan biaya, GAS tetap dapat dievaluasi sebagai backend utama, tetapi hanya setelah ada rancangan autentikasi yang aman dan pembuktian kemampuan/kuotanya. Jangan menurunkan keamanan dengan menerima UID dari browser atau hanya mendekode token. Jangan menghapus Express/Netlify artefak, Firebase, file lama, atau endpoint selama tahap audit dan migrasi. Tidak ada cutover sampai seluruh gerbang penerimaan lulus.
 
 **Status pekerjaan pada commit dokumen ini:** dokumentasi audit saja. Tidak ada kode runtime, database, secrets, frontend, atau konfigurasi deployment yang diubah.
+
+
+## Fitur tambahan dari Code.gs lama yang juga wajib diperhitungkan
+
+Pemeriksaan terhadap file legacy `SISKOR_SKI_Code_GS_LENGKAP_REVISI.gs` menemukan kelompok aksi berikut. Fitur ini tidak boleh dianggap boleh dihapus hanya karena tidak muncul sebagai endpoint pada backend Express saat ini. Sebagian merupakan fungsi portal guru/siswa/admin lama dan perlu ditelusuri padanan UI serta alur datanya sebelum migrasi.
+
+| Aksi GAS lama | Fungsi yang harus dipertahankan / diverifikasi padanannya |
+|---|---|
+| `login`, `change_credentials` | Alur masuk dan perubahan kredensial untuk peran admin/guru/siswa. Mekanisme autentikasinya harus dimodernisasi dengan aman; jangan mempertahankan penyimpanan password plaintext. |
+| `get_settings`, `save_settings` | Pengaturan model Gemini, daftar kunci, indeks rotasi, masa retensi berkas, dan batas upload. Kunci rahasia tidak boleh dikirim kembali ke browser dalam bentuk terbuka. |
+| `get_admin_data` | Ringkasan admin: pengguna, kelas, dan jumlah antrean tertunda. |
+| `create_class` | Pembuatan kelas beserta wali kelas dan mata pelajaran. |
+| `upsert_user`, `bulk_import_students`, `delete_user` | Manajemen akun guru/siswa, impor massal siswa, serta penghapusan akun dengan otorisasi yang benar. |
+| `get_teacher_data` | Dashboard guru berisi kelas, siswa, tugas, submission, dan antrean. |
+| `create_assignment` | Pembuatan/publikasi tugas dengan metode pengumpulan, instruksi, jadwal, batas karakter, nilai maksimum, dan rubrik. |
+| `extract_rubric_document` | Ekstraksi rubrik dari dokumen menggunakan AI. |
+| `parse_two_documents` | Ekstraksi soal dan pencocokan kunci/rubrik dari dua dokumen. |
+| `create_gform_quiz` | Pembuatan Google Form kuis/ujian, termasuk pilihan ganda, kunci jawaban, poin, dan tautan Form. |
+| `update_gform_key` | Alur pembaruan kunci jawaban Google Form; perilaku aktual dan pemanggil UI harus ditelusuri. |
+| `get_student_data` | Dashboard siswa: tugas aktif sesuai kelas dan submission milik siswa tersebut. |
+| `submit_assignment` | Pengumpulan jawaban teks/tautan/berkas, pencatatan submission, dan status penilaian. |
+| `publish_grade`, `update_submission_grade` | Publikasi dan koreksi nilai/umpan balik oleh guru. |
+| `process_ai_queue` | Pemrosesan antrean AI bertahap, percobaan ulang, dan rotasi kunci. |
+| `cleanup_graded_files` | Pembersihan berkas setelah masa retensi yang ditentukan, dengan metadata riwayat tetap tersedia. |
+| `list_exam_packages` | Daftar paket ujian dengan filter guru dan tahun ajaran. |
+| `archive_exam_package` | Pengarsipan paket ujian. |
+| `clone_exam_package` | Penggandaan paket ujian ke tahun ajaran baru tanpa mewariskan ID Google Form lama. |
+| `set_exam_package_status` | Status paket DRAFT, ACTIVE, INACTIVE, dan CLOSED. |
+| `dailyCleanupTrigger`, `processAiQueueTrigger` | Pemicu terjadwal untuk retensi berkas dan pemrosesan antrean. |
+
+### Perhatian khusus: dua generasi fitur harus direkonsiliasi
+
+Ada dua kelompok yang berbeda: (1) fitur backend React/Express saat ini, dan (2) fitur portal lama yang tertanam di Code.gs. Migrasi tidak boleh hanya menyalin salah satunya lalu menganggap pekerjaan selesai. Buat matriks per fitur yang mencatat: lokasi UI pemanggil, aksi/API saat ini, struktur data, hak akses, padanan target GAS, dan bukti uji.
+
+Untuk fitur Google Form/kuis, manajemen pengguna/kelas, dashboard guru/siswa, dan paket ujian, status padanan di React harus ditandai **BELUM DIVERIFIKASI** sampai kode UI dan alur end-to-end diperiksa. Jangan menyatakan fitur telah digabung atau setara hanya berdasarkan nama fungsi.
