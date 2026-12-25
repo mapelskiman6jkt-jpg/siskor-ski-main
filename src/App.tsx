@@ -1754,7 +1754,7 @@ export default function App() {
               Menghubungkan Ruang Kerja Pribadi...
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Mempersiapkan sesi mandiri dan memuat data penilaian Anda secara aman tanpa perlu login.
+              Mempersiapkan identitas sesi dan memuat ruang kerja yang terpisah untuk akun ini.
             </p>
           </div>
         </div>
