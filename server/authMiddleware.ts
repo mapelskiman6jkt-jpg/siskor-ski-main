@@ -5,6 +5,7 @@ declare global {
   namespace Express {
     interface Request {
       actorUid?: string;
+      actorEmail?: string;
     }
   }
 }
@@ -100,6 +101,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
     // The workspace identity is derived only from the verified Firebase token.
     req.actorUid = decoded.uid;
+    req.actorEmail = typeof decoded.email === 'string' ? decoded.email : undefined;
 
     if (req.body && typeof req.body === 'object') {
       delete (req.body as any).actorUid;
