@@ -237,8 +237,14 @@ function sksParseSecureRequest_(event) {
 }
 
 function sksHandleSecureEvent_(event) {
-  try { return sksHandleSecureAction_(sksParseSecureRequest_(event)); }
-  catch (err) {
+  try {
+    var method = String(event && event.httpMethod || 'GET').toUpperCase();
+    var params = sksParseSecureRequest_(event);
+    if (method === 'GET' && String(params.action || '') !== 'ping') {
+      return { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Aksi terautentikasi harus menggunakan POST.' } };
+    }
+    return sksHandleSecureAction_(params);
+  } catch (err) {
     var raw = String(err && err.message || 'BAD_REQUEST');
     var match = raw.match(/^([A-Z_]+):/);
     return { ok: false, error: { code: match ? match[1] : 'BAD_REQUEST', message: 'Permintaan tidak valid.' } };
