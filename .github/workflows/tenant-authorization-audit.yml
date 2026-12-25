@@ -1,0 +1,33 @@
+name: Tenant authorization checks (audit branch only)
+
+on:
+  push:
+    branches:
+      - audit/gas-feature-preservation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-auth-audit
+  cancel-in-progress: true
+
+jobs:
+  tenant-authorization:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+        with:
+          ref: audit/gas-feature-preservation
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: Run tenant authorization unit tests
+        run: npm run test:tenant-authorization
+      - name: Run TypeScript validation
+        run: npm run lint
