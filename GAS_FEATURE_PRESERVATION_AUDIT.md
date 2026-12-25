@@ -886,3 +886,136 @@ Fungsi `recalculateStudentWithAudit` membaca kelas dan siswa dari path workspace
 - Tidak ada perubahan kode runtime, database, secret, atau deployment dalam audit lanjutan ini.
 
 **Kesimpulan:** fondasi autentikasi workspace pribadi sudah ada, tetapi jangan menyebut aplikasi sudah siap untuk akun Admin/Guru/Siswa satu sekolah. Tahap 3 tetap ditahan sampai model tenant dan membership diterapkan secara additive, lalu uji negatif lintas akun dan lintas peran lulus.
+
+
+---
+
+## 15. Rancangan identitas sekolah, keanggotaan, dan matriks hak akses (tahap desain)
+
+**Status: rancangan terdokumentasi; belum diterapkan ke runtime/database.** Rancangan ini sengaja additive. Workspace pribadi lama tetap ada dan tidak dihapus atau otomatis digabung.
+
+### 15.1 Prinsip identitas
+
+1. **Firebase UID adalah identitas autentikasi utama.** Server hanya mengambil UID dari Firebase ID token yang telah diverifikasi; tidak menerima UID, email, role, atau actor dari payload browser sebagai bukti identitas.
+2. **Sekolah adalah tenant data.** Data yang dibagikan oleh Guru, Siswa, dan Admin berada di bawah satu `schoolId`, bukan di workspace pribadi salah satu guru.
+3. **Keanggotaan menghubungkan akun dengan sekolah.** Satu UID boleh menjadi anggota lebih dari satu sekolah. Setiap permintaan harus memilih konteks sekolah yang kemudian diverifikasi server terhadap keanggotaan aktif.
+4. **Role melekat pada membership, bukan global pada browser.** Akun yang menjadi Guru di sekolah A tidak otomatis menjadi Guru/Admin di sekolah B.
+5. **Kelas adalah batas tambahan.** Guru hanya mengakses kelas yang ditugaskan kepadanya; Siswa hanya mengakses data miliknya dan kelas tempat ia terdaftar.
+6. **Tidak ada pencocokan migrasi hanya berdasarkan nama.** Nama siswa/guru tidak unik dan tidak boleh menjadi bukti penggabungan akun.
+7. **Workspace pribadi lama tetap terpisah.** Pengguna yang belum masuk sekolah tetap dapat mempertahankan workspace pribadi sesuai perilaku aplikasi sekarang.
+
+### 15.2 Entitas data yang direkomendasikan
+
+| Entitas | Kunci / lokasi konseptual | Field minimum | Tujuan |
+|---|---|---|---|
+| School | `schools/{schoolId}` | `name`, `status`, `createdAt`, `createdBy` | Identitas tenant sekolah |
+| Membership | `schools/{schoolId}/members/{uid}` | `uid`, `role`, `status`, `joinedAt`, `invitedBy` | Peran dan status akun dalam sekolah |
+| UserProfile | `users/{uid}` | `displayName`, `email` (bila tersedia), `createdAt` | Profil umum non-otoritatif |
+| Class | `schools/{schoolId}/classes/{classId}` | `name`, `academicYear`, `status` | Kelas di bawah tenant |
+| ClassTeacher | subkoleksi/relasi kelas | `teacherUid`, `assignedBy`, `status` | Penugasan guru ke kelas |
+| ClassStudent | subkoleksi/relasi kelas | `studentUid`, `studentNumber` (opsional), `status` | Pendaftaran siswa ke kelas |
+| Assignment | di bawah school/class | `classId`, `teacherUid`, `status`, metadata tugas | Tugas sekolah yang dimiliki kelas/guru |
+| Submission | di bawah assignment/siswa | `studentUid`, `submittedAt`, bukti dan status | Bukti pengumpulan milik siswa |
+| GradeRecord | di bawah submission/siswa | `score`, `feedback`, `gradedBy`, `auditTrail` | Nilai dan riwayat koreksi |
+
+Catatan: struktur di atas adalah target logis. Penentuan path Firestore final harus diselaraskan dengan store saat implementasi agar tidak memindahkan atau menggandakan data tanpa kebutuhan. `UserProfile` bukan sumber hak akses; role/status selalu dibaca dari membership aktif.
+
+### 15.3 Role dan batas kewenangan
+
+| Aksi | Super Admin platform | Admin Sekolah | Guru | Siswa |
+|---|---:|---:|---:|---:|
+| Membuat/menonaktifkan tenant sekolah | Ya | Tidak | Tidak | Tidak |
+| Mengelola anggota sekolah | lintas sekolah sesuai mandat platform | Ya, hanya sekolah sendiri | Tidak | Tidak |
+| Membuat/mengelola kelas | sesuai mandat platform | Ya | Tidak, kecuali diberi kewenangan khusus | Tidak |
+| Menetapkan guru/siswa ke kelas | sesuai mandat platform | Ya | Tidak | Tidak |
+| Melihat daftar siswa | hanya melalui akses platform yang tercatat | semua kelas sekolahnya | hanya kelas yang ditugaskan | data diri sendiri |
+| Membuat tugas | tidak untuk operasional kelas sehari-hari | dapat bila diberi kebijakan sekolah | kelas yang ditugaskan | Tidak |
+| Melihat submission | sesuai akses platform yang tercatat | seluruh sekolahnya | kelas/tugas yang ditugaskan | milik sendiri |
+| Mengubah/menerbitkan nilai | tidak untuk operasional kelas sehari-hari | sesuai kebijakan sekolah dan audit | submission di kelas/tugas yang ditugaskan | Tidak |
+| Melihat nilai/umpan balik | sesuai akses platform yang tercatat | sekolahnya | kelas/tugas yang ditugaskan | milik sendiri |
+| Mengubah pengaturan global/API key | terbatas pada konfigurasi platform | pengaturan sekolah yang diizinkan; tidak dapat membaca secret server | Tidak | Tidak |
+| Mengakses tenant lain | hanya melalui mandat platform yang eksplisit dan tercatat | Tidak | Tidak | Tidak |
+
+**Pembatasan penting Super Admin:** role ini harus menjadi role platform yang ditetapkan secara eksplisit dan tidak boleh diberikan melalui form pendaftaran sekolah. Akses lintas sekolah harus memiliki alasan, audit log, dan prinsip least privilege. Jika kebutuhan operasional tidak memerlukan akses isi data sekolah, Super Admin cukup mengelola status tenant dan dukungan teknis tanpa membaca nilai/submission.
+
+### 15.4 Status membership
+
+- `invited`: undangan dibuat, belum boleh mengakses data sekolah.
+- `active`: boleh mengakses sesuai role dan penugasan kelas.
+- `suspended`: akses ditolak segera; data tetap dipertahankan.
+- `removed`: keanggotaan dicabut; riwayat dan audit tidak dihapus.
+
+Perubahan role, status, kelas, atau keanggotaan harus dicatat dengan actor UID, waktu, nilai sebelum/sesudah, dan alasan. Penonaktifan membership harus memblokir akses pada permintaan berikutnya, bukan menunggu token Firebase kedaluwarsa.
+
+### 15.5 Aturan otorisasi server wajib
+
+Setiap endpoint sekolah harus menjalankan pemeriksaan berurutan:
+1. Verifikasi Firebase ID token dan ambil UID dari token.
+2. Validasi `schoolId` yang diminta terhadap membership UID tersebut.
+3. Pastikan membership berstatus `active`.
+4. Periksa role yang diizinkan untuk aksi.
+5. Untuk operasi kelas, periksa relasi guru/siswa dengan `classId` dari database server.
+6. Untuk submission/nilai, pastikan objek benar-benar berada di sekolah, kelas, tugas, dan siswa yang berhak.
+7. Abaikan atau tolak `uid`, `actorUid`, `role`, `teacherUsername`, `studentUsername`, dan identitas sejenis yang dikirim browser sebagai dasar otorisasi.
+8. Catat aksi sensitif pada audit log.
+
+Pemeriksaan tidak boleh hanya dilakukan di UI. Menyembunyikan tombol bukan kontrol keamanan.
+
+### 15.6 Migrasi additive dan dapat dibatalkan
+
+1. Bekukan baseline dan backup data lama; jangan menghapus/mengubah koleksi `/workspaces/{uid}`.
+2. Buat tenant dan membership baru secara terpisah; belum mengalihkan traffic.
+3. Admin memetakan akun lama ke sekolah dan role melalui proses verifikasi. Impor roster harus menghasilkan calon pemetaan, bukan otomatis mengklaim akun berdasarkan nama.
+4. Hubungkan kelas dan data lama melalui mapping ID eksplisit. Simpan `legacyWorkspaceUid` dan `legacyRecordId` sebagai jejak asal bila relevan.
+5. Jalankan dry-run: hitung jumlah record, relasi yatim, duplikasi, dan konflik; hasil harus dapat diperiksa sebelum penulisan.
+6. Migrasi secara batch idempotent dengan log, checksum/count, dan checkpoint. Jangan menimpa record tujuan yang sudah berubah tanpa deteksi konflik.
+7. Uji baca dari adapter baru tanpa mematikan sumber lama. Bandingkan hasil lama dan baru.
+8. Alihkan per fitur setelah seluruh uji otorisasi dan regresi lulus. Pertahankan rollback ke pembacaan lama sampai persetujuan eksplisit.
+9. Hapus/arsipkan data lama hanya melalui keputusan terpisah setelah masa validasi; bukan bagian dari migrasi awal.
+
+### 15.7 Matriks uji keamanan minimum sebelum tahap 3
+
+| Pengujian | Hasil yang wajib |
+|---|---|
+| UID A meminta data sekolah tanpa membership | 403/ditolak |
+| Membership invited/suspended/removed meminta data | ditolak |
+| Guru A meminta kelas yang tidak ditugaskan | 403/ditolak |
+| Guru A mengubah nilai tugas Guru B | 403/ditolak |
+| Siswa A membaca submission/nilai Siswa B | 403/ditolak |
+| Siswa mengirim studentUid/classId palsu | server menolak atau mengabaikan identitas palsu |
+| Admin Sekolah A meminta tenant B | 403/ditolak |
+| Role dikirim/diubah dari browser tanpa perubahan membership server | tidak berpengaruh |
+| Membership dicabut ketika sesi masih aktif | permintaan berikutnya ditolak |
+| Dua akun Google berbeda | tidak ada kebocoran lintas UID/tenant |
+| Akun anonim ditautkan ke Google | workspace UID lama tetap sama |
+| Akun Google yang sudah terkait UID lain | tidak ada penggabungan otomatis |
+| File Drive milik pengguna lain tanpa izin Drive | akses gagal sesuai izin Google Drive |
+| Recalculate dengan ASAS di luar rentang/kepemilikan kelas salah | ditolak dan tidak mengubah nilai |
+
+Uji harus mencakup endpoint langsung, bukan hanya navigasi UI. Bukti lulus berupa status HTTP, UID/tenant/role penguji yang disamarkan, dan pemeriksaan bahwa data tidak berubah pada kasus penolakan. Token asli tidak boleh dimasukkan ke laporan atau chat.
+
+### 15.8 Keputusan rancangan yang masih perlu persetujuan sebelum implementasi
+
+Rancangan aman yang dipakai sebagai default sementara:
+- Satu akun dapat menjadi anggota beberapa sekolah.
+- Admin Sekolah hanya berwenang di tenantnya.
+- Guru dapat ditugaskan ke beberapa kelas dalam sekolah yang sama.
+- Siswa terdaftar pada kelas aktif dan hanya melihat data sendiri.
+- Super Admin adalah role platform terpisah; bukan role default pemilik akun sekolah.
+- Pengguna workspace pribadi tidak otomatis menjadi anggota sekolah.
+- Tidak ada merge otomatis antar-workspace atau antar-akun Google.
+
+Butir yang belum ditetapkan: siapa pemegang Super Admin platform, apakah Admin Sekolah boleh mengoreksi nilai guru, dan apakah siswa boleh berpindah kelas dengan riwayat kelas lama tetap terbaca. Ketiganya harus diputuskan sebelum kebijakan final diterapkan; rancangan sementara mengambil pendekatan paling terbatas.
+
+### 15.9 Gerbang kelulusan tahap desain
+
+- [x] Model tenant, membership, role, class assignment, dan status dirumuskan.
+- [x] Batas data personal vs data sekolah dibedakan.
+- [x] Matriks hak akses dan uji negatif ditulis.
+- [x] Rencana migrasi additive/rollback ditulis.
+- [ ] Kebijakan tiga butir pada §15.8 disetujui.
+- [ ] Implementasi additive di branch terpisah.
+- [ ] Uji runtime dua akun dan semua role lulus.
+- [ ] Uji regresi seluruh fitur legacy dan fitur React lulus.
+
+**Keputusan:** tahap 3 tetap **BELUM BOLEH DIMULAI**. Langkah berikutnya setelah rancangan disetujui adalah membuat spesifikasi teknis per endpoint/store dan test plan yang dapat dieksekusi; belum mengubah runtime, database, deployment, atau branch utama.
