@@ -1185,3 +1185,12 @@ Karena itu, migrasi GAS dilakukan **secara aditif dan bertahap**, bukan menggant
 - Modul tenant tidak lagi memakai `getSpreadsheet_()` yang dapat membuat spreadsheet baru secara otomatis. Ia mensyaratkan `SISKOR_SPREADSHEET_ID` yang sudah ditetapkan; jika belum ada atau tidak dapat dibuka, proses berhenti (fail closed).
 - Pengujian tambahan memeriksa database tanpa konfigurasi ditolak dan manipulasi UID/role browser tidak mengubah principal.
 - Ini tetap belum mengaktifkan operasi tenant atau mengubah `handleRequest_()`. Fungsi legacy belum aman dipanggil hanya dengan menambahkan token; setiap action harus dipetakan dan diotorisasi dahulu.
+
+### B4 — Pembacaan konteks tenant yang dibatasi role (25 Desember 2026)
+- Ditambahkan sksBuildTenantContext_() sebagai pembentuk payload baca-saja untuk konteks sekolah dan daftar kelas.
+- Principal tetap diperoleh dari sksRequireTenantContext_() (token Firebase diverifikasi, UID dan role diambil dari server).
+- Admin Sekolah hanya menerima kelas aktif pada sekolahnya; Guru hanya kelas dengan tepat satu penugasan aktif miliknya; Siswa hanya kelas dengan tepat satu enrollment aktif miliknya.
+- Record kelas duplikat/ambigu tidak dikirim; data dari sekolah lain tidak disertakan; payload tidak mengirim daftar anggota, kredensial, atau secret.
+- Uji otomatis ditambah untuk cakupan Guru, Siswa, dan Admin Sekolah.
+- Fungsi ini belum dihubungkan ke doGet()/doPost() atau router legacy. Belum ada endpoint publik dan belum ada perubahan spreadsheet produksi.
+- Validasi CI untuk commit B4 masih harus dikonfirmasi; sampai hasilnya tersedia, implementasi ini berstatus ditambahkan, belum dinyatakan lulus CI.
