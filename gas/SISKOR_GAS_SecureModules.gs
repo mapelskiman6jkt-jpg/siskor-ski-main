@@ -150,7 +150,7 @@ function sksRequireTenantContext_(params) {
   return school;
 }
 
-var SISKOR_TENANT_SHEETS_ = {
+var SKS_TENANT_SHEETS_ = {
   Schools: ['schoolId','name','status','createdAt'],
   SchoolMembers: ['schoolId','uid','role','status','email','createdAt'],
   SchoolClasses: ['schoolId','classId','name','status','createdAt'],
@@ -336,6 +336,17 @@ function sksHandleSecureAction_(params) {
   try {
     if (action === 'ping') {
       return { ok: true, data: { service: 'siskor-gas-v2', status: 'available' } };
+    }
+    if (action === 'identity_self') {
+      // Self-only identity check: UID is derived exclusively from the verified token.
+      // No caller-supplied UID, role, or school identifier is accepted here.
+      var self = requireFirebasePrincipal_(input);
+      return { ok: true, data: {
+        uid: self.uid,
+        email: self.email,
+        emailVerified: self.emailVerified,
+        providerIds: self.providerIds
+      } };
     }
     if (action === 'tenant_context') {
       return sksBuildTenantContext_(input);
