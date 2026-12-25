@@ -14,7 +14,7 @@ Set these values in the backend hosting provider's secret/environment-variable s
 - `GOOGLE_OAUTH_REDIRECT_URI`: exact backend callback URL:
   `https://YOUR-BACKEND-DOMAIN/api/integrations/google/callback`
 - `GOOGLE_TOKEN_ENCRYPTION_KEY`: exactly 32 random bytes, encoded as 64 hexadecimal characters (or base64 for exactly 32 bytes). Generate a new private key for production and keep a secure backup. Changing it later makes previously stored refresh tokens unreadable.
-- `APP_PUBLIC_URL`: public frontend URL, for example `https://YOUR-APP-DOMAIN/`.
+- `APP_PUBLIC_URL`: public frontend URL, for example `https://YOUR-APP-DOMAIN/workspace.html` (halaman React SISKOR-SKI).
 
 The existing `GEMINI_API_KEY` remains a backend-only application key for centralized AI processing. Do not place it in frontend environment variables or ask every user to enter it.
 
