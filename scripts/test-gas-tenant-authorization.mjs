@@ -175,3 +175,34 @@ test('read-only tenant context scopes student and school admin class lists', () 
   ]);
 });
 
+test('secure GAS dispatcher allows only ping and migrated tenant context actions', () => {
+  const c = harness({});
+  const ping = c.sksHandleSecureAction_({ action: 'ping' });
+  assert.equal(ping.ok, true);
+  assert.equal(ping.data.service, 'siskor-gas-v2');
+  for (const action of ['login', 'get_admin_data', 'get_teacher_data', 'get_student_data', 'upsert_user', 'save_settings', 'publish_grade', 'process_ai_queue']) {
+    const result = c.sksHandleSecureAction_({ action, username: 'admin', role: 'school_admin' });
+    assert.equal(result.ok, false, action);
+    assert.equal(result.error.code, 'ACTION_NOT_MIGRATED', action);
+  }
+  c.sksBuildTenantContext_ = input => ({ ok: true, data: { schoolId: input.schoolId } });
+  assert.deepEqual(JSON.parse(JSON.stringify(c.sksHandleSecureAction_({ action: 'tenant_context', schoolId: 'S1' }))), {
+    ok: true, data: { schoolId: 'S1' }
+  });
+});
+
+test('secure GAS event parser accepts bounded JSON POST and GET parameters only', () => {
+  const c = harness({});
+  assert.deepEqual(JSON.parse(JSON.stringify(c.sksParseSecureRequest_({
+    httpMethod: 'GET', parameter: { action: 'ping' }
+  }))), { action: 'ping' });
+  assert.deepEqual(JSON.parse(JSON.stringify(c.sksParseSecureRequest_({
+    httpMethod: 'POST', postData: { contents: '{"action":"ping"}' }
+  }))), { action: 'ping' });
+  assert.throws(() => c.sksParseSecureRequest_({ httpMethod: 'DELETE' }), /Metode/);
+  assert.throws(() => c.sksParseSecureRequest_({ httpMethod: 'POST', postData: { contents: 'not-json' } }), /JSON/);
+  assert.throws(() => c.sksParseSecureRequest_({ httpMethod: 'POST', postData: { contents: 'x'.repeat(50001) } }), /terlalu besar/);
+  assert.equal(c.sksHandleSecureEvent_({
+    httpMethod: 'POST', postData: { contents: '{"action":"login","username":"admin"}' }
+  }).error.code, 'ACTION_NOT_MIGRATED');
+});
