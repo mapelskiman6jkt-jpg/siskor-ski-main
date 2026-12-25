@@ -1,0 +1,37 @@
+name: Validate SISKOR GAS security branch
+
+on:
+  push:
+    branches:
+      - audit/gas-feature-preservation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: GAS identity and authorization tests
+        run: |
+          npm run test:gas-identity-gateway
+          npm run test:gas-identity-self
+          npm run test:gas-tenant-authorization
+          npm run test:gas-legacy-identity-bridge
+          npm run test:gas-grade-write
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Frontend build
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /siskor-ski-main/
+          VITE_GAS_WEB_APP_URL: https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec
