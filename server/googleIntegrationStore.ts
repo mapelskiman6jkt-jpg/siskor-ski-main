@@ -81,6 +81,9 @@ function clientCredentials() {
 }
 
 export async function beginGoogleOAuth(uid: string, expectedEmail?: string): Promise<string> {
+  if (!expectedEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(expectedEmail)) {
+    throw new Error('Identitas Google belum terverifikasi pada sesi Firebase. Hubungkan ulang akun Google lalu coba lagi.');
+  }
   const state = crypto.randomBytes(32).toString('base64url');
   await stateCollection().doc(crypto.createHash('sha256').update(state).digest('hex')).set({
     uid,
