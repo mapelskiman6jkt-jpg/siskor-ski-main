@@ -29,7 +29,6 @@ The existing `GEMINI_API_KEY` remains a backend-only application key for central
 7. Configure the consent screen scopes requested by this backend:
    - `openid`, `email`, `profile`
    - `https://www.googleapis.com/auth/drive.readonly`
-   - `https://www.googleapis.com/auth/gmail.send`
 8. During testing, add test-user Google accounts to the OAuth consent screen. Before general public use, complete Google's verification requirements for the scopes and publish the consent screen as appropriate.
 
 Google may classify Drive and Gmail permissions as sensitive/restricted. Production availability can require app verification and a privacy policy explaining data access, retention, and deletion.
@@ -47,6 +46,6 @@ The OAuth callback and authenticated API routes must run on a real Node.js backe
 - Each user's OAuth state is short-lived and one-time, and binds the callback to the verified Firebase UID that started the connection.
 - Refresh tokens are encrypted at rest; they are never returned to the browser.
 - Drive import uses the connected user's own permissions, so a private file can be imported if that user can read it.
-- Gmail permission is consented for the user's workspace; Gmail send functionality must still be implemented in a future feature before the app sends messages.
+- The Google identity provides the user's verified email address. Mailbox access and Gmail sending are not requested yet; add the narrowest required Gmail scope only when a concrete email feature is implemented and tested.
 - Disconnecting Google deletes the encrypted refresh token from that user's workspace. The user should also revoke SISKOR-SKI access in their Google Account if they want to revoke the grant at Google's side.
 - Do not share a single user's Drive Bridge URL, Google refresh token, or private OAuth credentials with other users.
