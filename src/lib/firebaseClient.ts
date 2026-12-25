@@ -3,6 +3,8 @@ import {
   initializeAuth,
   getAuth,
   signInAnonymously,
+  GoogleAuthProvider,
+  linkWithPopup,
   onAuthStateChanged,
   indexedDBLocalPersistence,
   browserLocalPersistence,
@@ -105,4 +107,25 @@ export async function getFreshIdToken(forceRefresh: boolean = false): Promise<st
  */
 export function subscribeAuthState(callback: (user: User | null) => void): () => void {
   return onAuthStateChanged(auth, callback);
+}
+
+
+/**
+ * Links the current workspace identity to the user's own Google account.
+ * Linking (rather than signing out and signing in) preserves the existing Firebase UID
+ * and therefore preserves the user's current workspace path.
+ */
+export async function linkCurrentWorkspaceToGoogle(): Promise<{ email: string | null; uid: string }> {
+  const user = await ensureAnonymousAuth();
+  if (user.providerData.some((provider) => provider.providerId === 'google.com')) {
+    return { email: user.email, uid: user.uid };
+  }
+
+  const provider = new GoogleAuthProvider();
+  provider.addScope('email');
+  provider.addScope('profile');
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  const result = await linkWithPopup(user, provider);
+  return { email: result.user.email, uid: result.user.uid };
 }
