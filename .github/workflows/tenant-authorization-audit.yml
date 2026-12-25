@@ -38,5 +38,7 @@ jobs:
           FIREBASE_EMULATOR_MODE: "true"
           FIREBASE_PROJECT_ID: siskor-ski-emulator
         run: npx --yes firebase-tools emulators:exec --project siskor-ski-emulator --only auth,firestore "npm run test:firebase-emulator-smoke"
+      - name: Run Google OAuth email validation tests
+        run: npm run test:google-email-validation
       - name: Run TypeScript validation
         run: npm run lint
