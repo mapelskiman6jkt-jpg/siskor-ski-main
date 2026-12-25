@@ -27,7 +27,7 @@ test('production target remains locked to siskor-ski by default', () => {
   resetTargetEnv();
   assert.deepEqual(resolveTargetConfig(), {
     projectId: 'siskor-ski',
-    databaseId: '(default)',
+    databaseId: 'ai-studio-siskorskimain-e1d62ea7-0f66-45b6-b3a1-3f3729b68549',
     emulator: false,
   });
 });
