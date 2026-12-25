@@ -1,0 +1,124 @@
+# SISKOR-SKI — Audit Migrasi GAS Tanpa Pengurangan Fitur
+
+Tanggal audit: 25 Desember 2026  
+Branch audit: `audit/gas-feature-preservation`  
+Baseline kode: `4331e3918ffa7d724e00b12c818d49cdb52a1942`
+
+## Tujuan dan batas aman
+
+Dokumen ini adalah inventarisasi dan rancangan migrasi, bukan perubahan aplikasi aktif. Tidak ada fitur, file aplikasi, database, autentikasi, atau konfigurasi deployment yang dihapus atau diganti dalam pekerjaan ini.
+
+**Aturan wajib:** semua perilaku dan fitur yang sudah ada pada frontend React dan backend TypeScript/Express harus tetap tersedia. GAS hanya boleh menjadi implementasi backend alternatif setelah kesetaraan fitur dan keamanan dibuktikan. Jangan mengarahkan frontend ke GAS sebelum seluruh endpoint yang dibutuhkan siap dan lulus uji.
+
+## Temuan arsitektur saat audit
+
+- Frontend aktif berbasis React/Vite memanggil API melalui `src/lib/apiClient.ts`.
+- API utama saat ini berada di `server.ts` (Express), dengan modul khusus di `server/` dan tipe di `shared/`.
+- Penyimpanan backend menggunakan workspace Firebase/Firestore yang dipisahkan berdasarkan Firebase UID.
+- `apiClient.ts` mengirim Firebase ID token pada setiap panggilan API; tidak ada fallback identitas tamu bersama.
+- Aplikasi juga memiliki jalur HTML lama (`index.html` dan `admin.html`) yang memuat integrasi GAS tersendiri. Jalur lama ini bukan bukti bahwa GAS lama setara dengan backend React.
+- Repository yang diaudit tidak memuat `Code.gs` pada root. File GAS lama yang pernah diberikan pengguna adalah artefak terpisah dan harus diaudit sebagai sumber legacy sebelum ada porting.
+- `netlify.toml` dan `netlify/` masih ada di repository sebagai artefak deployment sebelumnya. Dokumen ini tidak mengaktifkan Netlify dan tidak mengubah file tersebut.
+
+## Inventaris endpoint backend yang wajib dipertahankan
+
+| Kelompok | Endpoint | Perilaku yang wajib tetap ada |
+|---|---|---|
+| Status server | `GET /api/health` | Status API, waktu WIB, status konfigurasi layanan/rotasi kunci yang dilaporkan server. |
+| Google account | `GET /api/integrations/google/callback` | OAuth callback, validasi state sekali pakai, pengikatan ke UID pemilik. |
+| Google account | `GET /api/integrations/google/connect` | Memulai koneksi akun Google pengguna yang sedang login. |
+| Google account | `GET /api/integrations/google/status` | Status koneksi Google per pengguna. |
+| Google account | `DELETE /api/integrations/google` | Memutus koneksi/token milik pengguna tersebut saja. |
+| Workspace | `GET /api/workspace/bootstrap` | Memuat seluruh state ruang kerja milik pengguna. |
+| Workspace | `GET /api/workspace/assessments/:className/students/:studentKey` | Detail siswa dan penilaiannya di workspace sendiri. |
+| Workspace | `DELETE /api/workspace/classes/:classId` | Menghapus kelas yang dipilih dari workspace sendiri dan mengembalikan state terbaru. |
+| Workspace | `DELETE /api/workspace/reports/:reportId` | Menghapus laporan dan menjalankan reset sesuai mode yang dipilih. |
+| Antrean | `GET /api/jobs` | Snapshot antrean pekerjaan milik pengguna. |
+| Antrean | `POST /api/jobs/assignments` | Upload dan antrekan tugas; roster, template, kelas target, supplemental, replace, dan rubric ID. |
+| Antrean | `POST /api/jobs/:jobId/cancel` | Membatalkan job milik pengguna. |
+| Antrean | `DELETE /api/jobs/completed` | Membersihkan job selesai milik pengguna. |
+| Rubrik | `GET /api/rubrics`, `GET /api/rubrics/:rubricId` | Daftar dan detail rubrik kustom. |
+| Rubrik | `POST /api/rubrics`, `PUT /api/rubrics/:rubricId` | Membuat/memperbarui rubrik, termasuk optimistic version check dan konflik 409. |
+| Rubrik | `DELETE /api/rubrics/:rubricId` | Menghapus rubrik terpilih dari workspace sendiri. |
+| Bank soal | `GET /api/question-bank`, `GET /api/question-bank/:questionId` | Daftar dengan filter dan detail soal. |
+| Bank soal | `POST /api/question-bank`, `PUT /api/question-bank/:questionId`, `DELETE /api/question-bank/:questionId` | CRUD soal dengan validasi dan isolasi workspace. |
+| Bank soal | `POST /api/question-bank/import` | Impor dari upload file atau tautan Drive menggunakan akun Google pemilik. |
+| Roster | `POST /api/rosters/upload` | Parsing roster/template, lock proses per pengguna, persist hasil. |
+| Roster | `POST /api/rosters/replace/:reportId` | Mengganti dokumen roster/template terkait. |
+| Tugas | `POST /api/assignments/report/:reportId/replace` | Mengganti dokumen tugas terkait. |
+| Penilaian | `POST /api/assignments/grade` | Penilaian infografis awal/susulan, aturan lock, hasil dan progress streaming. |
+| ASAS | `POST /api/asas/upload` | Upload, pencocokan dan penyimpanan nilai ASAS, termasuk progress streaming. |
+| ASAS | `POST /api/asas/replace/:reportId` | Mengganti dokumen nilai ASAS terkait. |
+| Koreksi | `POST /api/assessments/recalculate` | Hitung ulang siswa, timestamp manual, optimistic concurrency dan audit trail. |
+| AI | `POST /api/ai-command` | Perintah AI terhadap konteks kelas/penilaian workspace pengguna. |
+| Pencocokan | `POST /api/assessments/unmatched/assign` | Menetapkan submission yang belum cocok ke kelas/siswa. |
+| Koreksi submission | `POST /api/assessments/:className/students/:studentKey/submissions/:submissionId/replace` | Mengganti file submission tertentu. |
+| Koreksi submission | `DELETE /api/assessments/:className/students/:studentKey/submissions/:submissionId` | Menghapus submission tertentu dengan cakupan workspace. |
+| Ekspor | `POST /api/export/file`, `POST /api/export/docx` | Ekspor satu hasil/dokumen ke format yang diminta. |
+| Ekspor | `POST /api/export/all-zip` | Ekspor satu/lebih kelas ke arsip ZIP multi-format. |
+| Frontend | `GET *` | Menyajikan hasil build React pada deployment server yang meng-host frontend. |
+
+## Mesin dan modul yang tidak boleh hilang saat porting
+
+Porting tidak boleh berhenti pada daftar endpoint. Perilaku internal modul berikut juga wajib dipertahankan dan dibandingkan terhadap hasil baseline:
+
+- `server/parsers.ts`: parsing roster, template, dan dokumen sumber.
+- `server/assessmentEngine.ts`: pipeline penilaian tugas dan ASAS.
+- `server/pptxParser.ts`: ekstraksi dokumen PPTX.
+- `server/customRubricAssignmentRouter.ts`: routing penilaian menggunakan rubrik yang ditetapkan.
+- `server/designSimilarityEngine.ts`: pemeriksaan kemiripan desain.
+- `server/customRubricExportEnhancer.ts`: detail rubrik pada hasil ekspor.
+- `server/deadlineEngine.ts`: aturan deadline dan timestamp penyerahan.
+- `server/aiCommandEngine.ts`: pemrosesan perintah AI.
+- `server/geminiKeyManager.ts`: pengelolaan/rotasi kunci Gemini.
+- `server/rubricStore.ts`: penyimpanan, versi, validasi, dan audit rubrik.
+- `server/workspaceStore.ts`: persistensi seluruh state workspace.
+- `server/jobQueueManager.ts`: antrean, status, pembatalan, dan isolasi job.
+- `server/questionBankStore.ts` dan `server/questionBankImport.ts`: bank soal dan impor.
+- `server/googleIntegrationStore.ts`: OAuth Google, token terenkripsi, status, dan pemutusan koneksi.
+
+## Ketidaksetaraan teknis yang harus ditangani (bukan dihilangkan)
+
+1. **Identitas Firebase:** backend sekarang memverifikasi Firebase ID token dan mengambil UID terverifikasi. GAS tidak dapat sekadar mendekode JWT lalu mempercayainya. Desain GAS wajib memakai verifikasi identitas yang benar-benar kriptografis dan memeriksa issuer, audience/project, signature, expiry, serta UID. Jika verifikasi aman belum tersedia, endpoint tidak boleh dibuka.
+2. **Isolasi tenant:** setiap operasi baca/tulis, file sementara, antrean, rubrik, bank soal, hasil, ekspor, dan integrasi Google harus menggunakan identitas terverifikasi pada sisi server. ID dari request body bukan bukti kepemilikan.
+3. **Akun Google/Drive:** koneksi Google per pengguna harus tetap terpisah. File privat hanya dapat dibaca bila akun Google pengguna yang bersangkutan memiliki akses. Token refresh tidak boleh dipakai lintas UID.
+4. **Upload:** Express menggunakan Multer memory storage dan batas upload besar. GAS memiliki batas dan pola upload berbeda. Perlu desain upload bertahap/Drive sementara dan batas yang dinyatakan jelas; jangan mengklaim semua ukuran dan tipe file tetap didukung sebelum uji nyata.
+5. **Antrean dan progress:** Express memiliki background job queue dan respons NDJSON streaming. GAS tidak menyediakan model proses/streaming Express yang identik. Adaptasi yang mungkin adalah job persisten + trigger terjadwal + polling status. Progress, pembatalan, retry, dan hasil akhir harus tetap tersedia pada UI.
+6. **Ekspor:** XLSX, DOCX, PDF dan ZIP harus diuji hasilnya, termasuk layout, filter kelas, detail rubrik, dan nama file.
+7. **Concurrency:** pertahankan version check, lock per pengguna, idempotensi, dan audit trail agar dua proses tidak menimpa data.
+8. **Batas eksekusi/kuota GAS:** setiap tahap harus dirancang untuk dapat dilanjutkan setelah batas eksekusi; jangan memindahkan seluruh pipeline panjang ke satu eksekusi GAS.
+
+## Peta tahap migrasi yang aman
+
+| Tahap | Pekerjaan | Gerbang kelulusan |
+|---|---|---|
+| A — Baseline | Simpan daftar fitur, endpoint, format request/response, contoh hasil, dan test case saat ini. | Baseline terdokumentasi; tidak ada perubahan runtime. |
+| B — Identitas | Rancang autentikasi aman dan pemetaan UID/email ke workspace; uji dua akun. | Pengguna B tidak bisa membaca/mengubah data pengguna A; tanpa token ditolak. |
+| C — Penyimpanan | Port workspace, kelas, siswa, submission, laporan, rubrik, bank soal, antrean, dan audit. | Data A/B terpisah untuk seluruh entitas dan operasi. |
+| D — Dokumen | Port parsing roster/template, PDF, gambar, PPTX, ZIP, tautan Drive, serta upload pengganti. | Uji file nyata dan hasil parsing dibanding baseline. |
+| E — Penilaian | Port deadline, timestamp, AI grading, similarity, rubrik kustom, ASAS, koreksi, unmatched assignment. | Hasil dan aturan sama dengan baseline pada dataset uji. |
+| F — Antrean | Port job persistence, status, cancel, retry, progress polling. | Job tidak bocor antar pengguna dan dapat pulih setelah timeout. |
+| G — Ekspor | Port Excel, Word, PDF, ZIP dan seluruh layout. | File dapat dibuka dan isi/filter benar. |
+| H — Integrasi Google | OAuth per pengguna, Drive import, status, disconnect, pemulihan akun/perangkat. | Dua akun Google terbukti membaca hanya file yang masing-masing berhak akses. |
+| I — Cutover | Frontend diarahkan ke GAS hanya setelah seluruh gerbang lulus; jalur lama tetap tersedia untuk rollback. | Regression suite lengkap lulus dan rollback teruji. |
+
+## Uji penerimaan wajib
+
+- Akun A dan B dibuat terpisah; UID/identitas terverifikasi berbeda.
+- Token kosong, token kedaluwarsa, token salah audience, token signature tidak valid ditolak.
+- A membuat kelas, roster, submission, rubrik, soal, job, hasil penilaian, dan ekspor; B tidak dapat melihat/mengubah/menghapus satu pun milik A.
+- A dan B mengunggah file bernama sama; tidak boleh tertukar.
+- Google Drive A dan B terhubung ke akun berbeda; uji file privat masing-masing dan akses silang yang seharusnya ditolak.
+- Uji semua jenis file yang saat ini didukung; catat batas ukuran aktual.
+- Uji job panjang, progress, pembatalan, timeout, dan pemulihan.
+- Uji deadline, timestamp ambigu, status verifikasi, nilai 0 vs null, similarity, rubric version conflict, serta audit trail.
+- Uji seluruh ekspor dan filter kelas.
+- Jalankan regresi frontend pada ponsel Android dan desktop.
+
+## Keputusan sementara
+
+**Belum aman mengganti Express dengan GAS secara langsung.** Hambatan utamanya bukan sekadar mengubah URL API: autentikasi Firebase, OAuth Google per pengguna, upload dokumen, job queue/streaming, dan seluruh mesin penilaian harus dipetakan dan diuji.
+
+Untuk menjaga fitur dan biaya, GAS tetap dapat dievaluasi sebagai backend utama, tetapi hanya setelah ada rancangan autentikasi yang aman dan pembuktian kemampuan/kuotanya. Jangan menurunkan keamanan dengan menerima UID dari browser atau hanya mendekode token. Jangan menghapus Express/Netlify artefak, Firebase, file lama, atau endpoint selama tahap audit dan migrasi. Tidak ada cutover sampai seluruh gerbang penerimaan lulus.
+
+**Status pekerjaan pada commit dokumen ini:** dokumentasi audit saja. Tidak ada kode runtime, database, secrets, frontend, atau konfigurasi deployment yang diubah.
