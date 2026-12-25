@@ -2,6 +2,7 @@ import { getFreshIdToken } from './firebaseClient';
 
 export type GasSecureAction =
   | 'ping'
+  | 'identity_self'
   | 'tenant_context'
   | 'tenant_tasks_submissions'
   | 'grade_update';
@@ -103,6 +104,11 @@ async function sendGasRequest<T>(
 /** Smoke test transport; does not read or modify school data. */
 export function pingGasSecure(): Promise<any> {
   return sendGasRequest('ping', {}, false);
+}
+
+/** Return only the caller's own verified Firebase identity; no UID is accepted from the caller. */
+export function getGasIdentitySelf<T = any>(): Promise<T> {
+  return sendGasRequest<T>('identity_self');
 }
 
 /** Resolve school membership from the verified Firebase ID token. */
