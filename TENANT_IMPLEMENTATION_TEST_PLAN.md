@@ -198,15 +198,15 @@ Run after each endpoint wave and again before release:
 - [ ] Existing protected grading/parsing/export modules remain unchanged unless a separately reviewed fix is required.
 - [ ] Legacy GAS features remain documented and are not silently removed during migration.
 
-## 8. Policy decisions still required
+## 8. Policy decisions approved by owner
 
-Until the owner confirms these, use the restrictive defaults below in test design only; do not encode them as final production policy.
+**Owner approval received on 2026-12-25.** The following rules are approved as the initial school-tenant policy and may be implemented on the isolated audit/staging path. They do not authorize production rollout, merge, migration, or paid services.
 
-| Decision | Restrictive temporary default | Why it matters |
+| Decision | Approved initial policy | Why it matters |
 |---|---|---|
-| Platform Super Admin holder | no human account receives it automatically; provision only through controlled operator procedure | prevents accidental global privilege |
-| Can Admin Sekolah alter teacher grades? | no; Admin may view/manage members/classes, but grade correction remains with assigned teacher pending explicit policy | avoids silent grade ownership change |
-| Student class transfer | preserve historical enrollment and old published grades; new class access starts only after effective transfer date | prevents loss or cross-class exposure |
+| Platform Super Admin holder | no automatic assignment; provision only through a controlled operator procedure with strong account protection and audit | prevents accidental global privilege |
+| Can Admin Sekolah alter teacher grades? | no direct grade edits; Admin may view/manage members/classes and request correction; assigned teacher performs correction with before/after audit | preserves teacher grade ownership and traceability |
+| Student class transfer | preserve historical enrollment and old published grades as read-only history; end-date old enrollment and activate new enrollment from explicit effective date | prevents loss or cross-class exposure |
 
 Other baseline assumptions: multi-school membership is allowed; teachers can be assigned to multiple classes; a student has one active class per relevant academic grouping unless school policy says otherwise; personal workspaces are not auto-merged into school data.
 
@@ -229,13 +229,13 @@ A failed test blocks the corresponding wave. No fallback to client-side-only fil
 - [x] Existing two-UID test script inspected.
 - [x] Endpoint groups and role gates specified.
 - [x] Security test matrix and regression checklist specified.
-- [ ] Policy decisions approved.
+- [x] Policy decisions approved (owner confirmed all three initial policies on 2026-12-25).
 - [ ] Runtime implementation started.
 - [ ] Staging test credentials provisioned securely.
 - [ ] Runtime tenant/role tests passed.
 - [ ] Feature regression passed.
 
-**Conclusion:** this plan is an implementation specification only. It does not claim tenant roles are implemented or tests are passing. Stage 3 remains blocked until policy decisions are confirmed and the implementation can be tested on staging.
+**Conclusion:** this plan is an implementation specification only. Owner policy approval is complete and the isolated authorization unit tests pass (10/10 plus TypeScript validation). Tenant roles are not yet wired into Express/Firestore, and no live cross-account staging tests have passed. Stage 3 remains blocked until runtime integration, staging security tests, and feature-preservation regression pass.
 
 
 ---
@@ -315,13 +315,13 @@ For a later migration, build a read-only mapping manifest first:
 
 Only a reviewed manifest can drive an idempotent copy. The old workspace remains the rollback source. Do not merge two anonymous/Google-linked UIDs automatically.
 
-### 11.7 Three policy items — recommended position, still owner approval required
+### 11.7 Three policy items — owner-approved initial policy
 
 1. **Super Admin:** recommend no automatic human Super Admin account. Provision a platform operator explicitly with strong account protection and audit. This is a safe default, not an assignment of the role to the current user.
 2. **Admin Sekolah changing teacher grades:** recommend **no direct grade edit by Admin** by default. Admin may view school reports and manage accounts/classes. If correction is needed, Admin requests a correction; assigned teacher performs it, with before/after audit. An owner-approved exception could allow Admin override with mandatory reason and immutable audit.
 3. **Student class transfer:** recommend preserve old enrollment and historical grades as read-only history, end-date the old enrollment, and activate the new enrollment from an explicit effective date. Never rewrite old submissions to the new class.
 
-These recommendations are recorded for decision. They are **not** treated as approval to activate any role or behavior. Runtime implementation remains blocked on owner confirmation of the grade-correction policy and any required school-specific exceptions.
+The owner approved these three initial policies on 2026-12-25. They may now be implemented in the isolated audit/staging path. Any exception (including Admin grade override) still requires separate explicit approval and immutable audit. Production rollout remains blocked by the release gates.
 
 ### 11.8 Immediate next safe engineering step
 
