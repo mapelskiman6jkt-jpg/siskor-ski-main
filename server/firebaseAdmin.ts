@@ -5,6 +5,7 @@ import { type Auth, getAuth } from 'firebase-admin/auth';
 import { type Firestore, getFirestore } from 'firebase-admin/firestore';
 
 const DEFAULT_PROJECT_ID = 'siskor-ski';
+const EMULATOR_PROJECT_ID = 'siskor-ski-emulator';
 const DEFAULT_DATABASE_ID = '(default)';
 
 interface AppletFirebaseConfig {
@@ -30,19 +31,42 @@ function readAppletFirebaseConfig(): AppletFirebaseConfig {
   }
 }
 
-function resolveTargetConfig(): { projectId: string; databaseId: string } {
+function isLocalEmulatorHost(value: string | undefined): boolean {
+  if (!value) return false;
+  return /^(localhost|127\.0\.0\.1|\[::1\]):\d{2,5}$/.test(value.trim());
+}
+
+export function resolveTargetConfig(): { projectId: string; databaseId: string; emulator: boolean } {
   const fileConfig = readAppletFirebaseConfig();
+  const emulator = process.env.FIREBASE_EMULATOR_MODE === 'true';
+  // Never inherit the production applet's named database when running local emulators.
+  const databaseId = emulator
+    ? DEFAULT_DATABASE_ID
+    : fileConfig.firestoreDatabaseId?.trim() || DEFAULT_DATABASE_ID;
+
+  if (emulator) {
+    const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || EMULATOR_PROJECT_ID;
+    if (projectId !== EMULATOR_PROJECT_ID) {
+      throw new Error('Mode emulator hanya boleh memakai projectId siskor-ski-emulator.');
+    }
+    if (!isLocalEmulatorHost(process.env.FIREBASE_AUTH_EMULATOR_HOST) ||
+        !isLocalEmulatorHost(process.env.FIRESTORE_EMULATOR_HOST)) {
+      throw new Error('Mode emulator wajib memakai Auth dan Firestore emulator pada localhost.');
+    }
+    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()) {
+      throw new Error('Credential service account dilarang pada mode emulator.');
+    }
+    return { projectId, databaseId, emulator: true };
+  }
+
   const envProjectId = process.env.FIREBASE_PROJECT_ID?.trim();
   const projectId = envProjectId || fileConfig.projectId?.trim() || DEFAULT_PROJECT_ID;
-  const databaseId = fileConfig.firestoreDatabaseId?.trim() || DEFAULT_DATABASE_ID;
-
   if (projectId !== DEFAULT_PROJECT_ID) {
     throw new Error(
       `Konfigurasi projectId Firebase tidak sesuai target (${projectId} !== ${DEFAULT_PROJECT_ID}).`
     );
   }
-
-  return { projectId, databaseId };
+  return { projectId, databaseId, emulator: false };
 }
 
 let cachedApp: App | null = null;
@@ -55,7 +79,7 @@ export function getFirebaseAdminApp(): App {
   }
 
   try {
-    const { projectId } = resolveTargetConfig();
+    const { projectId, emulator } = resolveTargetConfig();
     if (getApps().length > 0) {
       const existing = getApp();
       const existingProjectId = existing.options.projectId;
@@ -69,12 +93,14 @@ export function getFirebaseAdminApp(): App {
     }
 
     const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
-    const credential = serviceAccountJson
-      ? cert(JSON.parse(serviceAccountJson))
-      : applicationDefault();
+    const credential = emulator
+      ? undefined
+      : serviceAccountJson
+        ? cert(JSON.parse(serviceAccountJson))
+        : applicationDefault();
 
     cachedApp = initializeApp({
-      credential,
+      ...(credential ? { credential } : {}),
       projectId,
     });
     return cachedApp;
@@ -107,6 +133,6 @@ export function getAdminFirestore(): Firestore {
   return cachedDb;
 }
 
-export function getFirebaseTargetInfo(): { projectId: string; databaseId: string } {
+export function getFirebaseTargetInfo(): { projectId: string; databaseId: string; emulator: boolean } {
   return resolveTargetConfig();
 }

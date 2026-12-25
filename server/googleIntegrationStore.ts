@@ -81,8 +81,13 @@ function clientCredentials() {
   };
 }
 
+export function isValidGoogleEmail(value: string | undefined): boolean {
+  return typeof value === 'string' &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
 export async function beginGoogleOAuth(uid: string, expectedEmail?: string): Promise<string> {
-  if (!expectedEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(expectedEmail)) {
+  if (!isValidGoogleEmail(expectedEmail)) {
     throw new Error('Identitas Google belum terverifikasi pada sesi Firebase. Hubungkan ulang akun Google lalu coba lagi.');
   }
   const state = crypto.randomBytes(32).toString('base64url');

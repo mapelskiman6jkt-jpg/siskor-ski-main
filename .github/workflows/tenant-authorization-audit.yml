@@ -1,0 +1,52 @@
+name: Tenant authorization checks (audit branch only)
+
+on:
+  push:
+    branches:
+      - audit/gas-feature-preservation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-auth-audit
+  cancel-in-progress: true
+
+jobs:
+  tenant-authorization:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+        with:
+          ref: audit/gas-feature-preservation
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: Run tenant authorization unit tests
+        run: npm run test:tenant-authorization
+      - name: Run Firestore tenant repository tests
+        run: npm run test:firestore-tenant-repository
+      - name: Run Firebase target safety tests
+        run: npm run test:firebase-target-config
+      - name: Run isolated Firebase Auth and Firestore emulator smoke test
+        env:
+          FIREBASE_EMULATOR_MODE: "true"
+          FIREBASE_PROJECT_ID: siskor-ski-emulator
+        run: npx --yes firebase-tools emulators:exec --project siskor-ski-emulator --only auth,firestore "npm run test:firebase-emulator-smoke"
+      - name: Run Google OAuth email validation tests
+        run: npm run test:google-email-validation
+      - name: Run GAS Firebase identity gateway tests
+        run: npm run test:gas-identity-gateway
+      - name: Run GAS tenant authorization tests
+        run: npm run test:gas-tenant-authorization
+      - name: Run GAS legacy identity bridge tests
+        run: npm run test:gas-legacy-identity-bridge
+      - name: Run TypeScript validation
+        run: npm run lint
+      - name: Verify production frontend build
+        run: npm run build

@@ -20,6 +20,7 @@ import {
   acquireGradingLock,
   releaseGradingLock,
 } from './server/authMiddleware.ts';
+import { createSchoolContextRouter } from './server/schoolContextRouter.ts';
 import { parseRosterAndTemplateFiles } from './server/parsers.ts';
 import {
   processAndGradeAssignments,
@@ -180,6 +181,9 @@ app.get('/api/integrations/google/callback', async (req, res) => {
 // Workspace Authentication & Isolation Middleware for all /api/* routes
 // ---------------------------------------------------------------------------
 app.use('/api', requireAuth);
+
+// Read-only school context; membership and role are resolved from verified UID.
+app.use('/api/schools', createSchoolContextRouter());
 
 // Per-user Google OAuth connection management. Tokens are encrypted at rest
 // and scoped to the verified Firebase UID by googleIntegrationStore.

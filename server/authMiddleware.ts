@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { getAdminAuth } from './firebaseAdmin.ts';
+import { getAdminAuth, getFirebaseTargetInfo } from './firebaseAdmin.ts';
 
 declare global {
   namespace Express {
@@ -94,7 +94,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   try {
     const decoded = await getAdminAuth().verifyIdToken(token, false);
-    if (!decoded?.uid || decoded.aud !== 'siskor-ski') {
+    const expectedProjectId = getFirebaseTargetInfo().projectId;
+    if (!decoded?.uid || decoded.aud !== expectedProjectId) {
       res.status(401).json({ error: 'Identitas akun tidak valid untuk aplikasi SISKOR-SKI.' });
       return;
     }
