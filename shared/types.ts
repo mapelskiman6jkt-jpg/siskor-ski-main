@@ -74,6 +74,12 @@ export interface TimestampCandidate {
 
 export interface SubmissionItem {
   id: string;
+  /** Legacy React submission fields retained for backward-compatible workspace hydration. */
+  fileName?: string;
+  submittedAtWIB?: string;
+  isLate?: boolean;
+  score?: number | null;
+  notes?: string;
   sourceFileName: string;
   studentNameRaw: string;
   matchedStudentName: string | null;
