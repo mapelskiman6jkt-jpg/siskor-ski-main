@@ -9,7 +9,6 @@ function harness(rows) {
   vm.createContext(context);
   vm.runInContext(source, context);
   context.sksTenantRows_ = name => rows[name] || [];
-  context.sksGetConfiguredTenantSpreadsheet_ = () => ({});
   return context;
 }
 const active = { status: 'ACTIVE' };
