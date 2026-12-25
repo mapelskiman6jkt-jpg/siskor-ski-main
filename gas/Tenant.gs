@@ -191,3 +191,57 @@ function sksBuildTenantContext_(params) {
   };
 }
 
+// Secure v2 action dispatcher. It is deliberately separate from the legacy
+// handleRequest_() and must never fall through to legacy username/role handlers.
+function sksHandleSecureAction_(params) {
+  var input = params && typeof params === 'object' && !Array.isArray(params) ? params : {};
+  var action = String(input.action || '').trim();
+  try {
+    if (action === 'ping') {
+      return { ok: true, data: { service: 'siskor-gas-v2', status: 'available' } };
+    }
+    if (action === 'tenant_context') {
+      return sksBuildTenantContext_(input);
+    }
+    return { ok: false, error: { code: 'ACTION_NOT_MIGRATED', message: 'Aksi belum tersedia pada router aman.' } };
+  } catch (err) {
+    var raw = String(err && err.message || 'INTERNAL_ERROR');
+    var match = raw.match(/^([A-Z_]+):/);
+    var code = match ? match[1] : 'REQUEST_REJECTED';
+    var safeMessage = code === 'UNAUTHENTICATED' ? 'Identitas tidak valid atau sesi telah berakhir.' :
+      code === 'FORBIDDEN' ? 'Akses tidak diizinkan untuk akun ini.' :
+      code === 'NOT_FOUND' ? 'Data yang diminta tidak ditemukan.' :
+      code === 'BAD_REQUEST' ? 'Parameter permintaan tidak valid.' :
+      code === 'BACKEND_NOT_CONFIGURED' || code === 'TENANT_DATABASE_NOT_CONFIGURED' || code === 'TENANT_DATABASE_UNAVAILABLE' ? 'Layanan belum dikonfigurasi oleh pengelola.' :
+      'Permintaan tidak dapat diproses.';
+    return { ok: false, error: { code: code, message: safeMessage } };
+  }
+}
+
+// Parse only a bounded JSON POST body or ordinary GET parameters. This helper
+// returns data only; deployment adapters must serialize it without enabling CORS
+// wildcards or exposing legacy routes.
+function sksParseSecureRequest_(event) {
+  var e = event && typeof event === 'object' ? event : {};
+  var params = e.parameter && typeof e.parameter === 'object' ? e.parameter : {};
+  var method = String(e.httpMethod || 'GET').toUpperCase();
+  if (method === 'GET') return params;
+  if (method !== 'POST') throw new Error('BAD_REQUEST: Metode permintaan tidak didukung.');
+  var contents = e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '';
+  if (!contents || contents.length > 50000) throw new Error('BAD_REQUEST: Isi permintaan kosong atau terlalu besar.');
+  var parsed;
+  try { parsed = JSON.parse(contents); }
+  catch (_) { throw new Error('BAD_REQUEST: Isi POST harus berupa JSON yang valid.'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('BAD_REQUEST: Bentuk JSON tidak valid.');
+  return parsed;
+}
+
+function sksHandleSecureEvent_(event) {
+  try { return sksHandleSecureAction_(sksParseSecureRequest_(event)); }
+  catch (err) {
+    var raw = String(err && err.message || 'BAD_REQUEST');
+    var match = raw.match(/^([A-Z_]+):/);
+    return { ok: false, error: { code: match ? match[1] : 'BAD_REQUEST', message: 'Permintaan tidak valid.' } };
+  }
+}
+
