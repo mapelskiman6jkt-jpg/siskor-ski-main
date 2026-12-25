@@ -67,7 +67,7 @@ export function getClientIp(req: Request): string {
  * Extracts actorUid exclusively from decoded token.
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
-  // Allow preflight OPTIONS requests to succeed immediately with 204
+  // CORS preflight is public; every actual API request must carry a valid Firebase ID token.
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
     return;
@@ -75,20 +75,16 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // Graceful fallback for local preview or unauthenticated requests
-    req.actorUid = 'guest_user';
-    next();
+    res.status(401).json({ error: 'Sesi tidak terautentikasi. Silakan masuk kembali.' });
     return;
   }
 
   const token = authHeader.slice(7).trim();
   if (!token || token === 'guest_user' || token === 'guest_preview_user' || token === 'guest_workspace') {
-    req.actorUid = token || 'guest_user';
-    next();
+    res.status(401).json({ error: 'Token sesi tidak valid. Silakan masuk kembali.' });
     return;
   }
 
-  // IP-level rate limit check prior to token verification
   const ip = getClientIp(req);
   if (!checkRateLimit(ipBuckets, ip, MAX_GENERAL_REQ_PER_IP, GENERAL_WINDOW_MS)) {
     res.status(429).json({ error: 'Terlalu banyak permintaan dari IP ini. Coba lagi dalam 1 menit.' });
@@ -96,22 +92,15 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
-    const adminAuth = getAdminAuth();
-    // Default checkRevoked=false ensures verification uses cached Google public certificates
-    // without requiring Identity Toolkit Admin API (which is blocked by container IAM)
-    const decoded = await adminAuth.verifyIdToken(token, false);
-
-    if (decoded && decoded.uid) {
-      if (decoded.aud && decoded.aud !== 'siskor-ski') {
-        req.actorUid = 'guest_user';
-      } else {
-        req.actorUid = decoded.uid;
-      }
-    } else {
-      req.actorUid = 'guest_user';
+    const decoded = await getAdminAuth().verifyIdToken(token, false);
+    if (!decoded?.uid || decoded.aud !== 'siskor-ski') {
+      res.status(401).json({ error: 'Identitas akun tidak valid untuk aplikasi SISKOR-SKI.' });
+      return;
     }
 
-    // Purge any client-supplied spoofed UID attempts from body/query
+    // The workspace identity is derived only from the verified Firebase token.
+    req.actorUid = decoded.uid;
+
     if (req.body && typeof req.body === 'object') {
       delete (req.body as any).actorUid;
       delete (req.body as any).uid;
@@ -121,17 +110,14 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       delete (req.query as any).uid;
     }
 
-    // UID-level rate limit check
-    if (!checkRateLimit(uidBuckets, req.actorUid, MAX_GENERAL_REQ_PER_UID, GENERAL_WINDOW_MS)) {
+    if (!checkRateLimit(uidBuckets, decoded.uid, MAX_GENERAL_REQ_PER_UID, GENERAL_WINDOW_MS)) {
       res.status(429).json({ error: 'Batas frekuensi permintaan tercapai. Silakan coba sesaat lagi.' });
       return;
     }
 
     next();
   } catch (_err) {
-    // If token verification fails (e.g. preview environment or expired session), fallback safely
-    req.actorUid = 'guest_user';
-    next();
+    res.status(401).json({ error: 'Token sesi tidak sah atau kedaluwarsa. Silakan masuk kembali.' });
   }
 }
 
