@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getAdminFirestore } from './firebaseAdmin.ts';
+import type { Transaction } from 'firebase-admin/firestore';
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -110,7 +111,7 @@ export async function completeGoogleOAuth(state: string, code: string): Promise<
   }
   const stateHash = crypto.createHash('sha256').update(state).digest('hex');
   const stateRef = stateCollection().doc(stateHash);
-  const stateData = await getAdminFirestore().runTransaction(async (transaction) => {
+  const stateData = await getAdminFirestore().runTransaction(async (transaction: Transaction) => {
     const stateSnap = await transaction.get(stateRef);
     if (!stateSnap.exists) throw new Error('Sesi koneksi Google tidak ditemukan atau sudah digunakan.');
     const data = stateSnap.data()!;
