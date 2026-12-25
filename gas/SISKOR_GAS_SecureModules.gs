@@ -372,7 +372,10 @@ function sksHandleSecureAction_(params) {
 function sksParseSecureRequest_(event) {
   var e = event && typeof event === 'object' ? event : {};
   var params = e.parameter && typeof e.parameter === 'object' ? e.parameter : {};
-  var method = String(e.httpMethod || 'GET').toUpperCase();
+  // Apps Script Web App event objects do not reliably expose httpMethod.
+  // Infer POST from postData when the entrypoint does not pass an explicit method.
+  var inferredMethod = e.httpMethod || e.method || (e.postData && typeof e.postData.contents === 'string' ? 'POST' : 'GET');
+  var method = String(inferredMethod).toUpperCase();
   if (method === 'GET') return params;
   if (method !== 'POST') throw new Error('BAD_REQUEST: Metode permintaan tidak didukung.');
   var contents = e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '';
