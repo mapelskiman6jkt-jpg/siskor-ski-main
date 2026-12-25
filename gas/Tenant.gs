@@ -204,6 +204,13 @@ function sksHandleSecureAction_(params) {
     if (action === 'tenant_context') {
       return sksBuildTenantContext_(input);
     }
+    if (action === 'grade_update') {
+      // The principal is resolved from the verified Firebase token and active
+      // school membership. Client-supplied uid/role fields are never authority.
+      var principal = sksRequireTenantContext_(input);
+      var gradeResult = sksUpdateTenantSubmissionGrade_(principal, input);
+      return { ok: true, data: gradeResult };
+    }
     return { ok: false, error: { code: 'ACTION_NOT_MIGRATED', message: 'Aksi belum tersedia pada router aman.' } };
   } catch (err) {
     var raw = String(err && err.message || 'INTERNAL_ERROR');
