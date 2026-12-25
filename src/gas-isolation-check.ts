@@ -106,7 +106,7 @@ crossBtn.addEventListener('click', async () => {
           : 'GAGAL — ' + operation + ' ditolak dengan alasan tak terduga: ' + showError(error));
       }
     }
-    const ownRead: any = await runGasIsolationTest('isolation_test_read', { testKey, targetUid: uid });
+    const ownRead: any = await runGasIsolationTest('isolation_test_read', { testKey, targetUid: uid }, gasUrl());
     const unchanged = ownRead?.ok === true && ownRead?.data?.found === true && ownRead.data.value === ownValue;
     outcomes.push(unchanged
       ? 'LULUS — data milik sendiri tetap utuh setelah percobaan silang.'
