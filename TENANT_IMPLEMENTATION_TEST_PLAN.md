@@ -1,6 +1,6 @@
 # SISKOR-SKI — Tenant Implementation & Security Test Plan
 
-Status: **DESIGN / NOT IMPLEMENTED**  
+Status: **FOUNDATION IMPLEMENTED AND CI-TESTED; RUNTIME TENANT ROUTES NOT YET INTEGRATED**  
 Branch: `audit/gas-feature-preservation`  
 Scope: additive school tenant, membership, role, class authorization, migration safety, and runtime tests.  
 Non-goals: no merge to main, no production deployment, no destructive migration, no removal of existing features.
@@ -414,7 +414,7 @@ The next additive implementation checkpoint is complete on `audit/gas-feature-pr
 
 ### 13.1 Firestore adapter test coverage added
 
-A dedicated fake-Firestore test suite has now been added at `scripts/test-firestore-tenant-repository.ts`. It checks valid school reads, malformed school/membership rejection, exact membership identity and status handling, and filtering/rejection of cross-school, wrong-UID, inactive, invalid-role, and blank-class assignments. The audit workflow now runs this suite as a separate step. Its result is pending; do not count these tests as passed until the new workflow completes successfully.
+A dedicated fake-Firestore test suite has now been added at `scripts/test-firestore-tenant-repository.ts`. It checks valid school reads, malformed school/membership rejection, exact membership identity and status handling, and filtering/rejection of cross-school, wrong-UID, inactive, invalid-role, and blank-class assignments. The audit workflow now runs this suite as a separate step. The pending status in this original checkpoint was superseded by workflow run `51786103484`: all 5 adapter tests passed. See section 13.3.
 
 
 ### 13.2 Existing-class verification hardening
@@ -422,3 +422,33 @@ A dedicated fake-Firestore test suite has now been added at `scripts/test-firest
 A further authorization gap was identified during review: the original class-access helper allowed a school administrator through without proving that the requested class document existed. The additive tenant repository now includes `getSchoolClass(schoolId, classId)`, reading only `schools/{schoolId}/classes/{classId}` and validating exact school/class IDs, non-empty name, and class status. The new `requireExistingSchoolClass` helper rejects missing, mismatched, blank, or archived classes before a route grants class-level access. A test now covers the Admin Sekolah case. This helper must be called by any future class-scoped route; the existing helper alone is not sufficient for school-admin class access.
 
 The Firestore adapter suite also now checks class document identity and status. These new checks are included in the audit workflow; their CI result is pending at this checkpoint. No existing endpoint uses this new code yet.
+
+
+### 13.3 Latest audit CI result and runtime integration gate — 2026-12-25
+
+**Verified workflow:** [run 51786103484](https://github.com/mapelskiman6jkt-jpg/siskor-ski-main/actions/runs/51786103484), commit `751e302f098e8938f180b4e114f4860e652be594`, branch `audit/gas-feature-preservation`, conclusion `success`.
+
+Exact results from the job log:
+
+- Tenant authorization: **11 passed, 0 failed**.
+- Firestore tenant repository: **5 passed, 0 failed**.
+- TypeScript validation (`tsc --noEmit`): **passed**.
+- The new class-existence gate is included in the passing tests.
+- `package.json` was compared against `main`: the audit branch adds the two tenant test scripts; existing app scripts were not removed or replaced.
+
+**Newly confirmed environment blocker before staging/runtime integration:**
+
+- `server/firebaseAdmin.ts` currently fixes the Firebase project ID to `siskor-ski` and rejects any different project ID. This is a deliberate safety guard for the current target, but it means a separate Firebase staging project cannot be selected through configuration yet.
+- The audit workflow uses Node 22 while several resolved Firebase client packages report an engine requirement of Node `>=24.12.0`. The workflow still passes, but this compatibility warning must be reviewed before choosing a runtime upgrade.
+- Dependency installation reports 4 vulnerabilities (1 moderate, 3 high). No automatic force-upgrade was run.
+- No staging Firebase project, Auth test accounts, school fixtures, or live memberships have been provisioned by this work.
+
+**Next safe implementation sequence:**
+
+1. Add a test-only Firebase Emulator Suite path or an explicitly allowlisted staging project configuration. It must fail closed if it targets production unexpectedly; production project selection must remain unchanged.
+2. Prove Firebase Auth token verification and Firestore reads against that isolated test target before enabling any school route.
+3. Add a separate, read-only school context endpoint behind existing `requireAuth`; it must derive UID only from `req.actorUid`, resolve role from Firestore membership, and leave all `/api/workspace/*` routes untouched.
+4. Add endpoint-level positive/negative tests, then role-specific read routes, then write workflows in separate waves.
+5. Only after staging cross-account tests and feature regressions pass can Stage 3 be called ready.
+
+**Current gate status:** foundation unit tests and TypeScript are green; Firestore/Auth runtime isolation, route integration, staging fixtures, feature regression, and final review remain open. Stage 3 is **not yet ready to run**. No production Firestore documents, rules, workspace data, secrets, or deployments were changed.
