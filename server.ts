@@ -73,6 +73,15 @@ import {
   getWorkspaceJobsSnapshot,
   runSingleSubmissionReplacement,
 } from './server/jobQueueManager.ts';
+import {
+  createBankQuestion,
+  deleteBankQuestion,
+  getBankQuestion,
+  listBankQuestions,
+  QuestionBankBadRequestError,
+  QuestionBankNotFoundError,
+  updateBankQuestion,
+} from './server/questionBankStore.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -343,6 +352,61 @@ app.delete('/api/rubrics/:rubricId', async (req, res) => {
   } catch (err: any) {
     const status = err instanceof NotFoundError ? 404 : 400;
     res.status(status).json({ error: err?.message || 'Gagal menghapus rubrik.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Central Question Bank (Workspace-Scoped)
+// ---------------------------------------------------------------------------
+app.get('/api/question-bank', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const filters: Record<string, string> = {};
+    for (const key of ['className', 'chapter', 'topic', 'semester', 'questionType', 'difficulty', 'year', 'creator', 'status']) {
+      const value = req.query[key];
+      if (typeof value === 'string' && value.trim()) filters[key] = value.trim();
+    }
+    res.json(await listBankQuestions(uid, filters));
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal memuat Bank Soal.' });
+  }
+});
+
+app.get('/api/question-bank/:questionId', async (req, res) => {
+  try {
+    res.json(await getBankQuestion(req.actorUid!, req.params.questionId));
+  } catch (err: any) {
+    const status = err instanceof QuestionBankNotFoundError ? 404 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memuat soal.' });
+  }
+});
+
+app.post('/api/question-bank', async (req, res) => {
+  try {
+    const created = await createBankQuestion(req.actorUid!, req.body || {});
+    res.status(201).json(created);
+  } catch (err: any) {
+    const status = err instanceof QuestionBankBadRequestError ? 400 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal menyimpan soal.' });
+  }
+});
+
+app.put('/api/question-bank/:questionId', async (req, res) => {
+  try {
+    res.json(await updateBankQuestion(req.actorUid!, req.params.questionId, req.body || {}));
+  } catch (err: any) {
+    const status = err instanceof QuestionBankNotFoundError ? 404 : err instanceof QuestionBankBadRequestError ? 409 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memperbarui soal.' });
+  }
+});
+
+app.delete('/api/question-bank/:questionId', async (req, res) => {
+  try {
+    await deleteBankQuestion(req.actorUid!, req.params.questionId);
+    res.json({ ok: true, deletedId: req.params.questionId });
+  } catch (err: any) {
+    const status = err instanceof QuestionBankNotFoundError ? 404 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal menghapus soal.' });
   }
 });
 
