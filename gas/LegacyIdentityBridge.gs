@@ -96,6 +96,10 @@ function sksListTenantProfiles_(principal) {
     return String(member.schoolId) === principal.schoolId &&
       String(member.status || '').toUpperCase() === 'ACTIVE';
   });
+  var activeStudentUids = {};
+  members.forEach(function(member) {
+    if (String(member.role || '').toLowerCase() === 'student') activeStudentUids[String(member.uid)] = true;
+  });
   var allowedUids = {};
   if (principal.role === 'school_admin') {
     members.forEach(function(member) { allowedUids[String(member.uid)] = true; });
@@ -112,7 +116,8 @@ function sksListTenantProfiles_(principal) {
     sksTenantRows_('StudentEnrollments').forEach(function(row) {
       if (String(row.schoolId) === principal.schoolId &&
           assignedClassIds[String(row.classId)] &&
-          String(row.status || '').toUpperCase() === 'ACTIVE') {
+          String(row.status || '').toUpperCase() === 'ACTIVE' &&
+          activeStudentUids[String(row.studentUid)]) {
         allowedUids[String(row.studentUid)] = true;
       }
     });
