@@ -259,6 +259,7 @@ function sksListTenantTasksAndSubmissions_(principal) {
     var classId = String(link.classId || '');
     var studentUid = String(link.studentUid || '');
     if (!submissionId || !assignmentSet[assignmentId] || !classIds[classId]) return;
+    if (String(allowedAssignmentIds[assignmentId].classId) !== classId) return;
     if (principal.role === 'student' && studentUid !== principal.uid) return;
     if (principal.role === 'teacher') {
       var enrolled = sksTenantRows_('StudentEnrollments').filter(function(row) {
