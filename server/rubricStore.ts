@@ -1,4 +1,5 @@
 import { getAdminFirestore } from './firebaseAdmin.ts';
+import type { QueryDocumentSnapshot, Transaction } from 'firebase-admin/firestore';
 import type { RubricDefinition, RubricCriterion, RubricLevel } from '../shared/rubricTypes.ts';
 import { formatNowWIB } from './deadlineEngine.ts';
 
@@ -140,7 +141,7 @@ export async function saveRubricWithVersionCheck(
 
   const now = formatNowWIB();
 
-  const savedRubric = await db.runTransaction(async (tx) => {
+  const savedRubric = await db.runTransaction(async (tx: Transaction) => {
     const snap = await tx.get(rubricRef);
     let currentVersion = 1;
     let createdAt = now;
@@ -198,7 +199,7 @@ export async function loadRubrics(actorUid: string): Promise<RubricDefinition[]>
   if (snap.empty) {
     return [];
   }
-  return snap.docs.map((d) => d.data() as RubricDefinition);
+  return snap.docs.map((d: QueryDocumentSnapshot) => d.data() as RubricDefinition);
 }
 
 export async function loadSingleRubric(
