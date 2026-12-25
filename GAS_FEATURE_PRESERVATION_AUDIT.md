@@ -829,3 +829,60 @@ Catatan: daftar di atas berasal dari pencarian literal pemanggilan aksi pada ked
 - Perubahan Code.gs, spreadsheet, aplikasi, atau deployment: **TIDAK ADA**.
 - Tahap 3: **TETAP DIBLOKIR** sampai identitas, tenant, role, dan ownership dirancang serta diuji.
 
+
+
+## 13. Audit lanjutan seluruh route API dan batas isolasi saat ini
+
+Pemeriksaan statis tambahan: `server.ts` (1461 baris), `server/authMiddleware.ts`, `server/workspaceStore.ts`, `server/rubricStore.ts`, `server/questionBankStore.ts`, `server/jobQueueManager.ts`, dan `server/googleIntegrationStore.ts`.
+
+### A. Inventaris route API yang ditemukan
+
+- Identitas/integrasi: `/api/health`, Google OAuth callback, connect, status, disconnect.
+- Workspace: bootstrap, detail siswa, hapus kelas, hapus laporan.
+- Antrean: daftar, buat pekerjaan, batalkan, hapus riwayat selesai.
+- Rubrik: list, detail, create, update, delete.
+- Bank soal: list, detail, create, update, delete, import.
+- Data penilaian: upload/replace roster, replace tugas, grade assignments, upload/replace ASAS, recalculate, AI command, assign unmatched submission.
+- Ekspor: file tunggal, DOCX, ZIP seluruh/kelas.
+- Static SPA fallback.
+
+Semua route API setelah Google OAuth callback berada di bawah `app.use('/api', requireAuth)`. Callback OAuth memang publik karena dipanggil Google; state acak sekali pakai dan masa berlaku 10 menit mengikat callback ke UID yang memulai koneksi.
+
+### B. Hal yang sudah benar untuk isolasi workspace pribadi
+
+1. `requireAuth` mewajibkan Bearer Firebase ID token dan memverifikasi token melalui Firebase Admin.
+2. UID berasal dari token terverifikasi, bukan field UID yang dikirim klien; body/query `uid` dan `actorUid` dihapus.
+3. Store utama menggunakan jalur `workspaces/{uid}/...`; rubrik, bank soal, antrean, kelas, submission, laporan, dan integrasi Google diberi UID pada operasi store.
+4. File Drive diambil menggunakan OAuth token yang disimpan di `workspaces/{uid}/integrations/google`, bukan satu token Drive global.
+5. Firestore rules default-deny; jalur baca/tulis aplikasi dimaksudkan melalui backend Admin SDK.
+
+Ini mendukung isolasi antar-UID untuk workspace pribadi yang diperiksa. Ini **belum** membuktikan isolasi sekolah, karena saat ini belum ada pemeriksaan membership sekolah/role/kelas.
+
+### C. Temuan dan batasan yang perlu ditutup
+
+| Temuan | Dampak | Tindakan sebelum portal multi-peran |
+|---|---|---|
+| `verifyIdToken(token, false)` | Pemeriksaan pencabutan token tidak diminta pada setiap verifikasi. | Tentukan kebijakan revocation untuk akun dinonaktifkan/keluar; uji waktu pencabutan dan biaya pemeriksaan. |
+| Tidak ada School/Tenant/Membership/Role pada principal request | Setiap UID hanya menjadi pemilik workspace pribadi; tidak bisa memodelkan Guru mengakses kelas yang ditugaskan atau siswa membaca tugas kelasnya. | Tambah principal sekolah dan otorisasi membership server-side, bukan sekadar mengubah path database. |
+| `/api/health` berada sebelum middleware autentikasi | Endpoint publik mengungkap status konfigurasi Gemini dan jumlah kunci serta statistik rotasi. Nilai kunci tidak terlihat dikirim di endpoint ini, tetapi informasi operasional tetap terekspos. | Tinjau ulang field publik; pisahkan health publik minimal dari diagnostik admin terautentikasi. |
+| CORS mengizinkan origin `*` | Semua origin browser dapat mencoba memanggil API; Bearer token tetap diperlukan, sehingga ini bukan bukti bypass autentikasi. | Setelah domain produksi ditetapkan, gunakan allowlist origin dan tetap pertahankan preflight yang diperlukan. |
+| Rate limit disimpan dalam Map memori proses | Counter hilang saat proses restart dan tidak dibagi antar-instance. Header `x-forwarded-for` dipakai sebagai IP pertama. | Jika multi-instance/produksi, gunakan limiter terdistribusi dan konfigurasi proxy tepercaya; jangan mengandalkan limiter ini sebagai satu-satunya proteksi. |
+| Recalculate menerima `updatedAsasScore`, patch timestamp, dan alasan dari klien | UID membatasi perubahan ke workspace pemanggil, tetapi server belum mempunyai peran guru/otorisasi sekolah untuk membuktikan siapa yang boleh mengoreksi nilai. | Saat membership sekolah ditambahkan, validasi role + kelas + catatan audit pada server. |
+| Upload jobs menerima roster/template JSON dari request | Dalam model sekarang, data tetap masuk ke workspace UID sendiri; tetapi payload klien bukan roster sekolah yang telah disahkan. | Untuk portal sekolah, roster harus berasal dari data kelas terotorisasi atau proses impor admin; jangan percaya payload siswa menentukan identitas/kelas. |
+| Penguncian antrean dan kelas memakai Map lokal | Aman sebagai koordinasi dalam satu proses, tidak menjadi lock terdistribusi antar-instance. | Gunakan transaksi/lease Firestore atau mekanisme terdistribusi jika server berjalan lebih dari satu instance. |
+
+### D. Catatan khusus recalculation dan kepemilikan
+
+Fungsi `recalculateStudentWithAudit` membaca kelas dan siswa dari path workspace UID yang terverifikasi. Patch timestamp hanya diterapkan ke submission yang sudah ada pada siswa tersebut; fungsi tidak menerima nilai infografis baru dari payload patch. Nilai ASAS yang diberikan ke fungsi memang berasal dari request, lalu dipakai menghitung ulang nilai rapor. Untuk aplikasi pribadi saat ini, pembatas UID mencegah UID lain mengubah workspace tersebut. Namun ketika data kelas menjadi milik sekolah dan dibagikan ke beberapa guru, pemeriksaan UID saja tidak cukup: harus ada otorisasi guru pada kelas itu, validasi rentang/nilai ASAS, dan jejak audit yang mencatat identitas anggota sekolah.
+
+### E. Status cakupan audit route
+
+- Route API terdaftar dari deklarasi route pada `server.ts`: **YA**.
+- Middleware Firebase wajib pada API selain health dan callback OAuth: **YA, berdasarkan urutan middleware**.
+- Workspace pribadi per UID: **didukung pola kode pada store yang diperiksa**.
+- Portal sekolah multi-role: **belum tersedia / belum terbukti**.
+- Pengujian runtime dua UID: **belum dijalankan**.
+- Uji role guru/siswa/admin dan pembatasan kelas: **belum dapat dijalankan karena model membership belum ada**.
+- Tidak ada perubahan kode runtime, database, secret, atau deployment dalam audit lanjutan ini.
+
+**Kesimpulan:** fondasi autentikasi workspace pribadi sudah ada, tetapi jangan menyebut aplikasi sudah siap untuk akun Admin/Guru/Siswa satu sekolah. Tahap 3 tetap ditahan sampai model tenant dan membership diterapkan secara additive, lalu uji negatif lintas akun dan lintas peran lulus.
