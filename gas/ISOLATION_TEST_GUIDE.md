@@ -45,6 +45,8 @@ Aksi yang tersedia:
 
 `targetUid` wajib sama persis dengan UID yang diverifikasi dari token. Mengirim UID pengguna lain harus ditolak sebelum spreadsheet uji dibuka. Aksi cleanup hanya menghapus baris milik UID pemanggil.
 
+Setelah halaman uji tersedia di GitHub Pages, masukkan URL `/exec` deployment uji pada kolom **URL deployment GAS khusus pengujian**. Jangan masukkan URL deployment produksi. Halaman ini sengaja meminta URL uji secara terpisah dan tidak memakai `VITE_GAS_WEB_APP_URL` produksi.
+
 ## 6. Matriks pengujian dua sesi
 
 Gunakan satu `testKey` acak yang sama (minimal 8 karakter) di kedua sesi.
