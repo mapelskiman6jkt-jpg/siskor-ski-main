@@ -158,7 +158,10 @@ var SISKOR_TENANT_SHEETS_ = {
   StudentEnrollments: ['schoolId','classId','studentUid','status','effectiveFrom','effectiveTo','createdAt'],
   GradeAudit: ['eventId','schoolId','classId','studentUid','submissionId','actorUid','action','beforeJson','afterJson','createdAt'],
   GradeMutationRequests: ['requestId','schoolId','submissionId','actorUid','status','beforeJson','afterJson','createdAt','updatedAt'],
-  PlatformOperators: ['uid','status','createdAt','createdBy']
+  PlatformOperators: ['uid','status','createdAt','createdBy'],
+  LegacyIdentityLinks: ['schoolId','uid','legacyUserId','status','createdAt','createdBy'],
+  AssignmentTenantLinks: ['schoolId','assignmentId','classId','teacherUid','status'],
+  SubmissionTenantLinks: ['schoolId','submissionId','assignmentId','classId','studentUid','status']
 };
 
 function sksTenantEnsureSchema_() {
