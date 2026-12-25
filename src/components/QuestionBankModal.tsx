@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Plus, Search, Trash2, X, Save, Loader2, Pencil, RefreshCw } from 'lucide-react';
-import { apiDeleteJson, apiGetJson, apiPostJson, apiPutJson } from '../lib/apiClient';
+import { apiDeleteJson, apiGetJson, apiPostFormData, apiPostJson, apiPutJson } from '../lib/apiClient';
 
 type QType = 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
 type Question = {
@@ -33,6 +33,10 @@ export function QuestionBankModal({ isOpen, onClose, classNames = [] }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [driveUrl, setDriveUrl] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importReport, setImportReport] = useState<any>(null);
+
 
   const load = async () => {
     setLoading(true); setError('');
@@ -67,6 +71,27 @@ export function QuestionBankModal({ isOpen, onClose, classNames = [] }: {
     } catch (e: any) { setError(e?.message || 'Gagal menyimpan soal.'); }
     finally { setSaving(false); }
   };
+  const runImport = async (file?: File) => {
+    setImporting(true); setError(''); setSuccess(''); setImportReport(null);
+    try {
+      const fd = new FormData();
+      if (file) fd.append('file', file);
+      else fd.append('sourceUrl', driveUrl.trim());
+      const report = await apiPostFormData<any>('/api/question-bank/import', fd);
+      setImportReport(report);
+      setSuccess(report.message || 'Impor selesai.');
+      setDriveUrl('');
+      await load();
+    } catch (e: any) { setError(e?.message || 'Impor soal gagal.'); }
+    finally { setImporting(false); }
+  };
+  const downloadTemplate = () => {
+    const headers = ['Soal','Kelas','Bab','Materi','Semester','Jenis Soal','Kesulitan','Tahun','Pilihan Jawaban','Kunci Jawaban','Pembahasan','Bobot','Pembuat','Status'];
+    const example = ['Jelaskan peran Dinasti Abbasiyah.','X','Bab 1','Berdirinya Dinasti Abbasiyah','Ganjil','Esai','Sedang',String(new Date().getFullYear()),'','Pedoman jawaban memuat latar belakang dan tokoh penting.','Jawaban memuat latar belakang dan tokoh penting.','10','Guru SKI','Aktif'];
+    const csv = [headers,example].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const blob = new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='Template_Bank_Soal_SISKOR.csv'; a.click(); URL.revokeObjectURL(url);
+  };
   const remove = async (q: Question) => {
     if (!window.confirm('Hapus soal ini dari Bank Soal? Tindakan ini tidak dapat dibatalkan.')) return;
     try { await apiDeleteJson(`/api/question-bank/${encodeURIComponent(q.questionId)}`); setSuccess('Soal dihapus.'); if (editingId === q.questionId) beginNew(); await load(); }
@@ -83,6 +108,16 @@ export function QuestionBankModal({ isOpen, onClose, classNames = [] }: {
       <div className="overflow-y-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.9fr)] gap-4">
         <section className="space-y-3 min-w-0">
           <div className="flex flex-wrap gap-2 items-center justify-between"><h3 className="font-bold text-sm">Koleksi Soal ({filtered.length})</h3><button type="button" onClick={beginNew} className="px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold inline-flex gap-1.5 items-center"><Plus className="w-4 h-4"/>Soal Baru</button></div>
+          <div className="rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50/70 dark:bg-teal-950/20 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-teal-900 dark:text-teal-200">Impor soal dari file atau Google Drive</p><button type="button" onClick={downloadTemplate} className="text-[11px] underline text-teal-800 dark:text-teal-300">Unduh template CSV</button></div>
+            <input type="url" value={driveUrl} onChange={e=>setDriveUrl(e.target.value)} placeholder="Tempel tautan Google Drive / Docs / Sheets (akses Viewer)" className="w-full p-2.5 rounded-lg border bg-white dark:bg-slate-900 text-xs"/>
+            <div className="flex flex-wrap gap-2 items-center">
+              <button type="button" disabled={importing||!driveUrl.trim()} onClick={()=>void runImport()} className="px-3 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold disabled:opacity-40">{importing?'Mengimpor...':'Impor dari tautan'}</button>
+              <label className="px-3 py-2 rounded-lg border border-teal-700 text-teal-800 dark:text-teal-300 text-xs font-semibold cursor-pointer">{importing?'Memproses...':'Pilih file XLSX / XLS / CSV / DOCX'}<input type="file" accept=".xlsx,.xls,.csv,.docx" className="hidden" disabled={importing} onChange={e=>{const f=e.target.files?.[0];if(f)void runImport(f);e.currentTarget.value='';}}/></label>
+            </div>
+            <p className="text-[10px] text-slate-500">Tautan Google harus dapat diakses oleh siapa saja yang memiliki link. File maksimal 20 MB dan 1.000 soal per impor. Untuk DOCX, soal harus disusun dalam tabel dengan baris pertama sebagai judul kolom.</p>
+            {importReport&&<div className="rounded-lg bg-white dark:bg-slate-900 p-2 text-[11px] space-y-1"><p className="font-semibold">{importReport.message}</p>{importReport.rejected?.length>0&&<details><summary className="cursor-pointer text-rose-700">Lihat {importReport.rejected.length} baris yang ditolak</summary><ul className="list-disc pl-5 mt-1 space-y-1">{importReport.rejected.map((x:any,i:number)=><li key={i}>Baris {x.sourceRow}: {x.reason}</li>)}</ul></details>}</div>}
+          </div>
           <div className="relative"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari teks soal, bab, atau materi..." className="w-full pl-9 pr-3 py-2.5 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-sm"/></div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <select value={classFilter} onChange={e=>setClassFilter(e.target.value)} className="p-2 rounded-lg border bg-white dark:bg-slate-900 text-xs"><option value="">Semua kelas</option>{Array.from(new Set([...classNames,...rows.map(q=>q.className)])).sort().map(v=><option key={v}>{v}</option>)}</select>
