@@ -1102,3 +1102,20 @@ Butir yang belum ditetapkan: siapa pemegang Super Admin platform, apakah Admin S
 ### 16.7 Batas pekerjaan dan gerbang
 
 Peta endpoint ini tidak mengubah endpoint yang ada dan tidak mengaktifkan role sekolah. **Tidak ada perubahan runtime, Firestore, secret, atau deployment pada langkah ini.** Sebelum implementasi diperlukan keputusan kebijakan §15.8 dan spesifikasi test fixture. Tahap 3 tetap ditahan sampai uji runtime dan regresi benar-benar dijalankan serta lulus.
+
+
+---
+
+## 17. Latest tenant foundation checkpoint — 2026-12-25
+
+The owner-approved initial tenant policies are recorded in the tenant implementation plan. The additive tenant authorization foundation and read-only Firestore adapter are present on the audit branch only.
+
+**Latest confirmed CI:** workflow run [51786103484](https://github.com/mapelskiman6jkt-jpg/siskor-ski-main/actions/runs/51786103484) completed successfully for commit `751e302f098e8938f180b4e114f4860e652be594`: 11 authorization tests passed, 5 Firestore adapter tests passed, and TypeScript validation passed.
+
+**Important boundary:** this is not a live multi-account or production security test. No tenant route is integrated, no school/membership records are provisioned, and no existing workspace/grade/export/GAS route has been migrated. The new helpers and adapter are currently standalone.
+
+**Environment gate found during the next-step review:** `server/firebaseAdmin.ts` is hard-locked to Firebase project `siskor-ski`; a separate staging project cannot yet be selected. Before any route integration, add and test an isolated Firebase Emulator Suite path or a strictly allowlisted staging project path. Do not weaken the existing production project guard or point test fixtures at production.
+
+The CI install also reports Firebase package engine warnings under Node 22 (some packages request Node >=24.12.0) and 4 dependency vulnerabilities (1 moderate, 3 high). These require a separate compatibility/security review; no force upgrade has been applied.
+
+**Stage 3 status: BLOCKED.** Continue on the audit branch with isolated emulator/staging configuration, endpoint tests, and read-only route design. Do not merge, deploy, change Firestore rules, create production school data, or alter existing application features without the required release gates and explicit approval.
