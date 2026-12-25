@@ -400,7 +400,8 @@ function sksParseSecureRequest_(event) {
 
 function sksHandleSecureEvent_(event) {
   try {
-    var method = String(event && event.httpMethod || 'GET').toUpperCase();
+    var method = String(event && (event.httpMethod || event.method) ||
+    (event && event.postData && typeof event.postData.contents === 'string' ? 'POST' : 'GET')).toUpperCase();
     var params = sksParseSecureRequest_(event);
     // Legacy Code.gs can forward a namespaced action without colliding with
     // its existing action names. The secureAction value is still allowlisted below.
