@@ -9,7 +9,11 @@ const headers = {
   Users:['id','username','password','role','name','nisn','className','subjects','mustChangePass','createdAt'],
   SchoolMembers:['schoolId','uid','role','status'],
   ClassAssignments:['schoolId','classId','teacherUid','status'],
-  StudentEnrollments:['schoolId','classId','studentUid','status']
+  StudentEnrollments:['schoolId','classId','studentUid','status'],
+  Assignments:['id','title','type','className','subject','teacherUsername','dueDate','maxScore','rubric','formId','formUrl','editUrl','questionsJson','createdAt'],
+  Submissions:['id','assignmentId','studentUsername','studentName','className','answerText','fileUrl','fileId','fileName','fileSize','score','feedback','status','submittedAt','gradedAt','cleanedUp'],
+  AssignmentTenantLinks:['schoolId','assignmentId','classId','teacherUid','status'],
+  SubmissionTenantLinks:['schoolId','submissionId','assignmentId','classId','studentUid','status']
 };
 function makeSheet(columns, records) {
   const rows=[columns,...records.map(record=>columns.map(key=>record[key] ?? ''))];
@@ -88,4 +92,50 @@ test('school admin sees only active members of own school',()=>{
  const result=harness(data).sksListTenantProfiles_({uid:'admin1',schoolId:'school-a',role:'school_admin'});
  assert.equal(result.data.profiles.some(p=>p.uid==='outside'),false);
  assert.equal(result.data.profiles.some(p=>p.uid==='disabled'),false);
+});
+
+const taskData = {
+ SchoolMembers: memberRows,
+ ClassAssignments:[{schoolId:'school-a',classId:'X-A',teacherUid:teacher,status:'ACTIVE'}],
+ StudentEnrollments:[
+  {schoolId:'school-a',classId:'X-A',studentUid:studentA,status:'ACTIVE'},
+  {schoolId:'school-a',classId:'X-B',studentUid:studentB,status:'ACTIVE'}
+ ],
+ AssignmentTenantLinks:[
+  {schoolId:'school-a',assignmentId:'A1',classId:'X-A',teacherUid:teacher,status:'ACTIVE'},
+  {schoolId:'school-a',assignmentId:'A2',classId:'X-B',teacherUid:'firebase-u2',status:'ACTIVE'}
+ ],
+ SubmissionTenantLinks:[
+  {schoolId:'school-a',submissionId:'S1',assignmentId:'A1',classId:'X-A',studentUid:studentA,status:'ACTIVE'},
+  {schoolId:'school-a',submissionId:'S2',assignmentId:'A2',classId:'X-B',studentUid:studentB,status:'ACTIVE'}
+ ],
+ Assignments:[
+  {id:'A1',title:'Tugas kelas X-A',type:'TASK',className:'X-A',subject:'SKI',dueDate:'2026-12-30',maxScore:100,rubric:'Rubrik A',formUrl:'',questionsJson:'[]'},
+  {id:'A2',title:'Tugas kelas X-B',type:'TASK',className:'X-B',subject:'SKI',dueDate:'2026-12-30',maxScore:100,rubric:'Rubrik B',formUrl:'',questionsJson:'[]'}
+ ],
+ Submissions:[
+  {id:'S1',assignmentId:'A1',studentName:'Murid 1',answerText:'Jawaban A',fileUrl:'https://drive.example/a',fileName:'a.pdf',fileSize:12,score:90,feedback:'Baik',status:'GRADED',submittedAt:'2026-12-25'},
+  {id:'S2',assignmentId:'A2',studentName:'Murid 2',answerText:'Jawaban B',fileUrl:'https://drive.example/b',fileName:'b.pdf',fileSize:13,score:80,feedback:'Baik',status:'GRADED',submittedAt:'2026-12-25'}
+ ]
+};
+test('teacher task and submission reads are limited to assigned class and enrolled students',()=>{
+ const result=harness(taskData).sksListTenantTasksAndSubmissions_({uid:teacher,schoolId:'school-a',role:'teacher'});
+ assert.deepEqual(Array.from(result.data.assignments,a=>a.id),['A1']);
+ assert.deepEqual(Array.from(result.data.submissions,s=>s.id),['S1']);
+ assert.equal(result.data.submissions[0].score,90);
+});
+test('student task and submission reads are limited to own active enrollment and submission',()=>{
+ const result=harness(taskData).sksListTenantTasksAndSubmissions_({uid:studentA,schoolId:'school-a',role:'student'});
+ assert.deepEqual(Array.from(result.data.assignments,a=>a.id),['A1']);
+ assert.deepEqual(Array.from(result.data.submissions,s=>s.id),['S1']);
+});
+test('school admin task reads remain within active school classes',()=>{
+ const result=harness(taskData).sksListTenantTasksAndSubmissions_({uid:'admin1',schoolId:'school-a',role:'school_admin'});
+ assert.deepEqual(Array.from(result.data.assignments,a=>a.id).sort(),['A1','A2']);
+ assert.deepEqual(Array.from(result.data.submissions,s=>s.id).sort(),['S1','S2']);
+});
+test('task bridge returns empty and not-ready when ownership mapping sheets are absent',()=>{
+ const result=harness({}).sksListTenantTasksAndSubmissions_({uid:teacher,schoolId:'school-a',role:'teacher'});
+ assert.equal(result.data.migrationReady,false);
+ assert.equal(result.data.assignments.length,0);
 });
