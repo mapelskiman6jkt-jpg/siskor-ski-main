@@ -540,6 +540,7 @@
   </div>
 
   <script>
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec';
     const MAX_STUDENT_FILE_BYTES = 5 * 1024 * 1024;
     const QUEUE_TEXT = 'Masih dalam antrian penilaian mohon ditunggu';
     const LETTERS = ['A', 'B', 'C', 'D', 'E'];
@@ -1505,8 +1506,11 @@
     function escapeAttr(s) { return String(s || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;'); }
 
     (function init() {
-      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || '');
-      if (savedUrl) appState.gasUrl = savedUrl;
+      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || DEFAULT_GAS_URL);
+      if (savedUrl) {
+        appState.gasUrl = savedUrl;
+        if (!localStorage.getItem(STORAGE.GAS_URL)) localStorage.setItem(STORAGE.GAS_URL, savedUrl);
+      }
 
       // Tangkap parameter ?examId=... dari Exambro
       const params = new URLSearchParams(window.location.search);
