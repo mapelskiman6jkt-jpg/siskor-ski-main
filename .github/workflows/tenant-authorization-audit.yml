@@ -42,3 +42,5 @@ jobs:
         run: npm run test:google-email-validation
       - name: Run TypeScript validation
         run: npm run lint
+      - name: Verify production frontend build
+        run: npm run build
