@@ -5,6 +5,7 @@ import {
   signInAnonymously,
   GoogleAuthProvider,
   linkWithPopup,
+  signInWithPopup,
   onAuthStateChanged,
   indexedDBLocalPersistence,
   browserLocalPersistence,
@@ -127,5 +128,19 @@ export async function linkCurrentWorkspaceToGoogle(): Promise<{ email: string | 
   provider.setCustomParameters({ prompt: 'select_account' });
 
   const result = await linkWithPopup(user, provider);
+  return { email: result.user.email, uid: result.user.uid };
+}
+
+/**
+ * Signs in to an existing Google-linked workspace on a different browser/device.
+ * This intentionally changes the active Firebase user; callers should reload
+ * the workspace after the user confirms switching accounts.
+ */
+export async function signInToGoogleWorkspace(): Promise<{ email: string | null; uid: string }> {
+  const provider = new GoogleAuthProvider();
+  provider.addScope('email');
+  provider.addScope('profile');
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const result = await signInWithPopup(auth, provider);
   return { email: result.user.email, uid: result.user.uid };
 }
