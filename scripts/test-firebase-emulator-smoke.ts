@@ -5,6 +5,7 @@ import { getAdminAuth, getAdminFirestore, getFirebaseTargetInfo } from '../serve
 import { createFirestoreTenantRepository } from '../server/firestoreTenantRepository.ts';
 import { requireAuth } from '../server/authMiddleware.ts';
 import { createSchoolContextRouter } from '../server/schoolContextRouter.ts';
+import { deleteRubricMaster, loadRubrics, loadSingleRubric, saveRubricWithVersionCheck } from '../server/rubricStore.ts';
 import {
   requireExistingSchoolClass,
   requireGradeEditAccess,
@@ -93,6 +94,40 @@ async function main(): Promise<void> {
     ]);
 
     const repository = createFirestoreTenantRepository(db);
+
+    // Verify actual per-UID workspace storage isolation using the same Firestore emulator.
+    const isolationRubricId = `${suffix}-private-rubric`;
+    const rubricPayload = {
+      rubricId: isolationRubricId,
+      title: 'Rubrik pribadi guru uji',
+      description: 'Data uji isolasi workspace.',
+      criteria: [{
+        id: 'content',
+        name: 'Kesesuaian isi',
+        description: 'Kriteria uji.',
+        weight: 100,
+        scaleMin: 0,
+        scaleMax: 100,
+        levels: [{ score: 100, label: 'Sangat baik', description: 'Memenuhi kriteria.' }],
+      }],
+      version: 1,
+    };
+    try {
+      await saveRubricWithVersionCheck(teacherUid, rubricPayload);
+      const teacherRubrics = await loadRubrics(teacherUid);
+      const adminRubrics = await loadRubrics(adminUid);
+      assert.ok(teacherRubrics.some((item) => item.rubricId === isolationRubricId));
+      assert.ok(!adminRubrics.some((item) => item.rubricId === isolationRubricId));
+      await assert.rejects(
+        () => loadSingleRubric(adminUid, isolationRubricId),
+        (error: unknown) => error instanceof Error && error.name === 'NotFoundError'
+      );
+      await deleteRubricMaster(teacherUid, isolationRubricId);
+    } catch (error) {
+      await deleteRubricMaster(teacherUid, isolationRubricId).catch(() => undefined);
+      throw error;
+    }
+
 
     // Exercise the real Express authentication middleware and school context route.
     const api = express();
