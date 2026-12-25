@@ -185,7 +185,7 @@ app.use('/api', requireAuth);
 // and scoped to the verified Firebase UID by googleIntegrationStore.
 app.get('/api/integrations/google/connect', async (req, res) => {
   try {
-    const authorizationUrl = await beginGoogleOAuth(req.actorUid!);
+    const authorizationUrl = await beginGoogleOAuth(req.actorUid!, req.actorEmail);
     res.json({ authorizationUrl });
   } catch (err: any) {
     res.status(503).json({ error: err?.message || 'Konfigurasi OAuth Google belum siap.' });
