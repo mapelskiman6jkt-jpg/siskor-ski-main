@@ -167,3 +167,120 @@ function sksListTenantProfiles_(principal) {
   });
   return { ok: true, data: { profiles: profiles } };
 }
+
+
+/**
+ * Read-only task/submission bridge. Ownership links are operator-provisioned
+ * after review; legacy username/className fields are never authorization data.
+ *
+ * Required sheets:
+ * AssignmentTenantLinks(schoolId,assignmentId,classId,teacherUid,status)
+ * SubmissionTenantLinks(schoolId,submissionId,assignmentId,classId,studentUid,status)
+ */
+function sksListTenantTasksAndSubmissions_(principal) {
+  if (!principal || !principal.uid || !principal.schoolId ||
+      ['school_admin','teacher','student'].indexOf(principal.role) < 0) {
+    throw new Error('UNAUTHENTICATED: Principal tenant wajib terverifikasi.');
+  }
+  var ss = sksGetConfiguredTenantSpreadsheet_();
+  var assignmentLinksSheet = ss.getSheetByName('AssignmentTenantLinks');
+  var submissionLinksSheet = ss.getSheetByName('SubmissionTenantLinks');
+  if (!assignmentLinksSheet || !submissionLinksSheet) {
+    return { ok: true, data: { assignments: [], submissions: [], migrationReady: false } };
+  }
+  var assignmentsSheet = ss.getSheetByName('Assignments');
+  var submissionsSheet = ss.getSheetByName('Submissions');
+  if (!assignmentsSheet || !submissionsSheet) {
+    return { ok: true, data: { assignments: [], submissions: [], migrationReady: false } };
+  }
+  var assignmentLinks = sksReadSheetObjects_(assignmentLinksSheet).filter(function(link) {
+    return String(link.schoolId) === principal.schoolId &&
+      String(link.status || '').toUpperCase() === 'ACTIVE';
+  });
+  var submissionLinks = sksReadSheetObjects_(submissionLinksSheet).filter(function(link) {
+    return String(link.schoolId) === principal.schoolId &&
+      String(link.status || '').toUpperCase() === 'ACTIVE';
+  });
+  var classIds = {};
+  if (principal.role === 'school_admin') {
+    sksTenantRows_('SchoolClasses').forEach(function(klass) {
+      if (String(klass.schoolId) === principal.schoolId && sksTenantActive_(klass.status)) classIds[String(klass.classId)] = true;
+    });
+  } else if (principal.role === 'teacher') {
+    sksTenantRows_('ClassAssignments').forEach(function(row) {
+      if (String(row.schoolId) === principal.schoolId && String(row.teacherUid) === principal.uid &&
+          sksTenantActive_(row.status)) classIds[String(row.classId)] = true;
+    });
+  } else {
+    sksTenantRows_('StudentEnrollments').forEach(function(row) {
+      if (String(row.schoolId) === principal.schoolId && String(row.studentUid) === principal.uid &&
+          sksTenantActive_(row.status)) classIds[String(row.classId)] = true;
+    });
+  }
+
+  var allowedAssignmentIds = {};
+  assignmentLinks.forEach(function(link) {
+    var id = String(link.assignmentId || '');
+    var classId = String(link.classId || '');
+    if (!id || !classId || !classIds[classId]) return;
+    if (principal.role === 'teacher' && String(link.teacherUid) !== principal.uid) return;
+    if (principal.role === 'student') {
+      var enrollment = sksTenantRows_('StudentEnrollments').filter(function(row) {
+        return String(row.schoolId) === principal.schoolId && String(row.classId) === classId &&
+          String(row.studentUid) === principal.uid && sksTenantActive_(row.status);
+      });
+      if (enrollment.length !== 1) return;
+    }
+    allowedAssignmentIds[id] = link;
+  });
+  var assignmentRows = sksReadSheetObjects_(assignmentsSheet);
+  var assignments = [];
+  Object.keys(allowedAssignmentIds).forEach(function(id) {
+    var mapped = assignmentLinks.filter(function(link) { return String(link.assignmentId) === id; });
+    var records = assignmentRows.filter(function(row) { return String(row.id) === id; });
+    if (mapped.length !== 1 || records.length !== 1) return;
+    var row = records[0];
+    assignments.push({
+      id: String(row.id || ''), title: String(row.title || ''), type: String(row.type || ''),
+      classId: String(mapped[0].classId || ''), subject: String(row.subject || ''),
+      dueDate: String(row.dueDate || ''), maxScore: Number(row.maxScore || 100),
+      rubric: String(row.rubric || ''), formUrl: String(row.formUrl || ''),
+      questionsJson: String(row.questionsJson || '[]'), createdAt: String(row.createdAt || '')
+    });
+  });
+
+  var assignmentSet = {};
+  Object.keys(allowedAssignmentIds).forEach(function(id) { assignmentSet[id] = true; });
+  var submissionRows = sksReadSheetObjects_(submissionsSheet);
+  var submissions = [];
+  submissionLinks.forEach(function(link) {
+    var submissionId = String(link.submissionId || '');
+    var assignmentId = String(link.assignmentId || '');
+    var classId = String(link.classId || '');
+    var studentUid = String(link.studentUid || '');
+    if (!submissionId || !assignmentSet[assignmentId] || !classIds[classId]) return;
+    if (principal.role === 'student' && studentUid !== principal.uid) return;
+    if (principal.role === 'teacher') {
+      var enrolled = sksTenantRows_('StudentEnrollments').filter(function(row) {
+        return String(row.schoolId) === principal.schoolId && String(row.classId) === classId &&
+          String(row.studentUid) === studentUid && sksTenantActive_(row.status);
+      });
+      if (enrolled.length !== 1) return;
+    }
+    var sameIdLinks = submissionLinks.filter(function(other) { return String(other.submissionId) === submissionId; });
+    var sameIdRows = submissionRows.filter(function(row) { return String(row.id) === submissionId; });
+    if (sameIdLinks.length !== 1 || sameIdRows.length !== 1 ||
+        String(sameIdRows[0].assignmentId) !== assignmentId) return;
+    var row = sameIdRows[0];
+    submissions.push({
+      id: submissionId, assignmentId: assignmentId, studentUid: studentUid,
+      studentName: String(row.studentName || ''), classId: classId,
+      answerText: String(row.answerText || ''), fileUrl: String(row.fileUrl || ''),
+      fileName: String(row.fileName || ''), fileSize: Number(row.fileSize || 0),
+      score: row.score === '' ? null : Number(row.score), feedback: String(row.feedback || ''),
+      status: String(row.status || ''), submittedAt: String(row.submittedAt || ''),
+      gradedAt: String(row.gradedAt || '')
+    });
+  });
+  return { ok: true, data: { assignments: assignments, submissions: submissions, migrationReady: true } };
+}
