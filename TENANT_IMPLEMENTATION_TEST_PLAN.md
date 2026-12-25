@@ -410,3 +410,8 @@ The next additive implementation checkpoint is complete on `audit/gas-feature-pr
 9. [ ] Final diff/security review and explicit owner approval before any production rollout.
 
 **Decision:** Stage 3 is still blocked. Do not merge this branch, deploy a school tenant feature, change Firestore rules, create production tenant records, or alter existing grading/queue/export endpoints until gates 4–9 are satisfied. Continue only with additive tests and isolated staging work.
+
+
+### 13.1 Firestore adapter test coverage added
+
+A dedicated fake-Firestore test suite has now been added at `scripts/test-firestore-tenant-repository.ts`. It checks valid school reads, malformed school/membership rejection, exact membership identity and status handling, and filtering/rejection of cross-school, wrong-UID, inactive, invalid-role, and blank-class assignments. The audit workflow now runs this suite as a separate step. Its result is pending; do not count these tests as passed until the new workflow completes successfully.
