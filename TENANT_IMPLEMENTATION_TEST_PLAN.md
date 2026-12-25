@@ -236,3 +236,100 @@ A failed test blocks the corresponding wave. No fallback to client-side-only fil
 - [ ] Feature regression passed.
 
 **Conclusion:** this plan is an implementation specification only. It does not claim tenant roles are implemented or tests are passing. Stage 3 remains blocked until policy decisions are confirmed and the implementation can be tested on staging.
+
+
+---
+
+## 11. Repository-specific implementation impact map (verified against current branch)
+
+This section maps the design to the actual current code. It is a technical review, not an authorization to edit these runtime files.
+
+### 11.1 Current ownership boundaries found
+
+| File / module | Current behavior | Tenant transition requirement |
+|---|---|---|
+| `server/authMiddleware.ts` | Verifies Firebase token and sets `req.actorUid` / `req.actorEmail`; strips client `uid` and `actorUid`. | Preserve token verification. Add a separate optional school principal resolver after authentication; do not replace actor UID with school ID. |
+| `server/workspaceStore.ts` | Main data access under `workspaces/{uid}`; classes, roster, assessment, reports and audit data are workspace-scoped. | Keep this as the personal-workspace adapter. Add school-scoped repository functions separately; do not silently reinterpret UID as schoolId. |
+| `server/rubricStore.ts` | Rubrics stored per UID workspace. | Introduce explicit scope/owner metadata for new school rubrics; keep personal rubrics readable by their owner. Do not copy/merge automatically. |
+| `server/questionBankStore.ts` | Collection path is `workspaces/{uid}/questionBank`; creator is currently a descriptive field. | Add school scope only through a new repository contract; creator text must not grant access. |
+| `server/jobQueueManager.ts` | Queue state and grading jobs carry UID/workspace context; processing reads workspace rosters/assessments and rubrics. | Every job must carry immutable owner scope (personal UID or schoolId), actor UID, and authorized class IDs. Queue worker must re-check current membership before reading/writing school data. |
+| `shared/types.ts` | Contains assessment, roster, submission, grade and job data types; no school membership principal types found. | Add tenant types in a separate file first to avoid broad changes to protected domain types. |
+| `firebase-blueprint.json` | Defines personal workspace entities; no school membership entities found in inspected blueprint. | Add separate school entities/collections; preserve all existing entity definitions. |
+| `server.ts` | Express routes use `req.actorUid` and personal workspace stores. | Add school routes or explicit school-context handlers; do not globally reinterpret existing personal routes. Each migrated endpoint needs a reviewed authorization wrapper. |
+
+### 11.2 Safe additive file plan
+
+Initial implementation should create new modules, not rewrite existing domain stores:
+
+- `shared/tenantTypes.ts`: School, Membership, SchoolRole, MembershipStatus, ClassAssignment, SchoolPrincipal and audit event types.
+- `server/tenantStore.ts`: Firestore reads/writes for schools, memberships and class assignments only; no writes to legacy workspace collections.
+- `server/tenantAuthorization.ts`: principal resolution and reusable role/class/student access checks.
+- `server/tenantAuditStore.ts`: append-only audit events for membership, class assignment, grading and export access.
+- `scripts/test-tenant-authorization.ts`: unit tests using a fake repository for role and membership policy.
+- `scripts/test-school-tenant-isolation.ts`: staging-only API tests with two schools and four roles.
+
+Existing `scripts/test-tenant-isolation.ts` remains as a personal UID isolation test. Do not rename it or weaken its assertions.
+
+### 11.3 Store contract before any route migration
+
+A repository must accept an explicit scope object rather than a raw UID string whose meaning could become ambiguous:
+
+```ts
+type DataScope =
+  | { kind: 'personal'; uid: string }
+  | { kind: 'school'; schoolId: string; actorUid: string; classIds: string[] };
+```
+
+For school scope, the repository must enforce tenant/class filters itself. It must not trust the caller to pre-filter arrays in the browser. A school-scoped repository must never fall back to `workspaces/{actorUid}` silently when a school record is missing.
+
+### 11.4 Queue and background processing controls
+
+The grading queue is a background boundary and cannot rely only on the HTTP request's initial permission check.
+
+- Persist scope kind, schoolId (when school-scoped), actorUid, classId, and assignment ID with each job.
+- Before a job starts and before committing grade results, re-resolve active membership and class assignment.
+- If membership is suspended or class assignment removed, pause/fail the job safely; do not commit results.
+- Ensure queue list, cancel, retry, cleanup and worker snapshots use the same scope filter.
+- Do not move existing personal queue records into a school queue automatically.
+- Distributed lock/lease and multi-instance rate limits remain separate hardening work; an in-memory lock is not a cross-instance authorization boundary.
+
+### 11.5 Upload and export boundaries
+
+- Roster uploads must be authorized as an Admin/authorized roster manager operation. The uploaded names are roster data, not authenticated identities.
+- Assignment uploads and replacement must validate the target class and report ownership before parsing or enqueueing.
+- Student submission identity must be resolved from membership/enrollment; never trust submitted student name, class name or UID.
+- Exports must receive a server-resolved scope and filter records before building XLSX/DOCX/PDF/ZIP. ZIP inspection must assert no unauthorized class or tenant record is present.
+- File names, links, metadata, and document contents are evidence/data only; they do not establish account identity or school membership.
+
+### 11.6 Migration adapter and compatibility
+
+A first school pilot should create a new empty test tenant and test users. Do not import live legacy workspace records in the first runtime proof.
+
+For a later migration, build a read-only mapping manifest first:
+- legacyWorkspaceUid;
+- legacyClassId/className;
+- explicit target schoolId/classId;
+- explicit verified teacher/student UID mapping;
+- record counts and checksum;
+- unresolved/duplicate/conflicting records.
+
+Only a reviewed manifest can drive an idempotent copy. The old workspace remains the rollback source. Do not merge two anonymous/Google-linked UIDs automatically.
+
+### 11.7 Three policy items — recommended position, still owner approval required
+
+1. **Super Admin:** recommend no automatic human Super Admin account. Provision a platform operator explicitly with strong account protection and audit. This is a safe default, not an assignment of the role to the current user.
+2. **Admin Sekolah changing teacher grades:** recommend **no direct grade edit by Admin** by default. Admin may view school reports and manage accounts/classes. If correction is needed, Admin requests a correction; assigned teacher performs it, with before/after audit. An owner-approved exception could allow Admin override with mandatory reason and immutable audit.
+3. **Student class transfer:** recommend preserve old enrollment and historical grades as read-only history, end-date the old enrollment, and activate the new enrollment from an explicit effective date. Never rewrite old submissions to the new class.
+
+These recommendations are recorded for decision. They are **not** treated as approval to activate any role or behavior. Runtime implementation remains blocked on owner confirmation of the grade-correction policy and any required school-specific exceptions.
+
+### 11.8 Immediate next safe engineering step
+
+Before changing `server.ts` or any protected grading module:
+1. Implement only the pure tenant types and authorization helper against a fake repository.
+2. Add unit tests for every row in AUTH/TEN/ROLE/CLS/STU/MEM from section 5.
+3. Run typecheck and unit tests.
+4. Review the diff to confirm no existing workspace path, grading calculation, deadline rule, export engine, API key, or UI has changed.
+5. Only then add Firestore tenant storage and a staging-only provisioning path.
+
+No Firestore collection is created by this plan. No runtime file is changed by this document. No deployment or production data is touched.
