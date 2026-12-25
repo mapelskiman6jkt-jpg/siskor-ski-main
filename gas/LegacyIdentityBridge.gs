@@ -291,3 +291,153 @@ function sksListTenantTasksAndSubmissions_(principal) {
   });
   return { ok: true, data: { assignments: assignments, submissions: submissions, migrationReady: true } };
 }
+
+
+/**
+ * Secure grade mutation for the legacy Submissions sheet.
+ * This is an additive helper only: it is not routed from doPost and is not deployed.
+ * It never trusts browser-supplied role, UID, class, student, or teacher identity.
+ */
+function sksUpdateTenantSubmissionGrade_(principal, input) {
+  if (!principal || principal.role !== 'teacher' || !principal.uid || !principal.schoolId) {
+    throw new Error('FORBIDDEN: Hanya guru dengan identitas tenant terverifikasi yang boleh mengubah nilai.');
+  }
+  var data = input && typeof input === 'object' ? input : {};
+  var submissionId = String(data.submissionId || '').trim();
+  var requestId = String(data.requestId || '').trim();
+  var score = Number(data.score);
+  var feedback = String(data.feedback || '').trim();
+  if (!submissionId || submissionId.length > 160) throw new Error('BAD_REQUEST: Submission ID tidak valid.');
+  if (!/^[A-Za-z0-9._:-]{8,128}$/.test(requestId)) throw new Error('BAD_REQUEST: Request ID idempotensi wajib valid.');
+  if (!isFinite(score) || score < 0) throw new Error('BAD_REQUEST: Nilai harus berupa angka nol atau lebih.');
+  if (feedback.length > 5000) throw new Error('BAD_REQUEST: Umpan balik terlalu panjang.');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = sksGetConfiguredTenantSpreadsheet_();
+    var required = ['AssignmentTenantLinks','SubmissionTenantLinks','Assignments','Submissions',
+      'SchoolClasses','ClassAssignments','StudentEnrollments','SchoolMembers','GradeAudit','GradeMutationRequests'];
+    var sheets = {};
+    required.forEach(function(name) {
+      sheets[name] = ss.getSheetByName(name);
+      if (!sheets[name]) throw new Error('BACKEND_NOT_CONFIGURED: Data penilaian tenant belum disiapkan.');
+    });
+
+    var requests = sksReadSheetObjects_(sheets.GradeMutationRequests).filter(function(row) {
+      return String(row.requestId) === requestId;
+    });
+    if (requests.length) {
+      if (requests.length !== 1 || String(requests[0].schoolId) !== principal.schoolId ||
+          String(requests[0].actorUid) !== principal.uid ||
+          String(requests[0].submissionId) !== submissionId) {
+        throw new Error('FORBIDDEN: Request ID sudah digunakan untuk operasi lain.');
+      }
+      if (String(requests[0].status) === 'COMMITTED') {
+        return { ok: true, idempotent: true, submissionId: submissionId };
+      }
+      throw new Error('CONFLICT: Permintaan nilai sebelumnya belum selesai dan perlu verifikasi.');
+    }
+
+    var assignmentLinks = sksReadSheetObjects_(sheets.AssignmentTenantLinks).filter(function(row) {
+      return String(row.assignmentId) === String(sksReadSheetObjects_(sheets.SubmissionTenantLinks).filter(function(link) {
+        return String(link.submissionId) === submissionId && String(link.schoolId) === principal.schoolId &&
+          sksTenantActive_(link.status);
+      })[0] && sksReadSheetObjects_(sheets.SubmissionTenantLinks).filter(function(link) {
+        return String(link.submissionId) === submissionId && String(link.schoolId) === principal.schoolId &&
+          sksTenantActive_(link.status);
+      })[0].assignmentId || '');
+    });
+    var submissionLinks = sksReadSheetObjects_(sheets.SubmissionTenantLinks).filter(function(row) {
+      return String(row.submissionId) === submissionId && sksTenantActive_(row.status);
+    });
+    if (submissionLinks.length !== 1 || String(submissionLinks[0].schoolId) !== principal.schoolId) {
+      throw new Error('FORBIDDEN: Submission tidak terpetakan secara unik ke sekolah ini.');
+    }
+    var link = submissionLinks[0];
+    var assignmentId = String(link.assignmentId || '');
+    var classId = String(link.classId || '');
+    var studentUid = String(link.studentUid || '');
+    if (!assignmentId || !classId || !studentUid) throw new Error('FORBIDDEN: Pemetaan submission tidak lengkap.');
+
+    var allAssignmentLinks = sksReadSheetObjects_(sheets.AssignmentTenantLinks).filter(function(row) {
+      return String(row.assignmentId) === assignmentId && sksTenantActive_(row.status);
+    });
+    if (allAssignmentLinks.length !== 1 || String(allAssignmentLinks[0].schoolId) !== principal.schoolId ||
+        String(allAssignmentLinks[0].classId) !== classId || String(allAssignmentLinks[0].teacherUid) !== principal.uid) {
+      throw new Error('FORBIDDEN: Tugas bukan milik guru pengampu pada kelas ini.');
+    }
+    var classes = sksTenantRows_('SchoolClasses').filter(function(row) {
+      return String(row.schoolId) === principal.schoolId && String(row.classId) === classId && sksTenantActive_(row.status);
+    });
+    var assignments = sksReadSheetObjects_(sheets.Assignments).filter(function(row) {
+      return String(row.id) === assignmentId;
+    });
+    var submissions = sksReadSheetObjects_(sheets.Submissions).filter(function(row) {
+      return String(row.id) === submissionId && String(row.assignmentId) === assignmentId;
+    });
+    var teacherAssignments = sksTenantRows_('ClassAssignments').filter(function(row) {
+      return String(row.schoolId) === principal.schoolId && String(row.classId) === classId &&
+        String(row.teacherUid) === principal.uid && sksTenantActive_(row.status);
+    });
+    var studentMemberships = sksTenantRows_('SchoolMembers').filter(function(row) {
+      return String(row.schoolId) === principal.schoolId && String(row.uid) === studentUid &&
+        String(row.role).toLowerCase() === 'student' && sksTenantActive_(row.status);
+    });
+    var enrollments = sksTenantRows_('StudentEnrollments').filter(function(row) {
+      return String(row.schoolId) === principal.schoolId && String(row.classId) === classId &&
+        String(row.studentUid) === studentUid && sksTenantActive_(row.status);
+    });
+    if (classes.length !== 1 || assignments.length !== 1 || submissions.length !== 1 ||
+        teacherAssignments.length !== 1 || studentMemberships.length !== 1 || enrollments.length !== 1) {
+      throw new Error('FORBIDDEN: Kepemilikan tugas, guru, siswa, atau kelas tidak valid/ambigu.');
+    }
+    var maxScore = Number(assignments[0].maxScore || 100);
+    if (!isFinite(maxScore) || maxScore <= 0 || score > maxScore) {
+      throw new Error('BAD_REQUEST: Nilai melebihi batas maksimal tugas.');
+    }
+
+    var submissionSheet = sheets.Submissions;
+    var headers = submissionSheet.getRange(1, 1, 1, submissionSheet.getLastColumn()).getValues()[0].map(String);
+    var columns = {};
+    ['score','feedback','status','gradedAt'].forEach(function(name) {
+      var positions = [];
+      headers.forEach(function(header, index) { if (header === name) positions.push(index + 1); });
+      if (positions.length !== 1) throw new Error('BACKEND_NOT_CONFIGURED: Kolom penilaian legacy tidak sesuai.');
+      columns[name] = positions[0];
+    });
+    var before = {
+      score: submissions[0].score === '' ? null : Number(submissions[0].score),
+      feedback: String(submissions[0].feedback || ''),
+      status: String(submissions[0].status || ''),
+      gradedAt: String(submissions[0].gradedAt || '')
+    };
+    var now = new Date().toISOString();
+    var after = { score: score, feedback: feedback, status: 'GRADED', gradedAt: now };
+    var requestSheet = sheets.GradeMutationRequests;
+    requestSheet.appendRow([requestId, principal.schoolId, submissionId, principal.uid, 'PENDING',
+      JSON.stringify(before), JSON.stringify(after), now, now]);
+    var requestRow = requestSheet.getLastRow();
+
+    submissionSheet.getRange(submissions[0]._rowIndex, columns.score).setValue(score);
+    submissionSheet.getRange(submissions[0]._rowIndex, columns.feedback).setValue(feedback);
+    submissionSheet.getRange(submissions[0]._rowIndex, columns.status).setValue('GRADED');
+    submissionSheet.getRange(submissions[0]._rowIndex, columns.gradedAt).setValue(now);
+
+    sksAppendGradeAudit_(principal, {
+      classId: classId, studentUid: studentUid, submissionId: submissionId,
+      action: 'GRADE_UPDATE', before: before, after: after
+    });
+    var requestHeaders = requestSheet.getRange(1, 1, 1, requestSheet.getLastColumn()).getValues()[0].map(String);
+    var statusColumn = requestHeaders.indexOf('status') + 1;
+    var updatedAtColumn = requestHeaders.indexOf('updatedAt') + 1;
+    if (statusColumn < 1 || updatedAtColumn < 1) {
+      throw new Error('BACKEND_NOT_CONFIGURED: Kolom idempotensi tidak sesuai.');
+    }
+    requestSheet.getRange(requestRow, statusColumn).setValue('COMMITTED');
+    requestSheet.getRange(requestRow, updatedAtColumn).setValue(new Date().toISOString());
+    return { ok: true, idempotent: false, submissionId: submissionId, score: score, gradedAt: now };
+  } finally {
+    lock.releaseLock();
+  }
+}
