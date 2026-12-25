@@ -18,7 +18,8 @@
     "test:google-email-validation": "node --import tsx --test scripts/test-google-email-validation.ts",
     "test:gas-identity-gateway": "node --test scripts/test-gas-identity-gateway.mjs",
     "test:gas-tenant-authorization": "node --test scripts/test-gas-tenant-authorization.mjs",
-    "test:gas-legacy-identity-bridge": "node --test scripts/test-gas-legacy-identity-bridge.mjs"
+    "test:gas-legacy-identity-bridge": "node --test scripts/test-gas-legacy-identity-bridge.mjs",
+    "test:gas-grade-write": "node --test scripts/test-gas-grade-write.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
