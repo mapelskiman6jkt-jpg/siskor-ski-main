@@ -1194,3 +1194,11 @@ Karena itu, migrasi GAS dilakukan **secara aditif dan bertahap**, bukan menggant
 - Uji otomatis ditambah untuk cakupan Guru, Siswa, dan Admin Sekolah.
 - Fungsi ini belum dihubungkan ke doGet()/doPost() atau router legacy. Belum ada endpoint publik dan belum ada perubahan spreadsheet produksi.
 - Validasi CI untuk commit B4 masih harus dikonfirmasi; sampai hasilnya tersedia, implementasi ini berstatus ditambahkan, belum dinyatakan lulus CI.
+
+### B5 — Router aman GAS dengan penolakan default (25 Desember 2026)
+- Ditambahkan `sksHandleSecureAction_()` sebagai dispatcher terpisah dari `handleRequest_()` legacy.
+- Aksi yang diizinkan saat ini hanya `ping` (tanpa data sensitif) dan `tenant_context` (hasil baca-saja dengan scope role). Aksi legacy seperti login, get_admin_data, get_teacher_data, get_student_data, upsert_user, save_settings, publish_grade, dan process_ai_queue ditolak dengan `ACTION_NOT_MIGRATED`; tidak ada fallback ke handler lama.
+- Ditambahkan parser event GET/POST dengan batas body JSON 50 KB. GET hanya boleh untuk ping; aksi terautentikasi wajib POST agar Firebase ID token tidak diletakkan di URL.
+- Ditambahkan pengujian untuk allowlist/deny-by-default, parsing JSON, batas ukuran, metode, dan pencegahan token di URL.
+- Batas penting: fungsi ini belum menggantikan `doGet()`/`doPost()` lama dan belum menjadi endpoint aktif. Mengaktifkannya sekarang akan memutus alur lama; karena itu belum dilakukan.
+- Status CI commit terbaru belum tersedia: pemeriksaan workflow dan combined status untuk commit `0428575da79a78eb8ab112707bdf61fba69b9cdd` belum mengembalikan run/status. Jangan anggap tes terbaru lulus sebelum Actions berjalan dan hasilnya diperiksa.
