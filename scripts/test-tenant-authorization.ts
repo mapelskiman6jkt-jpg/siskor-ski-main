@@ -29,6 +29,7 @@ const assignments: ClassAssignmentRecord[] = [
 function repository(membership: SchoolMembershipRecord | null, rows = assignments): TenantRepository {
   return {
     async getSchool(id) { return id === schoolA.schoolId ? schoolA : null; },
+    async getSchoolClass(schoolId, classId) { return schoolId === 'school-a' && ['class-1', 'class-2'].includes(classId) ? { schoolId, classId, name: classId, status: 'active' } : null; },
     async getMembership(_schoolId, _uid) { return membership; },
     async listActiveClassAssignments() { return rows; },
   };
