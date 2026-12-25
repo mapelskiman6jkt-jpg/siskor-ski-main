@@ -70,7 +70,8 @@ test('grade audit requires assigned teacher and records before/after values', ()
   const calls = [];
   const c = harness({
     SchoolClasses: [{ schoolId: 'S1', classId: 'X', ...active }],
-    ClassAssignments: [{ schoolId: 'S1', classId: 'X', teacherUid: 'teacher-a', ...active }]
+    ClassAssignments: [{ schoolId: 'S1', classId: 'X', teacherUid: 'teacher-a', ...active }],
+    StudentEnrollments: [{ schoolId: 'S1', classId: 'X', studentUid: 'student-a', ...active }]
   });
   c.sksGetConfiguredTenantSpreadsheet_ = () => ({ getSheetByName: () => ({ appendRow: row => calls.push(row) }) });
   const teacher = { uid: 'teacher-a', schoolId: 'S1', role: 'teacher' };
@@ -81,6 +82,9 @@ test('grade audit requires assigned teacher and records before/after values', ()
   assert.equal(calls.length, 1);
   assert.match(calls[0][7], /70/);
   assert.match(calls[0][8], /85/);
+  assert.throws(() => c.sksAppendGradeAudit_(teacher, {
+    classId: 'X', studentUid: 'student-b', submissionId: 'sub-2'
+  }), /enrollment aktif/);
   assert.throws(() => c.sksAppendGradeAudit_({ uid: 'admin-a', schoolId: 'S1', role: 'school_admin' }, {
     classId: 'X', studentUid: 'student-a', submissionId: 'sub-1'
   }), /FORBIDDEN/);
