@@ -82,6 +82,7 @@ import {
   QuestionBankNotFoundError,
   updateBankQuestion,
 } from './server/questionBankStore.ts';
+import { parseQuestionBankImport } from './server/questionBankImport.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -407,6 +408,99 @@ app.delete('/api/question-bank/:questionId', async (req, res) => {
   } catch (err: any) {
     const status = err instanceof QuestionBankNotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal menghapus soal.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Import Bank Soal from uploaded files or public Google Drive/Docs/Sheets links
+// ---------------------------------------------------------------------------
+async function fetchPublicGoogleDriveFile(rawUrl: string): Promise<{ buffer: Buffer; fileName: string }> {
+  let input: URL;
+  try { input = new URL(rawUrl); } catch { throw new Error('Tautan Google Drive tidak valid.'); }
+  const host = input.hostname.toLowerCase();
+  if (!['drive.google.com','docs.google.com','sheets.google.com'].includes(host)) {
+    throw new Error('Untuk impor tautan, gunakan tautan Google Drive, Google Docs, atau Google Sheets.');
+  }
+  const id = input.pathname.match(/\/(?:file|document|spreadsheets)\/d\/([a-zA-Z0-9_-]+)/)?.[1]
+    || input.searchParams.get('id');
+  if (!id || !/^[a-zA-Z0-9_-]{10,}$/.test(id)) throw new Error('ID file tidak ditemukan pada tautan Google.');
+  let target: URL;
+  let fileName = 'bank-soal';
+  if (host === 'docs.google.com' && input.pathname.includes('/document/')) {
+    target = new URL(`https://docs.google.com/document/d/${id}/export?format=docx`);
+    fileName = 'bank-soal.docx';
+  } else if ((host === 'docs.google.com' || host === 'sheets.google.com') && input.pathname.includes('/spreadsheets/')) {
+    target = new URL(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`);
+    fileName = 'bank-soal.xlsx';
+  } else {
+    target = new URL(`https://drive.google.com/uc?export=download&id=${id}`);
+  }
+  let response: Response | undefined;
+  for (let attempt=0; attempt<5; attempt++) {
+    response = await fetch(target, { redirect: 'manual', headers: { 'User-Agent': 'SISKOR-SKI-QuestionBank-Importer/1.0' } });
+    if ([301,302,303,307,308].includes(response.status)) {
+      const location = response.headers.get('location');
+      if (!location) throw new Error('Google Drive mengembalikan pengalihan tanpa alamat tujuan.');
+      const next = new URL(location, target);
+      if (!['drive.google.com','docs.google.com','googleusercontent.com','drive.usercontent.google.com','docs.googleusercontent.com'].some(h => next.hostname === h || next.hostname.endsWith('.'+h))) {
+        throw new Error('Pengalihan unduhan ditolak demi keamanan.');
+      }
+      target = next;
+      continue;
+    }
+    break;
+  }
+  if (!response || !response.ok) throw new Error('File tidak dapat diunduh. Pastikan akses Google Drive diatur "Siapa saja yang memiliki link – Viewer".');
+  const contentType = response.headers.get('content-type') || '';
+  if (/text\/html/i.test(contentType)) throw new Error('Google mengembalikan halaman akses/konfirmasi, bukan file. Pastikan file dapat diakses publik dan gunakan tautan file yang benar.');
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.length || buffer.length > 20*1024*1024) throw new Error('Ukuran file kosong atau melebihi batas 20 MB.');
+  const disposition = response.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+  if (match) fileName = decodeURIComponent(match[1].replace(/"/g,''));
+  if (!/\.(xlsx|xls|csv|docx)$/i.test(fileName)) {
+    if (fileName==='bank-soal.docx' || fileName==='bank-soal.xlsx') { /* known Google export */ }
+    else if (/spreadsheet|excel/i.test(contentType)) fileName='bank-soal.xlsx';
+    else if (/wordprocessingml/i.test(contentType)) fileName='bank-soal.docx';
+    else throw new Error('Jenis file Google Drive tidak dikenali. Gunakan Google Docs, Google Sheets, XLSX, XLS, CSV, atau DOCX.');
+  }
+  return { buffer, fileName };
+}
+
+app.post('/api/question-bank/import', upload.single('file'), async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    let buffer: Buffer;
+    let fileName: string;
+    if (req.file) {
+      if (req.file.size > 20*1024*1024) { res.status(413).json({ error: 'Ukuran file maksimal 20 MB.' }); return; }
+      buffer = req.file.buffer;
+      fileName = req.file.originalname || 'bank-soal.xlsx';
+    } else if (typeof req.body?.sourceUrl === 'string' && req.body.sourceUrl.trim()) {
+      ({ buffer, fileName } = await fetchPublicGoogleDriveFile(req.body.sourceUrl.trim()));
+    } else {
+      res.status(400).json({ error: 'Unggah file atau masukkan tautan Google Drive/Docs/Sheets.' }); return;
+    }
+    const parsed = await parseQuestionBankImport(buffer, fileName);
+    if (parsed.length > 1000) { res.status(400).json({ error: 'Maksimal 1.000 soal per proses impor.' }); return; }
+    const imported: any[] = [];
+    const rejected: any[] = [];
+    for (const item of parsed) {
+      const { sourceRow, ...payload } = item;
+      try {
+        const created = await createBankQuestion(uid, payload);
+        imported.push({ sourceRow, questionId: created.questionId });
+      } catch (err: any) {
+        rejected.push({ sourceRow, reason: err?.message || 'Data soal tidak valid.' });
+      }
+    }
+    res.status(200).json({
+      ok: true, fileName, totalRows: parsed.length, importedCount: imported.length,
+      rejectedCount: rejected.length, imported, rejected,
+      message: `${imported.length} soal berhasil diimpor; ${rejected.length} baris perlu diperbaiki.`,
+    });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Impor Bank Soal gagal.' });
   }
 });
 
