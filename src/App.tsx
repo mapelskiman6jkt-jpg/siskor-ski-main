@@ -25,7 +25,7 @@ import {
   GlobalQueueBenchmark,
   GradingJobSummary,
   ManualSubmissionTimestampPatch,
-  StudentAssessment,
+  StudentGradeRow,
   SubmissionItem,
   TemplateSchema,
   UploadedFileReport,
@@ -317,7 +317,7 @@ async function extractAssignmentUnitsClientSide(
   return units;
 }
 
-function recomputeStudentGrades(student: StudentAssessment): StudentAssessment {
+function recomputeStudentGrades(student: StudentGradeRow): StudentGradeRow {
   const validInf = [student.inf1Score, student.inf2Score, student.inf3Score].filter(
     (v): v is number => typeof v === 'number' && Number.isFinite(v)
   );
