@@ -119,3 +119,48 @@ test('rejects score above assignment maximum and missing idempotency key',()=>{
  assert.throws(()=>context.sksUpdateTenantSubmissionGrade_(validPrincipal,{...validInput,score:101}),/maksimal/i);
  assert.throws(()=>context.sksUpdateTenantSubmissionGrade_(validPrincipal,{...validInput,requestId:''}),/idempotensi/i);
 });
+
+
+test('secure grade_update route derives principal from verified token and ignores client identity fields',()=>{
+ const {context}=harness();
+ let receivedPrincipal=null, receivedInput=null;
+ context.sksRequireTenantContext_=params=>{
+  assert.equal(params.schoolId,'school-a');
+  return validPrincipal;
+ };
+ context.sksUpdateTenantSubmissionGrade_=(principal,input)=>{
+  receivedPrincipal=principal;
+  receivedInput=input;
+  return {ok:true,score:88};
+ };
+ const result=context.sksHandleSecureAction_({
+  action:'grade_update',schoolId:'school-a',idToken:'verified-token',
+  uid:'attacker-uid',role:'school_admin',submissionId:'S1',requestId:'req-route-0001',score:88
+ });
+ assert.equal(result.ok,true);
+ assert.equal(result.data.score,88);
+ assert.equal(receivedPrincipal,validPrincipal);
+ assert.equal(receivedInput.uid,'attacker-uid');
+ assert.equal(receivedInput.role,'school_admin');
+});
+
+test('secure grade_update route rejects a school admin even if the browser claims teacher role',()=>{
+ const {context}=harness();
+ context.sksRequireTenantContext_=()=>({uid:'admin-uid',schoolId:'school-a',role:'school_admin'});
+ const result=context.sksHandleSecureAction_({
+  action:'grade_update',schoolId:'school-a',idToken:'verified-token',
+  uid:'teacher-uid',role:'teacher',submissionId:'S1',requestId:'req-route-0002',score:88
+ });
+ assert.equal(result.ok,false);
+ assert.equal(result.error.code,'FORBIDDEN');
+});
+
+test('secure grade_update is POST-only and unmigrated legacy actions remain denied',()=>{
+ const {context}=harness();
+ const getResult=context.sksHandleSecureEvent_({httpMethod:'GET',parameter:{action:'grade_update'}});
+ assert.equal(getResult.ok,false);
+ assert.equal(getResult.error.code,'METHOD_NOT_ALLOWED');
+ const legacyResult=context.sksHandleSecureAction_({action:'publish_grade'});
+ assert.equal(legacyResult.ok,false);
+ assert.equal(legacyResult.error.code,'ACTION_NOT_MIGRATED');
+});
