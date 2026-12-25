@@ -334,20 +334,16 @@ function sksUpdateTenantSubmissionGrade_(principal, input) {
         throw new Error('FORBIDDEN: Request ID sudah digunakan untuk operasi lain.');
       }
       if (String(requests[0].status) === 'COMMITTED') {
-        return { ok: true, idempotent: true, submissionId: submissionId };
+        var priorAfter = {};
+        try { priorAfter = JSON.parse(String(requests[0].afterJson || '{}')); } catch (_) {}
+        if (Number(priorAfter.score) !== score || String(priorAfter.feedback || '') !== feedback) {
+          throw new Error('CONFLICT: Request ID yang sama dikirim dengan isi penilaian berbeda.');
+        }
+        return { ok: true, idempotent: true, submissionId: submissionId, score: score };
       }
       throw new Error('CONFLICT: Permintaan nilai sebelumnya belum selesai dan perlu verifikasi.');
     }
 
-    var assignmentLinks = sksReadSheetObjects_(sheets.AssignmentTenantLinks).filter(function(row) {
-      return String(row.assignmentId) === String(sksReadSheetObjects_(sheets.SubmissionTenantLinks).filter(function(link) {
-        return String(link.submissionId) === submissionId && String(link.schoolId) === principal.schoolId &&
-          sksTenantActive_(link.status);
-      })[0] && sksReadSheetObjects_(sheets.SubmissionTenantLinks).filter(function(link) {
-        return String(link.submissionId) === submissionId && String(link.schoolId) === principal.schoolId &&
-          sksTenantActive_(link.status);
-      })[0].assignmentId || '');
-    });
     var submissionLinks = sksReadSheetObjects_(sheets.SubmissionTenantLinks).filter(function(row) {
       return String(row.submissionId) === submissionId && sksTenantActive_(row.status);
     });
