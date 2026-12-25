@@ -77,3 +77,28 @@ test('identity_self rejects a missing token and does not fall through to legacy 
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'UNAUTHENTICATED');
 });
+test('identity_self accepts a POST body when Apps Script omits httpMethod', () => {
+  const context = createContext();
+  const result = context.sksHandleSecureEvent_({
+    postData: {
+      contents: JSON.stringify({
+        action: 'secure_v2',
+        secureAction: 'identity_self',
+        idToken: tokenFor()
+      })
+    }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.uid, 'verified-uid');
+  assert.equal(result.data.email, 'verified@example.com');
+});
+
+test('authenticated secure actions are not accepted through GET', () => {
+  const context = createContext();
+  const result = context.sksHandleSecureEvent_({
+    httpMethod: 'GET',
+    parameter: { action: 'secure_v2', secureAction: 'identity_self', idToken: tokenFor() }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'METHOD_NOT_ALLOWED');
+});
