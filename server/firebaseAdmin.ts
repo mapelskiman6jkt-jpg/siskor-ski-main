@@ -39,7 +39,10 @@ function isLocalEmulatorHost(value: string | undefined): boolean {
 export function resolveTargetConfig(): { projectId: string; databaseId: string; emulator: boolean } {
   const fileConfig = readAppletFirebaseConfig();
   const emulator = process.env.FIREBASE_EMULATOR_MODE === 'true';
-  const databaseId = fileConfig.firestoreDatabaseId?.trim() || DEFAULT_DATABASE_ID;
+  // Never inherit the production applet's named database when running local emulators.
+  const databaseId = emulator
+    ? DEFAULT_DATABASE_ID
+    : fileConfig.firestoreDatabaseId?.trim() || DEFAULT_DATABASE_ID;
 
   if (emulator) {
     const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || EMULATOR_PROJECT_ID;
