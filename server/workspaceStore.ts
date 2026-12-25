@@ -10,7 +10,7 @@ import type {
   UploadedFileReport,
 } from '../shared/types.ts';
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import type { Firestore, CollectionReference, DocumentSnapshot } from 'firebase-admin/firestore';
+import type { Firestore, CollectionReference, DocumentSnapshot, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import {
   computeAtsFromInfographics,
   computeMainRaportAverage,
@@ -519,7 +519,7 @@ export async function loadAllRosters(uid: string): Promise<ClassRoster[]> {
   for (const doc of rostersSnap.docs) {
     const d = doc.data();
     const studentsSnap = await doc.ref.collection('students').orderBy('no', 'asc').get();
-    const students = studentsSnap.docs.map((s) => {
+    const students = studentsSnap.docs.map((s: QueryDocumentSnapshot) => {
       const sd = s.data();
       return {
         no: Number(sd.no ?? 0),
@@ -653,7 +653,7 @@ export async function loadSingleClassAssessment(
   if (!classSnap.exists) {
     const allSnap = await db.collection(`workspaces/${uid}/assessments`).get();
     const matchedDoc = allSnap.docs.find(
-      (d) =>
+      (d: QueryDocumentSnapshot) =>
         d.id === classNameOrId ||
         String(d.data().className || '').toLowerCase() === classNameOrId.toLowerCase()
     );
@@ -711,7 +711,7 @@ async function hydrateClassDoc(
         .orderBy('orderIndex', 'asc')
         .get();
 
-      const timestampCandidates: TimestampCandidate[] = candSnap.docs.map((c) => {
+      const timestampCandidates: TimestampCandidate[] = candSnap.docs.map((c: QueryDocumentSnapshot) => {
         const cd = c.data();
         return {
           source: String(cd.source || 'document_text'),
@@ -799,7 +799,7 @@ export async function saveUploadReports(
 export async function loadUploadReports(uid: string): Promise<UploadedFileReport[]> {
   const db = getAdminFirestore();
   const snap = await db.collection(`workspaces/${uid}/uploadReports`).get();
-  return snap.docs.map((d) => d.data() as UploadedFileReport);
+  return snap.docs.map((d: QueryDocumentSnapshot) => d.data() as UploadedFileReport);
 }
 
 export async function saveUnmatchedSubmissions(
@@ -830,7 +830,7 @@ export async function saveUnmatchedSubmissions(
 export async function loadUnmatchedSubmissions(uid: string): Promise<SubmissionItem[]> {
   const db = getAdminFirestore();
   const snap = await db.collection(`workspaces/${uid}/unmatchedSubmissions`).get();
-  return snap.docs.map((d) => d.data() as SubmissionItem);
+  return snap.docs.map((d: QueryDocumentSnapshot) => d.data() as SubmissionItem);
 }
 
 function applyEvaluatedFieldsToStudent(
@@ -1466,7 +1466,7 @@ export async function loadGradingJobsForWorkspace(
     .get()
     .catch(() => null);
   if (!snap) return [];
-  return snap.docs.map((d) => d.data() as GradingJobSummary);
+  return snap.docs.map((d: QueryDocumentSnapshot) => d.data() as GradingJobSummary);
 }
 
 export async function deleteGradingJobDoc(uid: string, jobId: string): Promise<void> {
