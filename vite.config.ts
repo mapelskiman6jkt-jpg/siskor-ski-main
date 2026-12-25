@@ -10,6 +10,14 @@ export default defineConfig(() => {
 
   return {
     base: basePath,
+    build: {
+      rollupOptions: {
+        input: {
+          legacy: path.resolve(__dirname, 'index.html'),
+          workspace: path.resolve(__dirname, 'workspace.html'),
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),
