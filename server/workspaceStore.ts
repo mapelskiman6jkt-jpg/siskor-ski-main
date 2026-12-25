@@ -10,7 +10,7 @@ import type {
   UploadedFileReport,
 } from '../shared/types.ts';
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import type { Firestore, CollectionReference } from 'firebase-admin/firestore';
+import type { Firestore, CollectionReference, DocumentSnapshot } from 'firebase-admin/firestore';
 import {
   computeAtsFromInfographics,
   computeMainRaportAverage,
@@ -693,7 +693,7 @@ export async function loadSingleStudentDetail(
 }
 
 async function hydrateClassDoc(
-  classSnap: FirebaseFirestore.DocumentSnapshot
+  classSnap: DocumentSnapshot
 ): Promise<ClassAssessment> {
   const d = classSnap.data() || {};
   const studentsSnap = await classSnap.ref.collection('students').orderBy('no', 'asc').get();
