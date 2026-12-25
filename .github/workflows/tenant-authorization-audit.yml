@@ -40,6 +40,8 @@ jobs:
         run: npx --yes firebase-tools emulators:exec --project siskor-ski-emulator --only auth,firestore "npm run test:firebase-emulator-smoke"
       - name: Run Google OAuth email validation tests
         run: npm run test:google-email-validation
+      - name: Run GAS Firebase identity gateway tests
+        run: npm run test:gas-identity-gateway
       - name: Run TypeScript validation
         run: npm run lint
       - name: Verify production frontend build
