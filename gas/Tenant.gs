@@ -24,6 +24,7 @@ var SISKOR_TENANT_SHEETS_ = {
   ClassAssignments: ['schoolId','classId','teacherUid','status','createdAt'],
   StudentEnrollments: ['schoolId','classId','studentUid','status','effectiveFrom','effectiveTo','createdAt'],
   GradeAudit: ['eventId','schoolId','classId','studentUid','submissionId','actorUid','action','beforeJson','afterJson','createdAt'],
+  GradeMutationRequests: ['requestId','schoolId','submissionId','actorUid','status','beforeJson','afterJson','createdAt','updatedAt'],
   PlatformOperators: ['uid','status','createdAt','createdBy']
 };
 
