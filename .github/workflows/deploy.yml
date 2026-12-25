@@ -36,6 +36,7 @@ jobs:
         run: npm run build
         env:
           VITE_BASE_PATH: /siskor-ski-main/
+          VITE_GAS_WEB_APP_URL: ${{ vars.VITE_GAS_WEB_APP_URL }}
 
       - name: Copy admin.html to dist
         run: cp admin.html dist/admin.html
