@@ -333,3 +333,38 @@ Before changing `server.ts` or any protected grading module:
 5. Only then add Firestore tenant storage and a staging-only provisioning path.
 
 No Firestore collection is created by this plan. No runtime file is changed by this document. No deployment or production data is touched.
+
+
+---
+
+## 12. Additive authorization foundation — first implementation checkpoint
+
+**Files added on the audit branch only:**
+
+- `shared/tenantTypes.ts`: tenant, membership, class assignment, principal, audit event, and repository contracts.
+- `server/tenantAuthorization.ts`: pure authorization functions to resolve a principal from a verified actor UID and server repository; check role, class access, student-self/assigned-teacher access, and grade-edit permission.
+- `scripts/test-tenant-authorization.ts`: eight unit cases for principal resolution, missing identity, wrong UID, inactive membership, class boundaries, student self-access, teacher-to-enrolled-student access, grade edit restrictions, and role gate.
+- `package.json`: adds `test:tenant-authorization` command using Node test runner and TSX.
+
+### Important limitations
+
+- These are pure helpers and contracts only. They are **not wired into Express routes**, Firestore, Firebase claims, the frontend, or background workers.
+- No school collection or membership record has been created in Firestore.
+- No school administrator, teacher, student, or Super Admin account has been provisioned.
+- The unit tests have been authored but have **not yet been executed** in a real repository runtime. A successful GitHub commit is not a passing test.
+- Existing personal workspace endpoints and data paths are unchanged by these additive files.
+- The current `requireGradeEditAccess` uses the restrictive temporary policy: only the teacher assigned to the class can edit grades. This remains subject to owner approval before any endpoint uses it.
+
+### First checkpoint status
+
+- [x] Additive tenant types created.
+- [x] Pure authorization helper created.
+- [x] Eight unit test cases authored.
+- [x] Test command added.
+- [ ] TypeScript lint/typecheck executed.
+- [ ] Unit tests executed and passed.
+- [ ] Firestore repository implementation.
+- [ ] Express route integration.
+- [ ] Staging tenant fixtures and cross-account runtime tests.
+
+**Safety boundary:** no existing grade engine, deadline engine, parser, export engine, Google OAuth flow, workspace store, UI, database, secret, or deployment was changed by this checkpoint. Do not connect these helpers to production routes until the tests run and the owner approves the remaining policy.
