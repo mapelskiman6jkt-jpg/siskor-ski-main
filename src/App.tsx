@@ -634,8 +634,14 @@ export default function App() {
     let isMounted = true;
     const unsubscribe = subscribeAuthState((user) => {
       if (isMounted && user) {
-        setLinkedGoogleEmail(user.providerData.some((provider) => provider.providerId === 'google.com') ? user.email : null);
         setIsAuthReady(true);
+        void apiGetJson<{ connected: boolean; email: string | null }>('/api/integrations/google/status')
+          .then((status) => {
+            if (isMounted) setLinkedGoogleEmail(status.connected ? status.email : null);
+          })
+          .catch(() => {
+            if (isMounted) setLinkedGoogleEmail(null);
+          });
       }
     });
 
@@ -651,15 +657,18 @@ export default function App() {
     setIsLinkingGoogle(true);
     setErrorMessage(null);
     try {
-      const linked = await linkCurrentWorkspaceToGoogle();
-      setLinkedGoogleEmail(linked.email);
-      setErrorMessage(null);
+      // First link the Google identity to Firebase so the workspace survives
+      // future visits/devices. Then request Drive/Gmail OAuth consent for this UID.
+      const identity = await linkCurrentWorkspaceToGoogle();
+      setLinkedGoogleEmail(identity.email);
+      const oauth = await apiGetJson<{ authorizationUrl: string }>('/api/integrations/google/connect');
+      window.location.assign(oauth.authorizationUrl);
     } catch (err: any) {
       const code = typeof err?.code === 'string' ? err.code : '';
       const message = code === 'auth/operation-not-allowed'
-        ? 'Login Google belum diaktifkan pada Firebase Authentication. Aktifkan penyedia Google di Firebase Console terlebih dahulu.'
+        ? 'Penyedia Google belum diaktifkan pada Firebase Authentication. Aktifkan Google di Firebase Console terlebih dahulu.'
         : code === 'auth/credential-already-in-use'
-          ? 'Akun Google ini sudah terhubung ke ruang kerja lain. Demi mencegah perpindahan atau pencampuran data, akun tidak dipindahkan otomatis.'
+          ? 'Akun Google ini sudah terhubung ke ruang kerja lain. Gunakan akun Google yang belum terikat ke ruang kerja berbeda.'
           : (err?.message || 'Gagal menghubungkan akun Google.');
       setErrorMessage(message);
     } finally {
