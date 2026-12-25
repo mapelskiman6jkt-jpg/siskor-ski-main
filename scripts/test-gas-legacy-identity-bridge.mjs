@@ -139,3 +139,12 @@ test('task bridge returns empty and not-ready when ownership mapping sheets are 
  assert.equal(result.data.migrationReady,false);
  assert.equal(result.data.assignments.length,0);
 });
+
+test('submission mapping must match the linked assignment class',()=>{
+ const broken={...taskData,SubmissionTenantLinks:[
+  {...taskData.SubmissionTenantLinks[0],classId:'X-B'},
+  taskData.SubmissionTenantLinks[1]
+ ]};
+ const result=harness(broken).sksListTenantTasksAndSubmissions_({uid:teacher,schoolId:'school-a',role:'teacher'});
+ assert.equal(result.data.submissions.length,0);
+});
