@@ -120,8 +120,12 @@ function sksListTenantProfiles_(principal) {
     allowedUids[principal.uid] = true;
   }
 
-  var links = sksReadSheetObjects_(sksGetConfiguredTenantSpreadsheet_().getSheetByName('LegacyIdentityLinks'));
-  var users = sksReadSheetObjects_(sksGetConfiguredTenantSpreadsheet_().getSheetByName('Users'));
+  var spreadsheet = sksGetConfiguredTenantSpreadsheet_();
+  var linksSheet = spreadsheet.getSheetByName('LegacyIdentityLinks');
+  var usersSheet = spreadsheet.getSheetByName('Users');
+  if (!linksSheet || !usersSheet) return { ok: true, data: { profiles: [] } };
+  var links = sksReadSheetObjects_(linksSheet);
+  var users = sksReadSheetObjects_(usersSheet);
   var profiles = [];
   Object.keys(allowedUids).forEach(function(uid) {
     var memberMatches = members.filter(function(member) { return String(member.uid) === uid; });
