@@ -656,3 +656,87 @@ Tanggal pemeriksaan: 25 Desember 2026. Pemeriksaan ini membaca server/authMiddle
 - Role authorization end-to-end: **BELUM TERBUKTI**.
 - Revoke-token policy: **PERLU KEPUTUSAN**.
 - Perubahan runtime: **TIDAK ADA**.
+
+
+## 11. Audit model akun, sekolah, peran, dan kelas pada frontend + Firestore
+
+Pemeriksaan read-only terhadap src/App.tsx, src/lib/firebaseClient.ts, shared/types.ts, firestore.rules, firebase-blueprint.json, dan scripts/test-tenant-isolation.ts.
+
+### Fakta yang terlihat di kode
+
+1. React workspace saat ini memanggil ensureAnonymousAuth() saat bootstrap. Akun awal adalah Firebase Anonymous Auth, bukan login Admin/Guru/Siswa.
+2. Tombol Google di App.tsx menautkan akun Google ke akun anonim yang sedang aktif agar UID/workspace bertahan. Jika akun Google sudah dipakai pada workspace lain, UI menawarkan berpindah ke workspace tersebut; workspace anonim saat ini tidak digabungkan.
+3. OAuth Google Drive kemudian diinisiasi setelah linking identitas. Ini menghubungkan Drive OAuth dengan UID workspace tersebut.
+4. shared/types.ts mendefinisikan data kelas, siswa, submissions, dan hasil penilaian, tetapi tidak mendefinisikan model School/Tenant, UserProfile, Role, Membership, atau ClassMembership.
+5. firebase-blueprint.json menjelaskan WorkspaceMeta berdasarkan Anonymous UID dan semua path utama berada di /workspaces/{uid}/...
+6. firestore.rules menolak seluruh akses client SDK (default deny); akses operasional dimaksudkan melalui backend Admin SDK. Ini baik untuk menjaga agar browser tidak melewati API, tetapi tidak menyediakan membership sekolah.
+7. scripts/test-tenant-isolation.ts menguji dua Firebase UID yang berbeda terhadap rubrik workspace masing-masing. Test tersebut tidak menguji satu sekolah dengan banyak akun, role Admin/Guru/Siswa, atau kelas yang dibagikan melalui membership.
+
+### Kesimpulan yang lebih presisi
+
+Aplikasi React saat ini adalah **ruang kerja penilaian terisolasi per pengguna**, bukan portal sekolah multi-peran. Login anonim + linking Google membuat identitas ruang kerja personal. Tidak ada bukti dari model data dan komponen yang diperiksa bahwa siswa dapat masuk ke portal siswa dengan akun terpisah lalu melihat tugas/nilai yang disimpan di ruang kerja guru. Dengan kata lain, fitur isolasi per pengguna dan fitur kolaborasi sekolah adalah dua kebutuhan berbeda.
+
+Karena itu, jangan memindahkan seluruh data ke /schools/{schoolId} secara langsung atau mengubah /workspaces/{uid} secara massal. Itu berisiko memutus data dan fitur yang sudah berjalan.
+
+### Model target yang direkomendasikan (belum diimplementasikan)
+
+- schools/{schoolId}: profil sekolah/tenant dan status aktif.
+- schools/{schoolId}/members/{uid}: status keanggotaan, role, tanggal bergabung, dan siapa yang mengundang.
+- schools/{schoolId}/classes/{classId}: kelas dan metadata kelas.
+- schools/{schoolId}/classes/{classId}/teachers/{uid}: guru yang ditugaskan ke kelas.
+- schools/{schoolId}/classes/{classId}/students/{studentUid}: tautan akun siswa ke data roster (dengan studentKey/NIS internal yang tidak dijadikan bukti autentikasi).
+- schools/{schoolId}/classes/{classId}/assignments/{assignmentId}: tugas yang diterbitkan.
+- schools/{schoolId}/classes/{classId}/submissions/{submissionId}: submission milik siswa, dengan ownerUid yang diverifikasi server.
+- schools/{schoolId}/classes/{classId}/gradeRecords/{studentUid}: nilai yang hanya dapat dibaca sesuai role dan relasi kelas.
+
+Koleksi tersebut adalah rancangan konseptual; implementasi akhir harus mempertimbangkan query Firestore, biaya baca/tulis, ukuran dokumen, retensi, audit, dan kebutuhan ekspor. Dokumen besar dan file tetap berada di penyimpanan file, bukan ditanam ke satu dokumen Firestore.
+
+### Matriks otorisasi minimum yang harus ditegakkan server
+
+| Aksi | Super Admin | Admin Sekolah | Guru | Siswa |
+|---|---|---|---|---|
+| Kelola tenant/sekolah | Ya | Tidak | Tidak | Tidak |
+| Kelola anggota sekolah | sesuai cakupan sistem | Ya | Tidak | Tidak |
+| Buat/kelola kelas | sesuai cakupan sistem | Ya | sesuai penugasan | Tidak |
+| Terbitkan tugas | Tidak otomatis | sesuai kebijakan | kelas yang ditugaskan | Tidak |
+| Unggah submission | Tidak otomatis | Tidak | Tidak | hanya akun siswa sendiri |
+| Baca nilai satu kelas | sesuai cakupan sistem | sesuai sekolah | kelas yang ditugaskan | hanya nilai sendiri |
+| Ubah/publikasi nilai | sesuai kebijakan | sesuai kebijakan | kelas yang ditugaskan | Tidak |
+| Ekspor data kelas | sesuai cakupan sistem | sekolahnya | kelas yang ditugaskan | Tidak, kecuali ringkasan pribadi |
+
+Kebijakan Super Admin dan Admin Sekolah harus diputuskan secara eksplisit. Jangan memberi hak global hanya karena label role dikirim dari browser.
+
+### Strategi migrasi tanpa kehilangan workspace lama
+
+1. Pertahankan semua /workspaces/{uid} lama sebagai sumber data lama dan backup yang tidak diubah.
+2. Tambahkan tabel/collection identity dan membership secara additive terlebih dahulu; jangan memindahkan dokumen kelas lama.
+3. Buat school tenant MAN 6 Jakarta hanya melalui proses admin yang terverifikasi, bukan otomatis berdasarkan email domain.
+4. Buat pemetaan eksplisit antara UID akun guru/siswa dan data kelas lama; verifikasi identitas siswa melalui proses admin/roster, bukan nama saja.
+5. Buat adapter server yang membaca data lama tetapi hanya menyajikan data ke anggota kelas yang sah.
+6. Jalankan uji baca/tulis role dengan akun uji berbeda; pastikan guru yang tidak ditugaskan dan siswa lain mendapat 403/404 tanpa membocorkan keberadaan data.
+7. Setelah pilot, lakukan migrasi data secara batch dengan checksum, dry-run, log, backup, dan rollback. Jangan menghapus workspace lama sampai verifikasi data dan persetujuan pemilik.
+8. Perbarui UI portal per role setelah API server siap; jangan mengandalkan route tersembunyi atau tombol yang disembunyikan sebagai kontrol keamanan.
+
+### Kesenjangan pengujian
+
+Test tenant-isolation yang tersedia hanya menguji pemisahan dua UID personal untuk rubrik. Tambahkan test matrix:
+- anonymous UID -> linked Google UID mempertahankan workspace yang sama;
+- akun Google yang sudah terhubung -> sign-in di perangkat kedua memulihkan UID/workspace yang sama;
+- dua akun Google berbeda -> tidak dapat membaca workspace masing-masing;
+- satu sekolah, dua guru -> guru hanya melihat kelas yang ditugaskan;
+- satu kelas, dua siswa -> masing-masing hanya melihat submission/nilai sendiri;
+- siswa mencoba memanggil endpoint guru/admin -> ditolak;
+- guru mencoba mengubah kelas yang tidak ditugaskan -> ditolak;
+- admin sekolah mencoba mengakses sekolah lain -> ditolak;
+- anggota dinonaktifkan/dikeluarkan -> akses segera ditolak oleh API;
+- file Drive pribadi -> hanya bisa diambil jika akun OAuth yang terhubung memang memiliki akses.
+
+### Status
+
+- Personal workspace per UID: **TERLIHAT DI KODE**.
+- Anonymous Auth + Google account linking: **TERLIHAT DI KODE**.
+- School tenant / membership / class role model: **TIDAK TERLIHAT PADA FILE YANG DIPERIKSA**.
+- Portal Admin/Guru/Siswa dalam React workspace ini: **TIDAK TERLIHAT PADA KOMPONEN YANG DIPERIKSA**.
+- Cross-role authorization: **BELUM DIIMPLEMENTASIKAN/DIUJI DARI BUKTI YANG TERSEDIA**.
+- Migration plan additive tanpa menghapus workspace lama: **DIREKOMENDASIKAN**.
+- Perubahan runtime/database: **TIDAK ADA**.
