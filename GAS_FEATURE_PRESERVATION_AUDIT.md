@@ -287,3 +287,34 @@ Pemeriksaan lanjutan dilakukan pada baseline `main`, terutama `src/App.tsx` dan 
 - Tidak ada klaim bahwa akun A/B telah berhasil diuji silang.
 - Belum ada perubahan API URL, database, autentikasi aktif, atau deployment.
 - Semua gap di atas masuk daftar preservasi dan harus diselesaikan sebelum Tahap 3.
+
+
+## Audit lanjutan komponen React: kontrol dan alur operasional
+
+Pemeriksaan file komponen pada baseline `main` mengonfirmasi rincian berikut.
+
+### Upload dan pemrosesan
+- `ThreeColumnUploadSection.tsx`: tiga jalur utama untuk roster, tugas/infografis, dan nilai ASAS. Mendukung drag-and-drop, pemilihan file, tautan Drive/Canva langsung, edit link antrean, hapus item antrean, pilih kelas target, opsi menimpa tugas lama, penggantian laporan, serta konfirmasi tindakan destruktif.
+- Upload tugas memiliki ekstensi yang ditampilkan di UI antara lain JPG, PNG, WEBP, DOCX, XLSX, PDF, ZIP; daftar tipe aktual dan batas ukuran tetap harus diverifikasi pada parser/server.
+- ASAS memiliki antrean file, edit/ganti/hapus, dan tombol mulai pemrosesan.
+- Konfirmasi sebelum menimpa atau menghapus harus dipertahankan; operasi replace tidak boleh diam-diam menghapus data historis yang masih dibutuhkan.
+
+### Buku nilai dan detail bukti
+- `ClassGradebookView.tsx`: pilihan kelas, lampiran tambahan, hapus kelas, ekspor versi guru/siswa, ekspor beberapa format, ZIP kelas, perintah AI, pencarian siswa, filter status, tabel nilai Infografis 1–3 dan ASAS, serta pembukaan detail siswa.
+- `StudentDetailDrawer.tsx`: pemuatan ulang detail siswa dari server; edit/ganti/hapus submission; input/konfirmasi timestamp; koreksi nilai ASAS; tampilan bukti waktu, alasan nilai 0/kosong, catatan pemeriksaan, status akses/waktu, isi karya terbaca, feedback AI, alasan penilaian, dan bukti karya.
+- Fitur bukti timestamp dan pembedaan nilai 0/kosong adalah bagian inti aturan penilaian. Jangan mengubahnya saat porting tanpa dataset regresi dan hasil pembanding.
+
+### Antrean
+- `BackgroundQueuePanel.tsx`: menampilkan hitungan Dinilai, Perlu Periksa, Nilai 0, durasi jeda, akses ke hasil nilai, pembatalan job, dan pembersihan job selesai.
+- Adaptasi ke GAS harus mempertahankan informasi dan kontrol ini meskipun implementasi streaming diganti menjadi polling job persisten.
+
+### Rubrik dan bank soal
+- `RubricManagerModal.tsx`: buat, edit, duplikasi, hapus, tambah/hapus/urutkan kriteria, atur bobot dan deskripsi, tambah/hapus level penilaian, serta penanganan konflik dengan memuat versi terbaru. UI menampilkan prinsip snapshot historis penilaian tidak berubah ketika rubrik diedit.
+- `QuestionBankModal.tsx`: CRUD soal, impor file atau Google Drive, template impor, pencarian, filter kelas/bab/status, serta metadata semester, bab, materi, jenis, tingkat kesulitan, tahun, bobot, pilihan, kunci/pedoman, pembahasan, pembuat, dan status.
+
+### Risiko yang harus diuji, bukan diasumsikan aman
+- Komponen UI meneruskan ID kelas, laporan, submission, rubrik, atau job ke server. Setiap ID tetap harus diverifikasi kepemilikannya di server; menyembunyikan tombol atau memakai ID acak tidak cukup.
+- Aksi hapus kelas/laporan/submission, replace file, dan mode timpa tugas harus diuji terhadap salah sasaran serta pemulihan/jejak audit.
+- Filter kelas pada UI dan ekspor harus divalidasi lagi di server agar tidak menjadi kebocoran lintas workspace.
+- Form input timestamp yang terlihat di UI tidak boleh otomatis dianggap bukti waktu penyerahan; aturan verifikasi deadline tetap mengikuti mesin deadline dan bukti sumber.
+- Inventaris ini adalah pembacaan source code, bukan hasil pengujian interaktif pada browser produksi.
