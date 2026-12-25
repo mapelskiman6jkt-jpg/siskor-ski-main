@@ -3,6 +3,20 @@
  * Additive only: this module is NOT wired to legacy actions or production deployment.
  * All identities must come from verifyFirebaseIdToken_(); never accept role/UID as authority from a browser.
  */
+function sksGetConfiguredTenantSpreadsheet_() {
+  var id = String(PropertiesService.getScriptProperties().getProperty('SISKOR_SPREADSHEET_ID') || '').trim();
+  if (!id) throw new Error('TENANT_DATABASE_NOT_CONFIGURED: Spreadsheet ID belum ditetapkan; tidak membuat database baru otomatis.');
+  try { return SpreadsheetApp.openById(id); }
+  catch (_) { throw new Error('TENANT_DATABASE_UNAVAILABLE: Spreadsheet tenant tidak dapat dibuka.'); }
+}
+
+function sksRequireTenantContext_(params) {
+  var input = params && typeof params === 'object' ? params : {};
+  var verified = requireFirebasePrincipal_(input);
+  var school = sksResolveSchoolPrincipal_(verified, input.schoolId);
+  return school;
+}
+
 var SISKOR_TENANT_SHEETS_ = {
   Schools: ['schoolId','name','status','createdAt'],
   SchoolMembers: ['schoolId','uid','role','status','email','createdAt'],
@@ -14,7 +28,7 @@ var SISKOR_TENANT_SHEETS_ = {
 };
 
 function sksTenantEnsureSchema_() {
-  var ss = getSpreadsheet_();
+  var ss = sksGetConfiguredTenantSpreadsheet_();
   Object.keys(SKS_TENANT_SHEETS_).forEach(function(name) {
     var expected = SKS_TENANT_SHEETS_[name];
     var sheet = ss.getSheetByName(name);
@@ -36,7 +50,7 @@ function sksTenantEnsureSchema_() {
 }
 
 function sksTenantRows_(sheetName) {
-  var sh = getSpreadsheet_().getSheetByName(sheetName);
+  var sh = sksGetConfiguredTenantSpreadsheet_().getSheetByName(sheetName);
   if (!sh || sh.getLastRow() < 2) return [];
   var headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
   return sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getValues().map(function(row, index) {
@@ -108,7 +122,7 @@ function sksAppendGradeAudit_(principal, event) {
   var data = event && typeof event === 'object' ? event : {};
   sksRequireGradeEditAccess_(principal, data.classId);
   if (!data.submissionId || !data.studentUid) throw new Error('BAD_REQUEST: Identitas submission dan siswa wajib diisi.');
-  var sh = getSpreadsheet_().getSheetByName('GradeAudit');
+  var sh = sksGetConfiguredTenantSpreadsheet_().getSheetByName('GradeAudit');
   var beforeJson = JSON.stringify(data.before === undefined ? null : data.before);
   var afterJson = JSON.stringify(data.after === undefined ? null : data.after);
   if (beforeJson.length > 30000 || afterJson.length > 30000) throw new Error('BAD_REQUEST: Data audit terlalu besar.');
