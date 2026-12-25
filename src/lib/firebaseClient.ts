@@ -119,6 +119,7 @@ export function subscribeAuthState(callback: (user: User | null) => void): () =>
 export async function linkCurrentWorkspaceToGoogle(): Promise<{ email: string | null; uid: string }> {
   const user = await ensureAnonymousAuth();
   if (user.providerData.some((provider) => provider.providerId === 'google.com')) {
+    await user.getIdToken(true);
     return { email: user.email, uid: user.uid };
   }
 
@@ -128,6 +129,7 @@ export async function linkCurrentWorkspaceToGoogle(): Promise<{ email: string | 
   provider.setCustomParameters({ prompt: 'select_account' });
 
   const result = await linkWithPopup(user, provider);
+  await result.user.getIdToken(true);
   return { email: result.user.email, uid: result.user.uid };
 }
 
@@ -142,5 +144,6 @@ export async function signInToGoogleWorkspace(): Promise<{ email: string | null;
   provider.addScope('profile');
   provider.setCustomParameters({ prompt: 'select_account' });
   const result = await signInWithPopup(auth, provider);
+  await result.user.getIdToken(true);
   return { email: result.user.email, uid: result.user.uid };
 }
