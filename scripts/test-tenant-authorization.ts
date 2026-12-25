@@ -90,3 +90,29 @@ test('role gate rejects roles outside allowed list', async () => {
   const student = await resolveSchoolPrincipal('student-a', 'school-a', repository(activeMembership('student-a', 'student')));
   await expectStatus(() => requireSchoolRole(student, ['school_admin', 'teacher']), 403);
 });
+
+test('rejects class assignments whose role conflicts with membership role', async () => {
+  const mismatched: ClassAssignmentRecord[] = [
+    { schoolId: 'school-a', classId: 'class-secret', uid: 'teacher-a', role: 'student', status: 'active' },
+  ];
+  const principal = await resolveSchoolPrincipal(
+    'teacher-a',
+    'school-a',
+    repository(activeMembership('teacher-a', 'teacher'), mismatched)
+  );
+  assert.deepEqual(principal.classIds, []);
+  await expectStatus(() => requireClassAccess(principal, 'class-secret', mismatched), 404);
+});
+
+test('does not allow class assignment from another school', async () => {
+  const crossSchool: ClassAssignmentRecord[] = [
+    { schoolId: 'school-b', classId: 'class-foreign', uid: 'teacher-a', role: 'teacher', status: 'active' },
+  ];
+  const principal = await resolveSchoolPrincipal(
+    'teacher-a',
+    'school-a',
+    repository(activeMembership('teacher-a', 'teacher'), crossSchool)
+  );
+  assert.deepEqual(principal.classIds, []);
+  await expectStatus(() => requireClassAccess(principal, 'class-foreign', crossSchool), 404);
+});
