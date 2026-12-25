@@ -49,3 +49,16 @@ The OAuth callback and authenticated API routes must run on a real Node.js backe
 - The Google identity provides the user's verified email address. Mailbox access and Gmail sending are not requested yet; add the narrowest required Gmail scope only when a concrete email feature is implemented and tested.
 - Disconnecting Google deletes the encrypted refresh token from that user's workspace. The user should also revoke SISKOR-SKI access in their Google Account if they want to revoke the grant at Google's side.
 - Do not share a single user's Drive Bridge URL, Google refresh token, or private OAuth credentials with other users.
+
+
+## Two-user isolation test before enabling Stage 3
+
+The repository includes a non-destructive integration test at `scripts/test-tenant-isolation.ts`. It creates two temporary rubrics under two different Firebase identities, verifies that neither identity can list or read the other's rubric, checks that unauthenticated access is rejected, and deletes the temporary rubrics afterward.
+
+Run it only after the backend is deployed and two separate Google-linked Firebase accounts exist. In a private local terminal (not in chat), set:
+
+- `TEST_API_BASE_URL`: the deployed backend origin (for same-origin Netlify, the site origin).
+- `TEST_USER_A_TOKEN`: a fresh Firebase ID token for account A.
+- `TEST_USER_B_TOKEN`: a fresh Firebase ID token for account B.
+
+Then run `npm run test:tenant-isolation`. Never commit the tokens, put them in a source file, or send them in a chat message. The test fails if the two tokens belong to the same Firebase UID. A PASS is required before Stage 3; it does not replace manual checks of Google Drive account separation.
