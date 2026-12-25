@@ -108,11 +108,13 @@ export async function completeGoogleOAuth(state: string, code: string): Promise<
   }
   const stateHash = crypto.createHash('sha256').update(state).digest('hex');
   const stateRef = stateCollection().doc(stateHash);
-  const stateSnap = await stateRef.get();
-  if (!stateSnap.exists) throw new Error('Sesi koneksi Google tidak ditemukan atau sudah digunakan.');
-
-  const stateData = stateSnap.data()!;
-  await stateRef.delete();
+  const stateData = await getAdminFirestore().runTransaction(async (transaction) => {
+    const stateSnap = await transaction.get(stateRef);
+    if (!stateSnap.exists) throw new Error('Sesi koneksi Google tidak ditemukan atau sudah digunakan.');
+    const data = stateSnap.data()!;
+    transaction.delete(stateRef);
+    return data;
+  });
   const expiresAt = stateData.expiresAt?.toDate?.() as Date | undefined;
   if (!stateData.uid || !expiresAt || expiresAt.getTime() < Date.now()) {
     throw new Error('Sesi koneksi Google sudah kedaluwarsa. Silakan ulangi dari aplikasi.');
