@@ -138,3 +138,56 @@ function sksAppendGradeAudit_(principal, event) {
 
 // Platform operator provisioning remains a manual, separately reviewed operation.
 // No browser-facing action may add operators or memberships.
+
+// Read-only tenant bootstrap payload. This function is intentionally not wired to
+// doGet/doPost yet; a later router must call it only after token verification.
+function sksBuildTenantContext_(params) {
+  var principal = sksRequireTenantContext_(params);
+  var schools = sksTenantRows_('Schools').filter(function(x) {
+    return String(x.schoolId) === principal.schoolId && sksTenantActive_(x.status);
+  });
+  if (schools.length !== 1) throw new Error('NOT_FOUND: Konteks sekolah tidak valid atau ambigu.');
+
+  var assignments = sksTenantRows_('ClassAssignments');
+  var enrollments = sksTenantRows_('StudentEnrollments');
+  var classes = sksTenantRows_('SchoolClasses').filter(function(klass) {
+    if (String(klass.schoolId) !== principal.schoolId || !sksTenantActive_(klass.status)) return false;
+    var classId = String(klass.classId || '');
+    if (!classId) return false;
+    if (principal.role === 'school_admin') return true;
+    if (principal.role === 'teacher') {
+      var ownAssignments = assignments.filter(function(a) {
+        return String(a.schoolId) === principal.schoolId && String(a.classId) === classId &&
+          String(a.teacherUid) === principal.uid && sksTenantActive_(a.status);
+      });
+      return ownAssignments.length === 1;
+    }
+    if (principal.role === 'student') {
+      var ownEnrollments = enrollments.filter(function(e) {
+        return String(e.schoolId) === principal.schoolId && String(e.classId) === classId &&
+          String(e.studentUid) === principal.uid && sksTenantActive_(e.status);
+      });
+      return ownEnrollments.length === 1;
+    }
+    return false;
+  }).filter(function(klass, index, all) {
+    // Ambiguous duplicate class IDs are omitted rather than exposing an arbitrary row.
+    return all.filter(function(other) {
+      return String(other.schoolId) === principal.schoolId &&
+        String(other.classId) === String(klass.classId) && sksTenantActive_(other.status);
+    }).length === 1;
+  }).map(function(klass) {
+    return { classId: String(klass.classId), name: String(klass.name || '') };
+  });
+
+  classes.sort(function(a, b) { return a.name.localeCompare(b.name); });
+  return {
+    ok: true,
+    data: {
+      school: { schoolId: principal.schoolId, name: String(schools[0].name || '') },
+      principal: { uid: principal.uid, role: principal.role, email: principal.email },
+      classes: classes
+    }
+  };
+}
+
