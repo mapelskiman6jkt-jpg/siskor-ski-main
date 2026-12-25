@@ -526,3 +526,90 @@ Dokumentasi kuota Apps Script saat pemeriksaan mencantumkan batas waktu eksekusi
 - Apps Script Utilities: https://developers.google.com/apps-script/reference/utilities/utilities
 - Apps Script quotas: https://developers.google.com/apps-script/guides/services/quotas
 - Firebase ID token verification: https://firebase.google.com/docs/auth/admin/verify-id-tokens
+
+
+## 9. Keputusan arsitektur yang direkomendasikan — hybrid dengan gerbang biaya
+
+Tanggal keputusan desain: 25 Desember 2026. Ini adalah rekomendasi arsitektur berdasarkan audit dokumentasi dan kode; belum merupakan implementasi atau bukti deployment.
+
+### Keputusan
+
+**Pilih arsitektur hibrida bertahap: pertahankan Firebase Auth + Express sebagai gerbang autentikasi/otorisasi yang sudah ada; evaluasi GAS sebagai pelaksana layanan bisnis tertentu setelah kontrak keamanan dan kesetaraan fitur terbukti. Jangan menjadikan GAS mandiri sebagai verifier Firebase ID token saat ini.**
+
+Alasan:
+1. Express saat ini sudah memakai middleware verifikasi Firebase ID token dan UID server-side. Mempertahankan jalur itu menghindari pembuatan sistem login baru yang berisiko.
+2. GAS bawaan yang didokumentasikan menyediakan RSA signing, bukan API verifikasi RSA publik yang dibutuhkan untuk memvalidasi Firebase RS256. Decode JWT saja tidak aman.
+3. Mode GAS execute-as-user bukan pengganti yang setara: setiap pengguna harus memberi otorisasi dan akses data/layanan berjalan dalam konteks akun mereka. Ini berpotensi mengubah alur siswa/guru dan izin spreadsheet/Drive secara luas.
+4. Pendekatan hybrid memungkinkan porting fungsi bisnis secara selektif tanpa mengubah identitas pengguna, memindahkan semua fitur sekaligus, atau menghapus backend lama.
+5. Rekomendasi ini tidak menetapkan Netlify sebagai hosting wajib dan tidak menganggap Cloud Run/Firebase berbayar otomatis diperlukan. Biaya hosting dan batas gratis harus diverifikasi sebelum memilih deployment.
+
+### Bentuk alur yang disarankan
+
+1. Pengguna login melalui Firebase Auth yang sudah ada.
+2. Frontend mengirim Firebase ID token ke gerbang Express.
+3. Express memverifikasi token menggunakan Firebase Admin SDK, menentukan UID, email terverifikasi, tenant, role, dan membership dari sumber server.
+4. Jika operasi sudah tersedia aman di Express, proses tetap di Express.
+5. Jika suatu operasi telah dipindahkan dan lulus uji ke GAS, Express menjadi satu-satunya pintu masuk dan meneruskan perintah server-to-server dengan identitas/otorisasi yang ditandatangani serta masa berlaku singkat. GAS tidak menerima klaim identitas yang dikirim langsung browser.
+6. GAS memverifikasi pesan antar-server, waktu berlaku, nonce/replay protection, serta scope tenant dan objek sebelum membaca/menulis data.
+7. Hasil dikembalikan melalui gerbang yang sama; secret tidak pernah dikirim ke browser.
+
+Catatan penting: HMAC antar-server hanya mengamankan pesan dari gerbang tepercaya ke GAS; HMAC bukan pengganti verifikasi Firebase token pada request pengguna. Implementasi wajib memakai secret kuat di penyimpanan server, rotasi secret, timestamp singkat, nonce sekali pakai, pemeriksaan signature yang aman, dan penolakan default. Prototipe harus membuktikan mekanisme replay protection dan isolasi tenant sebelum dipakai.
+
+### Apa yang tidak boleh dilakukan
+
+- Jangan memindahkan Firebase ID token ke GAS lalu hanya decode payload.
+- Jangan menerima uid, email, role, tenantId, username, teacherUsername, studentUsername, className, atau ownerId dari browser sebagai identitas tepercaya.
+- Jangan membagikan spreadsheet database global kepada semua pengguna hanya agar mode execute-as-user dapat bekerja.
+- Jangan memakai satu refresh token Google Drive untuk semua pengguna.
+- Jangan mengirim API key Gemini atau OAuth refresh token ke frontend.
+- Jangan mengarahkan frontend langsung ke endpoint GAS yang tidak mempunyai gerbang identitas dan otorisasi.
+- Jangan menghapus Express, Firebase, Code.gs lama, atau jalur aplikasi lama sebelum migrasi dan rollback terbukti.
+- Jangan menjadikan Netlify syarat; jangan mengaktifkan layanan hosting baru sebelum estimasi biaya dan opsi gratis diperiksa.
+
+### Pembagian tanggung jawab target
+
+| Komponen | Tanggung jawab |
+|---|---|
+| Firebase Auth | Login pengguna dan penerbitan Firebase ID token |
+| Express gateway | Verifikasi token, penentuan UID/tenant/role, pemeriksaan membership dan ownership, rate limit, audit keamanan |
+| GAS (bertahap) | Hanya fungsi bisnis yang sudah dipindah, diuji, dan dipanggil server-to-server |
+| Firestore/penyimpanan | Data terisolasi berdasarkan tenant dan pemilik; tidak ada query lintas tenant |
+| Google Drive OAuth | Token per pengguna; akses file mengikuti hak akun Google pemilik |
+| Gemini | Kunci milik pengelola tetap di server; pengguna tidak perlu memasukkan API key sendiri jika kebijakan pengelola mengizinkan |
+
+### Urutan implementasi paling aman
+
+1. **Bekukan baseline dan inventaris kontrak**: daftar fitur, endpoint, request/response, file, antrean, ekspor, dan hak akses. Jangan ubah runtime.
+2. **Audit middleware Express**: pastikan setiap route memakai principal terverifikasi dan setiap object ID diperiksa tenant/ownership; tutup temuan kritis sebelum menambah jalur GAS.
+3. **Buat proof-of-concept server-to-server** pada endpoint dummy terisolasi, bukan endpoint produksi. Uji signature benar/salah, token kedaluwarsa, nonce duplikat, timestamp kedaluwarsa, dan tenant A/B.
+4. **Uji akun nyata A dan B**: login Google/Firebase berbeda, bootstrap berbeda, create/read silang harus ditolak. Jangan meminta pengguna menyalin token rahasia ke chat.
+5. **Pilih satu fungsi berisiko rendah untuk pilot GAS** setelah PoC lulus. Jangan mulai dari autentikasi, penilaian inti, upload besar, atau ekspor massal.
+6. **Bandingkan hasil pilot dengan baseline**; jalankan regresi dan ukur waktu eksekusi, kuota, ukuran file, dan biaya.
+7. **Porting bertahap** hanya jika pilot terbukti stabil. Pertahankan Express sebagai fallback sampai seluruh fitur lulus.
+8. **Cutover** hanya setelah seluruh uji lintas akun, role, tenant, Drive, antrean, penilaian, dan ekspor lulus serta rollback diuji.
+
+### Gerbang biaya dan hosting
+
+Sebelum deployment, buat perbandingan aktual antara:
+- hosting Express yang sudah tersedia/opsi gratis yang benar-benar dapat menjalankan backend;
+- GAS sebagai eksekutor dengan batas kuota dan waktu eksekusi;
+- biaya layanan Google tambahan jika diperlukan.
+
+Jangan mengasumsikan layanan gratis akan tetap gratis tanpa batas, dan jangan meminta pengguna memasukkan kartu atau mengaktifkan billing sebelum biaya, kuota gratis, dan alternatifnya dijelaskan serta disetujui. GitHub Pages hanya menyajikan frontend statis; bukan tempat menjalankan Express.
+
+### Status keputusan
+
+- Rekomendasi arsitektur: **HYBRID — Express/Firebase tetap menjadi gerbang identitas; GAS diuji sebagai backend bisnis bertahap.**
+- GAS-only authentication: **DITOLAK untuk saat ini**, karena belum ada verifier Firebase RS256 bawaan GAS yang dibuktikan aman.
+- GAS sebagai backend penuh: **BELUM DISETUJUI** sampai PoC, kuota, kompatibilitas, dan seluruh regresi lulus.
+- Netlify: **BUKAN PERSYARATAN**.
+- Perubahan runtime/deployment/database: **TIDAK ADA** pada tahap keputusan ini.
+- Tahap 3: **TETAP DIBLOKIR** sampai pemisahan identitas, tenant, role, dan akses file diuji dengan akun berbeda.
+
+### Rujukan dokumentasi
+
+- Firebase: Verify ID tokens — https://firebase.google.com/docs/auth/admin/verify-id-tokens
+- Apps Script Utilities — https://developers.google.com/apps-script/reference/utilities/utilities
+- Apps Script Session — https://developers.google.com/apps-script/reference/base/session
+- Apps Script Web Apps — https://developers.google.com/apps-script/guides/web
+- Apps Script quotas — https://developers.google.com/apps-script/guides/services/quotas
