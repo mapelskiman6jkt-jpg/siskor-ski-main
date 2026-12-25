@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test:tenant-isolation": "tsx scripts/test-tenant-isolation.ts",
     "test:tenant-authorization": "node --import tsx --test scripts/test-tenant-authorization.ts",
-    "test:firestore-tenant-repository": "node --import tsx --test scripts/test-firestore-tenant-repository.ts"
+    "test:firestore-tenant-repository": "node --import tsx --test scripts/test-firestore-tenant-repository.ts",
+    "test:firebase-target-config": "node --import tsx --test scripts/test-firebase-target-config.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
