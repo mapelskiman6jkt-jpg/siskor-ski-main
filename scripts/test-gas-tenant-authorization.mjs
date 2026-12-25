@@ -206,3 +206,12 @@ test('secure GAS event parser accepts bounded JSON POST and GET parameters only'
     httpMethod: 'POST', postData: { contents: '{"action":"login","username":"admin"}' }
   }).error.code, 'ACTION_NOT_MIGRATED');
 });
+
+test('secure GAS event rejects authenticated GET actions to keep ID tokens out of URLs', () => {
+  const c = harness({});
+  const result = c.sksHandleSecureEvent_({
+    httpMethod: 'GET', parameter: { action: 'tenant_context', idToken: 'do-not-put-token-in-url', schoolId: 'S1' }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'METHOD_NOT_ALLOWED');
+});
