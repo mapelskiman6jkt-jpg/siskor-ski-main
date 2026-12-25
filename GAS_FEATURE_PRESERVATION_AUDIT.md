@@ -216,3 +216,31 @@ Karena itu, file legacy hanya menjadi **referensi fitur dan perilaku**, bukan ko
 2. Audit React untuk mencari fitur UI yang ada tetapi tidak terhubung ke endpoint atau fitur legacy yang belum ada padanannya.
 3. Buat spesifikasi kontrak tiap fitur yang hilang/belum setara sebelum implementasi GAS.
 4. Siapkan rancangan autentikasi GAS yang dapat memverifikasi identitas secara tepercaya. Jika tidak dapat memenuhi standar ini dengan GAS saja, hentikan cutover dan evaluasi opsi backend aman lain yang tidak menimbulkan biaya tak terduga.
+
+
+## Audit lanjutan khusus Portal Admin (`admin.html`)
+
+Portal Admin ternyata memang tersambung ke GAS melalui fungsi `apiCall(action, payload)`, bukan melalui nama `callGas`. Fitur UI yang terkonfirmasi dari kode:
+
+- Login admin dan penyimpanan sesi admin di `localStorage`.
+- Muat ulang data admin, daftar kelas, daftar akun, dan status antrean.
+- Multi Gemini API key: tambah, pilih key aktif, hapus, dan tampilkan key yang dimasking.
+- Pengaturan model Gemini dan masa retensi file.
+- Pengaturan URL Drive Bridge/GAS.
+- Proses antrean AI dan pembersihan file manual/otomatis.
+- Buat kelas dan mata pelajaran, termasuk wali kelas.
+- Unduh template siswa CSV per kelas.
+- Impor siswa massal dari template.
+- Daftar/cari pengguna.
+
+Aksi yang terkonfirmasi dipanggil dari `admin.html` antara lain `login`, `get_admin_data`, `save_settings`, `ping`, `process_ai_queue`, `cleanup_graded_files`, `create_class`, dan `bulk_import_students`. Jadi fitur Portal Admin ini harus masuk daftar preservasi, bukan dianggap tidak dipakai.
+
+### Catatan keamanan Portal Admin
+
+- UI menampilkan kredensial default `admin / admin123` sebagai petunjuk login. Kredensial default ini tidak boleh dipertahankan pada sistem produksi.
+- Sesi admin disimpan sebagai objek user di `localStorage`; objek tersebut tidak dapat dijadikan bukti autentikasi untuk setiap request API.
+- `apiCall` mengirim action dan payload ke GAS tanpa token identitas yang terverifikasi per request.
+- Jika GAS mengembalikan daftar Gemini key, memasking hanya pada UI bukan perlindungan secret di server. Secret harus tetap berada di server dan API hanya mengembalikan status/jumlah/key label yang aman.
+- Admin action harus memakai role/permission yang diverifikasi server setiap request, bukan hanya menyembunyikan tombol atau mengandalkan role dari browser.
+
+**Kesimpulan tambahan:** `admin.html` dan `index.html` merupakan dua antarmuka legacy yang masih mengandalkan backend GAS. Jangan mematikan endpoint legacy atau mengganti URL mereka sebelum fitur Portal Admin, guru, dan siswa telah dipindahkan dan diuji pada sistem pengganti.
