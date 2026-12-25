@@ -8,6 +8,13 @@ export interface SchoolRecord {
   status: 'active' | 'suspended' | 'closed';
 }
 
+export interface SchoolClassRecord {
+  schoolId: string;
+  classId: string;
+  name: string;
+  status: 'active' | 'archived';
+}
+
 export interface SchoolMembershipRecord {
   schoolId: string;
   uid: string;
@@ -48,6 +55,7 @@ export interface SchoolAuditEvent {
 
 export interface TenantRepository {
   getSchool(schoolId: string): Promise<SchoolRecord | null>;
+  getSchoolClass(schoolId: string, classId: string): Promise<SchoolClassRecord | null>;
   getMembership(schoolId: string, uid: string): Promise<SchoolMembershipRecord | null>;
   listActiveClassAssignments(schoolId: string, uid: string): Promise<ClassAssignmentRecord[]>;
 }
