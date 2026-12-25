@@ -83,6 +83,12 @@ import {
   updateBankQuestion,
 } from './server/questionBankStore.ts';
 import { parseQuestionBankImport } from './server/questionBankImport.ts';
+import {
+  beginGoogleOAuth,
+  completeGoogleOAuth,
+  disconnectGoogle,
+  getGoogleIntegrationStatus,
+} from './server/googleIntegrationStore.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -129,10 +135,69 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+// Google OAuth callback is intentionally public: Google redirects here without
+// the Firebase bearer token. A one-time, short-lived state binds it to one UID.
+app.get('/api/integrations/google/callback', async (req, res) => {
+  const appUrl = process.env.APP_PUBLIC_URL?.trim();
+  if (!appUrl) {
+    res.status(503).send('APP_PUBLIC_URL belum dikonfigurasi pada server.');
+    return;
+  }
+  try {
+    if (req.query.error) {
+      const target = new URL(appUrl);
+      target.searchParams.set('google_connection', 'error');
+      target.searchParams.set('reason', String(req.query.error).slice(0, 80));
+      res.redirect(target.toString());
+      return;
+    }
+    const uid = await completeGoogleOAuth(String(req.query.state || ''), String(req.query.code || ''));
+    const target = new URL(appUrl);
+    target.searchParams.set('google_connection', 'success');
+    target.searchParams.set('google_uid', uid);
+    res.redirect(target.toString());
+  } catch (err: any) {
+    const target = new URL(appUrl);
+    target.searchParams.set('google_connection', 'error');
+    target.searchParams.set('reason', String(err?.message || 'oauth_failed').slice(0, 160));
+    res.redirect(target.toString());
+  }
+});
+
+
 // ---------------------------------------------------------------------------
 // Workspace Authentication & Isolation Middleware for all /api/* routes
 // ---------------------------------------------------------------------------
 app.use('/api', requireAuth);
+
+// Per-user Google OAuth connection management. Tokens are encrypted at rest
+// and scoped to the verified Firebase UID by googleIntegrationStore.
+app.get('/api/integrations/google/connect', async (req, res) => {
+  try {
+    const authorizationUrl = await beginGoogleOAuth(req.actorUid!);
+    res.json({ authorizationUrl });
+  } catch (err: any) {
+    res.status(503).json({ error: err?.message || 'Konfigurasi OAuth Google belum siap.' });
+  }
+});
+
+app.get('/api/integrations/google/status', async (req, res) => {
+  try {
+    res.json(await getGoogleIntegrationStatus(req.actorUid!));
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal memeriksa koneksi Google.' });
+  }
+});
+
+app.delete('/api/integrations/google', async (req, res) => {
+  try {
+    await disconnectGoogle(req.actorUid!);
+    res.json({ ok: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Gagal memutus koneksi Google.' });
+  }
+});
+
 
 // ---------------------------------------------------------------------------
 // Workspace State & Bootstrap Endpoints
