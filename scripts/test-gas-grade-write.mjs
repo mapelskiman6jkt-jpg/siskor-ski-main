@@ -60,6 +60,7 @@ function harness(overrides={}){
  vm.createContext(context);
  vm.runInContext(tenantSource,context);
  vm.runInContext(bridgeSource,context);
+ context.sksGetConfiguredTenantSpreadsheet_=()=>ss;
  return {context,sheets};
 }
 const validPrincipal={uid:teacher,schoolId:'school-a',role:'teacher'};
