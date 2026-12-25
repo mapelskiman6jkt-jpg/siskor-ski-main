@@ -5,7 +5,10 @@ export type GasSecureAction =
   | 'identity_self'
   | 'tenant_context'
   | 'tenant_tasks_submissions'
-  | 'grade_update'\n  | 'isolation_test_write'\n  | 'isolation_test_read'\n  | 'isolation_test_cleanup';
+  | 'grade_update'
+  | 'isolation_test_write'
+  | 'isolation_test_read'
+  | 'isolation_test_cleanup';
 
 export interface GasSecureEnvelope {
   action: 'secure_v2';
