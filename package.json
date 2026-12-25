@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:tenant-isolation": "tsx scripts/test-tenant-isolation.ts"
+    "test:tenant-isolation": "tsx scripts/test-tenant-isolation.ts",
+    "test:tenant-authorization": "node --import tsx --test scripts/test-tenant-authorization.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
