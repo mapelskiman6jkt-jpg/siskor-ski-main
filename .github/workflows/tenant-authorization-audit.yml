@@ -31,5 +31,7 @@ jobs:
         run: npm run test:tenant-authorization
       - name: Run Firestore tenant repository tests
         run: npm run test:firestore-tenant-repository
+      - name: Run Firebase target safety tests
+        run: npm run test:firebase-target-config
       - name: Run TypeScript validation
         run: npm run lint
