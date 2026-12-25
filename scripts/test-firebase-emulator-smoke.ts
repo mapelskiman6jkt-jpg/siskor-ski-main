@@ -33,8 +33,7 @@ async function expectStatus(action: () => Promise<unknown>, statusCode: number):
 }
 
 async function main(): Promise<void> {
-  const target = getFirebaseTargetInfo();
-  assert.deepEqual(target, {
+  assert.deepEqual(getFirebaseTargetInfo(), {
     projectId: PROJECT_ID,
     databaseId: '(default)',
     emulator: true,
@@ -49,8 +48,8 @@ async function main(): Promise<void> {
   const schoolId = `${suffix}-school`;
   const foreignSchoolId = `${suffix}-foreign`;
   const classId = 'X-A';
-
   const createdUsers: string[] = [];
+
   try {
     for (const uid of [teacherUid, adminUid, studentUid]) {
       await auth.createUser({ uid, email: `${uid}@example.test` });
@@ -86,9 +85,6 @@ async function main(): Promise<void> {
       }),
       school.collection('classAssignments').doc('student-xa').set({
         schoolId, uid: studentUid, classId, role: 'student', status: 'active',
-      }),
-      foreignSchool.collection('members').doc(teacherUid).set({
-        schoolId: foreignSchoolId, uid: teacherUid, role: 'teacher', status: 'active',
       }),
     ]);
 
@@ -129,7 +125,7 @@ async function main(): Promise<void> {
       403
     );
 
-    console.log('Firebase emulator smoke test passed: Auth token verification, two-account identity isolation, school boundary, membership status, class lookup, and grade-edit role policy.');
+    console.log('Firebase emulator smoke test passed: Auth token verification, separate account identities, school boundary, membership status, class lookup, and grade-edit role policy.');
   } finally {
     await Promise.all([
       schoolRecursiveDelete(db, schoolId),
