@@ -395,3 +395,86 @@ F. Uji dua sekolah (bila multi-tenant), dua guru di kelas berbeda, dua siswa di 
 - Tidak aman menjadikan role yang dikirim browser sebagai dasar otorisasi.
 - Belum diputuskan apakah GAS dapat menjadi satu-satunya backend untuk semua fitur React. Perlu prototipe terisolasi untuk token verification, upload, antrean persisten/polling, dan kuota sebelum keputusan.
 - Belum ada perubahan pada kode runtime, spreadsheet, Drive, API URL, autentikasi produksi, atau deployment.
+
+
+## Pemetaan identitas, peran, kepemilikan, dan akses — rancangan sebelum implementasi
+
+### 1. Identitas yang dipercaya server
+
+| Jenis identitas | Fungsi | Boleh dipercaya sebagai bukti autentikasi? |
+|---|---|---|
+| Firebase UID dari ID token yang tanda tangan, issuer, audience, dan masa berlakunya telah diverifikasi | Identitas akun pada arsitektur React/Express saat ini | Ya, setelah verifikasi server berhasil |
+| Google email dari claim token yang sudah diverifikasi | Identitas akun Google yang ditautkan dan pemeriksaan kecocokan akun Drive | Ya, sebagai claim terverifikasi; bukan pengganti UID |
+| Username, nama, NISN, className, teacherUsername dari payload browser | Data profil atau target permintaan | Tidak; selalu cocokkan dengan data server yang dimiliki identitas terautentikasi |
+| Objek sesi di localStorage | Menjaga tampilan sesi di browser | Tidak; dapat diubah pengguna dan tidak boleh menjadi otorisasi |
+| ID kelas/tugas/submission/rubrik/job yang dikirim browser | Referensi objek yang diminta | Tidak; server harus memeriksa tenant dan hak akses pada objek tersebut |
+
+### 2. Model peran dan batas kewenangan yang dituju
+
+| Peran | Boleh dilakukan | Tidak boleh dilakukan |
+|---|---|---|
+| Super Admin / Admin Sekolah | Mengelola konfigurasi sekolah yang menjadi lingkupnya, kelas, mapel, akun, impor siswa, pengaturan layanan, retensi, dan pemantauan antrean sesuai izin | Membaca atau mengubah workspace sekolah lain tanpa mandat eksplisit |
+| Guru | Melihat kelas yang ditugaskan; membuat/mengelola tugas dan paket ujian untuk kelasnya; membuat Google Form; membaca submission siswa pada kelas/tugas yang dikelolanya; memberi nilai dan feedback; mengelola materi/rubrik yang menjadi miliknya | Mengakses kelas/tugas guru lain tanpa penugasan; mengubah identitas siswa atau nilai di luar lingkupnya; mengubah konfigurasi global/admin |
+| Siswa | Melihat tugas aktif untuk kelas/akun miliknya; mengerjakan ujian; mengirim jawaban/file; melihat submission dan nilai miliknya sendiri | Melihat jawaban, file, nilai, profil, atau submission siswa lain; mengubah nilai/status tugas |
+| Layanan sistem/worker | Memproses antrean dan tugas terjadwal berdasarkan job yang telah terotorisasi dan lingkup tenant yang tersimpan | Menjalankan job dengan identitas pemanggil yang dapat dipalsukan atau melintasi tenant |
+
+Catatan: penamaan peran di atas adalah target desain. Implementasi final harus mengikuti daftar peran dan alur aktual yang dikonfirmasi dari UI Admin/Guru/Siswa; jangan menghilangkan peran atau fitur yang telah ada.
+
+### 3. Hubungan kepemilikan data yang wajib ada
+
+- Sekolah/workspace: memiliki kelas, mapel, pengaturan sekolah, akun, dan konfigurasi layanan.
+- Guru: terhubung ke workspace/sekolah dan penugasan kelas/mapel; dapat memiliki tugas, rubrik, bank soal, dan paket ujian.
+- Siswa: terhubung ke workspace/sekolah dan satu atau lebih kelas sesuai data sekolah; identitas login harus terikat ke record siswa di server.
+- Kelas: dimiliki satu workspace/sekolah; memiliki daftar siswa, guru/mapel yang ditugaskan, tugas, dan laporan penilaian.
+- Tugas/paket ujian: dimiliki workspace dan pembuat (guru); memiliki kelas sasaran, jadwal, instruksi, rubrik/soal, dan status.
+- Submission: terikat ke satu tugas dan satu siswa; server menetapkan studentId, classId, tenantId, submittedAt, file owner, dan status. Jangan menerima studentUsername/className sebagai bukti kepemilikan.
+- Nilai/feedback: terikat ke submission dan pencatat/perubahan; setiap perubahan menyimpan actor, waktu, nilai sebelum/sesudah, alasan, serta jejak audit.
+- File Drive: metadata file terikat ke tenant, tugas, siswa, dan submission; akses file ditentukan dari kepemilikan/izin, bukan hanya URL.
+- Job AI: terikat ke tenant dan submission/report yang diproses; worker hanya mengambil job sesuai lingkup dan menyimpan hasil ke objek yang sama.
+- Rubrik dan bank soal: memiliki owner/tenant serta aturan berbagi yang eksplisit; default tidak dibagikan antar-workspace.
+
+### 4. Temuan konkret dari Code.gs lama yang memengaruhi pemetaan
+
+| Fungsi/aksi legacy | Perilaku yang terlihat dari kode | Konsekuensi |
+|---|---|---|
+| `handleLogin_` | Mencocokkan username dan password teks biasa dari sheet Users; mengembalikan profil user | Belum ada sesi/token server yang membuktikan identitas pada permintaan berikutnya |
+| `handleChangeCredentials_` | Menentukan target berdasarkan username dan password lama yang dikirim | Perlu identitas terautentikasi dan pembatasan perubahan ke akun sendiri |
+| `handleGetAdminData_`, `handleSaveSettings_`, `handleCreateClass_`, `handleUpsertUser_`, `handleBulkImportStudents_`, `handleDeleteUser_` | Handler tidak menerima/memeriksa principal Admin terverifikasi | Operasi admin berisiko dipanggil pihak tanpa peran Admin |
+| `handleGetTeacherData_` | Mengembalikan kelas, siswa, tugas, submission, dan antrean dari spreadsheet bersama | Data lintas guru/sekolah dapat terbaca bersama |
+| `handleCreateAssignment_` | Mengambil `teacherUsername` dari payload | Pembuat tugas dapat dipalsukan |
+| `handleGetStudentData_` | Memfilter submission memakai `username` dari payload; kelas juga dari payload | Siswa dapat mencoba mengganti username untuk membaca submission orang lain |
+| `handleSubmitAssignment_` | Mempercayai `studentUsername`, `studentName`, `className`, dan `assignmentId` dari payload; file masuk folder submission bersama | Pemalsuan siswa/kelas/tugas dan file tidak terisolasi |
+| `handlePublishGrade_` | Mencari submission berdasarkan ID dan mengubah nilai tanpa pemeriksaan guru pemilik tugas | Potensi perubahan nilai lintas kelas/guru |
+| `handleProcessAiQueue_`, `handleCleanupGradedFiles_` | Mengoperasikan antrean/file global dari spreadsheet dan folder bersama | Worker/cleanup perlu scope tenant dan kebijakan retensi yang aman |
+| `sksListExamPackages_`, `sksArchiveExamPackage_`, `sksCloneExamPackage_`, `sksSetExamPackageStatus_` | Filter/metadata menggunakan teacherUsername dari payload; perubahan paket tidak membuktikan pemilik | Paket ujian dapat dilihat/diubah lintas guru |
+
+### 5. Pilihan arsitektur identitas yang harus diputuskan berdasarkan bukti
+
+- Jangan menganggap parameter `Session.getActiveUser().getEmail()` otomatis tersedia/valid untuk semua deployment web app GAS. Perilaku identitas bergantung pada konfigurasi deployment dan jenis akun; harus dibuktikan dengan uji akun nyata.
+- Jangan sekadar decode JWT Firebase di GAS. Decode tanpa verifikasi signature, issuer, audience/project, expiry, dan claim yang diperlukan bukan autentikasi.
+- Kandidat A: tetap gunakan Firebase Auth sebagai penerbit identitas, lalu GAS memverifikasi ID token secara kriptografis dengan mekanisme yang didukung dan diuji. Sebelum dipilih, validasi batas waktu eksekusi, dependensi kriptografi, cache kunci publik, serta kompatibilitas GAS.
+- Kandidat B: Google Sign-In/OIDC untuk identitas Google Workspace, dengan validasi token dan pemetaan ke akun internal. Ini perlu diuji untuk siswa yang mungkin tidak memiliki akun Google sekolah.
+- Kandidat C: autentikasi internal GAS dengan password hash + token sesi acak yang disimpan server-side dan memiliki expiry/revocation, ditambah proteksi brute force dan rotasi kredensial. Ini berarti migrasi login legacy yang terencana; tidak boleh meneruskan plaintext password/localStorage session.
+- Tidak satu pun kandidat boleh diputuskan hanya berdasarkan kemudahan coding. Pilih setelah prototipe verifikasi identitas dan uji lintas akun berhasil.
+
+### 6. Prinsip penyimpanan dan isolasi
+
+- Minimum: semua record memiliki `tenantId` dan ID pemilik yang stabil; gunakan ID internal, bukan nama kelas/username sebagai kunci keamanan.
+- Query selalu membatasi tenant dari principal server, bukan tenantId dari request.
+- Setiap operasi dengan object ID melakukan pemeriksaan kepemilikan/relasi (tenant → class → assignment → submission/student).
+- File Drive disimpan dalam struktur folder per workspace/tenant dengan akses minimum; jika satu akun Google pemilik layanan dipakai sebagai backend, folder terpisah saja belum otomatis menjadi batas keamanan. File harus diperiksa di server dan tidak diberi akses publik secara default.
+- Integrasi Google Drive pribadi yang telah ada pada React adalah koneksi akun Google masing-masing pengguna. Jangan diam-diam menggantinya dengan satu akun Bridge Drive milik pengembang tanpa keputusan eksplisit dan uji hak akses. Perbedaan akun guru, siswa, dan admin harus dipetakan.
+- API key Gemini tidak boleh dikirim kembali ke browser. UI hanya menerima status, label tersamar, dan metadata nonrahasia; pemanggilan Gemini dilakukan server-side.
+- Migrasi data lama harus mempertahankan ID, hubungan, timestamp, nilai, file, dan riwayat; lakukan backup dan dry-run sebelum penulisan apa pun.
+
+### 7. Gate sebelum implementasi dan sebelum Tahap 3
+
+1. Inventaris semua action GAS dan semua endpoint React, lalu petakan ke principal/role dan aturan tenant.
+2. Tetapkan model data dan strategi migrasi tanpa menghapus sheet/kolom/record lama.
+3. Buat prototipe autentikasi server dan buktikan identitas A/B tidak dapat dipalsukan.
+4. Uji akses negatif: siswa A tidak dapat membaca siswa B; guru A tidak dapat membaca/mengubah kelas guru B; non-admin tidak dapat menjalankan aksi admin; tenant A tidak dapat membaca file/job/rubrik tenant B.
+5. Uji Google Drive: akun A hanya dapat mengambil file yang diizinkan A; koneksi akun B tidak memakai refresh token A; disconnect/revoke benar-benar menghentikan akses.
+6. Uji regresi semua fitur legacy dan React, termasuk Google Form, ujian, tugas, antrean, penilaian, ekspor, backup, dan mobile.
+7. Baru setelah seluruh gate lulus, rencanakan cutover bertahap dengan rollback. Tahap 3 tetap diblokir sebelum ini.
+
+Status sekarang: rancangan dan temuan audit; belum ada autentikasi GAS baru, migrasi data, deployment, atau pengujian A/B live.
