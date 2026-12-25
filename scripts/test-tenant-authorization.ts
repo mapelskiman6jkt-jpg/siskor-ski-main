@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   requireClassAccess,
+  requireExistingSchoolClass,
   requireGradeEditAccess,
   requireSchoolRole,
   requireStudentSelfOrAssignedTeacher,
@@ -116,4 +117,19 @@ test('does not allow class assignment from another school', async () => {
   );
   assert.deepEqual(principal.classIds, []);
   await expectStatus(() => requireClassAccess(principal, 'class-foreign', crossSchool), 404);
+});
+
+test('school admin must not access a class that does not exist or is inactive', async () => {
+  const admin = await resolveSchoolPrincipal('admin-a', 'school-a', repository(activeMembership('admin-a', 'school_admin')));
+  const repo = repository(activeMembership('admin-a', 'school_admin'));
+  const valid = await requireExistingSchoolClass(admin, 'class-1', repo);
+  assert.equal(valid.classId, 'class-1');
+  await expectStatus(() => requireExistingSchoolClass(admin, 'missing-class', repo), 404);
+  const archivedRepo: TenantRepository = {
+    ...repo,
+    async getSchoolClass(schoolId, classId) {
+      return { schoolId, classId, name: 'Archived', status: 'archived' };
+    },
+  };
+  await expectStatus(() => requireExistingSchoolClass(admin, 'class-old', archivedRepo), 404);
 });
