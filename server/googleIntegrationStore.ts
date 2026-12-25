@@ -81,10 +81,11 @@ function clientCredentials() {
   };
 }
 
-export async function beginGoogleOAuth(uid: string): Promise<string> {
+export async function beginGoogleOAuth(uid: string, expectedEmail?: string): Promise<string> {
   const state = crypto.randomBytes(32).toString('base64url');
   await stateCollection().doc(crypto.createHash('sha256').update(state).digest('hex')).set({
     uid,
+    expectedEmail: expectedEmail?.toLowerCase() || null,
     createdAt: new Date(),
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
@@ -138,8 +139,11 @@ export async function completeGoogleOAuth(state: string, code: string): Promise<
     headers: { Authorization: `Bearer ${tokens.access_token}` },
   });
   const profile = await userResponse.json() as { email?: string; sub?: string };
-  if (!userResponse.ok || !profile.sub) {
+  if (!userResponse.ok || !profile.sub || !profile.email) {
     throw new Error('Identitas akun Google tidak dapat diverifikasi.');
+  }
+  if (stateData.expectedEmail && String(stateData.expectedEmail).toLowerCase() !== profile.email.toLowerCase()) {
+    throw new Error('Akun Google untuk Drive/Gmail berbeda dengan akun Google yang terhubung ke identitas SISKOR. Ulangi dan pilih akun yang sama.');
   }
 
   const ref = integrationRef(String(stateData.uid));
