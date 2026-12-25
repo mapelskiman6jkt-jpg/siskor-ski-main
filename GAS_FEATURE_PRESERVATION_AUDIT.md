@@ -613,3 +613,46 @@ Jangan mengasumsikan layanan gratis akan tetap gratis tanpa batas, dan jangan me
 - Apps Script Session — https://developers.google.com/apps-script/reference/base/session
 - Apps Script Web Apps — https://developers.google.com/apps-script/guides/web
 - Apps Script quotas — https://developers.google.com/apps-script/guides/services/quotas
+
+
+## 10. Pemeriksaan read-only gerbang Express dan isolasi workspace
+
+Tanggal pemeriksaan: 25 Desember 2026. Pemeriksaan ini membaca server/authMiddleware.ts, bagian route server.ts, dan server/workspaceStore.ts pada branch audit. Ini bukan penetration test atau pengujian dua akun live.
+
+### Temuan yang sudah didukung kode
+
+**Kontrol yang sudah ada:**
+- requireAuth mewajibkan header Bearer; token kosong dan beberapa token guest ditolak.
+- Middleware memanggil Firebase Admin verifyIdToken(token, false); UID dan email diambil dari token hasil verifikasi, bukan dari payload browser.
+- Request aktual di bawah /api/* dipasang middleware autentikasi secara global setelah callback OAuth.
+- Middleware menghapus actorUid dan uid yang dikirim melalui body/query agar field tersebut tidak dipakai sebagai identitas.
+- workspaceStore.ts membentuk dokumen utama dan koleksi data dengan path workspaces/{uid}; beberapa operasi kelas, assessment, laporan, antrean, dan job menerima UID dari server.
+- Route bootstrap, jobs, rubrik, bank soal, penilaian, dan ekspor yang diperiksa menggunakan req.actorUid untuk membatasi operasi ke workspace Firebase UID tersebut.
+- Pada potongan /api/export/all-zip yang diperiksa, daftar kelas yang diminta dimuat menggunakan UID terautentikasi; jika tidak ada filter, fungsi memuat seluruh assessment dari workspace UID yang sama. Tidak ditemukan bukti pada potongan ini bahwa daftar kelas dari pengguna lain dimasukkan ke ZIP.
+
+**Batas yang belum terselesaikan:**
+- Isolasi saat ini adalah **per Firebase UID**, bukan otomatis model **satu sekolah dengan banyak guru dan siswa**. Guru dan siswa yang login dengan UID berbeda akan memperoleh workspace berbeda; belum ada bukti bahwa mereka dapat berbagi kelas/tugas/submission yang sama melalui membership sekolah yang aman.
+- Middleware yang diperiksa membuktikan autentikasi UID, tetapi tidak menunjukkan pemeriksaan role Admin/Guru/Siswa atau membership kelas. Otorisasi peran dan relasi sekolah harus diaudit terpisah sebelum portal multi-peran dianggap selesai.
+- verifyIdToken(token, false) meminta Firebase Admin tidak melakukan pemeriksaan revocation pada panggilan ini. Token yang sudah dicabut/akun dinonaktifkan mungkin masih diterima sampai masa berlaku token habis, bergantung pada perilaku Firebase dan kebijakan sistem. Tentukan apakah operasi sensitif perlu pemeriksaan revocation atau sesi/denylist tambahan; jangan mengaktifkan pemeriksaan revocation global tanpa mengukur tambahan request/latensi.
+- Route recalculation menerima className, studentName, submissionUpdates, updatedAsasScore, alasan, dan metadata versi dari request. UID tetap ditentukan server, tetapi input objek harus divalidasi terhadap data yang benar-benar ada di workspace itu. Untuk model sekolah multi-guru, pemeriksaan UID saja tidak cukup: server harus memeriksa bahwa aktor memang guru yang ditugaskan pada kelas/tugas terkait.
+- Pemeriksaan pada bagian ini tidak membuktikan bahwa setiap helper store dan setiap route telah bebas dari kesalahan ownership; diperlukan audit fungsi per fungsi dan uji negatif menggunakan dua akun.
+- Status health melaporkan isolatedWorkspaceAuth; label status bukan bukti uji isolasi end-to-end.
+
+### Implikasi terhadap pilihan arsitektur
+
+1. Jangan mengganti middleware Firebase Auth yang sudah bekerja dengan login GAS yang belum terbukti.
+2. Pertahankan prinsip UID server-derived pada setiap API.
+3. Sebelum SISKOR digunakan sebagai portal sekolah multi-peran, rancang tenant sekolah dan membership eksplisit: uid -> tenantId -> role -> profile -> class memberships. Guru dan siswa berbeda UID dapat berbagi data kelas hanya melalui relasi yang diotorisasi.
+4. Tambahkan pemeriksaan role dan ownership pada semua operasi baca/tulis sensitif; jangan mengandalkan tampilan UI atau ID yang dikirim browser.
+5. Uji token valid, expired, signature salah, audience salah, akun dinonaktifkan/revoked, serta akses silang UID/role. Pengujian live belum dilakukan.
+6. Tahan porting endpoint ke GAS sampai kontrak principal dari Express dapat diteruskan secara server-to-server dan PoC anti-replay lulus.
+
+### Status hasil pemeriksaan
+
+- Firebase token verification di Express: **TERLIHAT DI KODE**.
+- UID workspace scoping: **TERLIHAT DI KODE PADA MODUL/RUTE YANG DIPERIKSA**.
+- Isolasi dua akun secara live: **BELUM DIUJI**.
+- Shared school tenant dengan membership Guru/Siswa: **BELUM TERIMPLEMENTASI/TERBUKTI DARI PEMERIKSAAN INI**.
+- Role authorization end-to-end: **BELUM TERBUKTI**.
+- Revoke-token policy: **PERLU KEPUTUSAN**.
+- Perubahan runtime: **TIDAK ADA**.
