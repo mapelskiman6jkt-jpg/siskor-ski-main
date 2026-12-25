@@ -122,6 +122,11 @@ function sksAppendGradeAudit_(principal, event) {
   var data = event && typeof event === 'object' ? event : {};
   sksRequireGradeEditAccess_(principal, data.classId);
   if (!data.submissionId || !data.studentUid) throw new Error('BAD_REQUEST: Identitas submission dan siswa wajib diisi.');
+  var enrollment = sksTenantRows_('StudentEnrollments').filter(function(x) {
+    return String(x.schoolId) === principal.schoolId && String(x.classId) === String(data.classId) &&
+      String(x.studentUid) === String(data.studentUid) && sksTenantActive_(x.status);
+  });
+  if (enrollment.length !== 1) throw new Error('FORBIDDEN: Siswa tidak memiliki tepat satu enrollment aktif pada kelas ini.');
   var sh = sksGetConfiguredTenantSpreadsheet_().getSheetByName('GradeAudit');
   var beforeJson = JSON.stringify(data.before === undefined ? null : data.before);
   var afterJson = JSON.stringify(data.after === undefined ? null : data.after);
