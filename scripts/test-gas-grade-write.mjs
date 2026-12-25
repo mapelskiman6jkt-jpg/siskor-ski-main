@@ -164,3 +164,38 @@ test('secure grade_update is POST-only and unmigrated legacy actions remain deni
  assert.equal(legacyResult.ok,false);
  assert.equal(legacyResult.error.code,'ACTION_NOT_MIGRATED');
 });
+
+
+test('secure tenant tasks/submissions route resolves principal server-side',()=>{
+ const {context}=harness();
+ let captured=null;
+ context.sksRequireTenantContext_=()=>validPrincipal;
+ context.sksListTenantTasksAndSubmissions_=principal=>{
+  captured=principal;
+  return {ok:true,data:{assignments:[],submissions:[],migrationReady:false}};
+ };
+ const result=context.sksHandleSecureAction_({
+  action:'tenant_tasks_submissions',schoolId:'school-a',idToken:'verified-token',
+  uid:'other-user',role:'school_admin'
+ });
+ assert.equal(result.ok,true);
+ assert.equal(result.data.migrationReady,false);
+ assert.equal(captured,validPrincipal);
+});
+
+test('secure_v2 envelope dispatches allowlisted action and rejects authenticated GET',()=>{
+ const {context}=harness();
+ const result=context.sksHandleSecureEvent_({
+  httpMethod:'POST',
+  postData:{contents:JSON.stringify({action:'secure_v2',secureAction:'tenant_context',schoolId:'school-a',idToken:'verified-token'})}
+ });
+ // Token validation is intentionally not stubbed here, so the route must reject
+ // the missing test auth service rather than falling through to the legacy router.
+ assert.equal(result.ok,false);
+ assert.ok(result.error.code==='BACKEND_NOT_CONFIGURED' || result.error.code==='UNAUTHENTICATED' || result.error.code==='REQUEST_REJECTED');
+ const getResult=context.sksHandleSecureEvent_({
+  httpMethod:'GET',parameter:{action:'secure_v2',secureAction:'grade_update'}
+ });
+ assert.equal(getResult.ok,false);
+ assert.equal(getResult.error.code,'METHOD_NOT_ALLOWED');
+});
