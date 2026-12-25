@@ -1,24 +1,6 @@
-import express from 'express';
 import serverless from 'serverless-http';
+import { app } from '../../server.ts';
 
-const app = express();
-
-app.use(express.json({ limit: '4mb' }));
-
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({
-    ok: true,
-    platform: 'netlify-functions',
-    timezone: 'Asia/Jakarta (WIB / UTC+7)',
-  });
-});
-
-app.use('/api', (_req, res) => {
-  res.status(200).json({
-    ok: true,
-    clientSideMode: true,
-    message: 'Endpoint aktif pada mode klien/Firebase.',
-  });
-});
-
+// The Express app owns authentication, workspace isolation, and API routes.
+// NETLIFY is set by Netlify, so server.ts exports the app without binding a port.
 export const handler = serverless(app);
