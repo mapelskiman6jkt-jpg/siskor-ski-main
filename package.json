@@ -15,7 +15,8 @@
     "test:firestore-tenant-repository": "node --import tsx --test scripts/test-firestore-tenant-repository.ts",
     "test:firebase-target-config": "node --import tsx --test scripts/test-firebase-target-config.ts",
     "test:firebase-emulator-smoke": "tsx scripts/test-firebase-emulator-smoke.ts",
-    "test:google-email-validation": "node --import tsx --test scripts/test-google-email-validation.ts"
+    "test:google-email-validation": "node --import tsx --test scripts/test-google-email-validation.ts",
+    "test:gas-identity-gateway": "node --test scripts/test-gas-identity-gateway.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
