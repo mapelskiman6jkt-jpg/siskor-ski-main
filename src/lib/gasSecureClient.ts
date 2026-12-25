@@ -25,8 +25,8 @@ export class GasSecureError extends Error {
   }
 }
 
-function getGasUrl(): string {
-  const url = String((import.meta as any)?.env?.VITE_GAS_WEB_APP_URL || '').trim();
+function getGasUrl(override?: string): string {
+  const url = String(override || (import.meta as any)?.env?.VITE_GAS_WEB_APP_URL || '').trim();
   if (!url) {
     throw new GasSecureError(
       'GAS_URL_NOT_CONFIGURED',
@@ -46,9 +46,10 @@ async function sendGasRequest<T>(
   secureAction: GasSecureAction,
   payload: Record<string, unknown> = {},
   includeToken = true,
-  forceRefresh = false
+  forceRefresh = false,
+  gasUrlOverride?: string
 ): Promise<T> {
-  const url = getGasUrl();
+  const url = getGasUrl(gasUrlOverride);
   const idToken = includeToken ? await getFreshIdToken(forceRefresh) : undefined;
   const body: GasSecureEnvelope = {
     action: 'secure_v2',
@@ -93,7 +94,7 @@ async function sendGasRequest<T>(
   if (result?.ok === false) {
     const code = String(result?.error?.code || 'GAS_REQUEST_REJECTED');
     if (code === 'UNAUTHENTICATED' && includeToken && !forceRefresh) {
-      return sendGasRequest<T>(secureAction, payload, includeToken, true);
+      return sendGasRequest<T>(secureAction, payload, includeToken, true, gasUrlOverride);
     }
     throw new GasSecureError(
       code,
@@ -146,7 +147,11 @@ export function updateGasTenantGrade<T = any>(
 /** Test-only isolated workspace access. Available only when the GAS test flag and separate test spreadsheet are configured. */
 export function runGasIsolationTest<T = any>(
   operation: 'isolation_test_write' | 'isolation_test_read' | 'isolation_test_cleanup',
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  gasUrl: string
 ): Promise<T> {
-  return sendGasRequest<T>(operation, payload);
+  if (!gasUrl.trim()) {
+    throw new GasSecureError('GAS_TEST_URL_REQUIRED', 'Masukkan URL deployment GAS khusus pengujian.');
+  }
+  return sendGasRequest<T>(operation, payload, true, false, gasUrl.trim());
 }
