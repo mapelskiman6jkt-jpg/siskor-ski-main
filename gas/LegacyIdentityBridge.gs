@@ -253,8 +253,10 @@ function sksListTenantTasksAndSubmissions_(principal) {
     });
   });
 
+  // A submission is visible only when its parent assignment passed every
+  // ownership and global-uniqueness check above.
   var assignmentSet = {};
-  Object.keys(allowedAssignmentIds).forEach(function(id) { assignmentSet[id] = true; });
+  assignments.forEach(function(assignment) { assignmentSet[assignment.id] = assignment; });
   var submissionRows = sksReadSheetObjects_(submissionsSheet);
   var submissions = [];
   submissionLinks.forEach(function(link) {
@@ -263,7 +265,7 @@ function sksListTenantTasksAndSubmissions_(principal) {
     var classId = String(link.classId || '');
     var studentUid = String(link.studentUid || '');
     if (!submissionId || !assignmentSet[assignmentId] || !classIds[classId]) return;
-    if (String(allowedAssignmentIds[assignmentId].classId) !== classId) return;
+    if (String(assignmentSet[assignmentId].classId) !== classId) return;
     if (principal.role === 'student' && studentUid !== principal.uid) return;
     if (principal.role === 'teacher') {
       var enrolled = sksTenantRows_('StudentEnrollments').filter(function(row) {
