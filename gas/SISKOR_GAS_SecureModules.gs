@@ -337,6 +337,9 @@ function sksHandleSecureAction_(params) {
     if (action === 'ping') {
       return { ok: true, data: { service: 'siskor-gas-v2', status: 'available' } };
     }
+    if (action === 'isolation_test_write' || action === 'isolation_test_read' || action === 'isolation_test_cleanup') {
+      return sksIsolationTestAction_(input);
+    }
     if (action === 'identity_self') {
       // Self-only identity check: UID is derived exclusively from the verified token.
       // No caller-supplied UID, role, or school identifier is accepted here.
