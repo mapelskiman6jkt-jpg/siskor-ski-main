@@ -193,13 +193,17 @@ function sksListTenantTasksAndSubmissions_(principal) {
   if (!assignmentsSheet || !submissionsSheet) {
     return { ok: true, data: { assignments: [], submissions: [], migrationReady: false } };
   }
-  var assignmentLinks = sksReadSheetObjects_(assignmentLinksSheet).filter(function(link) {
-    return String(link.schoolId) === principal.schoolId &&
-      String(link.status || '').toUpperCase() === 'ACTIVE';
+  var allAssignmentLinks = sksReadSheetObjects_(assignmentLinksSheet).filter(function(link) {
+    return String(link.status || '').toUpperCase() === 'ACTIVE';
   });
-  var submissionLinks = sksReadSheetObjects_(submissionLinksSheet).filter(function(link) {
-    return String(link.schoolId) === principal.schoolId &&
-      String(link.status || '').toUpperCase() === 'ACTIVE';
+  var allSubmissionLinks = sksReadSheetObjects_(submissionLinksSheet).filter(function(link) {
+    return String(link.status || '').toUpperCase() === 'ACTIVE';
+  });
+  var assignmentLinks = allAssignmentLinks.filter(function(link) {
+    return String(link.schoolId) === principal.schoolId;
+  });
+  var submissionLinks = allSubmissionLinks.filter(function(link) {
+    return String(link.schoolId) === principal.schoolId;
   });
   var classIds = {};
   if (principal.role === 'school_admin') {
@@ -236,9 +240,9 @@ function sksListTenantTasksAndSubmissions_(principal) {
   var assignmentRows = sksReadSheetObjects_(assignmentsSheet);
   var assignments = [];
   Object.keys(allowedAssignmentIds).forEach(function(id) {
-    var mapped = assignmentLinks.filter(function(link) { return String(link.assignmentId) === id; });
+    var mapped = allAssignmentLinks.filter(function(link) { return String(link.assignmentId) === id; });
     var records = assignmentRows.filter(function(row) { return String(row.id) === id; });
-    if (mapped.length !== 1 || records.length !== 1) return;
+    if (mapped.length !== 1 || String(mapped[0].schoolId) !== principal.schoolId || records.length !== 1) return;
     var row = records[0];
     assignments.push({
       id: String(row.id || ''), title: String(row.title || ''), type: String(row.type || ''),
@@ -268,9 +272,9 @@ function sksListTenantTasksAndSubmissions_(principal) {
       });
       if (enrolled.length !== 1) return;
     }
-    var sameIdLinks = submissionLinks.filter(function(other) { return String(other.submissionId) === submissionId; });
+    var sameIdLinks = allSubmissionLinks.filter(function(other) { return String(other.submissionId) === submissionId; });
     var sameIdRows = submissionRows.filter(function(row) { return String(row.id) === submissionId; });
-    if (sameIdLinks.length !== 1 || sameIdRows.length !== 1 ||
+    if (sameIdLinks.length !== 1 || String(sameIdLinks[0].schoolId) !== principal.schoolId || sameIdRows.length !== 1 ||
         String(sameIdRows[0].assignmentId) !== assignmentId) return;
     var row = sameIdRows[0];
     submissions.push({
