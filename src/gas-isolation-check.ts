@@ -10,6 +10,8 @@ root.innerHTML = `
   <h1 style="font-size:22px;margin:0 0 8px">Uji Isolasi Ruang Kerja GAS</h1>
   <p style="color:#475569;line-height:1.5">Halaman uji ini hanya bekerja jika modul test GAS diaktifkan dan diarahkan ke spreadsheet uji terpisah. Tidak memakai spreadsheet produksi.</p>
   <div id="session" style="background:#f1f5f9;padding:12px;border-radius:10px;font-size:13px;overflow-wrap:anywhere">Memeriksa sesi…</div>
+  <label style="display:block;margin-top:14px;font-weight:650">URL deployment GAS khusus pengujian (/exec)</label>
+  <input id="gasUrl" autocomplete="url" placeholder="https://script.google.com/macros/s/…/exec" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #94a3b8;border-radius:8px;font:inherit">
   <label style="display:block;margin-top:14px;font-weight:650">UID pengguna lain</label>
   <input id="otherUid" autocomplete="off" placeholder="Tempel UID sesi pengguna lain" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #94a3b8;border-radius:8px;font:inherit">
   <label style="display:block;margin-top:12px;font-weight:650">Kunci uji bersama</label>
@@ -27,6 +29,7 @@ root.innerHTML = `
 const sessionEl = document.getElementById('session')!;
 const resultEl = document.getElementById('result')!;
 const otherEl = document.getElementById('otherUid') as HTMLInputElement;
+const gasUrlEl = document.getElementById('gasUrl') as HTMLInputElement;
 const keyEl = document.getElementById('testKey') as HTMLInputElement;
 const ownBtn = document.getElementById('own') as HTMLButtonElement;
 const crossBtn = document.getElementById('cross') as HTMLButtonElement;
@@ -36,6 +39,13 @@ let ownValue = '';
 
 function setBusy(busy: boolean) {
   [ownBtn, crossBtn, cleanupBtn].forEach((b) => b.disabled = busy || !uid);
+}
+function gasUrl() {
+  const value = gasUrlEl.value.trim();
+  if (!/^https:\\/\\/script\\.google\\.com\\/macros\\/s\\/[^/]+\\/exec(?:\\?.*)?$/.test(value)) {
+    throw new Error('Masukkan URL deployment GAS pengujian yang valid dan berakhiran /exec.');
+  }
+  return value;
 }
 function key() {
   const value = keyEl.value.trim();
@@ -52,6 +62,7 @@ function showError(error: unknown) {
   return (e instanceof GasSecureError ? e.code + ': ' : '') + (e instanceof Error ? e.message : String(error));
 }
 
+setBusy(true);
 ensureAnonymousAuth().then((user) => {
   uid = user.uid;
   ownValue = 'DATA_MILIK_' + uid;
@@ -65,8 +76,8 @@ ownBtn.addEventListener('click', async () => {
   setBusy(true);
   try {
     const testKey = key();
-    await runGasIsolationTest('isolation_test_write', { testKey, targetUid: uid, testValue: ownValue });
-    const read: any = await runGasIsolationTest('isolation_test_read', { testKey, targetUid: uid });
+    await runGasIsolationTest('isolation_test_write', { testKey, targetUid: uid, testValue: ownValue }, gasUrl());
+    const read: any = await runGasIsolationTest('isolation_test_read', { testKey, targetUid: uid }, gasUrl());
     const ok = read?.ok === true && read?.data?.found === true && read.data.value === ownValue;
     resultEl.textContent = ok
       ? 'LULUS — PENGGUNA DAPAT MENULIS DAN MEMBACA DATA MILIKNYA SENDIRI.\nUID: ' + uid + '\nNilai: ' + read.data.value
@@ -86,7 +97,7 @@ crossBtn.addEventListener('click', async () => {
         await runGasIsolationTest(operation, {
           testKey, targetUid,
           ...(operation === 'isolation_test_write' ? { testValue: 'TIDAK_BOLEH_MENGUBAH_DATA_ORANG_LAIN' } : {})
-        });
+        }, gasUrl());
         outcomes.push('GAGAL — ' + operation + ' ternyata diterima.');
       } catch (error) {
         const code = error instanceof GasSecureError ? error.code : '';
@@ -108,7 +119,7 @@ crossBtn.addEventListener('click', async () => {
 cleanupBtn.addEventListener('click', async () => {
   setBusy(true);
   try {
-    const response: any = await runGasIsolationTest('isolation_test_cleanup', { testKey: key() });
+    const response: any = await runGasIsolationTest('isolation_test_cleanup', { testKey: key() }, gasUrl());
     resultEl.textContent = 'Pembersihan selesai. Baris uji milik UID ini dihapus: ' + (response?.data?.deleted ?? 0);
   } catch (error) { resultEl.textContent = 'Pembersihan gagal\n' + showError(error); }
   finally { setBusy(false); }
