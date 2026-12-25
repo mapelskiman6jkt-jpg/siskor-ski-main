@@ -478,3 +478,51 @@ Catatan: penamaan peran di atas adalah target desain. Implementasi final harus m
 7. Baru setelah seluruh gate lulus, rencanakan cutover bertahap dengan rollback. Tahap 3 tetap diblokir sebelum ini.
 
 Status sekarang: rancangan dan temuan audit; belum ada autentikasi GAS baru, migrasi data, deployment, atau pengujian A/B live.
+
+
+## 8. Kelayakan autentikasi Google Apps Script — pemeriksaan dokumentasi resmi
+
+Tanggal pemeriksaan: 25 Desember 2026. Bagian ini adalah pemeriksaan dokumentasi, bukan uji langsung pada deployment GAS milik pengguna.
+
+### 8.1 `Session.getActiveUser().getEmail()` bukan fondasi yang selalu tersedia
+
+Dokumentasi Apps Script menyatakan email pengguna aktif dapat berupa string kosong ketika kebijakan keamanan atau konteks eksekusi tidak mengizinkan identitas ditampilkan. Contoh eksplisitnya adalah web app yang dijalankan sebagai pemilik/developer ("execute as me"). Karena itu, jangan menganggap `Session.getActiveUser().getEmail()` selalu mengembalikan email guru/siswa untuk deployment SISKOR.
+
+Mode "execute as user accessing the web app" menjalankan skrip dengan otoritas pengguna pengakses dan memerlukan persetujuan/otorisasi pengguna. Mode ini perlu diuji dengan akun Google yang benar-benar berbeda, termasuk akun siswa yang mungkin bukan anggota domain Workspace sekolah. Jangan mengasumsikan semua pengguna akan berhasil atau pengalaman login-nya tanpa hambatan.
+
+### 8.2 Utilitas kriptografi GAS: ada RSA signing, tetapi dokumentasi yang diperiksa tidak menunjukkan RSA signature verification
+
+Dokumentasi `Utilities` mencantumkan digest, HMAC, dan fungsi `computeRsaSha256Signature(value, key)` / `computeRsaSignature(...)`. Fungsi RSA tersebut didokumentasikan untuk membuat/menandatangani data dengan kunci privat. Daftar API yang diperiksa tidak menyediakan fungsi pasangan untuk memverifikasi tanda tangan RS256 menggunakan kunci publik.
+
+Konsekuensi: jangan menulis verifier Firebase ID token di GAS dengan cara sekadar decode Base64URL payload, membandingkan claim, atau memakai HMAC. Firebase ID token menggunakan RS256 dan harus diverifikasi terhadap kunci publik yang cocok dengan `kid`. Pemeriksaan claim wajib meliputi `aud` = project ID, `iss` = `https://securetoken.google.com/<projectId>`, `sub` tidak kosong, `exp`, `iat`, `auth_time`, serta signature. Kunci publik harus diperbarui sesuai cache header.
+
+### 8.3 Pilihan arsitektur yang masih layak diuji
+
+A. **GAS execute-as-user + identitas Google dari sesi**  
+Uji apakah email aktif tersedia dan konsisten, bagaimana persetujuan OAuth muncul, dan apakah siswa/guru dengan akun berbeda dapat menggunakan semua fitur. Jika email kosong, request harus ditolak, bukan fallback ke username browser. Ini hanya mengidentifikasi akun Google; pemetaan akun-ke-peran dan kepemilikan data tetap wajib dilakukan server-side.
+
+B. **GAS + layanan verifikasi token terpisah yang minimal**  
+Frontend mengirim Firebase ID token; layanan kecil memverifikasi token menggunakan Firebase Admin SDK atau library JWT tepercaya, lalu mengembalikan identitas terverifikasi/claims secara aman ke GAS. Desain ini menambah komponen backend dan harus dinilai dari biaya, rahasia, deployment, dan risiko replay. GAS tidak boleh mempercayai klaim identitas dari browser atau endpoint verifikasi yang tidak diautentikasi.
+
+C. **Autentikasi internal GAS dengan sesi server**  
+Dapat diprototipekan tanpa Firebase token, tetapi wajib menggunakan password hash yang kuat, sesi acak yang disimpan server-side, expiry, revocation, proteksi brute-force, dan pemeriksaan role/ownership pada setiap action. Ini adalah sistem login baru yang perlu audit tersendiri; tidak boleh memakai plaintext password atau localStorage sebagai bukti otorisasi.
+
+### 8.4 Batas runtime yang berdampak pada migrasi
+
+Dokumentasi kuota Apps Script saat pemeriksaan mencantumkan batas waktu eksekusi 6 menit, 30 eksekusi simultan per pengguna, dan kuota URL Fetch harian yang berbeda antara akun konsumen dan Workspace. Angka dapat berubah. Pipeline upload besar dan antrean streaming Express tidak dapat dipindahkan apa adanya; perlu desain job persisten, pemrosesan bertahap melalui trigger, polling status, dan penyimpanan sementara di Drive/Cloud Storage. Uji beban dan batas ukuran harus dilakukan sebelum keputusan migrasi.
+
+### 8.5 Keputusan sementara (tidak mengubah runtime)
+
+- **Belum layak** menyatakan Firebase ID token dapat diverifikasi langsung oleh GAS hanya dengan API bawaan yang telah diperiksa.
+- **Tidak boleh** menerima Firebase token hanya berdasarkan hasil decode payload.
+- **Belum diputuskan** apakah SISKOR akan memakai execute-as-user, verifier terpisah, atau login internal GAS. Pilihan harus ditentukan dari prototipe dua akun dan evaluasi biaya/kemudahan pengguna.
+- Tidak ada perubahan pada `Code.gs`, frontend, database, deployment, ataupun fitur aplikasi dalam tahap audit ini.
+- Tahap 3 tetap diblokir sampai uji autentikasi dua akun, pemisahan tenant, kontrol role/ownership, serta pemisahan akses Google Drive lulus.
+
+### Sumber dokumentasi resmi yang diperiksa
+
+- Apps Script Session: https://developers.google.com/apps-script/reference/base/session
+- Apps Script Web Apps: https://developers.google.com/apps-script/guides/web
+- Apps Script Utilities: https://developers.google.com/apps-script/reference/utilities/utilities
+- Apps Script quotas: https://developers.google.com/apps-script/guides/services/quotas
+- Firebase ID token verification: https://firebase.google.com/docs/auth/admin/verify-id-tokens
