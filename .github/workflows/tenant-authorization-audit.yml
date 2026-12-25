@@ -46,6 +46,8 @@ jobs:
         run: npm run test:gas-tenant-authorization
       - name: Run GAS legacy identity bridge tests
         run: npm run test:gas-legacy-identity-bridge
+      - name: Run GAS tenant grade mutation tests
+        run: npm run test:gas-grade-write
       - name: Run TypeScript validation
         run: npm run lint
       - name: Verify production frontend build
