@@ -106,7 +106,11 @@ function sksRunIsolation_(operation, input, principal) {
     var rows = sheet.getDataRange().getValues();
     var found = [];
     for (var i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === principal.uid && String(rows[i][1]) === testKey) found.push(i + 1);
+      // Normalize accidental leading/trailing whitespace from sheet values.
+      if (String(rows[i][0] == null ? '' : rows[i][0]).trim() === principal.uid.trim() &&
+          String(rows[i][1] == null ? '' : rows[i][1]).trim() === testKey.trim()) {
+        found.push(i + 1);
+      }
     }
     if (operation === 'isolation_test_write') {
       var value = String(input.testValue || '');
@@ -123,8 +127,19 @@ function sksRunIsolation_(operation, input, principal) {
       return { ok: true, data: { operation: operation, actorUid: principal.uid, found: true, value: String(sheet.getRange(found[0], 3).getValue()) } };
     }
     if (operation === 'isolation_test_cleanup') {
+      var matchedRows = found.length;
       found.reverse().forEach(function(rowNo) { sheet.deleteRow(rowNo); });
-      return { ok: true, data: { operation: operation, actorUid: principal.uid, deleted: found.length } };
+      return {
+        ok: true,
+        data: {
+          operation: operation,
+          actorUid: principal.uid,
+          testKey: testKey,
+          scannedRows: Math.max(0, rows.length - 1),
+          matchedRows: matchedRows,
+          deleted: matchedRows
+        }
+      };
     }
     throw sksError_('BAD_REQUEST', 'Operasi pengujian tidak dikenal.');
   } finally {
