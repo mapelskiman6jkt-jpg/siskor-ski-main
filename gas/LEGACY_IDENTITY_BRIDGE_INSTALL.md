@@ -20,20 +20,22 @@ handler, create/update tenant rows, or modify the spreadsheet schema.
    `sksTenantEnsureSchema_()`; this feature requires the existing schema only.
 4. Deploy/test the test project before considering production deployment.
 
-## Request contract
-Send the action through the existing `secure_v2` transport with:
-- `action: "legacy_identity_verify"`
-- the Firebase ID token in the exact field consumed by
-  `requireFirebasePrincipal_()`
-- `schoolId`
-- `username`
-- `password`
+## Request contract (confirmed from the existing frontend client)
+The frontend secure transport sends a JSON POST envelope:
+- `action: "secure_v2"`
+- `secureAction: "legacy_identity_verify"`
+- `idToken: <fresh Firebase ID token>`
+- `schoolId`, `username`, and `password`
 
-The token must be freshly obtained from Firebase Authentication. Do not use
-anonymous test UIDs as real staff/student identities.
+The GAS secure-event dispatcher must normalize `secureAction` to the action
+consumed by `sksHandleSecureAction_()` while preserving `idToken`. The
+existing client obtains the token through `getFreshIdToken()`. Never put the
+token or password in the URL or logs.
+
+Do not use anonymous test UIDs as real staff/student identities.
 
 ## Enforced checks
-- Valid Firebase principal is verified server-side.
+- Valid Firebase principal is verified server-side from the ID token.
 - Exactly one legacy Users row matches username + password.
 - The matched legacy row has a non-empty stable `id`.
 - Exactly one ACTIVE link exists for this school + Firebase UID.
