@@ -70,7 +70,20 @@ function sksVerifyFirebaseToken_(idToken) {
     throw sksError_('UNAUTHENTICATED', 'Firebase menolak ID token atau token sudah kedaluwarsa.');
   }
   var user = body.users[0];
-  // accounts:lookup validates the ID token against the Firebase project selected by its API key.
+  // Check project claims as well as relying on Identity Toolkit to validate the token signature/expiry.
+  var tokenParts = idToken.split('.');
+  if (tokenParts.length !== 3) throw sksError_('UNAUTHENTICATED', 'Format Firebase ID token tidak valid.');
+  var claims;
+  try {
+    claims = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(tokenParts[1])).getDataAsString());
+  } catch (_) {
+    throw sksError_('UNAUTHENTICATED', 'Klaim Firebase ID token tidak dapat dibaca.');
+  }
+  if (String(claims.aud || '') !== projectId ||
+      String(claims.iss || '') !== 'https://securetoken.google.com/' + projectId ||
+      String(claims.sub || '') !== String(user.localId)) {
+    throw sksError_('UNAUTHENTICATED', 'Token bukan berasal dari project Firebase SISKOR yang dikonfigurasi.');
+  }
   return {
     uid: String(user.localId),
     email: user.email || null,
