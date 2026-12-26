@@ -5,7 +5,10 @@ export type GasSecureAction =
   | 'identity_self'
   | 'tenant_context'
   | 'tenant_tasks_submissions'
-  | 'grade_update';
+  | 'grade_update'
+  | 'isolation_test_write'
+  | 'isolation_test_read'
+  | 'isolation_test_cleanup';
 
 export interface GasSecureEnvelope {
   action: 'secure_v2';
@@ -22,8 +25,8 @@ export class GasSecureError extends Error {
   }
 }
 
-function getGasUrl(): string {
-  const url = String((import.meta as any)?.env?.VITE_GAS_WEB_APP_URL || '').trim();
+function getGasUrl(override?: string): string {
+  const url = String(override || (import.meta as any)?.env?.VITE_GAS_WEB_APP_URL || '').trim();
   if (!url) {
     throw new GasSecureError(
       'GAS_URL_NOT_CONFIGURED',
@@ -43,9 +46,10 @@ async function sendGasRequest<T>(
   secureAction: GasSecureAction,
   payload: Record<string, unknown> = {},
   includeToken = true,
-  forceRefresh = false
+  forceRefresh = false,
+  gasUrlOverride?: string
 ): Promise<T> {
-  const url = getGasUrl();
+  const url = getGasUrl(gasUrlOverride);
   const idToken = includeToken ? await getFreshIdToken(forceRefresh) : undefined;
   const body: GasSecureEnvelope = {
     action: 'secure_v2',
@@ -90,7 +94,7 @@ async function sendGasRequest<T>(
   if (result?.ok === false) {
     const code = String(result?.error?.code || 'GAS_REQUEST_REJECTED');
     if (code === 'UNAUTHENTICATED' && includeToken && !forceRefresh) {
-      return sendGasRequest<T>(secureAction, payload, includeToken, true);
+      return sendGasRequest<T>(secureAction, payload, includeToken, true, gasUrlOverride);
     }
     throw new GasSecureError(
       code,
@@ -139,4 +143,10 @@ export function updateGasTenantGrade<T = any>(
     throw new GasSecureError('REQUEST_ID_REQUIRED', 'requestId idempotensi wajib diisi.');
   }
   return sendGasRequest<T>('grade_update', { ...input, schoolId });
+}
+
+/** Test-only isolated workspace access; requires an explicit separate GAS deployment URL. */
+export function runGasIsolationTest<T = any>(operation: 'isolation_test_write' | 'isolation_test_read' | 'isolation_test_cleanup', payload: Record<string, unknown>, gasUrl: string): Promise<T> {
+  if (!gasUrl.trim()) throw new GasSecureError('GAS_TEST_URL_REQUIRED', 'Masukkan URL deployment GAS khusus pengujian.');
+  return sendGasRequest<T>(operation, payload, true, false, gasUrl.trim());
 }
