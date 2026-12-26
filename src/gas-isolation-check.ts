@@ -120,7 +120,18 @@ cleanupBtn.addEventListener('click', async () => {
   setBusy(true);
   try {
     const response: any = await runGasIsolationTest('isolation_test_cleanup', { testKey: key() }, gasUrl());
-    resultEl.textContent = 'Pembersihan selesai. Baris uji milik UID ini dihapus: ' + (response?.data?.deleted ?? 0);
+    const data = response?.data || {};
+    resultEl.textContent = [
+      'HASIL DIAGNOSTIK PEMBERSIHAN',
+      'UID sesi: ' + (data.actorUid || uid),
+      'Kunci uji: ' + (data.testKey || key()),
+      'Baris data yang dipindai: ' + (data.scannedRows ?? 'tidak dilaporkan'),
+      'Baris yang cocok dengan UID + kunci: ' + (data.matchedRows ?? 'tidak dilaporkan'),
+      'Baris yang dilaporkan terhapus: ' + (data.deleted ?? 'tidak dilaporkan'),
+      '',
+      'Respons server lengkap:',
+      JSON.stringify(response, null, 2)
+    ].join('\\n');
   } catch (error) { resultEl.textContent = 'Pembersihan gagal\n' + showError(error); }
   finally { setBusy(false); }
 });
