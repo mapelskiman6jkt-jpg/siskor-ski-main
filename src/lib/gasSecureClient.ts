@@ -6,6 +6,7 @@ export type GasSecureAction =
   | 'tenant_context'
   | 'tenant_tasks_submissions'
   | 'grade_update'
+  | 'legacy_identity_verify'
   | 'isolation_test_write'
   | 'isolation_test_read'
   | 'isolation_test_cleanup';
@@ -143,6 +144,28 @@ export function updateGasTenantGrade<T = any>(
     throw new GasSecureError('REQUEST_ID_REQUIRED', 'requestId idempotensi wajib diisi.');
   }
   return sendGasRequest<T>('grade_update', { ...input, schoolId });
+}
+
+/**
+ * Verify an existing legacy account against a manually provisioned Firebase UID
+ * link. This does not create accounts, memberships, or identity links.
+ */
+export function verifyGasLegacyIdentity<T = any>(
+  schoolId: string,
+  username: string,
+  password: string
+): Promise<T> {
+  if (!schoolId.trim() || !username.trim() || !password) {
+    throw new GasSecureError(
+      'LEGACY_CREDENTIALS_REQUIRED',
+      'School ID, username, dan password wajib diisi.'
+    );
+  }
+  return sendGasRequest<T>('legacy_identity_verify', {
+    schoolId: schoolId.trim(),
+    username: username.trim(),
+    password,
+  });
 }
 
 /** Test-only isolated workspace access; requires an explicit separate GAS deployment URL. */
