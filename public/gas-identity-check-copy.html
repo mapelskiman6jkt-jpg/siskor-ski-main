@@ -50,23 +50,32 @@
   const auth = getAuth(app);
   let currentUser = null;
 
+  const withTimeout = (promise, ms, label) => Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(label + " (batas " + Math.round(ms/1000) + " detik). Periksa koneksi internet atau Firebase Authentication.")), ms))
+  ]);
+
   try {
-    if (!auth.currentUser) await signInAnonymously(auth);
-    currentUser = await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Waktu tunggu sesi Firebase habis.")), 15000);
+    sessionEl.textContent = "Menghubungi Firebase Authentication…";
+    if (!auth.currentUser) {
+      await withTimeout(signInAnonymously(auth), 20000, "Firebase tidak merespons");
+    }
+    currentUser = auth.currentUser || await withTimeout(new Promise((resolve, reject) => {
       const unsubscribe = onAuthStateChanged(auth, user => {
-        if (user) { clearTimeout(timeout); unsubscribe(); resolve(user); }
-      }, error => { clearTimeout(timeout); unsubscribe(); reject(error); });
-    });
+        if (user) { unsubscribe(); resolve(user); }
+      }, error => { unsubscribe(); reject(error); });
+    }), 10000, "Sesi Firebase belum tersedia");
+    if (!currentUser) throw new Error("Firebase tidak mengembalikan pengguna aktif.");
     sessionEl.textContent = [
-      "Sesi Firebase aktif",
+      "SESI FIREBASE AKTIF",
       "UID sesi: " + currentUser.uid,
       "Email sesi: " + (currentUser.email || "(anonim/tidak ada email)"),
       "Provider: " + (currentUser.providerData.map(p => p.providerId).join(", ") || "anonymous")
-    ].join("\n");
+    ].join("\\n");
     button.disabled = false;
   } catch (error) {
-    sessionEl.textContent = "GAGAL menyiapkan Firebase: " + (error?.message || String(error));
+    sessionEl.textContent = "GAGAL MENYIAPKAN FIREBASE\\n" + (error?.message || String(error)) +
+      "\\n\\nJangan menunggu terus-menerus. Muat ulang halaman setelah koneksi stabil.";
   }
 
   button.addEventListener("click", async () => {
