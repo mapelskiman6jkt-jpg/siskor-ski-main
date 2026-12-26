@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Diagnostik Identitas GAS Salinan — SISKOR-SKI</title>
+  <style>
+    :root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    body{margin:0;background:#f1f5f9;color:#0f172a;padding:18px}
+    main{max-width:720px;margin:24px auto}
+    section{background:#fff;border:1px solid #cbd5e1;border-radius:16px;padding:22px;box-shadow:0 8px 24px #0f172a12}
+    h1{font-size:22px;margin:0 0 8px}
+    p{color:#475569;line-height:1.55}
+    .box{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;padding:13px;border-radius:10px;font-size:13px}
+    button{width:100%;padding:14px;border:0;border-radius:10px;background:#1d4ed8;color:white;font-weight:700;font-size:16px;margin:16px 0;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    .warning{background:#fff7ed;border:1px solid #fed7aa;padding:12px;border-radius:10px;font-size:13px}
+    .small{font-size:12px}
+  </style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Diagnostik Identitas GAS Salinan</h1>
+    <p>Halaman pengujian terpisah. Menggunakan Firebase Anonymous Authentication dan mengirim ID Token ke <b>GAS salinan untuk pengujian</b>. Aksi yang dipanggil hanya <code>identity_self</code>; tidak membaca atau mengubah spreadsheet.</p>
+    <div id="session" class="box">Menyiapkan sesi Firebase…</div>
+    <button id="run" type="button" disabled>Uji identitas ke GAS salinan</button>
+    <div id="result" class="box">Belum diuji.</div>
+    <p class="warning">Jangan bagikan token atau kredensial. Halaman ini hanya menampilkan UID dan hasil verifikasi, bukan ID Token.</p>
+    <p class="small">Lingkup: Firebase project siskor-ski · GAS salinan · tidak menggunakan endpoint GAS produksi.</p>
+  </section>
+</main>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInAnonymously, onAuthStateChanged, getIdToken } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyB034cYQqbst55NqPLDh56zoyF3l2jlOyA",
+    authDomain: "siskor-ski.firebaseapp.com",
+    projectId: "siskor-ski",
+    appId: "1:509901048088:web:d68ab29ae34baad668766d"
+  };
+  const GAS_COPY_URL = "https://script.google.com/macros/s/AKfycbxV_aebiQMagheKcPlfkLywuZqUeTWXcX0zJBFs6S4HZy_xK8J7yDOw15bAJoet4DOq/exec";
+
+  const sessionEl = document.getElementById("session");
+  const resultEl = document.getElementById("result");
+  const button = document.getElementById("run");
+  const app = initializeApp(FIREBASE_CONFIG);
+  const auth = getAuth(app);
+  let currentUser = null;
+
+  try {
+    if (!auth.currentUser) await signInAnonymously(auth);
+    currentUser = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Waktu tunggu sesi Firebase habis.")), 15000);
+      const unsubscribe = onAuthStateChanged(auth, user => {
+        if (user) { clearTimeout(timeout); unsubscribe(); resolve(user); }
+      }, error => { clearTimeout(timeout); unsubscribe(); reject(error); });
+    });
+    sessionEl.textContent = [
+      "Sesi Firebase aktif",
+      "UID sesi: " + currentUser.uid,
+      "Email sesi: " + (currentUser.email || "(anonim/tidak ada email)"),
+      "Provider: " + (currentUser.providerData.map(p => p.providerId).join(", ") || "anonymous")
+    ].join("\n");
+    button.disabled = false;
+  } catch (error) {
+    sessionEl.textContent = "GAGAL menyiapkan Firebase: " + (error?.message || String(error));
+  }
+
+  button.addEventListener("click", async () => {
+    if (!currentUser) return;
+    button.disabled = true;
+    button.textContent = "Sedang menguji…";
+    resultEl.textContent = "Mengirim permintaan identity_self ke GAS salinan…";
+    try {
+      const idToken = await getIdToken(currentUser, true);
+      const response = await fetch(GAS_COPY_URL, {
+        method: "POST",
+        redirect: "follow",
+        credentials: "omit",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "secure_v2", secureAction: "identity_self", idToken })
+      });
+      const raw = await response.text();
+      let parsed;
+      try { parsed = JSON.parse(raw); }
+      catch { throw new Error("Respons bukan JSON (HTTP " + response.status + "). Cuplikan: " + raw.slice(0, 300)); }
+
+      const data = parsed?.data || parsed?.result || parsed;
+      const gasUid = String(data?.uid || data?.principal?.uid || "");
+      if (!response.ok || parsed?.ok === false || !gasUid) {
+        throw new Error("GAS belum mengembalikan UID terverifikasi. HTTP " + response.status + ". Respons: " + JSON.stringify(parsed).slice(0, 700));
+      }
+      const matches = gasUid === currentUser.uid;
+      resultEl.textContent = [
+        matches ? "BERHASIL — IDENTITAS COCOK" : "GAGAL — UID TIDAK COCOK",
+        "UID Firebase: " + currentUser.uid,
+        "UID terverifikasi GAS: " + gasUid,
+        "Email hasil verifikasi: " + (data.email || "(tidak ada)"),
+        "Email terverifikasi: " + (data.emailVerified === true ? "Ya" : "Tidak"),
+        "Provider: " + ((data.providerIds || []).join(", ") || "anonymous"),
+        "HTTP: " + response.status,
+        "Kesimpulan: " + (matches ? "GAS salinan memverifikasi UID sesi Firebase yang sama." : "Hentikan pengujian tenant dan periksa verifikasi token.")
+      ].join("\n");
+    } catch (error) {
+      resultEl.textContent = "PENGUJIAN GAGAL\n" + (error?.message || String(error)) +
+        "\n\nBelum ada bukti bahwa GAS salinan berhasil memverifikasi identitas browser.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Uji ulang identitas ke GAS salinan";
+    }
+  });
+</script>
+</body>
+</html>
