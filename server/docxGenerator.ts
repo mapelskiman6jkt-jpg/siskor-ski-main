@@ -57,13 +57,17 @@ function makeHeaderCell(
     fontSizeHalfPts?: number;
   }
 ): TableCell {
+  const joinedLen = lines.join(' ').length;
+  const autoFontSize =
+    options?.fontSizeHalfPts ?? (joinedLen > 24 ? 13 : 15);
+
   return new TableCell({
     columnSpan: options?.columnSpan,
     rowSpan: options?.rowSpan,
     verticalAlign: VerticalAlign.CENTER,
     shading: HEADER_SHADING,
     borders: CELL_BORDER,
-    margins: { top: 55, bottom: 55, left: 45, right: 45 },
+    margins: { top: 55, bottom: 55, left: 40, right: 40 },
     width: options?.widthDxa ? { size: options.widthDxa, type: WidthType.DXA } : undefined,
     children: lines.map(
       (line, idx) =>
@@ -74,7 +78,7 @@ function makeHeaderCell(
             new TextRun({
               text: line,
               bold: idx === 0,
-              size: options?.fontSizeHalfPts ?? (idx === 0 ? 16 : 14),
+              size: autoFontSize,
               font: 'Calibri',
               color: '0F172A',
             }),
@@ -101,7 +105,7 @@ function makeDataCell(
     shading: options?.shading,
     verticalAlign: VerticalAlign.CENTER,
     borders: CELL_BORDER,
-    margins: { top: 45, bottom: 45, left: 50, right: 50 },
+    margins: { top: 45, bottom: 45, left: 45, right: 45 },
     width: options?.widthDxa ? { size: options.widthDxa, type: WidthType.DXA } : undefined,
     children: [
       new Paragraph({
@@ -183,7 +187,7 @@ export async function generateClassAssessmentDocx(
   const headerRow2Cells: TableCell[] = model.columns
     .map((col, idx) =>
       col.subLabel
-        ? makeHeaderCell([col.subLabel], { widthDxa: colWidthsDxa[idx], fontSizeHalfPts: 13 })
+        ? makeHeaderCell([col.subLabel], { widthDxa: colWidthsDxa[idx], fontSizeHalfPts: 12 })
         : null
     )
     .filter((cell): cell is TableCell => cell !== null);
@@ -211,7 +215,7 @@ export async function generateClassAssessmentDocx(
           return makeDataCell(st.jenisTugas, {
             align: AlignmentType.CENTER,
             widthDxa: w,
-            fontSizeHalfPts: 14,
+            fontSizeHalfPts: 13,
           });
         case 'tgl_upload':
           return makeDataCell(st.tglUpload, {
