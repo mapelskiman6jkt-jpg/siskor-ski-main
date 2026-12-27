@@ -111,7 +111,7 @@
         <button type="button" class="card menu-card" onclick="openRoleLogin('TEACHER')">
           <div style="font-size:28px; margin-bottom:8px;">👨‍🏫</div>
           <div style="font-size:17px; font-weight:800; color:#0f172a;">Masuk sebagai Guru</div>
-          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Buat soal PG &amp; Essay, tugas Resume/Link/Upload, salin link Exambro per tugas, atur kolom tabel, dan ekspor ke Excel/PDF.</p>
+          <p class="muted" style="margin:6px 0 0; line-height:1.5; font-size:12px;">Buat soal PG &amp; Essay, tugas Resume/Link/Upload, salin link Exambro per tugas, atur kolom tabel, dan ekspor ke Excel/PDF/Word.</p>
         </button>
       </div>
     </div>
@@ -355,16 +355,17 @@
           </div>
         </div>
 
-        <!-- REKAP NILAI PER KELAS & EKSPOR EXCEL/PDF -->
+        <!-- REKAP NILAI PER KELAS & EKSPOR EXCEL/PDF/WORD -->
         <div class="card stack" style="padding:20px;">
           <div class="row">
-            <h2 class="title-md">📑 Rekap Nilai per Kelas &amp; Ekspor (Excel / PDF)</h2>
+            <h2 class="title-md">📑 Rekap Nilai per Kelas &amp; Ekspor (Excel / PDF / Word)</h2>
             <div class="row-gap">
               <select id="recap-class-filter" style="width:auto;" onchange="renderClassRecapTable()">
                 <option value="ALL">Semua Kelas</option>
               </select>
               <button id="btn-export-excel" type="button" class="btn btn-emerald" onclick="runWithButtonState(this, exportRecapToExcel)">📊 Export Excel (.xlsx)</button>
               <button id="btn-export-pdf" type="button" class="btn btn-blue" onclick="runWithButtonState(this, exportRecapToPdf)">📄 Export PDF</button>
+              <button id="btn-export-word" type="button" class="btn btn-dark" onclick="runWithButtonState(this, exportRecapToWord)">📘 Export Word (.doc)</button>
             </div>
           </div>
 
@@ -618,7 +619,6 @@
     function launchTaskInExambro(assignmentId) {
       const prefix = String(appState.exambroUrlPrefix || '').trim();
       const params = new URLSearchParams(window.location.search);
-      // Jika sekolah mengatur prefix Exambro dan halaman belum dibuka lewat ?examId=...
       if (prefix && !params.get('examId')) {
         const launchUrl = buildExambroLaunchUrl(assignmentId);
         window.location.href = launchUrl;
@@ -789,9 +789,13 @@
         const startL = colIndexToLetter(startScoreCol);
         const endL = colIndexToLetter(endScoreCol);
         const avgL = colIndexToLetter(avgColIdx);
-        rows.forEach((_, idx) => {
+        rows.forEach((r, idx) => {
           const rowNum = idx + 2;
-          ws[avgL + rowNum] = { t: 'n', f: `IFERROR(AVERAGE(${startL}${rowNum}:${endL}${rowNum}),"")` };
+          const vals = assignments.map(a => r.scores[String(a.id)]).filter(v => typeof v === 'number');
+          const cachedAvg = vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : '';
+          ws[avgL + rowNum] = vals.length
+            ? { t: 'n', v: cachedAvg, f: `IFERROR(AVERAGE(${startL}${rowNum}:${endL}${rowNum}),"")` }
+            : { t: 's', v: '', f: `IFERROR(AVERAGE(${startL}${rowNum}:${endL}${rowNum}),"")` };
         });
       }
 
@@ -808,6 +812,78 @@
       w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai Siskor-elRaainy ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}
 </style></head><body><h2>Rekap Nilai Siskor-elRaainy — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
       w.document.close();
+    }
+
+    function exportRecapToWord() {
+      const filterClass = document.getElementById('recap-class-filter').value || 'ALL';
+      const { assignments, rows } = buildRecapData(filterClass);
+      const extraCols = appState.customExportCols || [];
+
+      const headerCells = [
+        '<th>No</th>',
+        '<th>Nama Siswa</th>',
+        '<th>Kelas</th>',
+        ...assignments.map(a => `<th>${escapeHtml(a.title)}</th>`),
+        '<th>Rata-Rata</th>',
+        ...extraCols.map(c => `<th>${escapeHtml(c)}</th>`)
+      ].join('');
+
+      const bodyRows = rows.map((r, i) => {
+        const vals = assignments.map(a => r.scores[String(a.id)]).filter(v => typeof v === 'number');
+        const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '-';
+        return `<tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td style="font-weight:bold;">${escapeHtml(r.name)}</td>
+          <td style="text-align:center;">${escapeHtml(r.className)}</td>
+          ${assignments.map(a => `<td style="text-align:center;">${typeof r.scores[String(a.id)] === 'number' ? r.scores[String(a.id)] : '-'}</td>`).join('')}
+          <td style="text-align:center; font-weight:bold; color:#0f766e;">${avg}</td>
+          ${extraCols.map(() => '<td></td>').join('')}
+        </tr>`;
+      }).join('');
+
+      const html = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8" />
+          <title>Rekap Nilai Siskor-elRaainy - ${escapeHtml(filterClass)}</title>
+          <style>
+            @page WordSection1 {
+              size: 330mm 215mm;
+              mso-page-orientation: landscape;
+              margin: 12mm 10mm 12mm 10mm;
+            }
+            div.WordSection1 { page: WordSection1; }
+            body { font-family: Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+            h2 { margin: 0 0 4px 0; font-size: 13pt; }
+            p { margin: 0 0 10px 0; font-size: 8.5pt; color: #475569; }
+            table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+            th, td { border: 1px solid #64748b; padding: 4px 5px; word-wrap: break-word; font-size: 8pt; }
+            th { background: #e2e8f0; font-weight: bold; text-align: center; }
+          </style>
+        </head>
+        <body>
+          <div class="WordSection1">
+            <h2>Rekap Nilai Siskor-elRaainy — Kelas: ${escapeHtml(filterClass)}</h2>
+            <p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
+            <table>
+              <thead><tr>${headerCells}</tr></thead>
+              <tbody>${bodyRows || `<tr><td colspan="${4 + assignments.length + extraCols.length}" style="text-align:center;">Belum ada data.</td></tr>`}</tbody>
+            </table>
+          </div>
+        </body>
+        </html>`;
+
+      const blob = new Blob(['\ufeff' + html], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap_Nilai_Siskor_elRaainy_${filterClass.replace(/\s+/g, '_')}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     /* ================= BUILDER SOAL PG & ESSAY ================= */
@@ -1079,7 +1155,6 @@
         appState.exambroUrlPrefix = d.exambroUrlPrefix || '';
         renderStudentDashboard();
 
-        // Auto-open soal jika siswa masuk melalui link Exambro (?examId=...)
         const pendingId = localStorage.getItem(STORAGE.PENDING_EXAM_ID);
         if (pendingId) {
           localStorage.removeItem(STORAGE.PENDING_EXAM_ID);
@@ -1418,7 +1493,6 @@
 
       const isQuiz = String(asg.type) === 'GFORM_QUIZ';
       if (!isQuiz) {
-        // Buka Tugas Resume / Manual di dalam modal Exambro Anti-Cheat
         const meta = parseTaskMeta(asg);
         appState.activeExam = { assignment: asg, isManualTask: true, meta };
         appState.examExpired = false;
@@ -1495,7 +1569,6 @@
       });
       await runWithButtonState(btn, async () => {
         await callGas('submit_assignment', { assignmentId: assignment.id, studentUsername: appState.user.username,
-
         studentName: appState.user.name || appState.user.username, className: appState.user.className || '', answerText: JSON.stringify(answersMap) });
         closeExamModal(true); await syncCurrentDashboard(false);
       });
@@ -1512,7 +1585,6 @@
         if (!localStorage.getItem(STORAGE.GAS_URL)) localStorage.setItem(STORAGE.GAS_URL, savedUrl);
       }
 
-      // Tangkap parameter ?examId=... dari Exambro
       const params = new URLSearchParams(window.location.search);
       const examIdParam = params.get('examId');
       if (examIdParam) localStorage.setItem(STORAGE.PENDING_EXAM_ID, examIdParam);
