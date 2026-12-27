@@ -49,6 +49,7 @@
     .pill-green { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
     .status-queue { display: inline-block; background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; }
     .status-done { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; }
+    .status-offline { display: inline-block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; }
     .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
     .q-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; }
     .q-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
@@ -71,7 +72,6 @@
     .toast-error { background: #dc2626; }
     .col-chip { display: inline-flex; align-items: center; gap: 6px; background: #e2e8f0; color: #0f172a; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
     .col-chip button { border: none; background: transparent; color: #dc2626; font-weight: 800; cursor: pointer; padding: 0; font-size: 12px; }
-    /* Dashboard Guru berbasis kartu yang dapat dibuka/tutup */
     .teacher-feature-card{border:1px solid #dbe4ee;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 3px 12px rgba(15,23,42,.045);margin:0 0 14px}
     .teacher-feature-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border:0;background:#f8fafc;color:#0f172a;text-align:left;cursor:pointer;font:inherit}
     .teacher-feature-toggle:hover{background:#f1f5f9}
@@ -101,6 +101,9 @@
         <div id="hero-logo-fallback" class="hidden logo-fallback-hero">ER</div>
         <h1 style="margin:10px 0 4px; font-size:26px; font-weight:800;">Siskor-elRaainy &amp; Form Generator</h1>
         <p style="margin:0; font-size:13px; color:#ccfbf1;">Sistem Ujian PG/Essay, Penugasan, Rekap Kelas, Exambro &amp; Penilaian AI Terpadu</p>
+        <div style="margin-top:10px;">
+          <span id="gas-status-hero" class="status-queue">⏳ Cek GAS...</span>
+        </div>
       </div>
       <div class="menu-grid">
         <button type="button" class="card menu-card" onclick="openRoleLogin('STUDENT')">
@@ -120,7 +123,10 @@
   <!-- HALAMAN LOGIN -->
   <section id="role-login-view" class="hidden center-wrap">
     <div class="card login-card stack">
-      <button type="button" class="btn btn-light" style="align-self:flex-start; padding:6px 10px;" onclick="backToRoleMenu()">← Kembali ke pilihan menu</button>
+      <div class="row">
+        <button type="button" class="btn btn-light" style="padding:6px 10px;" onclick="backToRoleMenu()">← Kembali ke pilihan menu</button>
+        <span id="gas-status-login" class="status-queue">⏳ Cek GAS...</span>
+      </div>
       <div style="text-align:center;">
         <img src="logo-elraainy.png" alt="Logo Siskor-elRaainy" style="height:50px; width:auto; object-fit:contain; mix-blend-mode:multiply;"
              onerror="this.style.display='none';" />
@@ -158,8 +164,9 @@
           </div>
         </div>
         <div class="row-gap">
+          <span id="gas-status-badge" class="status-queue" title="Status koneksi Google Apps Script">⏳ Cek GAS...</span>
           <button type="button" class="pill-amber" onclick="openChangeCredentialsModal()">🔑 Ganti Password</button>
-          <button id="btn-sync-dash" type="button" class="btn btn-light" onclick="runWithButtonState(this, () => syncCurrentDashboard(true))">↻ Sinkronkan</button>
+          <button id="btn-sync-dash" type="button" class="btn btn-light" onclick="runWithButtonState(this, async () => { await checkGasStatus(); await syncCurrentDashboard(true); })">↻ Sinkronkan</button>
           <button type="button" class="btn btn-rose" onclick="logoutUser()">Keluar</button>
         </div>
       </header>
@@ -589,6 +596,46 @@
     function togglePasswordVisibility(id, btn) { const i = document.getElementById(id); i.type = i.type === 'password' ? 'text' : 'password'; btn.textContent = i.type === 'password' ? '👁️' : '🙈'; }
     function cleanGasUrl(raw) { let u = String(raw || '').trim(); const idx = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://')); if (idx > 0) u = u.slice(idx); return u.replace(/\s+/g, ''); }
 
+    /* ================= INDIKATOR STATUS KONEKSI GAS ================= */
+    function setGasBadges(state) {
+      const ids = ['gas-status-badge', 'gas-status-hero', 'gas-status-login'];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (state === 'online') {
+          el.className = 'status-done';
+          el.textContent = '🟢 GAS Online';
+        } else if (state === 'offline') {
+          el.className = 'status-offline';
+          el.textContent = '🔴 GAS Offline';
+        } else {
+          el.className = 'status-queue';
+          el.textContent = '⏳ Cek GAS...';
+        }
+      });
+    }
+
+    async function checkGasStatus() {
+      setGasBadges('checking');
+      try {
+        const url = cleanGasUrl(appState.gasUrl || DEFAULT_GAS_URL);
+        if (!url) throw new Error('URL GAS kosong');
+        const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=ping&t=' + Date.now(), {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        const text = await res.text();
+        if (res.ok && text) {
+          setGasBadges('online');
+          return true;
+        }
+        throw new Error('GAS tidak merespons');
+      } catch (_) {
+        setGasBadges('offline');
+        return false;
+      }
+    }
+
     /* ================= HELPER LINK EXAMBRO ================= */
     function buildDirectExamUrl(assignmentId) {
       const base = window.location.origin + window.location.pathname;
@@ -628,11 +675,12 @@
     }
 
     async function callGas(action, payload = {}) {
-      const url = cleanGasUrl(appState.gasUrl || localStorage.getItem(STORAGE.GAS_URL) || '');
+      const url = cleanGasUrl(appState.gasUrl || localStorage.getItem(STORAGE.GAS_URL) || DEFAULT_GAS_URL);
       if (!url) throw new Error('URL Google Apps Script belum dikonfigurasi.');
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, payload)), redirect: 'follow' });
       const data = JSON.parse(await res.text());
       if (!data.ok) throw new Error(data.error || 'Permintaan gagal.');
+      setGasBadges('online');
       return data;
     }
 
@@ -809,8 +857,7 @@
       const tableHtml = document.getElementById('class-recap-table').outerHTML;
       const w = window.open('', '_blank', 'width=1024,height=720');
       if (!w) throw new Error('Pop-up diblokir browser. Izinkan pop-up untuk export PDF.');
-      w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai Siskor-elRaainy ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}
-</style></head><body><h2>Rekap Nilai Siskor-elRaainy — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+      w.document.write(`<!DOCTYPE html><html><head><title>Rekap Nilai Siskor-elRaainy ${escapeHtml(filterClass)}</title><style>body{font-family:Arial,sans-serif;padding:24px;}h2{margin:0 0 6px;}p{margin:0 0 14px;color:#475569;font-size:12px;}table{width:100%;border-collapse:collapse;font-size:11px;}th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>Rekap Nilai Siskor-elRaainy — Kelas: ${escapeHtml(filterClass)}</h2><p>Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>${tableHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
       w.document.close();
     }
 
@@ -1579,10 +1626,10 @@
     function escapeAttr(s) { return String(s || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;'); }
 
     (function init() {
-      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE.GAS_URL) || DEFAULT_GAS_URL);
+      const savedUrl = cleanGasUrl(DEFAULT_GAS_URL || localStorage.getItem(STORAGE.GAS_URL));
       if (savedUrl) {
         appState.gasUrl = savedUrl;
-        if (!localStorage.getItem(STORAGE.GAS_URL)) localStorage.setItem(STORAGE.GAS_URL, savedUrl);
+        localStorage.setItem(STORAGE.GAS_URL, savedUrl);
       }
 
       const params = new URLSearchParams(window.location.search);
@@ -1590,12 +1637,12 @@
       if (examIdParam) localStorage.setItem(STORAGE.PENDING_EXAM_ID, examIdParam);
 
       syncTypeLabels();
+      checkGasStatus();
       try {
         const u = localStorage.getItem(STORAGE.USER_SESSION);
         if (u && appState.gasUrl) { appState.user = JSON.parse(u); showDashboardView(); syncCurrentDashboard(false); }
       } catch (_) {}
     })();
-
   </script>
 </body>
 </html>
