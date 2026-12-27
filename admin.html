@@ -77,15 +77,15 @@
           <span class="pill" id="gas-ping-badge">Memeriksa GAS...</span>
         </div>
         <div class="mono" style="color:var(--muted); margin-top:4px;">
-          Nama sekolah terkunci · Bridge GAS · Rotasi Gemini 3.5 · Auto-Cleanup 7 Hari Pasca-Nilai
+          Identitas sekolah terkunci · Bridge URL GAS · Multi API Key Gemini 3.5 · Kelola Akun &amp; Master Data
         </div>
       </div>
       <div class="row-gap">
         <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme()">Dark Mode</button>
-        <button type="button" class="btn btn-info" onclick="syncAdminFromServer()">Sinkron Server</button>
+        <button type="button" class="btn btn-info" onclick="pingGas()">Cek GAS</button>
         <button type="button" class="btn btn-primary" onclick="exportCredentialsCsv()">Unduh Akun CSV</button>
         <a href="index.html" class="btn btn-ghost">Portal Guru &amp; Siswa</a>
-        <button type="button" class="btn btn-danger" id="btn-logout" onclick="logoutAdmin()">Keluar</button>
+        <button type="button" class="btn btn-danger" onclick="logoutAdmin()">Keluar</button>
       </div>
     </header>
 
@@ -98,7 +98,7 @@
         </div>
         <div class="grid-2">
           <div><label>Paket Langganan</label><input id="school-plan" class="locked" type="text" readonly /></div>
-          <div><label>Pembagi / Skala Nilai</label><input id="score-divisor" type="number" min="1" value="100" /></div>
+          <div><label>Pembagi / Skala Nilai Dinamis</label><input id="score-divisor" type="number" min="1" value="100" /></div>
         </div>
       </div>
 
@@ -199,25 +199,17 @@
         </table>
       </div>
     </section>
-
-    <section class="card stack">
-      <div class="row">
-        <h2 style="margin:0; font-size:15px;">6. Monitoring Paket Ujian, Arsip &amp; Duplikasi (Kelola di Portal Guru)</h2>
-        <button type="button" class="btn btn-ghost" onclick="loadPackages()">Muat Paket</button>
-      </div>
-      <div id="packages-list" class="stack"><div class="mono" style="color:var(--muted);">Klik Muat Paket atau Sinkron Server.</div></div>
-    </section>
   </div>
 
   <script>
     const DEFAULT_GAS = 'https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec';
-    const KEY = 'siskor_admin_full_v3';
-    const SESSION_KEYS = ['siskor_admin_session_v1', 'siskor_session_v1', 'elraainy_admin_session'];
+    const KEY = 'siskor_admin_state_v4';
+    const SESSION_KEYS = ['siskor_session_v1', 'siskor_admin_session_v1', 'elraainy_session'];
     const state = {
       school: { name: 'MAN 6 Jakarta', code: 'MAN6JKT', plan: 'BUNDLING (EL-RAAINY APPS + SISKOR)' },
       gasUrl: DEFAULT_GAS, exambroPrefix: '', defaultDuration: 45, scoreDivisor: 100,
       apiKeys: [], models: ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'],
-      rotKeyIdx: 0, rotModelIdx: 0, accounts: [], packages: []
+      rotKeyIdx: 0, rotModelIdx: 0, accounts: []
     };
 
     function toast(msg, err = false) {
@@ -225,39 +217,25 @@
       el.textContent = typeof msg === 'string' ? msg : (msg?.message || JSON.stringify(msg));
       el.style.background = err ? '#dc2626' : '#0f766e';
       el.classList.remove('hidden');
-      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 5000);
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 4500);
     }
-
     function toggleTheme() {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
       document.getElementById('btn-theme').textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
     }
-
     function togglePass(id, btn) {
       const inp = document.getElementById(id);
       const show = inp.type === 'password';
       inp.type = show ? 'text' : 'password';
       btn.innerHTML = `<svg width="16" height="16"><use href="#eye-${show ? 'open' : 'closed'}"></use></svg>`;
     }
-
     function copyValue(id) { navigator.clipboard?.writeText(document.getElementById(id).value || ''); toast('URL GAS disalin.'); }
-
     function logoutAdmin() {
-      SESSION_KEYS.forEach(k => {
-        localStorage.removeItem(k);
-        sessionStorage.removeItem(k);
-      });
-      toast('Sesi admin dibersihkan. Mengalihkan...');
-      setTimeout(() => {
-        if (window.location.pathname.endsWith('admin.html')) {
-          window.location.href = 'index.html';
-        } else {
-          window.location.reload();
-        }
-      }, 400);
+      SESSION_KEYS.forEach(k => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+      toast('Sesi admin keluar.');
+      setTimeout(() => { window.location.href = 'index.html'; }, 350);
     }
-
     async function callGas(action, payload = {}) {
       const url = (document.getElementById('gas-url').value || state.gasUrl || DEFAULT_GAS).trim();
       const res = await fetch(url, {
@@ -265,10 +243,9 @@
         body: JSON.stringify(Object.assign({ action, schoolCode: state.school.code }, payload)), redirect: 'follow'
       });
       const data = JSON.parse(await res.text());
-      if (!data.ok) throw new Error(data.error?.message || data.error || 'Permintaan gagal.');
+      if (!data.ok) throw new Error(data.error || 'Permintaan gagal.');
       return data;
     }
-
     async function pingGas() {
       const badge = document.getElementById('gas-ping-badge');
       try {
@@ -277,7 +254,6 @@
         badge.textContent = r.ok ? 'GAS Online' : 'GAS Offline';
       } catch (_) { badge.textContent = 'GAS Offline'; }
     }
-
     function addAccount(role) {
       const isT = role === 'TEACHER';
       const name = document.getElementById(isT ? 'guru-nama' : 'siswa-nama').value.trim();
@@ -290,7 +266,6 @@
       state.accounts.push({ role, name, mapel, kelas, username, pass });
       renderAccounts(); saveLocal(); toast(`Akun ${username} dibuat.`);
     }
-
     async function importAccountsFile(role, file) {
       if (!file) return;
       const ext = (file.name.split('.').pop() || '').toLowerCase();
@@ -301,49 +276,40 @@
       } else if ((ext === 'xlsx' || ext === 'csv') && window.XLSX) {
         const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
         lines = window.XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]).split(/\r?\n/).filter(Boolean);
-      } else {
-        return toast('Untuk PDF, pastikan format tabel rapi atau gunakan unggahan di GAS.', true);
-      }
+      } else return toast('Gunakan format .docx, .xlsx, atau .csv.', true);
       let added = 0;
       lines.slice(1).forEach(line => {
         const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
-        const name = cols[0];
-        if (!name) return;
+        if (!cols[0]) return;
         const extra = cols[1] || String(state.accounts.length + 1);
         const kelas = cols[2] || 'X-A';
         const pass = cols[3] || Math.random().toString(36).slice(2, 8);
-        const username = role === 'TEACHER' ? `guru_${extra}_${state.accounts.length + 1}` : `siswa_${extra}`;
-        state.accounts.push({ role, name, mapel: role === 'TEACHER' ? extra : '-', kelas, username, pass });
+        state.accounts.push({ role, name: cols[0], mapel: role === 'TEACHER' ? extra : '-', kelas, username: role === 'TEACHER' ? `guru_${extra}_${state.accounts.length + 1}` : `siswa_${extra}`, pass });
         added++;
       });
-      renderAccounts(); saveLocal(); toast(`${added} akun diimpor dari ${file.name}.`);
+      renderAccounts(); saveLocal(); toast(`${added} akun diimpor.`);
     }
-
     function renderAccounts() {
       const tb = document.getElementById('accounts-body');
       tb.innerHTML = state.accounts.length
         ? state.accounts.map(a => `<tr><td>${a.role}</td><td>${esc(a.name)}</td><td>${esc(a.mapel)}</td><td>${esc(a.kelas)}</td><td class="mono">${esc(a.username)}</td><td class="mono">${esc(a.pass)}</td></tr>`).join('')
         : '<tr><td colspan="6" class="mono" style="color:var(--muted);">Belum ada akun.</td></tr>';
     }
-
     function exportCredentialsCsv() {
       const rows = ['role,nama,mapel,kelas,username,password'].concat(state.accounts.map(a => [a.role, a.name, a.mapel, a.kelas, a.username, a.pass].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' }));
       a.download = `akun_${state.school.code}.csv`; a.click();
     }
-
     function updateRotationLabel() {
       document.getElementById('rotation-label').textContent = `Aktif: ${state.apiKeys.length ? `Key #${state.rotKeyIdx + 1}/${state.apiKeys.length}` : 'Key #1'} · ${state.models[state.rotModelIdx] || 'gemini-3.5-pro'}`;
     }
-
     function stepRotation() {
       const kc = Math.max(1, state.apiKeys.length), mc = Math.max(1, state.models.length);
       if (state.rotModelIdx + 1 < mc) state.rotModelIdx++;
       else { state.rotModelIdx = 0; state.rotKeyIdx = (state.rotKeyIdx + 1) % kc; }
       updateRotationLabel(); saveLocal();
     }
-
     async function saveSettingsToGas() {
       state.gasUrl = document.getElementById('gas-url').value.trim();
       state.exambroPrefix = document.getElementById('exambro-prefix').value.trim();
@@ -360,27 +326,8 @@
         toast('Konfigurasi tersimpan.');
       } catch (e) { toast(e, true); }
     }
-
-    async function loadPackages() {
-      try {
-        const res = await callGas('list_exam_packages', {});
-        state.packages = res.packages || [];
-        document.getElementById('packages-list').innerHTML = state.packages.length
-          ? state.packages.map(p => `<div class="row card" style="padding:10px 14px;"><div><strong>${esc(p.title)}</strong> <span class="mono">[${esc(p.status || 'ACTIVE')}]</span><div class="mono" style="color:var(--muted);">${esc(p.className || '-')} · ${p.formUrl ? `<a href="${esc(p.formUrl)}" target="_blank">Buka GForm</a>` : 'Internal'}</div></div><button type="button" class="btn btn-ghost" onclick="clonePkg('${esc(p.id)}')">Duplikasi</button></div>`).join('')
-          : '<div class="mono" style="color:var(--muted);">Belum ada paket ujian.</div>';
-      } catch (e) { toast(e, true); }
-    }
-
-    async function clonePkg(id) {
-      const yr = prompt('Tahun ajaran tujuan:', '2026/2027'); if (!yr) return;
-      try { await callGas('clone_exam_package', { assignmentId: id, academicYear: yr }); await loadPackages(); toast('Paket diduplikasi.'); }
-      catch (e) { toast(e, true); }
-    }
-
-    async function syncAdminFromServer() { await pingGas(); await loadPackages(); }
     function saveLocal() { localStorage.setItem(KEY, JSON.stringify(state)); }
     function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
-
     (function init() {
       const p = new URLSearchParams(location.search);
       try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) Object.assign(state, s); } catch (_) {}
