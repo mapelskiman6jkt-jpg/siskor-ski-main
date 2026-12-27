@@ -91,7 +91,7 @@ export async function generateClassAssessmentExcel(
     if (col.kind === 'no') width = 6;
     else if (col.kind === 'name') width = 26;
     else if (col.kind === 'link_asli') width = 26;
-    else if (col.kind === 'jenis_tugas') width = 12;
+    else if (col.kind === 'jenis_tugas') width = 16;
     else if (col.kind === 'tgl_upload') width = 18;
     else if (
       col.kind === 'inf1_orig' ||
@@ -101,11 +101,11 @@ export async function generateClassAssessmentExcel(
       col.kind === 'inf3_orig' ||
       col.kind === 'inf3_theme'
     ) {
-      width = 10;
+      width = 12;
     } else if (col.kind === 'inf_desc') {
       width = 46;
     } else if (col.kind === 'inf_avg') {
-      width = 13;
+      width = 16;
     } else if (col.kind === 'lks_blank') {
       width = 16;
     } else if (col.kind === 'ats' || col.kind === 'asas' || col.kind === 'raport') {
@@ -142,13 +142,13 @@ export async function generateClassAssessmentExcel(
   sheet.getRow(rowCursor).height = 20;
   rowCursor++;
 
-  // 2-row merged table headers
+  // 2-row merged table headers (height expanded for long labels)
   const headerRow1Num = rowCursor;
   const headerRow2Num = rowCursor + 1;
   const hr1 = sheet.getRow(headerRow1Num);
   const hr2 = sheet.getRow(headerRow2Num);
-  hr1.height = 28;
-  hr2.height = 22;
+  hr1.height = 52;
+  hr2.height = 24;
 
   let colCursor = 1;
   for (const grp of model.topGroups) {
@@ -158,10 +158,10 @@ export async function generateClassAssessmentExcel(
       sheet.mergeCells(`${startLetter}${headerRow1Num}:${startLetter}${headerRow2Num}`);
       const c1 = hr1.getCell(colCursor);
       c1.value = grp.titleLines.join('\n');
-      styleCell(c1, { bold: true, size: 9.5, align: 'center', fill: HEADER_FILL, wrapText: true });
+      styleCell(c1, { bold: true, size: 9, align: 'center', fill: HEADER_FILL, wrapText: true });
       styleCell(hr2.getCell(colCursor), {
         bold: true,
-        size: 9.5,
+        size: 9,
         align: 'center',
         fill: HEADER_FILL,
         wrapText: true,
@@ -170,10 +170,10 @@ export async function generateClassAssessmentExcel(
       sheet.mergeCells(`${startLetter}${headerRow1Num}:${endLetter}${headerRow1Num}`);
       const c1 = hr1.getCell(colCursor);
       c1.value = grp.titleLines.join('\n');
-      styleCell(c1, { bold: true, size: 9.5, align: 'center', fill: HEADER_FILL, wrapText: true });
+      styleCell(c1, { bold: true, size: 8.5, align: 'center', fill: HEADER_FILL, wrapText: true });
       styleCell(hr1.getCell(colCursor + 1), {
         bold: true,
-        size: 9.5,
+        size: 8.5,
         align: 'center',
         fill: HEADER_FILL,
         wrapText: true,
@@ -183,8 +183,8 @@ export async function generateClassAssessmentExcel(
       const subRight = hr2.getCell(colCursor + 1);
       subLeft.value = 'Orisinalitas';
       subRight.value = 'Kesesuaian Tema';
-      styleCell(subLeft, { bold: true, size: 9, align: 'center', fill: HEADER_FILL, wrapText: true });
-      styleCell(subRight, { bold: true, size: 9, align: 'center', fill: HEADER_FILL, wrapText: true });
+      styleCell(subLeft, { bold: true, size: 8.5, align: 'center', fill: HEADER_FILL, wrapText: true });
+      styleCell(subRight, { bold: true, size: 8.5, align: 'center', fill: HEADER_FILL, wrapText: true });
     }
     colCursor += grp.colSpan;
   }
@@ -203,7 +203,8 @@ export async function generateClassAssessmentExcel(
     const row = sheet.getRow(rNum);
     const estDescLines = st.infDesc ? Math.max(1, Math.ceil(st.infDesc.length / 44)) : 1;
     const estLinkLines = st.linkAsli ? Math.max(1, Math.ceil(st.linkAsli.length / 24)) : 1;
-    const estLines = Math.max(estDescLines, estLinkLines);
+    const estTypeLines = st.jenisTugas ? Math.max(1, Math.ceil(st.jenisTugas.length / 15)) : 1;
+    const estLines = Math.max(estDescLines, estLinkLines, estTypeLines);
     row.height = Math.max(20, estLines * 14);
 
     model.columns.forEach((col, idx) => {
@@ -227,7 +228,7 @@ export async function generateClassAssessmentExcel(
           break;
         case 'jenis_tugas':
           cell.value = st.jenisTugas || null;
-          styleCell(cell, { align: 'center', size: 9 });
+          styleCell(cell, { align: 'center', size: 8.5, wrapText: true });
           break;
         case 'tgl_upload':
           cell.value = st.tglUpload || null;
@@ -369,7 +370,7 @@ export async function generateClassAssessmentExcel(
       color: { argb: i === 0 ? 'FF0F172A' : 'FF334155' },
     };
     noteCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
-    sheet.getRow(rowCursor).height = 17;
+    sheet.getRow(rowCursor).height = i === 0 ? 18 : 26;
     rowCursor++;
   }
 
