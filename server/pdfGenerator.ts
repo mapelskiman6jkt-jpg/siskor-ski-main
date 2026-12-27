@@ -69,8 +69,8 @@ export async function generateClassAssessmentPdf(
       fontSize:
         col.kind === 'link_asli'
           ? 6
-          : col.kind === 'tgl_upload'
-          ? 6.4
+          : col.kind === 'tgl_upload' || col.kind === 'jenis_tugas'
+          ? 6.2
           : col.kind === 'inf_desc'
           ? 6.6
           : 7.4,
@@ -82,7 +82,11 @@ export async function generateClassAssessmentPdf(
     content: grp.titleLines.join('\n'),
     colSpan: grp.colSpan,
     rowSpan: grp.rowSpan,
-    styles: { halign: 'center' as const, valign: 'middle' as const },
+    styles: {
+      halign: 'center' as const,
+      valign: 'middle' as const,
+      fontSize: grp.titleLines.join(' ').length > 24 ? 5.8 : 6.6,
+    },
   }));
 
   const headRow2: RowInput = model.columns
@@ -171,8 +175,8 @@ export async function generateClassAssessmentPdf(
     body: [...bodyRows, avgRow],
     styles: {
       font: 'helvetica',
-      fontSize: 7.5,
-      cellPadding: { top: 1.5, bottom: 1.5, left: 1.4, right: 1.4 },
+      fontSize: 7.4,
+      cellPadding: { top: 1.4, bottom: 1.4, left: 1.2, right: 1.2 },
       lineColor: [51, 65, 85],
       lineWidth: 0.25,
       textColor: [15, 23, 42],
@@ -183,7 +187,8 @@ export async function generateClassAssessmentPdf(
       fillColor: [226, 232, 240],
       textColor: [15, 23, 42],
       fontStyle: 'bold',
-      fontSize: 7.5,
+      fontSize: 6.3,
+      cellPadding: { top: 1.8, bottom: 1.8, left: 1.0, right: 1.0 },
       halign: 'center',
       valign: 'middle',
     },
