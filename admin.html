@@ -8,60 +8,31 @@
   <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      --bg: #eef2f6;
-      --surface: #ffffff;
-      --surface-2: #f8fafc;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #cbd5e1;
-      --accent: #0f766e;
-      --accent-2: #0284c7;
-      --danger: #dc2626;
-      --ok: #059669;
-      --shell-w: 80vw;
+      --bg: #eef2f6; --surface: #ffffff; --surface-2: #f8fafc;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --accent: #0f766e; --accent-2: #0284c7; --danger: #dc2626; --shell-w: 80vw;
     }
     [data-theme="dark"] {
-      --bg: #090f1d;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --accent: #14b8a6;
-      --accent-2: #38bdf8;
-      --danger: #f87171;
-      --ok: #34d399;
+      --bg: #090f1d; --surface: #111827; --surface-2: #1e293b;
+      --text: #f8fafc; --muted: #94a3b8; --border: #334155;
+      --accent: #14b8a6; --accent-2: #38bdf8; --danger: #f87171;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Amiri", "Traditional Arabic", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
+      background: var(--bg); color: var(--text); min-height: 100vh;
     }
     .hidden { display: none !important; }
-    .shell {
-      width: min(100%, max(94vw, var(--shell-w)));
-      margin: 0 auto;
-      padding: 14px 10px 56px;
-    }
-    @media (min-width: 1024px) {
-      .shell { width: var(--shell-w); padding: 18px 0 64px; }
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px 18px;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
-    }
+    .shell { width: min(100%, max(94vw, var(--shell-w))); margin: 0 auto; padding: 14px 10px 56px; }
+    @media (min-width: 1024px) { .shell { width: var(--shell-w); padding: 18px 0 64px; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; box-shadow: 0 6px 20px rgba(15,23,42,0.07); }
     .stack > * + * { margin-top: 14px; }
     .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
     label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
     input, select, textarea {
       width: 100%; border: 1px solid var(--border); border-radius: 9px;
@@ -75,15 +46,13 @@
     .btn { border: none; border-radius: 9px; padding: 9px 13px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-info { background: var(--accent-2); color: #fff; }
-    .btn-danger { background: var(--danger); color: #fff; }
     .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
-    .dropzone { border: 2px dashed var(--border); border-radius: 12px; padding: 14px; background: var(--surface-2); }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
     th { background: var(--surface-2); color: var(--muted); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
-    #toast { position: fixed; right: 16px; bottom: 16px; z-index: 9999; max-width: 440px; padding: 11px 14px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 700; word-break: break-word; }
+    #toast { position: fixed; right: 16px; bottom: 16px; z-index: 9999; max-width: 440px; padding: 11px 14px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -101,7 +70,6 @@
   <div id="toast" class="hidden"></div>
 
   <div class="shell stack">
-    <!-- HEADER -->
     <header class="card row">
       <div>
         <div class="row-gap">
@@ -110,7 +78,7 @@
           <span class="pill" id="gas-ping-badge">Memeriksa GAS...</span>
         </div>
         <div class="mono" style="color:var(--muted); margin-top:4px;">
-          Identitas sekolah dikunci oleh Super Admin · Rotasi Berantai Gemini 3.5 · Auto-Cleanup 7 Hari Pasca-Nilai
+          Nama sekolah terkunci · Bridge GAS · Rotasi Gemini 3.5 · Auto-Cleanup 7 Hari Pasca-Nilai
         </div>
       </div>
       <div class="row-gap">
@@ -120,57 +88,50 @@
       </div>
     </header>
 
-    <!-- IDENTITAS TERKUNCI & DRIVE BRIDGE -->
     <section class="grid-2">
       <div class="card stack">
         <h2 style="margin:0; font-size:15px;">1. Identitas Sekolah (Terkunci)</h2>
         <div class="grid-2">
-          <div><label>Nama Sekolah (Tidak Bisa Diubah)</label><input id="school-name" class="locked" type="text" readonly /></div>
-          <div><label>Kode Sekolah / Tenant</label><input id="school-code" class="locked" type="text" readonly /></div>
+          <div><label>Nama Sekolah</label><input id="school-name" class="locked" type="text" readonly /></div>
+          <div><label>Kode Tenant</label><input id="school-code" class="locked" type="text" readonly /></div>
         </div>
         <div class="grid-2">
-          <div><label>Paket Langganan Aktif</label><input id="school-plan" class="locked" type="text" readonly /></div>
-          <div><label>Pembagi / Skala Nilai Dinamis</label><input id="score-divisor" type="number" min="1" value="100" /></div>
+          <div><label>Paket Langganan</label><input id="school-plan" class="locked" type="text" readonly /></div>
+          <div><label>Pembagi / Skala Nilai</label><input id="score-divisor" type="number" min="1" value="100" /></div>
         </div>
       </div>
 
       <div class="card stack">
-        <h2 style="margin:0; font-size:15px;">2. Drive Bridge &amp; URL Web App GAS</h2>
+        <h2 style="margin:0; font-size:15px;">2. Bridge Drive (Copas URL GAS) &amp; Exambro</h2>
         <div>
-          <label for="gas-url">URL GAS Aplikasi (Copas)</label>
+          <label for="gas-url">URL Aplikasi GAS (Copas)</label>
           <div class="row-gap">
             <input id="gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" />
             <button type="button" class="btn btn-ghost" onclick="copyValue('gas-url')">Salin</button>
           </div>
         </div>
         <div class="grid-2">
-          <div><label for="drive-folder-id">Folder / Bridge URL Google Drive</label><input id="drive-folder-id" type="text" placeholder="ID atau URL folder Drive" /></div>
-          <div><label for="exambro-prefix">Prefix Exambro / Durasi Default (Menit)</label>
-            <div class="row-gap">
-              <input id="exambro-prefix" type="text" placeholder="seb:// atau kosong" style="flex:1;" />
-              <input id="default-duration" type="number" min="5" value="45" style="width:76px;" />
-            </div>
-          </div>
+          <div><label for="exambro-prefix">Prefix Exambro (Opsional)</label><input id="exambro-prefix" type="text" placeholder="seb:// atau kosong" /></div>
+          <div><label for="default-duration">Durasi Default (Menit)</label><input id="default-duration" type="number" min="5" value="45" /></div>
         </div>
       </div>
     </section>
 
-    <!-- MULTI API KEY & ROTASI GEMINI 3.5 -->
     <section class="card stack">
       <div class="row">
         <div>
           <h2 style="margin:0; font-size:15px;">3. Multi API Key &amp; Rotasi Berantai Gemini 3.5</h2>
-          <div class="mono" style="color:var(--muted);">Key #1 (Model 1 → 2 → 3) → Key #2 (Model 1 → 2 → 3) → kembali ke Key #1 saat putaran habis.</div>
+          <div class="mono" style="color:var(--muted);">Key #1 (Model 1 → 2 → 3) → Key #2 (Model 1 → 2 → 3) → kembali ke Key #1.</div>
         </div>
         <div class="row-gap">
-          <button type="button" class="btn btn-info" onclick="stepRotation()">Uji Rotasi Berikutnya</button>
+          <button type="button" class="btn btn-info" onclick="stepRotation()">Uji Rotasi</button>
           <button type="button" class="btn btn-primary" onclick="saveSettingsToGas()">Simpan Konfigurasi</button>
         </div>
       </div>
       <div class="grid-2">
         <div>
           <label for="api-keys">Daftar API Key Gemini (1 baris = 1 key)</label>
-          <textarea id="api-keys" rows="4" placeholder="AIzaSy...Key1&#10;AIzaSy...Key2"></textarea>
+          <textarea id="api-keys" rows="3" placeholder="AIzaSy...Key1&#10;AIzaSy...Key2"></textarea>
         </div>
         <div class="stack">
           <div>
@@ -182,10 +143,14 @@
       </div>
     </section>
 
-    <!-- MASTER DATA: GURU, MAPEL, KELAS & SISWA -->
     <section class="grid-2">
       <div class="card stack">
-        <h2 style="margin:0; font-size:15px;">4. Input Guru, Mapel, Kelas &amp; Akun</h2>
+        <div class="row">
+          <h2 style="margin:0; font-size:15px;">4. Input Guru, Mapel &amp; Kelas</h2>
+          <label class="pill" style="cursor:pointer;">Unggah Word/Excel/PDF
+            <input type="file" accept=".docx,.xlsx,.csv,.pdf" class="hidden" onchange="importAccountsFile('TEACHER', this.files[0])" />
+          </label>
+        </div>
         <div class="grid-4">
           <div><label for="guru-nama">Nama Guru</label><input id="guru-nama" type="text" /></div>
           <div><label for="guru-mapel">Mapel</label><input id="guru-mapel" type="text" placeholder="SKI / Kimia" /></div>
@@ -202,7 +167,12 @@
       </div>
 
       <div class="card stack">
-        <h2 style="margin:0; font-size:15px;">5. Input Siswa &amp; Akun Otomatis</h2>
+        <div class="row">
+          <h2 style="margin:0; font-size:15px;">5. Input Siswa &amp; Akun Otomatis</h2>
+          <label class="pill" style="cursor:pointer;">Unggah Word/Excel/PDF
+            <input type="file" accept=".docx,.xlsx,.csv,.pdf" class="hidden" onchange="importAccountsFile('STUDENT', this.files[0])" />
+          </label>
+        </div>
         <div class="grid-4">
           <div><label for="siswa-nama">Nama Siswa</label><input id="siswa-nama" type="text" /></div>
           <div><label for="siswa-nisn">NISN / Kode</label><input id="siswa-nisn" type="text" placeholder="001" /></div>
@@ -229,40 +199,34 @@
       </div>
     </section>
 
-    <!-- UNGGAH SOAL + KUNCI JAWABAN -> GFORM OTOMATIS + SKOR PER NOMOR -->
     <section class="card stack">
-      <h2 style="margin:0; font-size:15px;">6. Generator Google Form (PG &amp; Essay) + Pencocokan Soal &amp; Kunci Otomatis</h2>
+      <h2 style="margin:0; font-size:15px;">6. Generator Google Form (PG &amp; Essay) + Pencocokan Soal &amp; Kunci</h2>
       <div class="grid-3">
-        <div><label for="form-title">Judul Ujian / Form</label><input id="form-title" type="text" placeholder="PH 1 SKI / Kimia" /></div>
+        <div><label for="form-title">Judul Ujian</label><input id="form-title" type="text" placeholder="PH 1 SKI / Kimia" /></div>
         <div><label for="form-class">Kelas</label><input id="form-class" type="text" value="X-A" /></div>
         <div><label for="form-points">Skor per Nomor</label><input id="form-points" type="number" min="1" value="10" /></div>
       </div>
       <div class="grid-2">
-        <div class="dropzone stack">
-          <label for="file-soal">Dokumen Soal (.docx, .xlsx, .csv, .pdf, .jpg, .png, .pptx)</label>
-          <input id="file-soal" type="file" accept=".docx,.xlsx,.csv,.pdf,.jpg,.jpeg,.png,.pptx" onchange="previewDoc(this, 'soal-text')" />
-          <textarea id="soal-text" rows="5" dir="auto" placeholder="Tempel (Ctrl+V) teks Arab, rumus, atau gambar soal di sini..."></textarea>
+        <div class="stack">
+          <label for="file-soal">Unggah Soal (.docx, .xlsx, .csv, .pdf, .pptx, .jpg, .png)</label>
+          <input id="file-soal" type="file" accept=".docx,.xlsx,.csv,.pdf,.pptx,.jpg,.jpeg,.png" onchange="previewDoc(this, 'soal-text')" />
+          <textarea id="soal-text" rows="5" dir="auto" placeholder="Ketik/tempel soal (Arab, rumus, gambar) di sini..."></textarea>
         </div>
-        <div class="dropzone stack">
-          <label for="file-kunci">Dokumen Kunci Jawaban / Rubrik Essay</label>
-          <input id="file-kunci" type="file" accept=".docx,.xlsx,.csv,.pdf,.jpg,.jpeg,.png,.pptx" onchange="previewDoc(this, 'kunci-text')" />
+        <div class="stack">
+          <label for="file-kunci">Unggah Kunci Jawaban / Rubrik Essay</label>
+          <input id="file-kunci" type="file" accept=".docx,.xlsx,.csv,.pdf,.pptx,.jpg,.jpeg,.png" onchange="previewDoc(this, 'kunci-text')" />
           <textarea id="kunci-text" rows="5" dir="auto" placeholder="Kunci PG (1:A, 2:C) atau rubrik Essay..."></textarea>
         </div>
       </div>
       <div class="row">
-        <div class="row-gap">
-          <button type="button" class="btn btn-ghost" onclick="document.getElementById('cam-input').click()">Foto Langsung</button>
-          <input id="cam-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="previewDoc(this, 'soal-text')" />
-          <span class="mono" id="paste-img-status" style="color:var(--muted);">Belum ada gambar tempel.</span>
-        </div>
+        <span class="mono" id="paste-img-status" style="color:var(--muted);">Mendukung paste gambar &amp; teks Arab/rumus langsung di editor.</span>
         <button type="button" class="btn btn-primary" onclick="buildAndPublishGForm()">Cocokkan &amp; Terbitkan ke Google Form</button>
       </div>
     </section>
 
-    <!-- MANAJEMEN PAKET UJIAN / ARSIP / DUPLIKASI -->
     <section class="card stack">
       <div class="row">
-        <h2 style="margin:0; font-size:15px;">7. Manajemen Paket Ujian, Arsip &amp; Duplikasi Lintas Tahun Ajaran</h2>
+        <h2 style="margin:0; font-size:15px;">7. Manajemen Paket Ujian, Arsip &amp; Duplikasi</h2>
         <button type="button" class="btn btn-ghost" onclick="loadPackages()">Muat Paket</button>
       </div>
       <div id="packages-list" class="stack"><div class="mono" style="color:var(--muted);">Klik Muat Paket atau Sinkron Server.</div></div>
@@ -271,21 +235,12 @@
 
   <script>
     const DEFAULT_GAS = 'https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec';
-    const KEY = 'siskor_admin_full_v1';
+    const KEY = 'siskor_admin_full_v2';
     const state = {
       school: { name: 'MAN 6 Jakarta', code: 'MAN6JKT', plan: 'BUNDLING (EL-RAAINY APPS + SISKOR)' },
-      gasUrl: DEFAULT_GAS,
-      driveFolderId: '',
-      exambroPrefix: '',
-      defaultDuration: 45,
-      scoreDivisor: 100,
-      apiKeys: [],
-      models: ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'],
-      rotKeyIdx: 0,
-      rotModelIdx: 0,
-      accounts: [],
-      packages: [],
-      pastedImageBase64: ''
+      gasUrl: DEFAULT_GAS, exambroPrefix: '', defaultDuration: 45, scoreDivisor: 100,
+      apiKeys: [], models: ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'],
+      rotKeyIdx: 0, rotModelIdx: 0, accounts: [], packages: [], pastedImageBase64: ''
     };
 
     function toast(msg, err = false) {
@@ -293,8 +248,7 @@
       el.textContent = typeof msg === 'string' ? msg : (msg?.message || JSON.stringify(msg));
       el.style.background = err ? '#dc2626' : '#0f766e';
       el.classList.remove('hidden');
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.add('hidden'), 5000);
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 5000);
     }
 
     function toggleTheme() {
@@ -310,21 +264,15 @@
       btn.innerHTML = `<svg width="16" height="16"><use href="#eye-${show ? 'open' : 'closed'}"></use></svg>`;
     }
 
-    function copyValue(id) {
-      navigator.clipboard?.writeText(document.getElementById(id).value || '');
-      toast('Tersalin ke clipboard.');
-    }
+    function copyValue(id) { navigator.clipboard?.writeText(document.getElementById(id).value || ''); toast('URL GAS disalin.'); }
 
     async function callGas(action, payload = {}) {
       const url = (document.getElementById('gas-url').value || state.gasUrl || DEFAULT_GAS).trim();
       const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ action, schoolCode: state.school.code }, payload)),
-        redirect: 'follow'
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action, schoolCode: state.school.code }, payload)), redirect: 'follow'
       });
-      const text = await res.text();
-      const data = JSON.parse(text);
+      const data = JSON.parse(await res.text());
       if (!data.ok) throw new Error(data.error?.message || data.error || 'Permintaan gagal.');
       return data;
     }
@@ -334,26 +282,49 @@
       try {
         const url = (document.getElementById('gas-url').value || state.gasUrl || DEFAULT_GAS).trim();
         const r = await fetch(url + '?action=ping&t=' + Date.now(), { redirect: 'follow' });
-        if (r.ok) { badge.textContent = 'GAS Online'; return; }
-      } catch (_) {}
-      badge.textContent = 'GAS Offline';
+        badge.textContent = r.ok ? 'GAS Online' : 'GAS Offline';
+      } catch (_) { badge.textContent = 'GAS Offline'; }
     }
 
     function addAccount(role) {
-      const isTeacher = role === 'TEACHER';
-      const name = document.getElementById(isTeacher ? 'guru-nama' : 'siswa-nama').value.trim();
+      const isT = role === 'TEACHER';
+      const name = document.getElementById(isT ? 'guru-nama' : 'siswa-nama').value.trim();
       if (!name) return toast('Isi nama terlebih dahulu.', true);
-      const mapel = isTeacher ? (document.getElementById('guru-mapel').value.trim() || '-') : '-';
-      const kelas = document.getElementById(isTeacher ? 'guru-kelas' : 'siswa-kelas').value.trim() || 'X-A';
-      const nisn = isTeacher ? '' : (document.getElementById('siswa-nisn').value.trim() || String(state.accounts.length + 1));
-      const passInput = document.getElementById(isTeacher ? 'guru-pass' : 'siswa-pass');
-      const pass = passInput.value || Math.random().toString(36).slice(2, 8);
-      const username = isTeacher
-        ? `guru_${name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 10)}_${state.accounts.length + 1}`
-        : `siswa_${nisn}`;
+      const mapel = isT ? (document.getElementById('guru-mapel').value.trim() || '-') : '-';
+      const kelas = document.getElementById(isT ? 'guru-kelas' : 'siswa-kelas').value.trim() || 'X-A';
+      const nisn = isT ? '' : (document.getElementById('siswa-nisn').value.trim() || String(state.accounts.length + 1));
+      const pass = document.getElementById(isT ? 'guru-pass' : 'siswa-pass').value || Math.random().toString(36).slice(2, 8);
+      const username = isT ? `guru_${name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 10)}_${state.accounts.length + 1}` : `siswa_${nisn}`;
       state.accounts.push({ role, name, mapel, kelas, username, pass });
-      renderAccounts(); saveLocal();
-      toast(`Akun ${username} dibuat.`);
+      renderAccounts(); saveLocal(); toast(`Akun ${username} dibuat.`);
+    }
+
+    async function importAccountsFile(role, file) {
+      if (!file) return;
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      let lines = [];
+      if (ext === 'docx' && window.mammoth) {
+        const out = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+        lines = (out.value || '').split(/\r?\n/).filter(Boolean);
+      } else if ((ext === 'xlsx' || ext === 'csv') && window.XLSX) {
+        const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        lines = window.XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]).split(/\r?\n/).filter(Boolean);
+      } else {
+        return toast('Untuk PDF, pastikan format tabel rapi atau gunakan unggahan di GAS.', true);
+      }
+      let added = 0;
+      lines.slice(1).forEach(line => {
+        const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+        const name = cols[0];
+        if (!name) return;
+        const extra = cols[1] || String(state.accounts.length + 1);
+        const kelas = cols[2] || 'X-A';
+        const pass = cols[3] || Math.random().toString(36).slice(2, 8);
+        const username = role === 'TEACHER' ? `guru_${extra}_${state.accounts.length + 1}` : `siswa_${extra}`;
+        state.accounts.push({ role, name, mapel: role === 'TEACHER' ? extra : '-', kelas, username, pass });
+        added++;
+      });
+      renderAccounts(); saveLocal(); toast(`${added} akun diimpor dari ${file.name}.`);
     }
 
     function renderAccounts() {
@@ -364,24 +335,18 @@
     }
 
     function exportCredentialsCsv() {
-      const rows = ['role,nama,mapel,kelas,username,password']
-        .concat(state.accounts.map(a => [a.role, a.name, a.mapel, a.kelas, a.username, a.pass].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
-      const blob = new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const rows = ['role,nama,mapel,kelas,username,password'].concat(state.accounts.map(a => [a.role, a.name, a.mapel, a.kelas, a.username, a.pass].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `akun_${state.school.code}.csv`;
-      a.click();
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `akun_${state.school.code}.csv`; a.click();
     }
 
     function updateRotationLabel() {
-      const k = state.apiKeys.length ? `Key #${state.rotKeyIdx + 1}/${state.apiKeys.length}` : 'Key #1';
-      const m = state.models[state.rotModelIdx] || 'gemini-3.5-pro';
-      document.getElementById('rotation-label').textContent = `Aktif: ${k} · ${m}`;
+      document.getElementById('rotation-label').textContent = `Aktif: ${state.apiKeys.length ? `Key #${state.rotKeyIdx + 1}/${state.apiKeys.length}` : 'Key #1'} · ${state.models[state.rotModelIdx] || 'gemini-3.5-pro'}`;
     }
 
     function stepRotation() {
-      const kc = Math.max(1, state.apiKeys.length);
-      const mc = Math.max(1, state.models.length);
+      const kc = Math.max(1, state.apiKeys.length), mc = Math.max(1, state.models.length);
       if (state.rotModelIdx + 1 < mc) state.rotModelIdx++;
       else { state.rotModelIdx = 0; state.rotKeyIdx = (state.rotKeyIdx + 1) % kc; }
       updateRotationLabel(); saveLocal();
@@ -389,7 +354,6 @@
 
     async function saveSettingsToGas() {
       state.gasUrl = document.getElementById('gas-url').value.trim();
-      state.driveFolderId = document.getElementById('drive-folder-id').value.trim();
       state.exambroPrefix = document.getElementById('exambro-prefix').value.trim();
       state.defaultDuration = Number(document.getElementById('default-duration').value || 45);
       state.scoreDivisor = Number(document.getElementById('score-divisor').value || 100);
@@ -398,70 +362,50 @@
       saveLocal();
       try {
         await callGas('save_settings', {
-          exambroUrlPrefix: state.exambroPrefix,
-          driveFolderId: state.driveFolderId,
-          geminiApiKeys: state.apiKeys.join('\n'),
-          geminiModels: state.models.join(','),
-          scoreDivisor: state.scoreDivisor,
-          defaultDuration: state.defaultDuration
+          exambroUrlPrefix: state.exambroPrefix, geminiApiKeys: state.apiKeys.join('\n'),
+          geminiModels: state.models.join(','), scoreDivisor: state.scoreDivisor, defaultDuration: state.defaultDuration
         });
-        toast('Konfigurasi tersimpan di lokal & GAS.');
-      } catch (e) {
-        toast(e, true);
-      }
+        toast('Konfigurasi tersimpan.');
+      } catch (e) { toast(e, true); }
     }
 
     async function previewDoc(input, targetId) {
-      const file = input.files?.[0];
-      if (!file) return;
+      const file = input.files?.[0]; if (!file) return;
       const ext = (file.name.split('.').pop() || '').toLowerCase();
       const target = document.getElementById(targetId);
-      if (ext === 'txt' || ext === 'csv') {
-        target.value = await file.text();
-      } else if (ext === 'docx' && window.mammoth) {
-        const out = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-        target.value = out.value || '';
-      } else if ((ext === 'xlsx' || ext === 'xls') && window.XLSX) {
+      if (ext === 'txt' || ext === 'csv') target.value = await file.text();
+      else if (ext === 'docx' && window.mammoth) target.value = (await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value || '';
+      else if ((ext === 'xlsx' || ext === 'xls') && window.XLSX) {
         const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
         target.value = wb.SheetNames.map(n => window.XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n');
       } else {
         const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
         if (file.type.startsWith('image/')) state.pastedImageBase64 = b64;
-        target.value = (target.value ? target.value + '\n' : '') + `[Lampiran ${file.name} siap diproses multimodal Gemini 3.5 di GAS]`;
+        target.value = (target.value ? target.value + '\n' : '') + `[Lampiran ${file.name} siap diproses Gemini 3.5 di GAS]`;
       }
-      toast(`File ${file.name} dimuat.`);
+      toast(`${file.name} dimuat.`);
     }
 
     document.addEventListener('paste', (e) => {
-      const items = Array.from(e.clipboardData?.items || []);
-      const imgItem = items.find(i => i.type.startsWith('image/'));
-      if (imgItem) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          state.pastedImageBase64 = reader.result;
-          document.getElementById('paste-img-status').textContent = 'Gambar tempel siap dikirim ke soal.';
-          toast('Gambar berhasil ditempel.');
-        };
-        reader.readAsDataURL(imgItem.getAsFile());
+      const img = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith('image/'));
+      if (img) {
+        const r = new FileReader();
+        r.onload = () => { state.pastedImageBase64 = r.result; document.getElementById('paste-img-status').textContent = 'Gambar tempel siap dikirim ke soal.'; toast('Gambar ditempel.'); };
+        r.readAsDataURL(img.getAsFile());
       }
     });
 
     async function buildAndPublishGForm() {
-      const title = document.getElementById('form-title').value.trim() || 'Ujian Terpadu';
-      const className = document.getElementById('form-class').value.trim() || 'X-A';
-      const points = Number(document.getElementById('form-points').value || 10);
-      const soalText = document.getElementById('soal-text').value;
-      const kunciText = document.getElementById('kunci-text').value;
       try {
         const res = await callGas('create_gform_with_matching', {
-          title, className, pointsPerQuestion: points,
-          durationMinutes: state.defaultDuration,
-          exambroPrefix: state.exambroPrefix,
-          soalText, kunciText,
+          title: document.getElementById('form-title').value.trim() || 'Ujian Terpadu',
+          className: document.getElementById('form-class').value.trim() || 'X-A',
+          pointsPerQuestion: Number(document.getElementById('form-points').value || 10),
+          durationMinutes: state.defaultDuration, exambroPrefix: state.exambroPrefix,
+          soalText: document.getElementById('soal-text').value, kunciText: document.getElementById('kunci-text').value,
           imageBase64: state.pastedImageBase64
         });
-        toast(`Google Form dibuat: ${res.formUrl || res.id}`);
-        await loadPackages();
+        toast(`Google Form dibuat: ${res.formUrl || res.id}`); await loadPackages();
       } catch (e) { toast(e, true); }
     }
 
@@ -469,21 +413,14 @@
       try {
         const res = await callGas('list_exam_packages', {});
         state.packages = res.packages || [];
-        const box = document.getElementById('packages-list');
-        box.innerHTML = state.packages.length
-          ? state.packages.map(p => `<div class="row card" style="padding:10px 14px;">
-              <div><strong>${esc(p.title)}</strong> <span class="mono">[${esc(p.status || 'ACTIVE')}]</span>
-                <div class="mono" style="color:var(--muted);">${esc(p.className || '-')} · ${p.formUrl ? `<a href="${esc(p.formUrl)}" target="_blank">Buka GForm</a>` : 'Internal'}</div>
-              </div>
-              <button type="button" class="btn btn-ghost" onclick="clonePkg('${esc(p.id)}')">Duplikasi</button>
-            </div>`).join('')
+        document.getElementById('packages-list').innerHTML = state.packages.length
+          ? state.packages.map(p => `<div class="row card" style="padding:10px 14px;"><div><strong>${esc(p.title)}</strong> <span class="mono">[${esc(p.status || 'ACTIVE')}]</span><div class="mono" style="color:var(--muted);">${esc(p.className || '-')} · ${p.formUrl ? `<a href="${esc(p.formUrl)}" target="_blank">Buka GForm</a>` : 'Internal'}</div></div><button type="button" class="btn btn-ghost" onclick="clonePkg('${esc(p.id)}')">Duplikasi</button></div>`).join('')
           : '<div class="mono" style="color:var(--muted);">Belum ada paket ujian.</div>';
       } catch (e) { toast(e, true); }
     }
 
     async function clonePkg(id) {
-      const yr = prompt('Tahun ajaran tujuan (contoh 2026/2027):', '2026/2027');
-      if (!yr) return;
+      const yr = prompt('Tahun ajaran tujuan:', '2026/2027'); if (!yr) return;
       try { await callGas('clone_exam_package', { assignmentId: id, academicYear: yr }); await loadPackages(); toast('Paket diduplikasi.'); }
       catch (e) { toast(e, true); }
     }
@@ -498,21 +435,17 @@
       if (p.get('school')) state.school.name = decodeURIComponent(p.get('school'));
       if (p.get('code')) state.school.code = p.get('code').toUpperCase();
       if (p.get('plan')) state.school.plan = decodeURIComponent(p.get('plan'));
-
       document.getElementById('school-badge').textContent = `Sekolah: ${state.school.name}`;
       document.getElementById('school-name').value = state.school.name;
       document.getElementById('school-code').value = state.school.code;
       document.getElementById('school-plan').value = state.school.plan;
       document.getElementById('gas-url').value = state.gasUrl;
-      document.getElementById('drive-folder-id').value = state.driveFolderId;
       document.getElementById('exambro-prefix').value = state.exambroPrefix;
       document.getElementById('default-duration').value = state.defaultDuration;
       document.getElementById('score-divisor').value = state.scoreDivisor;
       document.getElementById('api-keys').value = state.apiKeys.join('\n');
       document.getElementById('models-35').value = state.models.join(',');
-      renderAccounts();
-      updateRotationLabel();
-      pingGas();
+      renderAccounts(); updateRotationLabel(); pingGas();
     })();
   </script>
 </body>
