@@ -140,6 +140,11 @@ function fallbackDescriptionFromScores(st: StudentGradeRow): string {
         baseParts.push(
           `Tugas Terstruktur Dan Tidak Terstruktur ${s.idx}: Nilai 0 — tautan terkunci/rusak/duplikat atau tanpa waktu kumpul yang valid.`
         );
+      } else if (s.orig === 0 || s.theme === 0) {
+        const zeroPart = s.orig === 0 ? 'Orisinalitas' : 'Kesesuaian Tema';
+        baseParts.push(
+          `Tugas Terstruktur Dan Tidak Terstruktur ${s.idx}: Komponen ${zeroPart} bernilai 0 — perlu pengecekan tautan/bukti.`
+        );
       } else if (typeof s.orig === 'number' && typeof s.theme === 'number') {
         const oTxt =
           s.orig >= 90
