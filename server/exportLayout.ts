@@ -138,7 +138,7 @@ function fallbackDescriptionFromScores(st: StudentGradeRow): string {
     for (const s of slots) {
       if (s.orig === 0 && s.theme === 0) {
         baseParts.push(
-          `Infografis ${s.idx}: Nilai 0 — tautan terkunci/rusak/duplikat atau tanpa waktu kumpul yang valid.`
+          `Tugas Terstruktur Dan Tidak Terstruktur ${s.idx}: Nilai 0 — tautan terkunci/rusak/duplikat atau tanpa waktu kumpul yang valid.`
         );
       } else if (typeof s.orig === 'number' && typeof s.theme === 'number') {
         const oTxt =
@@ -153,7 +153,7 @@ function fallbackDescriptionFromScores(st: StudentGradeRow): string {
             : s.theme >= 85
             ? `kesesuaian tema SKI baik (${s.theme})`
             : `kesesuaian tema SKI cukup sesuai (${s.theme})`;
-        baseParts.push(`Infografis ${s.idx}: Karya ${oTxt}, ${tTxt}.`);
+        baseParts.push(`Tugas Terstruktur Dan Tidak Terstruktur ${s.idx}: Karya ${oTxt}, ${tTxt}.`);
       }
     }
   }
@@ -210,42 +210,42 @@ export function buildAssessmentExportModel(
     },
     {
       key: 'inf1_orig',
-      lines: ['Infografis 1', 'Orisinalitas'],
+      lines: ['Tugas Terstruktur Dan Tidak Terstruktur 1', 'Orisinalitas'],
       subLabel: 'Orisinalitas',
       widthRatio: 11,
       kind: 'inf1_orig',
     },
     {
       key: 'inf1_theme',
-      lines: ['Infografis 1', 'Kesesuaian Tema'],
+      lines: ['Tugas Terstruktur Dan Tidak Terstruktur 1', 'Kesesuaian Tema'],
       subLabel: 'Kesesuaian',
       widthRatio: 11,
       kind: 'inf1_theme',
     },
     {
       key: 'inf2_orig',
-      lines: ['Infografis 2', 'Orisinalitas'],
+      lines: ['Tugas Terstruktur Dan Tidak Terstruktur 2', 'Orisinalitas'],
       subLabel: 'Orisinalitas',
       widthRatio: 11,
       kind: 'inf2_orig',
     },
     {
       key: 'inf2_theme',
-      lines: ['Infografis 2', 'Kesesuaian Tema'],
+      lines: ['Tugas Terstruktur Dan Tidak Terstruktur 2', 'Kesesuaian Tema'],
       subLabel: 'Kesesuaian',
       widthRatio: 11,
       kind: 'inf2_theme',
     },
     {
       key: 'inf3_orig',
-      lines: ['Infografis 3', 'Orisinalitas'],
+      lines: ['Tugas Terstruktur Dan Tidak Terstruktur 3', 'Orisinalitas'],
       subLabel: 'Orisinalitas',
       widthRatio: 11,
       kind: 'inf3_orig',
     },
     {
       key: 'inf3_theme',
-      lines: ['Infografis 3', 'Kesesuaian Tema'],
+      lines: ['Tugas Terstruktur Dan Tidak Terstruktur 3', 'Kesesuaian Tema'],
       subLabel: 'Kesesuaian',
       widthRatio: 11,
       kind: 'inf3_theme',
@@ -258,7 +258,7 @@ export function buildAssessmentExportModel(
     },
     {
       key: 'inf_avg',
-      lines: ['Nilai Rata2', '(Infografis)'],
+      lines: ['Nilai Rata2', '(Tugas Terstruktur Dan Tidak Terstruktur)'],
       widthRatio: 15,
       kind: 'inf_avg',
     },
@@ -287,16 +287,21 @@ export function buildAssessmentExportModel(
     { titleLines: ['Link Asli'], colSpan: 1, rowSpan: 2, leafKind: 'link_asli' },
     { titleLines: ['Jenis', 'Tugas'], colSpan: 1, rowSpan: 2, leafKind: 'jenis_tugas' },
     { titleLines: ['Tanggal', 'Upload'], colSpan: 1, rowSpan: 2, leafKind: 'tgl_upload' },
-    { titleLines: ['Infografis 1'], colSpan: 2, rowSpan: 1 },
-    { titleLines: ['Infografis 2'], colSpan: 2, rowSpan: 1 },
-    { titleLines: ['Infografis 3'], colSpan: 2, rowSpan: 1 },
+    { titleLines: ['Tugas Terstruktur Dan Tidak Terstruktur 1'], colSpan: 2, rowSpan: 1 },
+    { titleLines: ['Tugas Terstruktur Dan Tidak Terstruktur 2'], colSpan: 2, rowSpan: 1 },
+    { titleLines: ['Tugas Terstruktur Dan Tidak Terstruktur 3'], colSpan: 2, rowSpan: 1 },
     {
       titleLines: ['Deskripsi & Alasan', 'Nilai Kosong/Nol'],
       colSpan: 1,
       rowSpan: 2,
       leafKind: 'inf_desc',
     },
-    { titleLines: ['Nilai Rata2', '(Infografis)'], colSpan: 1, rowSpan: 2, leafKind: 'inf_avg' },
+    {
+      titleLines: ['Nilai Rata2', '(Tugas Terstruktur Dan Tidak Terstruktur)'],
+      colSpan: 1,
+      rowSpan: 2,
+      leafKind: 'inf_avg',
+    },
     ...lksCols.map(
       (lbl): TopHeaderGroupDef => ({
         titleLines: [lbl],
@@ -345,7 +350,7 @@ export function buildAssessmentExportModel(
         : st.submissions.length > 0
         ? st.submissions.some((s) => s.workType === 'document')
           ? 'Dokumen'
-          : 'Infografis'
+          : 'Tugas Terstruktur Dan Tidak Terstruktur'
         : '';
 
     const verifiedSub = st.submissions.find(
@@ -408,13 +413,13 @@ export function buildAssessmentExportModel(
 
   const notes = [
     'Ketentuan Penilaian & Rumus:',
-    '1. Setiap tugas yang valid (Infografis maupun Dokumen) dinilai pada rentang 80–95 untuk komponen Orisinalitas dan Kesesuaian Tema/Materi SKI.',
-    '2. Aturan batas waktu mengikat (WIB): Infografis 1 maks. 10 September 2026 23.00 WIB, Infografis 2 & 3 maks. 30 November 2026 23.00 WIB (pengecualian Infografis 1 berlaku jika minimal 1 karya memiliki bukti waktu pengumpulan sah <= 10 Sep 2026 23.00 WIB; keterlambatan yang terbukti memperoleh nilai 0).',
+    '1. Setiap tugas yang valid (Tugas Terstruktur Dan Tidak Terstruktur maupun Dokumen) dinilai pada rentang 80–95 untuk komponen Orisinalitas dan Kesesuaian Tema/Materi SKI.',
+    '2. Aturan batas waktu mengikat (WIB): Tugas Terstruktur Dan Tidak Terstruktur 1 maks. 10 September 2026 23.00 WIB, Tugas Terstruktur Dan Tidak Terstruktur 2 & 3 maks. 30 November 2026 23.00 WIB (pengecualian Tugas Terstruktur Dan Tidak Terstruktur 1 berlaku jika minimal 1 karya memiliki bukti waktu pengumpulan sah <= 10 Sep 2026 23.00 WIB; keterlambatan yang terbukti memperoleh nilai 0).',
     '3. Entri tanpa link pengumpulan, tautan terkunci/private (403), file terhapus (404), link rusak, atau tautan duplikat antar siswa diberi nilai 0 beserta alasannya. Waktu yang tidak tersedia, tanpa jam, hanya berupa waktu buat/modifikasi, atau saling bertentangan berstatus PERLU VERIFIKASI (nilai dikosongkan sementara).',
-    '4. Kolom Nilai Rata2 (Infografis) sebelum LKS menghitung rata-rata seluruh komponen infografis 1–3 yang dinilai dan langsung mengisi kolom Nilai ATS; kolom LKS dibiarkan kosong.',
+    '4. Kolom Nilai Rata2 (Tugas Terstruktur Dan Tidak Terstruktur) sebelum LKS menghitung rata-rata seluruh komponen Tugas Terstruktur Dan Tidak Terstruktur 1–3 yang dinilai dan langsung mengisi kolom Nilai ATS; kolom LKS dibiarkan kosong.',
     ...(includeRaport
       ? [
-          '5. Kolom Nilai Rata2 (Raport) memuat rumus rata-rata (=AVERAGE) dari Nilai Rata2 (Infografis) serta Nilai ASAS.',
+          '5. Kolom Nilai Rata2 (Raport) memuat rumus rata-rata (=AVERAGE) dari Nilai Rata2 (Tugas Terstruktur Dan Tidak Terstruktur) serta Nilai ASAS.',
         ]
       : []),
     ...(assessment.templateMeta?.extraCriteriaNotes ?? []).map(
