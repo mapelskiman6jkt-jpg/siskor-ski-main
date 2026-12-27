@@ -66,26 +66,12 @@
     th { background: #f8fafc; color: #475569; font-weight: 700; }
     .modal-backdrop { position: fixed; inset: 0; z-index: 900; background: rgba(2,6,23,0.82); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
     .modal-card { width: 100%; max-width: 720px; padding: 22px; max-height: 92vh; overflow-y: auto; }
-    #toast { position: fixed; bottom: 18px; right: 18px; z-index: 9999; max-width: 440px; padding: 12px 16px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    #toast { position: fixed; bottom: 18px; right: 18px; z-index: 9999; max-width: 440px; padding: 12px 16px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3); word-break: break-word; }
     .toast-info { background: #0f172a; }
     .toast-success { background: #059669; }
     .toast-error { background: #dc2626; }
     .col-chip { display: inline-flex; align-items: center; gap: 6px; background: #e2e8f0; color: #0f172a; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
     .col-chip button { border: none; background: transparent; color: #dc2626; font-weight: 800; cursor: pointer; padding: 0; font-size: 12px; }
-    .teacher-feature-card{border:1px solid #dbe4ee;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 3px 12px rgba(15,23,42,.045);margin:0 0 14px}
-    .teacher-feature-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border:0;background:#f8fafc;color:#0f172a;text-align:left;cursor:pointer;font:inherit}
-    .teacher-feature-toggle:hover{background:#f1f5f9}
-    .teacher-feature-heading{display:flex;align-items:center;gap:12px;min-width:0}
-    .teacher-feature-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:#e0f2fe;font-size:21px}
-    .teacher-feature-title{font-size:15px;font-weight:800;line-height:1.35}
-    .teacher-feature-subtitle{font-size:12px;color:#64748b;margin-top:3px;font-weight:500}
-    .teacher-feature-chevron{font-size:20px;transition:transform .18s ease;color:#475569}
-    .teacher-feature-card.is-open .teacher-feature-chevron{transform:rotate(180deg)}
-    .teacher-feature-content{padding:14px;display:none;border-top:1px solid #e2e8f0}
-    .teacher-feature-card.is-open .teacher-feature-content{display:block}
-    .teacher-feature-content>.card{margin:0}
-    .teacher-feature-content>.grid-2{margin:0}
-    @media(max-width:640px){.teacher-feature-toggle{padding:13px}.teacher-feature-content{padding:10px}.teacher-feature-icon{width:38px;height:38px;flex-basis:38px}}
   </style>
 </head>
 <body>
@@ -575,8 +561,9 @@
 
     function showToast(msg, type = 'info') {
       const el = document.getElementById('toast');
-      el.textContent = msg; el.className = 'toast-' + type;
-      clearTimeout(showToast._t); showToast._t = setTimeout(() => { el.className = 'hidden'; }, 5000);
+      el.textContent = typeof msg === 'string' ? msg : (msg?.message || JSON.stringify(msg));
+      el.className = 'toast-' + type;
+      clearTimeout(showToast._t); showToast._t = setTimeout(() => { el.className = 'hidden'; }, 6000);
     }
 
     async function runWithButtonState(btn, asyncFn) {
@@ -587,7 +574,8 @@
         showToast('PROSES selesai', 'success');
         return res;
       } catch (err) {
-        showToast(err && err.message ? err.message : String(err), 'error');
+        const msg = typeof err === 'string' ? err : (err?.message || JSON.stringify(err));
+        showToast(msg, 'error');
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = origText; }
       }
@@ -677,9 +665,25 @@
     async function callGas(action, payload = {}) {
       const url = cleanGasUrl(appState.gasUrl || localStorage.getItem(STORAGE.GAS_URL) || DEFAULT_GAS_URL);
       if (!url) throw new Error('URL Google Apps Script belum dikonfigurasi.');
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, payload)), redirect: 'follow' });
-      const data = JSON.parse(await res.text());
-      if (!data.ok) throw new Error(data.error || 'Permintaan gagal.');
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action }, payload)),
+        redirect: 'follow'
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        throw new Error('Respons server bukan JSON: ' + text.slice(0, 120));
+      }
+      if (!data.ok) {
+        const errMsg = typeof data.error === 'string'
+          ? data.error
+          : (data.error?.message || data.message || JSON.stringify(data.error || data));
+        throw new Error(errMsg);
+      }
       setGasBadges('online');
       return data;
     }
