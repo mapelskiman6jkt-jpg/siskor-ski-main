@@ -26,20 +26,47 @@ export class GasSecureError extends Error {
 }
 
 function getGasUrl(override?: string): string {
-  const url = String(override || (import.meta as any)?.env?.VITE_GAS_WEB_APP_URL || '').trim();
+  const url = String(
+    override || (import.meta as any)?.env?.VITE_GAS_WEB_APP_URL || ''
+  ).trim();
+
   if (!url) {
     throw new GasSecureError(
       'GAS_URL_NOT_CONFIGURED',
       'URL Web App Google Apps Script belum diatur pada konfigurasi frontend.'
     );
   }
+
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(?:\?.*)?$/.test(url)) {
     throw new GasSecureError(
       'GAS_URL_INVALID',
       'URL GAS harus berupa URL Web App resmi yang berakhiran /exec.'
     );
   }
+
   return url;
+}
+
+/**
+ * Prevent caller payloads from replacing protocol fields or the verified token.
+ * This also prevents accidental use of this helper to impersonate another action.
+ */
+function validatePayload(payload: Record<string, unknown>): void {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new GasSecureError('GAS_PAYLOAD_INVALID', 'Payload GAS harus berupa objek.');
+  }
+
+  const reserved = ['action', 'secureAction', 'idToken'];
+  const attempted = reserved.find((key) =>
+    Object.prototype.hasOwnProperty.call(payload, key)
+  );
+
+  if (attempted) {
+    throw new GasSecureError(
+      'GAS_RESERVED_FIELD',
+      'Payload tidak boleh mengirim atau mengganti field protokol: ' + attempted
+    );
+  }
 }
 
 async function sendGasRequest<T>(
@@ -49,12 +76,16 @@ async function sendGasRequest<T>(
   forceRefresh = false,
   gasUrlOverride?: string
 ): Promise<T> {
+  validatePayload(payload);
+
   const url = getGasUrl(gasUrlOverride);
   const idToken = includeToken ? await getFreshIdToken(forceRefresh) : undefined;
+
+  // Protocol fields are assigned after payload and cannot be overridden by it.
   const body: GasSecureEnvelope = {
+    ...payload,
     action: 'secure_v2',
     secureAction,
-    ...payload,
     ...(idToken ? { idToken } : {}),
   };
 
@@ -93,9 +124,17 @@ async function sendGasRequest<T>(
 
   if (result?.ok === false) {
     const code = String(result?.error?.code || 'GAS_REQUEST_REJECTED');
+
     if (code === 'UNAUTHENTICATED' && includeToken && !forceRefresh) {
-      return sendGasRequest<T>(secureAction, payload, includeToken, true, gasUrlOverride);
+      return sendGasRequest<T>(
+        secureAction,
+        payload,
+        includeToken,
+        true,
+        gasUrlOverride
+      );
     }
+
     throw new GasSecureError(
       code,
       String(result?.error?.message || 'GAS menolak permintaan.')
@@ -124,7 +163,9 @@ export function getGasTenantContext<T = any>(schoolId: string): Promise<T> {
 }
 
 /** Read only tasks/submissions already linked to the verified tenant. */
-export function getGasTenantTasksAndSubmissions<T = any>(schoolId: string): Promise<T> {
+export function getGasTenantTasksAndSubmissions<T = any>(
+  schoolId: string
+): Promise<T> {
   if (!schoolId.trim()) {
     throw new GasSecureError('SCHOOL_ID_REQUIRED', 'School ID wajib diisi.');
   }
@@ -140,13 +181,28 @@ export function updateGasTenantGrade<T = any>(
     throw new GasSecureError('SCHOOL_ID_REQUIRED', 'School ID wajib diisi.');
   }
   if (!String(input.requestId || '').trim()) {
-    throw new GasSecureError('REQUEST_ID_REQUIRED', 'requestId idempotensi wajib diisi.');
+    throw new GasSecureError(
+      'REQUEST_ID_REQUIRED',
+      'requestId idempotensi wajib diisi.'
+    );
   }
   return sendGasRequest<T>('grade_update', { ...input, schoolId });
 }
 
 /** Test-only isolated workspace access; requires an explicit separate GAS deployment URL. */
-export function runGasIsolationTest<T = any>(operation: 'isolation_test_write' | 'isolation_test_read' | 'isolation_test_cleanup', payload: Record<string, unknown>, gasUrl: string): Promise<T> {
-  if (!gasUrl.trim()) throw new GasSecureError('GAS_TEST_URL_REQUIRED', 'Masukkan URL deployment GAS khusus pengujian.');
+export function runGasIsolationTest<T = any>(
+  operation:
+    | 'isolation_test_write'
+    | 'isolation_test_read'
+    | 'isolation_test_cleanup',
+  payload: Record<string, unknown>,
+  gasUrl: string
+): Promise<T> {
+  if (!gasUrl.trim()) {
+    throw new GasSecureError(
+      'GAS_TEST_URL_REQUIRED',
+      'Masukkan URL deployment GAS khusus pengujian.'
+    );
+  }
   return sendGasRequest<T>(operation, payload, true, false, gasUrl.trim());
 }
