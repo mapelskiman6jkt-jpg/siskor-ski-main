@@ -4,428 +4,441 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin Sekolah — Siskor-elRaainy</title>
-  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      --bg: #eef2f6; --surface: #ffffff; --surface-2: #f8fafc;
-      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
-      --accent: #0f766e; --accent-2: #0284c7; --danger: #dc2626; --shell-w: 80vw;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #0f766e;
+      --accent-2: #0284c7;
+      --danger: #dc2626;
+      --ok: #059669;
+      --shell-max: 80vw;
     }
     [data-theme="dark"] {
-      --bg: #090f1d; --surface: #111827; --surface-2: #1e293b;
-      --text: #f8fafc; --muted: #94a3b8; --border: #334155;
-      --accent: #14b8a6; --accent-2: #38bdf8; --danger: #f87171;
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #14b8a6;
+      --accent-2: #38bdf8;
+      --danger: #f87171;
+      --ok: #34d399;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Amiri", "Traditional Arabic", sans-serif;
-      background: var(--bg); color: var(--text); min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
     }
     .hidden { display: none !important; }
-    .shell { width: min(100%, max(94vw, var(--shell-w))); margin: 0 auto; padding: 14px 10px 56px; }
-    @media (min-width: 1024px) { .shell { width: var(--shell-w); padding: 18px 0 64px; } }
-    .login-wrap { min-height: calc(100vh - 90px); display: flex; align-items: center; justify-content: center; }
-    .login-card { width: 100%; max-width: 440px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; box-shadow: 0 6px 20px rgba(15,23,42,0.07); }
+    .shell {
+      width: 100%;
+      max-width: min(1600px, max(92vw, var(--shell-max)));
+      margin: 0 auto;
+      padding: 16px 12px 48px;
+    }
+    @media (min-width: 1024px) {
+      .shell { width: var(--shell-max); max-width: none; padding: 20px 0 56px; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
     .stack > * + * { margin-top: 14px; }
     .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
     label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
     input, select, textarea {
-      width: 100%; border: 1px solid var(--border); border-radius: 9px;
-      padding: 9px 11px; font-size: 13px; background: var(--surface-2); color: var(--text); font-family: inherit;
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 13px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
     }
-    .locked { opacity: 0.92; font-weight: 700; cursor: not-allowed; }
+    textarea[dir="auto"] { unicode-bidi: plaintext; line-height: 1.65; }
+    .locked-input { background: var(--surface-2); opacity: 0.9; font-weight: 700; cursor: not-allowed; }
     .pass-wrap { position: relative; display: flex; align-items: center; }
     .pass-wrap input { padding-right: 40px; }
-    .eye-btn { position: absolute; right: 6px; background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 4px; display: inline-flex; }
-    .btn { border: none; border-radius: 9px; padding: 9px 13px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+    .eye-btn {
+      position: absolute; right: 6px; background: transparent; border: none;
+      color: var(--muted); cursor: pointer; padding: 4px; display: inline-flex;
+    }
+    .btn {
+      border: none; border-radius: 9px; padding: 9px 13px; font-size: 12px;
+      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-info { background: var(--accent-2); color: #fff; }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 12px; padding: 14px;
+      background: var(--surface-2); text-align: center;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
     th { background: var(--surface-2); color: var(--muted); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
-    #toast { position: fixed; right: 16px; bottom: 16px; z-index: 9999; max-width: 440px; padding: 11px 14px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 700; }
+    #toast {
+      position: fixed; right: 16px; bottom: 16px; z-index: 9999; max-width: 420px;
+      padding: 11px 14px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 700;
+    }
   </style>
 </head>
 <body>
   <svg class="hidden" aria-hidden="true">
     <symbol id="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>
+      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
+      <circle cx="12" cy="12" r="3"/>
     </symbol>
     <symbol id="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/>
       <path d="M9.9 4.24A9.12 9.12 0 0 1 12 5c7 0 11 7 11 7a21.85 21.85 0 0 1-2.16 3.19"/>
-      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>
+      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+      <line x1="1" y1="1" x2="23" y2="23"/>
     </symbol>
   </svg>
 
   <div id="toast" class="hidden"></div>
 
   <div class="shell stack">
-    <div class="row">
-      <div class="row-gap">
-        <span class="pill" id="gas-ping-badge">Memeriksa GAS...</span>
-        <span class="pill">Portal Khusus Admin Sekolah</span>
-      </div>
-      <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme()">Dark Mode</button>
-    </div>
-
-    <section id="admin-auth-view" class="login-wrap">
-      <div class="card login-card stack">
-        <div>
-          <strong style="font-size:19px;">Login Admin Sekolah</strong>
-          <div class="mono" style="color:var(--muted); margin-top:4px;">Gunakan akun admin / admin123</div>
+    <!-- HEADER TERISI PENUH + TOGGLE TEMA -->
+    <header class="card row">
+      <div>
+        <div class="row-gap">
+          <strong style="font-size:18px;">Siskor-elRaainy · Admin Sekolah</strong>
+          <span class="pill" id="school-badge">Sekolah: -</span>
         </div>
-        <form id="admin-login-form" class="stack">
+        <div class="mono" style="color:var(--muted); margin-top:4px;">
+          Identitas sekolah dikunci oleh Super Admin · Rotasi Gemini 3.5 Aktif
+        </div>
+      </div>
+      <div class="row-gap">
+        <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme()">🌙 Dark Mode</button>
+        <button type="button" class="btn btn-primary" onclick="exportCredentialsCsv()">⬇ Unduh Akun CSV</button>
+      </div>
+    </header>
+
+    <!-- IDENTITAS SEKOLAH (READ-ONLY) & DRIVE BRIDGE -->
+    <section class="grid-2">
+      <div class="card stack">
+        <h2 style="margin:0; font-size:15px;">1. Identitas Sekolah (Terkunci)</h2>
+        <div class="grid-2">
           <div>
-            <label for="login-username">Username Admin</label>
-            <input id="login-username" type="text" value="admin" required />
+            <label>Nama Sekolah (Tidak Bisa Diubah)</label>
+            <input id="school-name" class="locked-input" type="text" readonly />
           </div>
           <div>
-            <label for="login-password">Password Admin</label>
-            <div class="pass-wrap">
-              <input id="login-password" type="password" value="admin123" required />
-              <button type="button" class="eye-btn" aria-label="Lihat password" onclick="togglePass('login-password', this)">
-                <svg width="18" height="18"><use href="#eye-closed"></use></svg>
-              </button>
-            </div>
+            <label>Kode Tenant / NPSN</label>
+            <input id="school-code" class="locked-input" type="text" readonly />
           </div>
-          <div>
-            <label for="login-token">Token Firebase / secure_v2 (Opsional)</label>
-            <input id="login-token" type="text" placeholder="Kosongkan untuk login admin/admin123" />
+        </div>
+        <div>
+          <label>Paket Langganan Aktif</label>
+          <input id="school-plan" class="locked-input" type="text" readonly />
+        </div>
+      </div>
+
+      <div class="card stack">
+        <h2 style="margin:0; font-size:15px;">2. Drive Bridge &amp; URL GAS Aplikasi</h2>
+        <div>
+          <label for="gas-url">URL Web App Google Apps Script (Copas)</label>
+          <div class="row-gap">
+            <input id="gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" />
+            <button type="button" class="btn btn-ghost" onclick="copyField('gas-url')">Salin</button>
           </div>
-          <button type="submit" class="btn btn-primary" style="width:100%;">Masuk Admin Sekolah</button>
-        </form>
+        </div>
+        <div>
+          <label for="drive-bridge-url">Folder / Bridge URL Google Drive</label>
+          <input id="drive-bridge-url" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+        </div>
       </div>
     </section>
 
-    <section id="admin-dash-view" class="hidden stack">
-      <header class="card row">
+    <!-- MULTI API KEY & ROTASI BERANTAI GEMINI 3.5 -->
+    <section class="card stack">
+      <div class="row">
         <div>
-          <div class="row-gap">
-            <strong style="font-size:18px;">Siskor-elRaainy · Admin Sekolah</strong>
-            <span class="pill" id="school-badge">Sekolah: -</span>
-          </div>
-          <div class="mono" id="admin-session-meta" style="color:var(--muted); margin-top:4px;">
-            Identitas sekolah terkunci · Bridge URL GAS · Multi API Key Gemini 3.5 · Kelola Akun &amp; Master Data
+          <h2 style="margin:0; font-size:15px;">3. Multi API Key &amp; Rotasi Berantai Gemini 3.5</h2>
+          <div class="mono" style="color:var(--muted);">
+            Urutan: Key #1 (Model 1 → Model 2 → Model 3) → Key #2 (Model 1 → ... ) → kembali ke Key #1 saat putaran habis.
           </div>
         </div>
         <div class="row-gap">
-          <button type="button" class="btn btn-info" onclick="pingGas()">Cek GAS</button>
-          <button type="button" class="btn btn-primary" onclick="exportCredentialsCsv()">Unduh Akun CSV</button>
-          <button type="button" class="btn btn-danger" onclick="logoutAdmin()">Keluar</button>
+          <button type="button" class="btn btn-info" onclick="simulateRotationStep()">↻ Uji Rotasi Berikutnya</button>
+          <button type="button" class="btn btn-primary" onclick="saveConfig()">Simpan Konfigurasi</button>
         </div>
-      </header>
-
-      <section class="grid-2">
-        <div class="card stack">
-          <h2 style="margin:0; font-size:15px;">1. Identitas Sekolah (Terkunci)</h2>
-          <div class="grid-2">
-            <div><label>Nama Sekolah</label><input id="school-name" class="locked" type="text" readonly /></div>
-            <div><label>Kode Tenant</label><input id="school-code" class="locked" type="text" readonly /></div>
-          </div>
-          <div class="grid-2">
-            <div><label>Paket Langganan</label><input id="school-plan" class="locked" type="text" readonly /></div>
-            <div><label>Pembagi / Skala Nilai Dinamis</label><input id="score-divisor" type="number" min="1" value="100" /></div>
-          </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="api-keys-input">Daftar API Key Gemini (1 baris = 1 key)</label>
+          <textarea id="api-keys-input" rows="4" placeholder="AIzaSy...Key1&#10;AIzaSy...Key2"></textarea>
         </div>
-
-        <div class="card stack">
-          <h2 style="margin:0; font-size:15px;">2. Bridge URL GAS &amp; Exambro</h2>
+        <div class="stack">
           <div>
-            <label for="gas-url">URL Aplikasi GAS (Copas)</label>
-            <div class="row-gap">
-              <input id="gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" />
-              <button type="button" class="btn btn-ghost" onclick="copyValue('gas-url')">Salin</button>
+            <label for="models-35-input">Urutan Model Gemini 3.5 (pisah koma)</label>
+            <input id="models-35-input" type="text" value="gemini-3.5-pro,gemini-3.5-flash,gemini-3.5-flash-lite" />
+          </div>
+          <div class="mono" id="rotation-status" style="color:var(--accent); font-weight:700;">
+            Status aktif: Key #1 · Model: gemini-3.5-pro
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INPUT GURU, MAPEL, KELAS & SISWA + AUTO USERNAME/PASSWORD -->
+    <section class="grid-2">
+      <div class="card stack">
+        <h2 style="margin:0; font-size:15px;">4. Input Guru, Mapel &amp; Kelas</h2>
+        <div class="grid-4">
+          <div><label for="guru-nama">Nama Guru</label><input id="guru-nama" type="text" placeholder="Nama lengkap" /></div>
+          <div><label for="guru-mapel">Mapel</label><input id="guru-mapel" type="text" placeholder="SKI / Fisika / Kimia" /></div>
+          <div><label for="guru-kelas">Kelas</label><input id="guru-kelas" type="text" placeholder="X-A" /></div>
+          <div>
+            <label for="guru-pass">Password</label>
+            <div class="pass-wrap">
+              <input id="guru-pass" type="password" placeholder="Opsional (auto)" />
+              <button type="button" class="eye-btn" onclick="togglePass('guru-pass', this)">
+                <svg width="16" height="16"><use href="#eye-closed"></use></svg>
+              </button>
             </div>
           </div>
-          <div class="grid-2">
-            <div><label for="exambro-prefix">Prefix Exambro (Opsional)</label><input id="exambro-prefix" type="text" placeholder="seb:// atau kosong" /></div>
-            <div><label for="default-duration">Durasi Default (Menit)</label><input id="default-duration" type="number" min="5" value="45" /></div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="addGuru()">+ Tambah Guru &amp; Buat Akun</button>
+      </div>
+
+      <div class="card stack">
+        <h2 style="margin:0; font-size:15px;">5. Input Siswa &amp; Buat Akun Otomatis</h2>
+        <div class="grid-4">
+          <div><label for="siswa-nama">Nama Siswa</label><input id="siswa-nama" type="text" placeholder="Nama siswa" /></div>
+          <div><label for="siswa-nisn">NISN / Kode</label><input id="siswa-nisn" type="text" placeholder="001" /></div>
+          <div><label for="siswa-kelas">Kelas</label><input id="siswa-kelas" type="text" placeholder="X-A" /></div>
+          <div>
+            <label for="siswa-pass">Password</label>
+            <div class="pass-wrap">
+              <input id="siswa-pass" type="password" placeholder="Opsional (auto)" />
+              <button type="button" class="eye-btn" onclick="togglePass('siswa-pass', this)">
+                <svg width="16" height="16"><use href="#eye-closed"></use></svg>
+              </button>
+            </div>
           </div>
         </div>
-      </section>
+        <button type="button" class="btn btn-info" onclick="addSiswa()">+ Tambah Siswa &amp; Buat Akun</button>
+      </div>
+    </section>
 
-      <section class="card stack">
-        <div class="row">
-          <div>
-            <h2 style="margin:0; font-size:15px;">3. Multi API Key &amp; Rotasi Berantai Gemini 3.5</h2>
-            <div class="mono" style="color:var(--muted);">Key #1 (Model 1 → 2 → 3) → Key #2 (Model 1 → 2 → 3) → kembali ke Key #1.</div>
+    <!-- TABEL AKUN GURU & SISWA -->
+    <section class="card stack">
+      <h2 style="margin:0; font-size:15px;">Daftar Akun Terbentuk (Guru &amp; Siswa)</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Role</th><th>Nama</th><th>Mapel</th><th>Kelas</th><th>Username</th><th>Password</th></tr>
+          </thead>
+          <tbody id="accounts-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VERIFIKASI MULTIMODAL: ARAB, RUMUS, FOTO LANGSUNG, PASTE GAMBAR & FILE -->
+    <section class="card stack">
+      <h2 style="margin:0; font-size:15px;">6. Uji Baca Soal/Jawaban (Arab, Rumus Sains, Foto Kamera, Paste &amp; Dokumen)</h2>
+      <div class="grid-2">
+        <div class="stack">
+          <div class="dropzone" id="paste-zone" contenteditable="true" dir="auto">
+            Tempel (Ctrl+V / Paste) teks Arab, rumus Matematika/Fisika/Biologi/Kimia, atau gambar di sini…
           </div>
           <div class="row-gap">
-            <button type="button" class="btn btn-info" onclick="stepRotation()">Uji Rotasi</button>
-            <button type="button" class="btn btn-primary" onclick="saveSettingsToGas()">Simpan Konfigurasi</button>
+            <input type="file" id="doc-input" accept=".docx,.xlsx,.csv,.pdf,.jpg,.jpeg,.png,.pptx" onchange="handleFiles(this.files)" style="flex:1;" />
+            <button type="button" class="btn btn-ghost" onclick="document.getElementById('camera-input').click()">📷 Foto Langsung</button>
+            <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleFiles(this.files)" />
           </div>
+          <div id="file-preview" class="mono" style="color:var(--muted);">Belum ada file/foto dimuat.</div>
         </div>
-        <div class="grid-2">
-          <div>
-            <label for="api-keys">Daftar API Key Gemini (1 baris = 1 key)</label>
-            <textarea id="api-keys" rows="3" placeholder="AIzaSy...Key1&#10;AIzaSy...Key2"></textarea>
-          </div>
-          <div class="stack">
-            <div>
-              <label for="models-35">Urutan Model Gemini 3.5 (pisah koma)</label>
-              <input id="models-35" type="text" value="gemini-3.5-pro,gemini-3.5-flash,gemini-3.5-flash-lite" />
-            </div>
-            <div class="mono" id="rotation-label" style="color:var(--accent); font-weight:700;">Aktif: Key #1 · gemini-3.5-pro</div>
-          </div>
+        <div class="stack">
+          <label for="math-arab-preview">Pratinjau Teks Terbaca (RTL / Rumus)</label>
+          <textarea id="math-arab-preview" rows="6" dir="auto" placeholder="Contoh: ما حكم التجويد؟ | ∫ x² dx | H₂SO₄ | ATP → ADP + Pi"></textarea>
         </div>
-      </section>
-
-      <section class="grid-2">
-        <div class="card stack">
-          <div class="row">
-            <h2 style="margin:0; font-size:15px;">4. Input Guru, Mapel &amp; Kelas</h2>
-            <label class="pill" style="cursor:pointer;">Unggah Word/Excel/PDF
-              <input type="file" accept=".docx,.xlsx,.csv,.pdf" class="hidden" onchange="importAccountsFile('TEACHER', this.files[0])" />
-            </label>
-          </div>
-          <div class="grid-4">
-            <div><label for="guru-nama">Nama Guru</label><input id="guru-nama" type="text" /></div>
-            <div><label for="guru-mapel">Mapel</label><input id="guru-mapel" type="text" placeholder="SKI / Kimia" /></div>
-            <div><label for="guru-kelas">Kelas</label><input id="guru-kelas" type="text" placeholder="X-A" /></div>
-            <div>
-              <label for="guru-pass">Password</label>
-              <div class="pass-wrap">
-                <input id="guru-pass" type="password" placeholder="Auto bila kosong" />
-                <button type="button" class="eye-btn" onclick="togglePass('guru-pass', this)"><svg width="16" height="16"><use href="#eye-closed"></use></svg></button>
-              </div>
-            </div>
-          </div>
-          <button type="button" class="btn btn-primary" onclick="addAccount('TEACHER')">+ Tambah Guru &amp; Buat Akun</button>
-        </div>
-
-        <div class="card stack">
-          <div class="row">
-            <h2 style="margin:0; font-size:15px;">5. Input Siswa &amp; Akun Otomatis</h2>
-            <label class="pill" style="cursor:pointer;">Unggah Word/Excel/PDF
-              <input type="file" accept=".docx,.xlsx,.csv,.pdf" class="hidden" onchange="importAccountsFile('STUDENT', this.files[0])" />
-            </label>
-          </div>
-          <div class="grid-4">
-            <div><label for="siswa-nama">Nama Siswa</label><input id="siswa-nama" type="text" /></div>
-            <div><label for="siswa-nisn">NISN / Kode</label><input id="siswa-nisn" type="text" placeholder="001" /></div>
-            <div><label for="siswa-kelas">Kelas</label><input id="siswa-kelas" type="text" placeholder="X-A" /></div>
-            <div>
-              <label for="siswa-pass">Password</label>
-              <div class="pass-wrap">
-                <input id="siswa-pass" type="password" placeholder="Auto bila kosong" />
-                <button type="button" class="eye-btn" onclick="togglePass('siswa-pass', this)"><svg width="16" height="16"><use href="#eye-closed"></use></svg></button>
-              </div>
-            </div>
-          </div>
-          <button type="button" class="btn btn-info" onclick="addAccount('STUDENT')">+ Tambah Siswa &amp; Buat Akun</button>
-        </div>
-      </section>
-
-      <section class="card stack">
-        <h2 style="margin:0; font-size:15px;">Daftar Akun Guru &amp; Siswa</h2>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead><tr><th>Role</th><th>Nama</th><th>Mapel</th><th>Kelas</th><th>Username</th><th>Password</th></tr></thead>
-            <tbody id="accounts-body"></tbody>
-          </table>
-        </div>
-      </section>
+      </div>
     </section>
   </div>
 
   <script>
-    const DEFAULT_GAS = 'https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec';
-    const KEY = 'siskor_admin_state_v5';
-    const ADMIN_SESSION_KEY = 'siskor_admin_session_v1';
+    const STORAGE_KEY = 'siskor_admin_school_v1';
     const state = {
       school: { name: 'MAN 6 Jakarta', code: 'MAN6JKT', plan: 'BUNDLING (EL-RAAINY APPS + SISKOR)' },
-      gasUrl: DEFAULT_GAS, exambroPrefix: '', defaultDuration: 45, scoreDivisor: 100,
-      apiKeys: [], models: ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'],
-      rotKeyIdx: 0, rotModelIdx: 0, accounts: []
+      gasUrl: '',
+      driveBridgeUrl: '',
+      apiKeys: [],
+      models: ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'],
+      rotKeyIdx: 0,
+      rotModelIdx: 0,
+      accounts: []
     };
 
-    function toast(msg, err = false) {
+    function toast(msg, isErr = false) {
       const el = document.getElementById('toast');
-      el.textContent = typeof msg === 'string' ? msg : (msg?.message || JSON.stringify(msg));
-      el.style.background = err ? '#dc2626' : '#0f766e';
+      el.textContent = String(msg);
+      el.style.background = isErr ? '#dc2626' : '#0f766e';
       el.classList.remove('hidden');
-      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 4500);
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add('hidden'), 4000);
     }
+
     function toggleTheme() {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      document.getElementById('btn-theme').textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', cur);
+      document.getElementById('btn-theme').textContent = cur === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
     }
+
     function togglePass(id, btn) {
       const inp = document.getElementById(id);
       const show = inp.type === 'password';
       inp.type = show ? 'text' : 'password';
       btn.innerHTML = `<svg width="16" height="16"><use href="#eye-${show ? 'open' : 'closed'}"></use></svg>`;
     }
-    function copyValue(id) { navigator.clipboard?.writeText(document.getElementById(id).value || ''); toast('URL GAS disalin.'); }
 
-    function showDashboard(sessionUser) {
-      document.getElementById('admin-auth-view').classList.add('hidden');
-      document.getElementById('admin-dash-view').classList.remove('hidden');
-      document.getElementById('admin-session-meta').textContent = `Login: ${sessionUser.name || sessionUser.username} (ADMIN) · Identitas sekolah terkunci`;
+    function copyField(id) {
+      const val = document.getElementById(id).value || '';
+      navigator.clipboard?.writeText(val);
+      toast('URL disalin.');
     }
 
-    function logoutAdmin() {
-      localStorage.removeItem(ADMIN_SESSION_KEY);
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      document.getElementById('admin-dash-view').classList.add('hidden');
-      document.getElementById('admin-auth-view').classList.remove('hidden');
-      toast('Sesi admin keluar.');
+    function slugUser(prefix, name, extra) {
+      const clean = String(name || 'user').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 10) || 'user';
+      return `${prefix}_${clean}${extra ? '_' + extra : ''}`;
     }
 
-    async function callGas(action, payload = {}) {
-      const url = (document.getElementById('gas-url').value || state.gasUrl || DEFAULT_GAS).trim();
-      const token = (document.getElementById('login-token')?.value || '').trim();
-      const body = Object.assign({ action, schoolCode: state.school.code }, payload);
-      if (token) { body.protocol = 'secure_v2'; body.firebaseIdToken = token; }
-      const res = await fetch(url, {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(body), redirect: 'follow'
-      });
-      const data = JSON.parse(await res.text());
-      if (!data.ok) throw new Error(data.error || 'Permintaan gagal.');
-      return data;
+    function addGuru() {
+      const name = document.getElementById('guru-nama').value.trim();
+      const mapel = document.getElementById('guru-mapel').value.trim() || '-';
+      const kelas = document.getElementById('guru-kelas').value.trim() || '-';
+      if (!name) return toast('Isi nama guru dulu.', true);
+      const pass = document.getElementById('guru-pass').value || Math.random().toString(36).slice(2, 8);
+      state.accounts.push({ role: 'GURU', name, mapel, kelas, username: slugUser('guru', name, state.accounts.length + 1), pass });
+      renderAccounts(); persist();
+      document.getElementById('guru-nama').value = '';
+      document.getElementById('guru-pass').value = '';
     }
 
-    document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const u = document.getElementById('login-username').value.trim();
-      const p = document.getElementById('login-password').value;
-      try {
-        const res = await callGas('login', { username: u, password: p, expectedRole: 'ADMIN' });
-        const user = res.user || { username: u, name: 'Admin Sekolah', role: 'ADMIN' };
-        if (String(user.role || '').toUpperCase() !== 'ADMIN') {
-          return toast('Halaman ini khusus akun ADMIN.', true);
-        }
-        localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(user));
-        showDashboard(user);
-        toast('Login admin berhasil.');
-      } catch (err) {
-        if (u.toLowerCase() === 'admin' && p === 'admin123') {
-          const fallbackUser = { username: 'admin', name: 'Admin Sekolah', role: 'ADMIN' };
-          localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(fallbackUser));
-          showDashboard(fallbackUser);
-          toast('Masuk dengan kredensial admin lokal (cek koneksi GAS).');
-        } else {
-          toast(err, true);
-        }
+    function addSiswa() {
+      const name = document.getElementById('siswa-nama').value.trim();
+      const nisn = document.getElementById('siswa-nisn').value.trim() || String(state.accounts.length + 1);
+      const kelas = document.getElementById('siswa-kelas').value.trim() || '-';
+      if (!name) return toast('Isi nama siswa dulu.', true);
+      const pass = document.getElementById('siswa-pass').value || Math.random().toString(36).slice(2, 8);
+      state.accounts.push({ role: 'SISWA', name, mapel: '-', kelas, username: `siswa_${nisn}`, pass });
+      renderAccounts(); persist();
+      document.getElementById('siswa-nama').value = '';
+      document.getElementById('siswa-pass').value = '';
+    }
+
+    function renderAccounts() {
+      const body = document.getElementById('accounts-body');
+      body.innerHTML = state.accounts.length
+        ? state.accounts.map(a => `<tr><td>${a.role}</td><td>${esc(a.name)}</td><td>${esc(a.mapel)}</td><td>${esc(a.kelas)}</td><td class="mono">${esc(a.username)}</td><td class="mono">${esc(a.pass)}</td></tr>`).join('')
+        : '<tr><td colspan="6" style="color:var(--muted);">Belum ada akun guru/siswa.</td></tr>';
+    }
+
+    function exportCredentialsCsv() {
+      const lines = ['role,nama,mapel,kelas,username,password']
+        .concat(state.accounts.map(a => [a.role, a.name, a.mapel, a.kelas, a.username, a.pass].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `akun_${state.school.code}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateRotationLabel() {
+      const keyLabel = state.apiKeys.length ? `Key #${state.rotKeyIdx + 1}/${state.apiKeys.length}` : 'Key #1 (belum diisi)';
+      const modelLabel = state.models[state.rotModelIdx] || 'gemini-3.5-pro';
+      document.getElementById('rotation-status').textContent = `Status aktif: ${keyLabel} · Model: ${modelLabel}`;
+    }
+
+    // Berantai: habiskan semua model 3.5 pada Key aktif dulu, baru pindah Key; habis semua pindah ke Key #1
+    function simulateRotationStep() {
+      const keyCount = Math.max(1, state.apiKeys.length);
+      const modelCount = Math.max(1, state.models.length);
+      if (state.rotModelIdx + 1 < modelCount) {
+        state.rotModelIdx++;
+      } else {
+        state.rotModelIdx = 0;
+        state.rotKeyIdx = (state.rotKeyIdx + 1) % keyCount;
       }
+      updateRotationLabel();
+      persist();
+      toast('Rotasi berpindah ke urutan berikutnya.');
+    }
+
+    function saveConfig() {
+      state.gasUrl = document.getElementById('gas-url').value.trim();
+      state.driveBridgeUrl = document.getElementById('drive-bridge-url').value.trim();
+      state.apiKeys = document.getElementById('api-keys-input').value.split('\n').map(s => s.trim()).filter(Boolean);
+      state.models = document.getElementById('models-35-input').value.split(',').map(s => s.trim()).filter(Boolean);
+      state.rotKeyIdx = 0; state.rotModelIdx = 0;
+      updateRotationLabel(); persist();
+      toast('Konfigurasi tersimpan.');
+    }
+
+    function handleFiles(files) {
+      if (!files || !files.length) return;
+      const names = Array.from(files).map(f => `${f.name} (${Math.ceil(f.size / 1024)} KB)`);
+      document.getElementById('file-preview').textContent = 'Dimuat: ' + names.join(', ');
+      toast('File/foto siap diproses.');
+    }
+
+    document.getElementById('paste-zone').addEventListener('paste', (e) => {
+      const txt = e.clipboardData?.getData('text/plain');
+      if (txt) document.getElementById('math-arab-preview').value = txt;
+      const imgs = Array.from(e.clipboardData?.items || []).filter(i => i.type.startsWith('image/'));
+      if (imgs.length) document.getElementById('file-preview').textContent = `Gambar tertempel (${imgs.length} item) siap dikirim ke Gemini 3.5.`;
     });
 
-    async function pingGas() {
-      const badge = document.getElementById('gas-ping-badge');
-      try {
-        const url = (document.getElementById('gas-url').value || state.gasUrl || DEFAULT_GAS).trim();
-        const r = await fetch(url + '?action=ping&t=' + Date.now(), { redirect: 'follow' });
-        badge.textContent = r.ok ? 'GAS Online' : 'GAS Offline';
-      } catch (_) { badge.textContent = 'GAS Offline'; }
-    }
-    function addAccount(role) {
-      const isT = role === 'TEACHER';
-      const name = document.getElementById(isT ? 'guru-nama' : 'siswa-nama').value.trim();
-      if (!name) return toast('Isi nama terlebih dahulu.', true);
-      const mapel = isT ? (document.getElementById('guru-mapel').value.trim() || '-') : '-';
-      const kelas = document.getElementById(isT ? 'guru-kelas' : 'siswa-kelas').value.trim() || 'X-A';
-      const nisn = isT ? '' : (document.getElementById('siswa-nisn').value.trim() || String(state.accounts.length + 1));
-      const pass = document.getElementById(isT ? 'guru-pass' : 'siswa-pass').value || Math.random().toString(36).slice(2, 8);
-      const username = isT ? `guru_${name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 10)}_${state.accounts.length + 1}` : `siswa_${nisn}`;
-      state.accounts.push({ role, name, mapel, kelas, username, pass });
-      renderAccounts(); saveLocal(); toast(`Akun ${username} dibuat.`);
-    }
-    async function importAccountsFile(role, file) {
-      if (!file) return;
-      const ext = (file.name.split('.').pop() || '').toLowerCase();
-      let lines = [];
-      if (ext === 'docx' && window.mammoth) {
-        const out = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-        lines = (out.value || '').split(/\r?\n/).filter(Boolean);
-      } else if ((ext === 'xlsx' || ext === 'csv') && window.XLSX) {
-        const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
-        lines = window.XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]).split(/\r?\n/).filter(Boolean);
-      } else return toast('Gunakan format .docx, .xlsx, atau .csv.', true);
-      let added = 0;
-      lines.slice(1).forEach(line => {
-        const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
-        if (!cols[0]) return;
-        const extra = cols[1] || String(state.accounts.length + 1);
-        const kelas = cols[2] || 'X-A';
-        const pass = cols[3] || Math.random().toString(36).slice(2, 8);
-        state.accounts.push({ role, name: cols[0], mapel: role === 'TEACHER' ? extra : '-', kelas, username: role === 'TEACHER' ? `guru_${extra}_${state.accounts.length + 1}` : `siswa_${extra}`, pass });
-        added++;
-      });
-      renderAccounts(); saveLocal(); toast(`${added} akun diimpor.`);
-    }
-    function renderAccounts() {
-      const tb = document.getElementById('accounts-body');
-      tb.innerHTML = state.accounts.length
-        ? state.accounts.map(a => `<tr><td>${a.role}</td><td>${esc(a.name)}</td><td>${esc(a.mapel)}</td><td>${esc(a.kelas)}</td><td class="mono">${esc(a.username)}</td><td class="mono">${esc(a.pass)}</td></tr>`).join('')
-        : '<tr><td colspan="6" class="mono" style="color:var(--muted);">Belum ada akun.</td></tr>';
-    }
-    function exportCredentialsCsv() {
-      const rows = ['role,nama,mapel,kelas,username,password'].concat(state.accounts.map(a => [a.role, a.name, a.mapel, a.kelas, a.username, a.pass].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' }));
-      a.download = `akun_${state.school.code}.csv`; a.click();
-    }
-    function updateRotationLabel() {
-      document.getElementById('rotation-label').textContent = `Aktif: ${state.apiKeys.length ? `Key #${state.rotKeyIdx + 1}/${state.apiKeys.length}` : 'Key #1'} · ${state.models[state.rotModelIdx] || 'gemini-3.5-pro'}`;
-    }
-    function stepRotation() {
-      const kc = Math.max(1, state.apiKeys.length), mc = Math.max(1, state.models.length);
-      if (state.rotModelIdx + 1 < mc) state.rotModelIdx++;
-      else { state.rotModelIdx = 0; state.rotKeyIdx = (state.rotKeyIdx + 1) % kc; }
-      updateRotationLabel(); saveLocal();
-    }
-    async function saveSettingsToGas() {
-      state.gasUrl = document.getElementById('gas-url').value.trim();
-      state.exambroPrefix = document.getElementById('exambro-prefix').value.trim();
-      state.defaultDuration = Number(document.getElementById('default-duration').value || 45);
-      state.scoreDivisor = Number(document.getElementById('score-divisor').value || 100);
-      state.apiKeys = document.getElementById('api-keys').value.split('\n').map(s => s.trim()).filter(Boolean);
-      state.models = document.getElementById('models-35').value.split(',').map(s => s.trim()).filter(Boolean);
-      saveLocal();
-      try {
-        await callGas('save_settings', {
-          exambroUrlPrefix: state.exambroPrefix, geminiApiKeys: state.apiKeys.join('\n'),
-          geminiModels: state.models.join(','), scoreDivisor: state.scoreDivisor, defaultDuration: state.defaultDuration
-        });
-        toast('Konfigurasi tersimpan.');
-      } catch (e) { toast(e, true); }
-    }
-    function saveLocal() { localStorage.setItem(KEY, JSON.stringify(state)); }
+    function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
     (function init() {
-      const p = new URLSearchParams(location.search);
-      try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) Object.assign(state, s); } catch (_) {}
-      if (p.get('school')) state.school.name = decodeURIComponent(p.get('school'));
-      if (p.get('code')) state.school.code = p.get('code').toUpperCase();
-      if (p.get('plan')) state.school.plan = decodeURIComponent(p.get('plan'));
+      const params = new URLSearchParams(location.search);
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved) Object.assign(state, saved);
+      } catch (_) {}
+      if (params.get('school')) state.school.name = decodeURIComponent(params.get('school'));
+      if (params.get('code')) state.school.code = params.get('code').toUpperCase();
+      if (params.get('plan')) state.school.plan = decodeURIComponent(params.get('plan'));
+
       document.getElementById('school-badge').textContent = `Sekolah: ${state.school.name}`;
       document.getElementById('school-name').value = state.school.name;
       document.getElementById('school-code').value = state.school.code;
       document.getElementById('school-plan').value = state.school.plan;
       document.getElementById('gas-url').value = state.gasUrl;
-      document.getElementById('exambro-prefix').value = state.exambroPrefix;
-      document.getElementById('default-duration').value = state.defaultDuration;
-      document.getElementById('score-divisor').value = state.scoreDivisor;
-      document.getElementById('api-keys').value = state.apiKeys.join('\n');
-      document.getElementById('models-35').value = state.models.join(',');
-      renderAccounts(); updateRotationLabel(); pingGas();
-      try {
-        const sess = JSON.parse(localStorage.getItem(ADMIN_SESSION_KEY) || 'null');
-        if (sess && String(sess.role || '').toUpperCase() === 'ADMIN') showDashboard(sess);
-      } catch (_) {}
+      document.getElementById('drive-bridge-url').value = state.driveBridgeUrl;
+      document.getElementById('api-keys-input').value = state.apiKeys.join('\n');
+      document.getElementById('models-35-input').value = state.models.join(',');
+      renderAccounts();
+      updateRotationLabel();
     })();
   </script>
 </body>
