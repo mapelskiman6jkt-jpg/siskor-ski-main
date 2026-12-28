@@ -1,444 +1,931 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Sekolah — Siskor-elRaainy</title>
+  <title>SISKOR-SKI — Portal Admin Sekolah</title>
   <style>
-    :root {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --surface-2: #f8fafc;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #cbd5e1;
-      --accent: #0f766e;
-      --accent-2: #0284c7;
-      --danger: #dc2626;
-      --ok: #059669;
-      --shell-max: 80vw;
-    }
-    [data-theme="dark"] {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --accent: #14b8a6;
-      --accent-2: #38bdf8;
-      --danger: #f87171;
-      --ok: #34d399;
-    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Amiri", "Traditional Arabic", sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+      color: #1e293b;
       min-height: 100vh;
     }
     .hidden { display: none !important; }
-    .shell {
-      width: 100%;
-      max-width: min(1600px, max(92vw, var(--shell-max)));
-      margin: 0 auto;
-      padding: 16px 12px 48px;
-    }
-    @media (min-width: 1024px) {
-      .shell { width: var(--shell-max); max-width: none; padding: 20px 0 56px; }
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
     }
-    .stack > * + * { margin-top: 14px; }
+    .login-card { width: 100%; max-width: 440px; padding: 28px; }
+    .dash-wrap { max-width: 1150px; margin: 0 auto; padding: 20px 16px 48px; }
+    .stack > * + * { margin-top: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
     .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-    label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
-    input, select, textarea {
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    input, select {
       width: 100%;
-      border: 1px solid var(--border);
-      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
       padding: 9px 11px;
       font-size: 13px;
-      background: var(--surface-2);
-      color: var(--text);
-      font-family: inherit;
+      background: #ffffff;
+      color: #0f172a;
     }
-    textarea[dir="auto"] { unicode-bidi: plaintext; line-height: 1.65; }
-    .locked-input { background: var(--surface-2); opacity: 0.9; font-weight: 700; cursor: not-allowed; }
-    .pass-wrap { position: relative; display: flex; align-items: center; }
-    .pass-wrap input { padding-right: 40px; }
+    input:focus, select:focus { outline: 2px solid #0f766e; border-color: #0f766e; }
+    .pass-box { position: relative; display: flex; align-items: center; }
+    .pass-box input { padding-right: 40px; }
     .eye-btn {
-      position: absolute; right: 6px; background: transparent; border: none;
-      color: var(--muted); cursor: pointer; padding: 4px; display: inline-flex;
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+      padding: 4px 6px;
     }
     .btn {
-      border: none; border-radius: 9px; padding: 9px 13px; font-size: 12px;
-      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-info { background: var(--accent-2); color: #fff; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
-      border-radius: 999px; font-size: 11px; font-weight: 700;
-      background: var(--surface-2); border: 1px solid var(--border);
+    .btn-dark { background: #0f172a; color: #ffffff; }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-teal { background: #0f766e; color: #ffffff; }
+    .btn-teal:hover { background: #115e59; }
+    .btn-emerald { background: #059669; color: #ffffff; }
+    .btn-emerald:hover { background: #047857; }
+    .btn-rose { background: #e11d48; color: #ffffff; }
+    .btn-rose:hover { background: #be123c; }
+    .btn-light { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-light:hover { background: #f1f5f9; }
+    .pill-amber {
+      background: #fffbeb; color: #78350f; border: 1px solid #fcd34d;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    .dropzone {
-      border: 2px dashed var(--border); border-radius: 12px; padding: 14px;
-      background: var(--surface-2); text-align: center;
+    .pill-green {
+      background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
+    .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    .muted { font-size: 12px; color: #64748b; }
+    .title-md { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-    th { background: var(--surface-2); color: var(--muted); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; font-weight: 700; }
     #toast {
-      position: fixed; right: 16px; bottom: 16px; z-index: 9999; max-width: 420px;
-      padding: 11px 14px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 700;
+      position: fixed; bottom: 18px; right: 18px; z-index: 9999;
+      max-width: 380px; padding: 12px 16px; border-radius: 10px;
+      color: #ffffff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
     }
+    .toast-info { background: #0f172a; }
+    .toast-success { background: #059669; }
+    .toast-error { background: #dc2626; }
   </style>
 </head>
 <body>
-  <svg class="hidden" aria-hidden="true">
-    <symbol id="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
-      <circle cx="12" cy="12" r="3"/>
-    </symbol>
-    <symbol id="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/>
-      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 5c7 0 11 7 11 7a21.85 21.85 0 0 1-2.16 3.19"/>
-      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
-      <line x1="1" y1="1" x2="23" y2="23"/>
-    </symbol>
-  </svg>
 
-  <div id="toast" class="hidden"></div>
+  <div id="toast" class="hidden toast-info"></div>
 
-  <div class="shell stack">
-    <!-- HEADER TERISI PENUH + TOGGLE TEMA -->
-    <header class="card row">
-      <div>
+  <!-- LOGIN ADMIN -->
+  <section id="login-view" class="login-wrap">
+    <div class="card login-card">
+      <div style="text-align:center; margin-bottom:20px;">
+        <div style="display:inline-flex; width:48px; height:48px; border-radius:12px; background:#f59e0b; color:#fff; font-weight:800; align-items:center; justify-content:center; font-size:18px;">
+          AD
+        </div>
+        <h1 style="margin:10px 0 4px; font-size:22px; font-weight:800; color:#0f172a;">Portal Admin Sekolah</h1>
+        <p class="muted" style="margin:0;">Kelola Kelas, Akun Guru/Siswa, Multi API Key Gemini &amp; Drive Bridge</p>
+      </div>
+
+      <form id="admin-login-form" class="stack">
+        <div id="gas-url-login-box">
+          <label for="login-gas-url">URL Drive Bridge / GAS Web App (/exec)</label>
+          <input id="login-gas-url" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
+          <div class="muted" style="margin-top:4px; font-size:11px;">Cukup diisi sekali; otomatis dirapikan &amp; disimpan untuk sesi berikutnya.</div>
+        </div>
+
+        <div>
+          <label for="login-username">Username Admin</label>
+          <input id="login-username" type="text" value="admin" required />
+        </div>
+
+        <div>
+          <label for="login-password">Password Admin</label>
+          <div class="pass-box">
+            <input id="login-password" type="password" placeholder="Masukkan password" required />
+            <button type="button" class="eye-btn" onclick="togglePasswordVisibility('login-password', this)" aria-label="Lihat password">👁️</button>
+          </div>
+        </div>
+
+        <button id="btn-admin-login" type="submit" class="btn btn-dark" style="width:100%; padding:11px; font-size:13px;">
+          Masuk ke Dashboard Admin
+        </button>
+      </form>
+
+      <div class="row" style="margin-top:18px; padding-top:14px; border-top:1px solid #f1f5f9;">
+        <span class="muted">Default: <b>admin</b> / <b>admin123</b></span>
+        <a href="index.html" style="font-size:12px; font-weight:700; color:#0f766e; text-decoration:none;">Portal Guru &amp; Siswa →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD ADMIN -->
+  <section id="dashboard-view" class="hidden dash-wrap">
+    <div class="stack">
+
+      <header class="card row" style="padding:16px 20px;">
         <div class="row-gap">
-          <strong style="font-size:18px;">Siskor-elRaainy · Admin Sekolah</strong>
-          <span class="pill" id="school-badge">Sekolah: -</span>
+          <div style="width:42px; height:42px; border-radius:10px; background:#0f766e; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">
+            SK
+          </div>
+          <div>
+            <div class="row-gap">
+              <strong style="font-size:17px;">SISKOR-SKI</strong>
+              <span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px;">ADMIN</span>
+            </div>
+            <div id="admin-identity-label" class="muted">Administrator Sekolah</div>
+          </div>
         </div>
-        <div class="mono" style="color:var(--muted); margin-top:4px;">
-          Identitas sekolah dikunci oleh Super Admin · Rotasi Gemini 3.5 Aktif
-        </div>
-      </div>
-      <div class="row-gap">
-        <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme()">🌙 Dark Mode</button>
-        <button type="button" class="btn btn-primary" onclick="exportCredentialsCsv()">⬇ Unduh Akun CSV</button>
-      </div>
-    </header>
 
-    <!-- IDENTITAS SEKOLAH (READ-ONLY) & DRIVE BRIDGE -->
-    <section class="grid-2">
-      <div class="card stack">
-        <h2 style="margin:0; font-size:15px;">1. Identitas Sekolah (Terkunci)</h2>
+        <div class="row-gap">
+          <button id="badge-api-status" type="button" class="pill-amber" onclick="focusApiKeySection()">🔑 0 Key · gemini-3-flash-preview</button>
+          <button id="badge-bridge-status" type="button" class="pill-green" onclick="focusBridgeSection()">✅ Drive Bridge Siap</button>
+          <button type="button" class="btn btn-light" onclick="refreshAdminData(true)">↻ Muat Ulang</button>
+          <button type="button" class="btn btn-rose" onclick="logoutAdmin()">Keluar</button>
+        </div>
+      </header>
+
+      <!-- Kontrol Utama -->
+      <div class="card stack" style="padding:20px;">
+        <div class="row">
+          <div>
+            <h2 class="title-md">Pusat Kontrol Admin Sekolah</h2>
+            <p class="muted" style="margin:3px 0 0;">Multi API Key Gemini, URL Drive Bridge GAS, retensi hapus file setelah nilai terbit, kelas &amp; akun.</p>
+          </div>
+          <div class="row-gap">
+            <span id="queue-badge" style="background:#fef3c7; color:#92400e; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:700;">0 Antre AI</span>
+            <button id="btn-auto-queue" type="button" class="btn btn-light" onclick="toggleAutoQueue()">⚙ Auto-Nilai (1 Menit): OFF</button>
+            <button id="btn-run-queue" type="button" class="btn btn-emerald" onclick="runAiQueueNow()">✦ Proses Antrian Sekarang</button>
+          </div>
+        </div>
+
         <div class="grid-2">
-          <div>
-            <label>Nama Sekolah (Tidak Bisa Diubah)</label>
-            <input id="school-name" class="locked-input" type="text" readonly />
-          </div>
-          <div>
-            <label>Kode Tenant / NPSN</label>
-            <input id="school-code" class="locked-input" type="text" readonly />
-          </div>
-        </div>
-        <div>
-          <label>Paket Langganan Aktif</label>
-          <input id="school-plan" class="locked-input" type="text" readonly />
-        </div>
-      </div>
+          <!-- Multi API Key -->
+          <div id="api-key-section" class="sub-box stack" style="gap:10px;">
+            <div class="row">
+              <strong style="font-size:12px;">🔑 Multi API Key Gemini (Simpan Banyak Key)</strong>
+              <span id="key-count-label" class="muted" style="font-weight:700; color:#92400e;">0 Key</span>
+            </div>
 
-      <div class="card stack">
-        <h2 style="margin:0; font-size:15px;">2. Drive Bridge &amp; URL GAS Aplikasi</h2>
-        <div>
-          <label for="gas-url">URL Web App Google Apps Script (Copas)</label>
-          <div class="row-gap">
-            <input id="gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" />
-            <button type="button" class="btn btn-ghost" onclick="copyField('gas-url')">Salin</button>
-          </div>
-        </div>
-        <div>
-          <label for="drive-bridge-url">Folder / Bridge URL Google Drive</label>
-          <input id="drive-bridge-url" type="url" placeholder="https://drive.google.com/drive/folders/..." />
-        </div>
-      </div>
-    </section>
+            <div class="row-gap">
+              <input id="new-api-key-input" type="text" placeholder="Tempel 1 atau banyak API Key (pisah baris/koma)..." style="flex:1; min-width:170px;" />
+              <select id="gemini-model-select" style="width:auto;">
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                <option value="gemini-3.1-flash-lite-image">gemini-3.1-flash-lite-image</option>
+              </select>
+              <button type="button" class="btn btn-dark" onclick="addApiKeys()">+ Simpan Key</button>
+            </div>
 
-    <!-- MULTI API KEY & ROTASI BERANTAI GEMINI 3.5 -->
-    <section class="card stack">
-      <div class="row">
-        <div>
-          <h2 style="margin:0; font-size:15px;">3. Multi API Key &amp; Rotasi Berantai Gemini 3.5</h2>
-          <div class="mono" style="color:var(--muted);">
-            Urutan: Key #1 (Model 1 → Model 2 → Model 3) → Key #2 (Model 1 → ... ) → kembali ke Key #1 saat putaran habis.
+            <div id="api-key-list" style="max-height:140px; overflow-y:auto;" class="stack">
+              <div class="muted" style="font-style:italic;">Belum ada API Key tersimpan.</div>
+            </div>
           </div>
-        </div>
-        <div class="row-gap">
-          <button type="button" class="btn btn-info" onclick="simulateRotationStep()">↻ Uji Rotasi Berikutnya</button>
-          <button type="button" class="btn btn-primary" onclick="saveConfig()">Simpan Konfigurasi</button>
-        </div>
-      </div>
-      <div class="grid-2">
-        <div>
-          <label for="api-keys-input">Daftar API Key Gemini (1 baris = 1 key)</label>
-          <textarea id="api-keys-input" rows="4" placeholder="AIzaSy...Key1&#10;AIzaSy...Key2"></textarea>
-        </div>
-        <div class="stack">
-          <div>
-            <label for="models-35-input">Urutan Model Gemini 3.5 (pisah koma)</label>
-            <input id="models-35-input" type="text" value="gemini-3.5-pro,gemini-3.5-flash,gemini-3.5-flash-lite" />
-          </div>
-          <div class="mono" id="rotation-status" style="color:var(--accent); font-weight:700;">
-            Status aktif: Key #1 · Model: gemini-3.5-pro
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- INPUT GURU, MAPEL, KELAS & SISWA + AUTO USERNAME/PASSWORD -->
-    <section class="grid-2">
-      <div class="card stack">
-        <h2 style="margin:0; font-size:15px;">4. Input Guru, Mapel &amp; Kelas</h2>
-        <div class="grid-4">
-          <div><label for="guru-nama">Nama Guru</label><input id="guru-nama" type="text" placeholder="Nama lengkap" /></div>
-          <div><label for="guru-mapel">Mapel</label><input id="guru-mapel" type="text" placeholder="SKI / Fisika / Kimia" /></div>
-          <div><label for="guru-kelas">Kelas</label><input id="guru-kelas" type="text" placeholder="X-A" /></div>
-          <div>
-            <label for="guru-pass">Password</label>
-            <div class="pass-wrap">
-              <input id="guru-pass" type="password" placeholder="Opsional (auto)" />
-              <button type="button" class="eye-btn" onclick="togglePass('guru-pass', this)">
-                <svg width="16" height="16"><use href="#eye-closed"></use></svg>
-              </button>
+          <!-- Drive Bridge & Retensi Setelah Nilai Terbit -->
+          <div id="bridge-section" class="sub-box stack" style="gap:10px;">
+            <label for="bridge-url-input" style="margin:0;">✅ URL Drive Bridge / Backend GAS (/exec)</label>
+            <div class="row-gap">
+              <input id="bridge-url-input" type="text" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:180px;" />
+              <button type="button" class="btn btn-teal" onclick="saveAndTestBridge()">Simpan &amp; Tes</button>
+            </div>
+
+            <div style="padding-top:10px; border-top:1px solid #e2e8f0;" class="row">
+              <div class="row-gap" style="font-size:12px;">
+                <span>🗑 Hapus file/link maks.</span>
+                <input id="cleanup-days-input" type="number" min="1" max="365" value="7" style="width:68px; text-align:center; padding:5px 8px;" />
+                <span>hari <b>setelah nilai diterbitkan</b>.</span>
+              </div>
+              <div class="row-gap">
+                <button type="button" class="btn btn-dark" onclick="saveRetentionDays()">Simpan Hari</button>
+                <button type="button" class="btn btn-rose" onclick="runCleanupNow()">Bersihkan Sekarang</button>
+              </div>
             </div>
           </div>
         </div>
-        <button type="button" class="btn btn-primary" onclick="addGuru()">+ Tambah Guru &amp; Buat Akun</button>
       </div>
 
-      <div class="card stack">
-        <h2 style="margin:0; font-size:15px;">5. Input Siswa &amp; Buat Akun Otomatis</h2>
-        <div class="grid-4">
-          <div><label for="siswa-nama">Nama Siswa</label><input id="siswa-nama" type="text" placeholder="Nama siswa" /></div>
-          <div><label for="siswa-nisn">NISN / Kode</label><input id="siswa-nisn" type="text" placeholder="001" /></div>
-          <div><label for="siswa-kelas">Kelas</label><input id="siswa-kelas" type="text" placeholder="X-A" /></div>
+      <!-- Kelas & Template Excel per Kelas -->
+      <div class="grid-2">
+        <div class="card stack" style="padding:20px;">
+          <h2 class="title-md">🏫 Buat Kelas &amp; Mata Pelajaran</h2>
+          <form id="create-class-form" class="stack" style="gap:10px;">
+            <div class="grid-3">
+              <input id="class-name-input" type="text" placeholder="Nama Kelas (mis. XII-6)" required />
+              <input id="class-homeroom-input" type="text" placeholder="Wali Kelas (opsional)" />
+              <input id="class-subjects-input" type="text" value="SKI" placeholder="Mapel (mis. SKI)" />
+            </div>
+            <button type="submit" class="btn btn-teal" style="width:100%;">+ Simpan Kelas &amp; Mapel</button>
+          </form>
+
           <div>
-            <label for="siswa-pass">Password</label>
-            <div class="pass-wrap">
-              <input id="siswa-pass" type="password" placeholder="Opsional (auto)" />
-              <button type="button" class="eye-btn" onclick="togglePass('siswa-pass', this)">
-                <svg width="16" height="16"><use href="#eye-closed"></use></svg>
-              </button>
+            <div class="muted" style="font-weight:700; text-transform:uppercase; margin-bottom:8px;">Daftar Kelas Aktif</div>
+            <div id="classes-list" class="grid-2" style="gap:8px;">
+              <div class="muted">Memuat data kelas...</div>
             </div>
           </div>
         </div>
-        <button type="button" class="btn btn-info" onclick="addSiswa()">+ Tambah Siswa &amp; Buat Akun</button>
-      </div>
-    </section>
 
-    <!-- TABEL AKUN GURU & SISWA -->
-    <section class="card stack">
-      <h2 style="margin:0; font-size:15px;">Daftar Akun Terbentuk (Guru &amp; Siswa)</h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr><th>Role</th><th>Nama</th><th>Mapel</th><th>Kelas</th><th>Username</th><th>Password</th></tr>
-          </thead>
-          <tbody id="accounts-body"></tbody>
-        </table>
-      </div>
-    </section>
+        <div class="card stack" style="padding:20px;">
+          <h2 class="title-md">📥 Template Siswa per Kelas (Nama, NISN, Kelas)</h2>
+          <p class="muted" style="margin:0;">Pilih kelas, unduh template CSV berisi <b>Nama, NISN, Kelas</b>, isi data siswa, lalu unggah kembali untuk membuat username &amp; password otomatis.</p>
 
-    <!-- VERIFIKASI MULTIMODAL: ARAB, RUMUS, FOTO LANGSUNG, PASTE GAMBAR & FILE -->
-    <section class="card stack">
-      <h2 style="margin:0; font-size:15px;">6. Uji Baca Soal/Jawaban (Arab, Rumus Sains, Foto Kamera, Paste &amp; Dokumen)</h2>
-      <div class="grid-2">
-        <div class="stack">
-          <div class="dropzone" id="paste-zone" contenteditable="true" dir="auto">
-            Tempel (Ctrl+V / Paste) teks Arab, rumus Matematika/Fisika/Biologi/Kimia, atau gambar di sini…
-          </div>
           <div class="row-gap">
-            <input type="file" id="doc-input" accept=".docx,.xlsx,.csv,.pdf,.jpg,.jpeg,.png,.pptx" onchange="handleFiles(this.files)" style="flex:1;" />
-            <button type="button" class="btn btn-ghost" onclick="document.getElementById('camera-input').click()">📷 Foto Langsung</button>
-            <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleFiles(this.files)" />
+            <select id="template-class-select" style="flex:1; min-width:160px;">
+              <option value="">-- Pilih Kelas --</option>
+            </select>
+            <button type="button" class="btn btn-emerald" onclick="downloadStudentTemplate()">⬇ Download Template (.csv)</button>
           </div>
-          <div id="file-preview" class="mono" style="color:var(--muted);">Belum ada file/foto dimuat.</div>
-        </div>
-        <div class="stack">
-          <label for="math-arab-preview">Pratinjau Teks Terbaca (RTL / Rumus)</label>
-          <textarea id="math-arab-preview" rows="6" dir="auto" placeholder="Contoh: ما حكم التجويد؟ | ∫ x² dx | H₂SO₄ | ATP → ADP + Pi"></textarea>
+
+          <div>
+            <label for="upload-template-file">Unggah File Template Siswa (.csv / .txt)</label>
+            <input id="upload-template-file" type="file" accept=".csv,.txt,text/csv,text/plain" onchange="handleTemplateFileUpload(event)" />
+          </div>
+
+          <div id="generated-credentials-box" class="hidden sub-box" style="background:#ecfdf5; border-color:#a7f3d0;">
+            <div class="row" style="margin-bottom:8px;">
+              <strong style="font-size:12px; color:#065f46;">Akun Siswa Otomatis Dibuat</strong>
+              <button type="button" class="btn btn-emerald" style="padding:5px 10px; font-size:11px;" onclick="exportGeneratedCredentialsCsv()">⬇ Unduh Hasil Akun</button>
+            </div>
+            <div id="generated-credentials-table" style="max-height:150px; overflow-y:auto;"></div>
+          </div>
         </div>
       </div>
-    </section>
-  </div>
+
+      <!-- Kelola Akun Guru & Siswa -->
+      <div class="card stack" style="padding:20px;">
+        <div class="row">
+          <h2 class="title-md">👥 Kelola Akun Guru &amp; Siswa</h2>
+          <input id="user-search-input" type="text" oninput="renderUsersTable()" placeholder="Cari nama, username, NISN, atau kelas..." style="max-width:260px;" />
+        </div>
+
+        <form id="create-user-form" class="grid-3" style="gap:8px;">
+          <select id="user-role-input">
+            <option value="TEACHER">GURU</option>
+            <option value="STUDENT">SISWA</option>
+          </select>
+          <input id="user-name-input" type="text" placeholder="Nama Lengkap" required />
+          <input id="user-nisn-input" type="text" placeholder="NISN / NIP (opsional)" />
+          <input id="user-class-input" type="text" placeholder="Kelas (mis. XII-6)" />
+          <input id="user-username-input" type="text" placeholder="Username" required />
+          <div class="row-gap" style="gap:6px;">
+            <div class="pass-box" style="flex:1;">
+              <input id="user-password-input" type="password" placeholder="Password (default 123456)" />
+              <button type="button" class="eye-btn" onclick="togglePasswordVisibility('user-password-input', this)">👁️</button>
+            </div>
+            <button type="submit" class="btn btn-dark">Simpan</button>
+          </div>
+        </form>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Nama</th>
+                <th>NISN</th>
+                <th>Kelas</th>
+                <th>Username</th>
+                <th style="text-align:right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="users-table-body">
+              <tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Belum ada data.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </section>
 
   <script>
-    const STORAGE_KEY = 'siskor_admin_school_v1';
-    const state = {
-      school: { name: 'MAN 6 Jakarta', code: 'MAN6JKT', plan: 'BUNDLING (EL-RAAINY APPS + SISKOR)' },
-      gasUrl: '',
-      driveBridgeUrl: '',
-      apiKeys: [],
-      models: ['gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'],
-      rotKeyIdx: 0,
-      rotModelIdx: 0,
-      accounts: []
+    const STORAGE_KEYS = {
+      GAS_URL: 'siskor_gas_url_v1',
+      ADMIN_SESSION: 'siskor_admin_session_v1',
+      ADMIN_CACHE: 'siskor_admin_cache_v1'
     };
 
-    function toast(msg, isErr = false) {
+    let state = {
+      gasUrl: '',
+      adminUser: null,
+      users: [],
+      classes: [],
+      geminiKeys: [],
+      activeKeyIndex: 0,
+      geminiModel: 'gemini-3-flash-preview',
+      cleanupDaysAfterGrade: 7,
+      pendingQueueCount: 0,
+      autoQueueTimer: null,
+      lastGeneratedAccounts: []
+    };
+
+    function showToast(msg, type = 'info') {
       const el = document.getElementById('toast');
-      el.textContent = String(msg);
-      el.style.background = isErr ? '#dc2626' : '#0f766e';
-      el.classList.remove('hidden');
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.add('hidden'), 4000);
+      el.textContent = msg;
+      el.className = 'toast-' + type;
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { el.className = 'hidden'; }, 3600);
     }
 
-    function toggleTheme() {
-      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', cur);
-      document.getElementById('btn-theme').textContent = cur === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
+    function togglePasswordVisibility(inputId, btnEl) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        if (btnEl) btnEl.textContent = '🙈';
+      } else {
+        inp.type = 'password';
+        if (btnEl) btnEl.textContent = '👁️';
+      }
     }
 
-    function togglePass(id, btn) {
-      const inp = document.getElementById(id);
-      const show = inp.type === 'password';
-      inp.type = show ? 'text' : 'password';
-      btn.innerHTML = `<svg width="16" height="16"><use href="#eye-${show ? 'open' : 'closed'}"></use></svg>`;
+    function cleanGasUrl(raw) {
+      let u = String(raw || '').trim();
+      if (!u) return '';
+      const lastProto = Math.max(u.lastIndexOf('https://'), u.lastIndexOf('http://'));
+      if (lastProto > 0) u = u.slice(lastProto);
+      u = u.replace(/\s+/g, '');
+      if (u && !u.startsWith('http://') && !u.startsWith('https://')) u = 'https://' + u;
+      return u;
     }
 
-    function copyField(id) {
-      const val = document.getElementById(id).value || '';
-      navigator.clipboard?.writeText(val);
-      toast('URL disalin.');
+    async function apiCall(action, payload = {}) {
+      const url = cleanGasUrl(state.gasUrl || localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
+      if (!url) throw new Error('URL Drive Bridge / GAS (/exec) belum diisi.');
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action }, payload)),
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error('Gagal terhubung ke server GAS (HTTP ' + res.status + ').');
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (!data.ok) throw new Error(data.error || 'Terjadi kesalahan pada server GAS.');
+      return data;
     }
 
-    function slugUser(prefix, name, extra) {
-      const clean = String(name || 'user').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 10) || 'user';
-      return `${prefix}_${clean}${extra ? '_' + extra : ''}`;
+    function saveCache() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.ADMIN_CACHE, JSON.stringify({
+          users: state.users,
+          classes: state.classes,
+          geminiKeys: state.geminiKeys,
+          activeKeyIndex: state.activeKeyIndex,
+          geminiModel: state.geminiModel,
+          cleanupDaysAfterGrade: state.cleanupDaysAfterGrade,
+          pendingQueueCount: state.pendingQueueCount,
+          gasUrl: state.gasUrl
+        }));
+      } catch (_) {}
     }
 
-    function addGuru() {
-      const name = document.getElementById('guru-nama').value.trim();
-      const mapel = document.getElementById('guru-mapel').value.trim() || '-';
-      const kelas = document.getElementById('guru-kelas').value.trim() || '-';
-      if (!name) return toast('Isi nama guru dulu.', true);
-      const pass = document.getElementById('guru-pass').value || Math.random().toString(36).slice(2, 8);
-      state.accounts.push({ role: 'GURU', name, mapel, kelas, username: slugUser('guru', name, state.accounts.length + 1), pass });
-      renderAccounts(); persist();
-      document.getElementById('guru-nama').value = '';
-      document.getElementById('guru-pass').value = '';
+    function loadCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.ADMIN_CACHE);
+        if (!raw) return false;
+        const c = JSON.parse(raw);
+        state.users = Array.isArray(c.users) ? c.users : [];
+        state.classes = Array.isArray(c.classes) ? c.classes : [];
+        state.geminiKeys = Array.isArray(c.geminiKeys) ? c.geminiKeys : [];
+        state.activeKeyIndex = Number(c.activeKeyIndex || 0);
+        state.geminiModel = c.geminiModel || 'gemini-3-flash-preview';
+        state.cleanupDaysAfterGrade = Number(c.cleanupDaysAfterGrade || 7);
+        state.pendingQueueCount = Number(c.pendingQueueCount || 0);
+        if (c.gasUrl && !state.gasUrl) state.gasUrl = cleanGasUrl(c.gasUrl);
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
-    function addSiswa() {
-      const name = document.getElementById('siswa-nama').value.trim();
-      const nisn = document.getElementById('siswa-nisn').value.trim() || String(state.accounts.length + 1);
-      const kelas = document.getElementById('siswa-kelas').value.trim() || '-';
-      if (!name) return toast('Isi nama siswa dulu.', true);
-      const pass = document.getElementById('siswa-pass').value || Math.random().toString(36).slice(2, 8);
-      state.accounts.push({ role: 'SISWA', name, mapel: '-', kelas, username: `siswa_${nisn}`, pass });
-      renderAccounts(); persist();
-      document.getElementById('siswa-nama').value = '';
-      document.getElementById('siswa-pass').value = '';
+    function enterDashboard() {
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      document.getElementById('admin-identity-label').textContent =
+        (state.adminUser?.name || 'Administrator Sekolah') + ' (' + (state.adminUser?.username || 'admin') + ')';
+      renderAll();
     }
 
-    function renderAccounts() {
-      const body = document.getElementById('accounts-body');
-      body.innerHTML = state.accounts.length
-        ? state.accounts.map(a => `<tr><td>${a.role}</td><td>${esc(a.name)}</td><td>${esc(a.mapel)}</td><td>${esc(a.kelas)}</td><td class="mono">${esc(a.username)}</td><td class="mono">${esc(a.pass)}</td></tr>`).join('')
-        : '<tr><td colspan="6" style="color:var(--muted);">Belum ada akun guru/siswa.</td></tr>';
+    document.getElementById('admin-login-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-admin-login');
+      const cleanedUrl = cleanGasUrl(document.getElementById('login-gas-url').value);
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      if (!cleanedUrl) {
+        showToast('Masukkan URL Drive Bridge / GAS (/exec) terlebih dahulu.', 'error');
+        return;
+      }
+
+      state.gasUrl = cleanedUrl;
+      localStorage.setItem(STORAGE_KEYS.GAS_URL, cleanedUrl);
+      document.getElementById('login-gas-url').value = cleanedUrl;
+
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+
+      try {
+        const loginRes = await apiCall('login', { username, password, expectedRole: 'ADMIN' });
+        state.adminUser = loginRes.user;
+        localStorage.setItem(STORAGE_KEYS.ADMIN_SESSION, JSON.stringify(state.adminUser));
+        if (loginRes.publicSettings) {
+          state.geminiModel = loginRes.publicSettings.geminiModel || state.geminiModel;
+          state.cleanupDaysAfterGrade = Number(loginRes.publicSettings.cleanupDaysAfterGrade || 7);
+        }
+        if (loadCache()) enterDashboard();
+        await refreshAdminData(false);
+        enterDashboard();
+        showToast('Berhasil masuk ke Portal Admin.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard Admin';
+      }
+    });
+
+    function logoutAdmin() {
+      localStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION);
+      state.adminUser = null;
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
     }
 
-    function exportCredentialsCsv() {
-      const lines = ['role,nama,mapel,kelas,username,password']
-        .concat(state.accounts.map(a => [a.role, a.name, a.mapel, a.kelas, a.username, a.pass].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
-      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    async function refreshAdminData(showSuccessToast = false) {
+      try {
+        const res = await apiCall('get_admin_data');
+        state.users = res.users || [];
+        state.classes = res.classes || [];
+        state.pendingQueueCount = Number(res.pendingQueueCount || 0);
+        if (res.settings) {
+          state.geminiKeys = res.settings.geminiKeys || [];
+          state.activeKeyIndex = Number(res.settings.activeKeyIndex || 0);
+          state.geminiModel = res.settings.geminiModel || 'gemini-3-flash-preview';
+          state.cleanupDaysAfterGrade = Number(res.settings.cleanupDaysAfterGrade || 7);
+          if (res.settings.gasBridgeUrl) {
+            state.gasUrl = cleanGasUrl(res.settings.gasBridgeUrl);
+            localStorage.setItem(STORAGE_KEYS.GAS_URL, state.gasUrl);
+          }
+        }
+        saveCache();
+        renderAll();
+        if (showSuccessToast) showToast('Data admin diperbarui.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderAll() {
+      renderTopBadges();
+      renderApiKeysList();
+      renderClasses();
+      renderUsersTable();
+      document.getElementById('bridge-url-input').value = state.gasUrl || '';
+      document.getElementById('cleanup-days-input').value = state.cleanupDaysAfterGrade || 7;
+      document.getElementById('gemini-model-select').value = state.geminiModel || 'gemini-3-flash-preview';
+      document.getElementById('queue-badge').textContent = state.pendingQueueCount + ' Antre AI';
+    }
+
+    function renderTopBadges() {
+      const count = state.geminiKeys.length;
+      const activeNum = count > 0 ? ((state.activeKeyIndex % count) + 1) : 0;
+      document.getElementById('badge-api-status').textContent = count > 0
+        ? `🔑 ${count} Key (Aktif #${activeNum}) · ${state.geminiModel}`
+        : `🔑 0 Key · ${state.geminiModel}`;
+      document.getElementById('badge-bridge-status').textContent = state.gasUrl
+        ? '✅ Drive Bridge Aktif'
+        : '⚠ Drive Bridge Belum Diisi';
+    }
+
+    function maskApiKey(k) {
+      const s = String(k || '');
+      if (s.length <= 10) return '••••••••';
+      return s.slice(0, 6) + '••••••' + s.slice(-4);
+    }
+
+    function renderApiKeysList() {
+      const container = document.getElementById('api-key-list');
+      document.getElementById('key-count-label').textContent = state.geminiKeys.length + ' Key';
+      if (!state.geminiKeys.length) {
+        container.innerHTML = '<div class="muted" style="font-style:italic;">Belum ada API Key Gemini tersimpan.</div>';
+        return;
+      }
+      container.innerHTML = state.geminiKeys.map((key, idx) => {
+        const isActive = idx === (state.activeKeyIndex % state.geminiKeys.length);
+        return `
+          <div class="row sub-box" style="padding:7px 10px; background:${isActive ? '#fffbeb' : '#ffffff'}; border-color:${isActive ? '#fcd34d' : '#e2e8f0'};">
+            <div class="row-gap">
+              <strong>#${idx + 1}</strong>
+              <span style="font-family:monospace;">${maskApiKey(key)}</span>
+              ${isActive ? '<span style="background:#d97706; color:#fff; font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px;">AKTIF</span>' : ''}
+            </div>
+            <div class="row-gap">
+              ${!isActive ? `<button type="button" class="btn btn-light" style="padding:4px 8px; font-size:11px;" onclick="setActiveApiKey(${idx})">Pakai</button>` : ''}
+              <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="removeApiKey(${idx})">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function addApiKeys() {
+      const rawInput = document.getElementById('new-api-key-input').value || '';
+      const model = document.getElementById('gemini-model-select').value;
+      const incoming = rawInput.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+      const merged = Array.from(new Set([...state.geminiKeys, ...incoming]));
+      try {
+        const res = await apiCall('save_settings', {
+          geminiKeys: merged,
+          activeKeyIndex: state.activeKeyIndex,
+          geminiModel: model
+        });
+        state.geminiKeys = res.settings.geminiKeys || [];
+        state.activeKeyIndex = Number(res.settings.activeKeyIndex || 0);
+        state.geminiModel = res.settings.geminiModel || model;
+        document.getElementById('new-api-key-input').value = '';
+        saveCache();
+        renderAll();
+        showToast('API Key & model Gemini tersimpan (' + state.geminiKeys.length + ' key).', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function setActiveApiKey(idx) {
+      try {
+        const res = await apiCall('save_settings', {
+          geminiKeys: state.geminiKeys,
+          activeKeyIndex: idx,
+          geminiModel: document.getElementById('gemini-model-select').value
+        });
+        state.activeKeyIndex = Number(res.settings.activeKeyIndex || idx);
+        saveCache();
+        renderAll();
+        showToast('API Key #' + (idx + 1) + ' dijadikan aktif.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function removeApiKey(idx) {
+      const nextKeys = state.geminiKeys.filter((_, i) => i !== idx);
+      const nextActive = nextKeys.length ? Math.min(state.activeKeyIndex, nextKeys.length - 1) : 0;
+      try {
+        const res = await apiCall('save_settings', { geminiKeys: nextKeys, activeKeyIndex: nextActive });
+        state.geminiKeys = res.settings.geminiKeys || [];
+        state.activeKeyIndex = Number(res.settings.activeKeyIndex || 0);
+        saveCache();
+        renderAll();
+        showToast('API Key dihapus.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function saveAndTestBridge() {
+      const cleaned = cleanGasUrl(document.getElementById('bridge-url-input').value);
+      if (!cleaned) {
+        showToast('URL Drive Bridge / GAS tidak boleh kosong.', 'error');
+        return;
+      }
+      document.getElementById('bridge-url-input').value = cleaned;
+      state.gasUrl = cleaned;
+      localStorage.setItem(STORAGE_KEYS.GAS_URL, cleaned);
+      try {
+        await apiCall('ping');
+        await apiCall('save_settings', { gasBridgeUrl: cleaned });
+        saveCache();
+        renderAll();
+        showToast('Drive Bridge aktif & tersimpan.', 'success');
+      } catch (err) {
+        showToast('Tes koneksi gagal: ' + err.message, 'error');
+      }
+    }
+
+    async function saveRetentionDays() {
+      const days = Math.max(1, Math.min(365, Number(document.getElementById('cleanup-days-input').value || 7)));
+      try {
+        const res = await apiCall('save_settings', { cleanupDaysAfterGrade: days });
+        state.cleanupDaysAfterGrade = Number(res.settings.cleanupDaysAfterGrade || days);
+        saveCache();
+        renderAll();
+        showToast('Retensi hapus file disetel ' + state.cleanupDaysAfterGrade + ' hari setelah nilai terbit.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function runCleanupNow() {
+      try {
+        const res = await apiCall('cleanup_graded_files', { days: state.cleanupDaysAfterGrade });
+        showToast(res.message || 'Pembersihan selesai.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function runAiQueueNow() {
+      const btn = document.getElementById('btn-run-queue');
+      btn.disabled = true;
+      btn.textContent = 'Memproses AI...';
+      try {
+        const res = await apiCall('process_ai_queue', { limit: 10 });
+        await refreshAdminData(false);
+        showToast(res.message || 'Antrian AI diproses.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✦ Proses Antrian Sekarang';
+      }
+    }
+
+    function toggleAutoQueue() {
+      const btn = document.getElementById('btn-auto-queue');
+      if (state.autoQueueTimer) {
+        clearInterval(state.autoQueueTimer);
+        state.autoQueueTimer = null;
+        btn.textContent = '⚙ Auto-Nilai (1 Menit): OFF';
+        showToast('Auto-nilai otomatis dimatikan.', 'info');
+      } else {
+        state.autoQueueTimer = setInterval(() => {
+          if (state.pendingQueueCount > 0) {
+            apiCall('process_ai_queue', { limit: 5 }).then(() => refreshAdminData(false)).catch(() => {});
+          }
+        }, 60000);
+        btn.textContent = '⚙ Auto-Nilai (1 Menit): ON';
+        showToast('Auto-nilai aktif setiap 1 menit.', 'success');
+      }
+    }
+
+    function focusApiKeySection() {
+      document.getElementById('api-key-section')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('new-api-key-input')?.focus();
+    }
+
+    function focusBridgeSection() {
+      document.getElementById('bridge-section')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('bridge-url-input')?.focus();
+    }
+
+    document.getElementById('create-class-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const className = document.getElementById('class-name-input').value.trim();
+      const homeroom = document.getElementById('class-homeroom-input').value.trim();
+      const subjects = document.getElementById('class-subjects-input').value.trim();
+      try {
+        await apiCall('create_class', { className, homeroom, subjects });
+        document.getElementById('class-name-input').value = '';
+        document.getElementById('class-homeroom-input').value = '';
+        await refreshAdminData(false);
+        showToast('Kelas ' + className + ' tersimpan.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    function renderClasses() {
+      const listEl = document.getElementById('classes-list');
+      const selectEl = document.getElementById('template-class-select');
+      const prevSelected = selectEl.value;
+      if (!state.classes.length) {
+        listEl.innerHTML = '<div class="muted">Belum ada kelas dibuat.</div>';
+      } else {
+        listEl.innerHTML = state.classes.map(c => {
+          const count = state.users.filter(u => u.role === 'STUDENT' && String(u.className) === String(c.className)).length;
+          return `
+            <div class="sub-box" style="padding:10px;">
+              <strong>${escapeHtml(c.className)}</strong>
+              <div class="muted" style="font-size:11px;">Mapel: ${escapeHtml(c.subjects || 'SKI')} · ${count} Siswa</div>
+              ${c.homeroom ? `<div class="muted" style="font-size:11px;">Wali: ${escapeHtml(c.homeroom)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+      selectEl.innerHTML = '<option value="">-- Pilih Kelas --</option>' + state.classes.map(c =>
+        `<option value="${escapeAttr(c.className)}">${escapeHtml(c.className)} (${escapeHtml(c.subjects || 'SKI')})</option>`
+      ).join('');
+      if (prevSelected) selectEl.value = prevSelected;
+    }
+
+    function downloadStudentTemplate() {
+      const cls = document.getElementById('template-class-select').value;
+      if (!cls) {
+        showToast('Pilih kelas terlebih dahulu sebelum mengunduh template.', 'error');
+        return;
+      }
+      const csvRows = ['Nama,NISN,Kelas', `"Contoh Siswa 1","0081234561","${cls}"`, `"Contoh Siswa 2","0081234562","${cls}"`];
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = `akun_${state.school.code}.csv`; a.click();
+      a.href = url;
+      a.download = `Template_Siswa_${cls.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Template siswa kelas ' + cls + ' diunduh.', 'success');
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else { inQuotes = !inQuotes; }
+        } else if ((ch === ',' || ch === ';') && !inQuotes) {
+          result.push(cur.trim()); cur = '';
+        } else { cur += ch; }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    async function handleTemplateFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const selectedClass = document.getElementById('template-class-select').value;
+      try {
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) throw new Error('File template kosong atau tidak memiliki baris data siswa.');
+        const headerCols = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+        const nameIdx = headerCols.findIndex(h => h.includes('nama') || h.includes('name'));
+        const nisnIdx = headerCols.findIndex(h => h.includes('nisn'));
+        const classIdx = headerCols.findIndex(h => h.includes('kelas') || h.includes('class'));
+        const students = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine(lines[i]);
+          const name = nameIdx >= 0 ? cols[nameIdx] : cols[0];
+          const nisn = nisnIdx >= 0 ? cols[nisnIdx] : cols[1];
+          const className = (classIdx >= 0 ? cols[classIdx] : cols[2]) || selectedClass;
+          if (name) students.push({ name, nisn, className });
+        }
+        if (!students.length) throw new Error('Tidak ada baris nama siswa yang valid ditemukan.');
+        const res = await apiCall('bulk_import_students', { students });
+        state.lastGeneratedAccounts = res.accounts || [];
+        renderGeneratedCredentialsBox(state.lastGeneratedAccounts);
+        await refreshAdminData(false);
+        showToast(res.message || 'Akun siswa berhasil dibuat.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function renderGeneratedCredentialsBox(accounts) {
+      const box = document.getElementById('generated-credentials-box');
+      const wrap = document.getElementById('generated-credentials-table');
+      if (!accounts.length) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      wrap.innerHTML = `
+        <table>
+          <thead><tr><th>Nama</th><th>NISN</th><th>Kelas</th><th>Username</th><th>Password Awal</th></tr></thead>
+          <tbody>
+            ${accounts.map(a => `
+              <tr>
+                <td>${escapeHtml(a.name)}</td>
+                <td>${escapeHtml(a.nisn || '-')}</td>
+                <td>${escapeHtml(a.className || '-')}</td>
+                <td style="font-family:monospace; font-weight:700;">${escapeHtml(a.username)}</td>
+                <td style="font-family:monospace; font-weight:700;">${escapeHtml(a.password)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function exportGeneratedCredentialsCsv() {
+      if (!state.lastGeneratedAccounts.length) return;
+      const lines = ['Nama,NISN,Kelas,Username,Password_Awal'];
+      state.lastGeneratedAccounts.forEach(a => {
+        lines.push(`"${a.name}","${a.nisn}","${a.className}","${a.username}","${a.password}"`);
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Akun_Siswa_Generated.csv';
+      a.click();
       URL.revokeObjectURL(url);
     }
 
-    function updateRotationLabel() {
-      const keyLabel = state.apiKeys.length ? `Key #${state.rotKeyIdx + 1}/${state.apiKeys.length}` : 'Key #1 (belum diisi)';
-      const modelLabel = state.models[state.rotModelIdx] || 'gemini-3.5-pro';
-      document.getElementById('rotation-status').textContent = `Status aktif: ${keyLabel} · Model: ${modelLabel}`;
-    }
-
-    // Berantai: habiskan semua model 3.5 pada Key aktif dulu, baru pindah Key; habis semua pindah ke Key #1
-    function simulateRotationStep() {
-      const keyCount = Math.max(1, state.apiKeys.length);
-      const modelCount = Math.max(1, state.models.length);
-      if (state.rotModelIdx + 1 < modelCount) {
-        state.rotModelIdx++;
-      } else {
-        state.rotModelIdx = 0;
-        state.rotKeyIdx = (state.rotKeyIdx + 1) % keyCount;
+    document.getElementById('create-user-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const role = document.getElementById('user-role-input').value;
+      const name = document.getElementById('user-name-input').value.trim();
+      const nisn = document.getElementById('user-nisn-input').value.trim();
+      const className = document.getElementById('user-class-input').value.trim();
+      const username = document.getElementById('user-username-input').value.trim();
+      const password = document.getElementById('user-password-input').value.trim() || '123456';
+      try {
+        await apiCall('upsert_user', { role, name, nisn, className, username, password });
+        document.getElementById('user-name-input').value = '';
+        document.getElementById('user-nisn-input').value = '';
+        document.getElementById('user-username-input').value = '';
+        document.getElementById('user-password-input').value = '';
+        await refreshAdminData(false);
+        showToast('Akun ' + username + ' tersimpan.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
       }
-      updateRotationLabel();
-      persist();
-      toast('Rotasi berpindah ke urutan berikutnya.');
-    }
-
-    function saveConfig() {
-      state.gasUrl = document.getElementById('gas-url').value.trim();
-      state.driveBridgeUrl = document.getElementById('drive-bridge-url').value.trim();
-      state.apiKeys = document.getElementById('api-keys-input').value.split('\n').map(s => s.trim()).filter(Boolean);
-      state.models = document.getElementById('models-35-input').value.split(',').map(s => s.trim()).filter(Boolean);
-      state.rotKeyIdx = 0; state.rotModelIdx = 0;
-      updateRotationLabel(); persist();
-      toast('Konfigurasi tersimpan.');
-    }
-
-    function handleFiles(files) {
-      if (!files || !files.length) return;
-      const names = Array.from(files).map(f => `${f.name} (${Math.ceil(f.size / 1024)} KB)`);
-      document.getElementById('file-preview').textContent = 'Dimuat: ' + names.join(', ');
-      toast('File/foto siap diproses.');
-    }
-
-    document.getElementById('paste-zone').addEventListener('paste', (e) => {
-      const txt = e.clipboardData?.getData('text/plain');
-      if (txt) document.getElementById('math-arab-preview').value = txt;
-      const imgs = Array.from(e.clipboardData?.items || []).filter(i => i.type.startsWith('image/'));
-      if (imgs.length) document.getElementById('file-preview').textContent = `Gambar tertempel (${imgs.length} item) siap dikirim ke Gemini 3.5.`;
     });
 
-    function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-    function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    function renderUsersTable() {
+      const tbody = document.getElementById('users-table-body');
+      const q = (document.getElementById('user-search-input')?.value || '').toLowerCase().trim();
+      const filtered = state.users.filter(u => !q || [u.role, u.name, u.nisn, u.className, u.username].some(v => String(v || '').toLowerCase().includes(q)));
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center; padding:16px;">Tidak ada akun yang cocok.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.map(u => {
+        const isAdmin = String(u.role).toUpperCase() === 'ADMIN';
+        return `
+          <tr>
+            <td style="font-weight:700; color:${isAdmin ? '#b45309' : '#0f766e'};">${escapeHtml(u.role)}</td>
+            <td style="font-weight:600;">${escapeHtml(u.name)}</td>
+            <td class="muted">${escapeHtml(u.nisn || '-')}</td>
+            <td class="muted">${escapeHtml(u.className || '-')}</td>
+            <td style="font-family:monospace;">${escapeHtml(u.username)}</td>
+            <td style="text-align:right;">
+              ${!isAdmin ? `<button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="deleteUserAccount('${escapeAttr(u.username)}')">Hapus</button>` : '<span class="muted">-</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function deleteUserAccount(username) {
+      try {
+        await apiCall('delete_user', { username });
+        await refreshAdminData(false);
+        showToast('Akun ' + username + ' dihapus.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    }
 
     (function init() {
-      const params = new URLSearchParams(location.search);
+      const savedUrl = cleanGasUrl(localStorage.getItem(STORAGE_KEYS.GAS_URL) || '');
+      if (savedUrl) {
+        state.gasUrl = savedUrl;
+        document.getElementById('login-gas-url').value = savedUrl;
+        document.getElementById('gas-url-login-box').classList.add('hidden');
+      }
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        if (saved) Object.assign(state, saved);
+        const savedSession = localStorage.getItem(STORAGE_KEYS.ADMIN_SESSION);
+        if (savedSession && state.gasUrl) {
+          state.adminUser = JSON.parse(savedSession);
+          loadCache();
+          enterDashboard();
+          refreshAdminData(false);
+        }
       } catch (_) {}
-      if (params.get('school')) state.school.name = decodeURIComponent(params.get('school'));
-      if (params.get('code')) state.school.code = params.get('code').toUpperCase();
-      if (params.get('plan')) state.school.plan = decodeURIComponent(params.get('plan'));
-
-      document.getElementById('school-badge').textContent = `Sekolah: ${state.school.name}`;
-      document.getElementById('school-name').value = state.school.name;
-      document.getElementById('school-code').value = state.school.code;
-      document.getElementById('school-plan').value = state.school.plan;
-      document.getElementById('gas-url').value = state.gasUrl;
-      document.getElementById('drive-bridge-url').value = state.driveBridgeUrl;
-      document.getElementById('api-keys-input').value = state.apiKeys.join('\n');
-      document.getElementById('models-35-input').value = state.models.join(',');
-      renderAccounts();
-      updateRotationLabel();
     })();
   </script>
 </body>
