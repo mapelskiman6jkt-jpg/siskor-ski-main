@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express, { type Express, type Request, type Response } from 'express';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { getAdminFirestore } from './firebaseAdmin.ts';
 
 type SchoolRole = 'school_admin' | 'teacher' | 'student';
@@ -96,11 +96,13 @@ export function registerSchoolTenantRoutes(app: Express) {
   router.get('/invites', async (req: ActorRequest, res) => {
     try {
       const { schoolId } = await requireSchoolAdmin(req.actorUid!);
-      const snap = await db().collection('schoolInvites').where('schoolId', '==', schoolId).orderBy('createdAt', 'desc').limit(100).get();
-      res.json({ ok: true, data: snap.docs.map(d => {
+      const snap = await db().collection('schoolInvites').where('schoolId', '==', schoolId).limit(100).get();
+      const rows = snap.docs.map(d => {
         const v = d.data();
         return { inviteId: d.id, role: v.role, status: v.status, createdAt: v.createdAt?.toDate?.()?.toISOString() || null, expiresAt: v.expiresAt?.toDate?.()?.toISOString() || null, maxUses: v.maxUses, useCount: v.useCount, version: v.version };
-      }) });
+      });
+      rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      res.json({ ok: true, data: rows });
     } catch (error) { sendError(res, error); }
   });
 
@@ -119,7 +121,7 @@ export function registerSchoolTenantRoutes(app: Express) {
         if (!snap.exists) throw Object.assign(new Error('Undangan tidak ditemukan.'), { statusCode: 404 });
         const old = snap.data()!;
         if (old.schoolId !== schoolId) throw Object.assign(new Error('Undangan bukan milik sekolah Anda.'), { statusCode: 404 });
-        if (old.status !== 'active' || old.expiresAt?.toMillis?.() <= now.toMillis()) {
+        if (old.status !== 'active' || !old.expiresAt || old.expiresAt.toMillis() <= now.toMillis()) {
           throw Object.assign(new Error('Undangan sudah tidak aktif atau kedaluwarsa.'), { statusCode: 409 });
         }
         role = old.role;
