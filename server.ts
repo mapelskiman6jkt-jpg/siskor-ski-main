@@ -88,7 +88,7 @@ import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
 import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
-import { createPendingRosterImport, listPendingRosterImports, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
+import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -228,6 +228,47 @@ app.get(
       res.json({ ok: true, data });
     } catch (err: any) {
       res.status(500).json({ ok: false, error: err?.message || 'Gagal memuat daftar pemeriksaan roster.' });
+    }
+  }
+);
+
+app.get(
+  '/api/school-roster/imports/:importId',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const data = await getRosterImportDetail(req.tenantContext!.schoolId, req.params.importId);
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal memuat detail impor roster.' });
+    }
+  }
+);
+
+app.post(
+  '/api/school-roster/imports/:importId/decision',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const decision = req.body?.decision;
+      if (decision !== 'approved' && decision !== 'rejected') {
+        res.status(400).json({ ok: false, error: 'Keputusan harus approved atau rejected.' });
+        return;
+      }
+      const data = await decideRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        importId: req.params.importId,
+        decision,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : '',
+      });
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menyimpan keputusan pemeriksaan.' });
     }
   }
 );
