@@ -32,8 +32,6 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
   const [busy, setBusy] = useState(true);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
-  const [savedImport, setSavedImport] = useState<PendingRosterImport | null>(null);
-  const [idempotencyKey, setIdempotencyKey] = useState('');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -351,6 +349,8 @@ export function SchoolAdminRosterPreviewPage() {
   const [busy, setBusy] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  const [savedImport, setSavedImport] = useState<PendingRosterImport | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState('');
 
   useEffect(() => {
     let active = true;
