@@ -10,6 +10,7 @@ on:
       - "scripts/test-school-tenant-isolation.ts"
       - "scripts/test-tenant-storage-paths.ts"
       - "scripts/test-tenant-validation.ts"
+      - "scripts/test-student-identity-candidate.ts"
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/validate-school-tenant.yml"
@@ -33,5 +34,7 @@ jobs:
         run: npm run test:tenant-storage-paths
       - name: Tenant identity validation unit tests
         run: npm run test:tenant-validation
+      - name: Student identity candidate unit tests
+        run: npm run test:student-identity-candidate
       - name: Frontend build
         run: npm run build
