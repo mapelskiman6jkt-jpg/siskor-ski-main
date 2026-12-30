@@ -172,9 +172,14 @@ export async function decideRosterImport(input: {
     }
     if (input.decision === 'approved') {
       const preview = data.preview as SchoolRosterPreviewResult | undefined;
-      if (!preview || preview.ok !== true || preview.errors?.length ||
-          preview.summary?.invalidClassCount !== 0 || preview.summary?.invalidStudentCount !== 0) {
-        throw new RosterImportRequestError('Roster masih memiliki data tidak valid. Perbaiki dan ajukan ulang sebelum menyetujui.', 409);
+      const hasReviewFlags = !!preview?.classes?.some((cls) =>
+        cls.status !== 'ready_for_admin_review' ||
+        cls.students.some((student) => student.status !== 'candidate')
+      );
+      if (!preview || preview.ok !== true || preview.errors?.length || hasReviewFlags ||
+          preview.summary?.invalidClassCount !== 0 || preview.summary?.invalidStudentCount !== 0 ||
+          preview.summary?.duplicateNisCount !== 0 || preview.summary?.duplicateStudentNumberCount !== 0) {
+        throw new RosterImportRequestError('Roster masih memiliki data tidak valid atau perlu verifikasi manual. Perbaiki sebelum menyetujui.', 409);
       }
     }
 
