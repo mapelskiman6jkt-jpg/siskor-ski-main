@@ -7,6 +7,14 @@ export function isSafeSchoolId(value: unknown): value is string {
   return typeof value === 'string' && SAFE_SCHOOL_ID.test(value);
 }
 
+export function isInviteRole(value: unknown): value is 'teacher' | 'student' {
+  return value === 'teacher' || value === 'student';
+}
+
+export function isInviteId(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
+}
+
 export function isTenantRole(value: unknown): value is TenantRole {
   return typeof value === 'string' && VALID_ROLES.has(value as TenantRole);
 }
