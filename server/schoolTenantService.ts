@@ -178,12 +178,14 @@ export function registerSchoolTenantRoutes(app: Express) {
         const hash = tokenHash(token);
         if (!invite.tokenHash || !safeEqual(String(invite.tokenHash), hash)) throw Object.assign(new Error('Token undangan salah atau sudah diganti.'), { statusCode: 403 });
         if (invite.status !== 'active' || !invite.expiresAt || invite.expiresAt.toMillis() <= now.toMillis()) throw Object.assign(new Error('Undangan sudah kedaluwarsa atau dicabut.'), { statusCode: 410 });
-        if (Number(invite.useCount || 0) >= Number(invite.maxUses || 1)) throw Object.assign(new Error('Batas penggunaan undangan sudah tercapai.'), { statusCode: 410 });
+        // A member who already redeemed this same school's invite may safely retry,
+        // even when the invite's maxUses counter has since been reached.
         if (memberSnap.exists && memberSnap.get('status') === 'active') {
           if (memberSnap.get('schoolId') !== invite.schoolId) throw Object.assign(new Error('Akun sudah terikat pada sekolah lain. Hubungi administrator platform.'), { statusCode: 409 });
           result = { schoolId: invite.schoolId, role: memberSnap.get('role'), alreadyMember: true };
           return; // Idempotent retry: do not consume another invite use or change an existing role.
         }
+        if (Number(invite.useCount || 0) >= Number(invite.maxUses || 1)) throw Object.assign(new Error('Batas penggunaan undangan sudah tercapai.'), { statusCode: 410 });
         const schoolRef = schools.doc(String(invite.schoolId));
         const schoolSnap = await tx.get(schoolRef);
         if (!schoolSnap.exists || schoolSnap.get('status') !== 'active') throw Object.assign(new Error('Sekolah tidak aktif.'), { statusCode: 403 });
