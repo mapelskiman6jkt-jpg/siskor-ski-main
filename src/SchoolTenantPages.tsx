@@ -177,7 +177,7 @@ export function SchoolAdminInvitesPage() {
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Panel Sekolah</span>
-        <a href="/" className="text-sm font-medium text-teal-700 underline">Halaman utama</a>
+        <div className="flex flex-wrap gap-3"><a href="/school-admin/roster-preview" className="text-sm font-medium text-teal-700 underline">Pratinjau roster</a><a href="/" className="text-sm font-medium text-teal-700 underline">Halaman utama</a></div>
       </div>
       <h1 className="mt-4 text-2xl font-bold">Kelola tautan pendaftaran</h1>
       <p className="mt-2 text-sm text-slate-600">Tautan hanya dapat dikelola oleh School Admin aktif. Setiap undangan memiliki peran, masa berlaku, dan batas penggunaan.</p>
@@ -263,7 +263,7 @@ function workbookToRosterRows(workbook: XLSX.WorkBook): { rosters: unknown[]; wa
   const warnings: string[] = [];
   workbook.SheetNames.forEach((sheetName) => {
     const sheet = workbook.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: true });
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: false });
     let headerIndex = -1;
     let noColumn = -1;
     let nameColumn = -1;
