@@ -38,6 +38,12 @@ assert.equal(invalid.ok, false);
 assert.equal(invalid.classes[0].status, 'invalid');
 assert.equal(invalid.summary.invalidStudentCount, 1);
 
+const malformedStudent = previewSchoolRosterImport([
+  { className: 'X-B', students: [{ no: 0, name: 'Nama Tidak Valid' }] },
+]);
+assert.equal(malformedStudent.ok, false);
+assert.equal(malformedStudent.classes[0].status, 'invalid');
+
 const repeatedClass = previewSchoolRosterImport([
   { className: 'X A', students: [{ no: 1, name: 'A' }] },
   { className: ' x   a ', students: [{ no: 1, name: 'B' }] },
