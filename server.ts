@@ -88,6 +88,7 @@ import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
 import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
+import { createPendingRosterImport, listPendingRosterImports, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -187,6 +188,47 @@ app.post(
   (req, res) => {
     const preview = previewSchoolRosterImport(req.body?.rosters);
     res.status(200).json(preview);
+  }
+);
+
+// Persist a bounded, immutable review snapshot. This does not approve or
+// publish roster rows and cannot modify legacy teacher workspaces.
+app.post(
+  '/api/school-roster/imports',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const preview = previewSchoolRosterImport(req.body?.rosters);
+      if (!preview.classes.length || preview.errors.length) {
+        res.status(400).json({ ok: false, error: 'Roster kosong atau struktur berkas tidak dapat diproses.', preview });
+        return;
+      }
+      const result = await createPendingRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        idempotencyKey: String(req.body?.idempotencyKey || ''),
+        preview,
+      });
+      res.status(result.alreadyCreated ? 200 : 201).json({ ok: true, data: result });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menyimpan paket pemeriksaan roster.' });
+    }
+  }
+);
+
+app.get(
+  '/api/school-roster/imports',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const data = await listPendingRosterImports(req.tenantContext!.schoolId);
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || 'Gagal memuat daftar pemeriksaan roster.' });
+    }
   }
 );
 
