@@ -1,0 +1,105 @@
+# Student Roster Reconciliation Design (Compatibility Gate)
+
+Status: design and compatibility analysis only. This document does not create student accounts, activation codes, tenant roster records, or Firebase data.
+
+## 1. Verified legacy roster shape
+
+The shared application type currently defines a roster as:
+- `ClassRoster.className`
+- optional `ClassRoster.homeroomTeacher`
+- `ClassRoster.students: StudentEntry[]`
+- optional `templateMeta`
+
+Each legacy `StudentEntry` contains:
+- `no: number`
+- `name: string`
+- optional `nis: string`
+- optional `initialAsasScore`
+
+The legacy Firestore roster is stored under `workspaces/{uid}/rosters/{sanitizedClassName}/students/{sanitizedNoAndName}`. Assessment students are separately stored under `workspaces/{uid}/assessments/{sanitizedClassName}/students/{sanitizedNoAndName}`.
+
+## 2. Identity limitations
+
+The current student document key is derived from number and name, not an immutable student ID. Class name is also sanitized to form a document ID, so it is not a globally unique class identity. A teacher UID owns the legacy workspace; this does not establish that the roster belongs to a registered school tenant.
+
+NIS may be absent, duplicated, mistyped, reformatted, or reused in data imported by different teachers. Therefore:
+- Name + class name is not a safe account binding key.
+- Student number + name is not a globally stable identity.
+- A unique NIS within one uploaded roster is only a candidate, not proof of school ownership or identity.
+- A roster upload from one teacher must not automatically become the school's authoritative roster.
+
+## 3. Required reconciliation record
+
+Before activation codes can be issued, an authorized School Admin must approve an authoritative roster import and reconcile its records. Proposed school-scoped records:
+
+`schools/{schoolId}/rosterImports/{rosterImportId}`
+- sourceWorkspaceUid (audit/provenance only)
+- sourceClassName
+- sourceFileName
+- importedAt
+- importedByUid
+- status: pending_review | approved | rejected
+- approvedAt / approvedByUid
+- rowCount and reconciliation summary
+
+`schools/{schoolId}/classes/{classId}`
+- schoolId
+- canonical class label and school-defined class identity
+- active status
+- created/updated audit fields
+
+`schools/{schoolId}/students/{studentProfileId}`
+- immutable generated studentProfileId
+- schoolId and classId
+- display name
+- normalized NIS only if school policy permits
+- source roster import and source row reference
+- status: active | inactive
+- identity verification state and audit fields
+
+The server, not the browser, generates IDs and binds every record to the school resolved from the authenticated School Admin membership. The original imported roster remains unchanged.
+
+## 4. Reconciliation rules
+
+1. Require an active School Admin membership and active school.
+2. Import into a pending-review area; never overwrite existing school records.
+3. Validate every row's shape; report missing names, invalid numbers, missing NIS and duplicate NIS separately.
+4. Do not silently merge duplicate candidates.
+5. Compare against existing school students and classes; any ambiguous match requires explicit human resolution.
+6. Preserve source row, source workspace UID, and import ID for traceability.
+7. Approve the complete import only after conflicts are resolved. Record who approved and when.
+8. Create immutable studentProfileIds and stable classIds only during the approved transaction/batched operation.
+9. Activation codes must target a specific studentProfileId and classId; never accept client-supplied schoolId/classId/studentProfileId as authority.
+10. Re-imports must be idempotent and must not create duplicate student profiles or silently change a student's class.
+
+## 5. Activation prerequisites
+
+An activation code may be issued only when:
+- the school and class are active;
+- the roster import is approved;
+- the target studentProfileId is active and belongs to that school/class;
+- the target student has no existing active Firebase UID binding;
+- the activation code is random, single-use, short-lived, stored only as a hash, and redeemed transactionally;
+- redemption binds one Firebase UID to exactly one studentProfileId;
+- duplicate redemption by the same UID is idempotent, while cross-student or cross-school reuse is rejected;
+- all issuance, redemption, revocation and admin corrections are audit logged.
+
+## 6. Safe implementation order
+
+1. Add school-scoped roster import and validation preview without mutating approved records.
+2. Add School Admin review/approve/reject actions with audit history.
+3. Add immutable school class/student records and duplicate-resolution controls.
+4. Add single-use student activation code issuance and transactional redemption.
+5. Add negative tests for cross-school, cross-class, duplicate NIS, duplicate UID, replay, expiry, revocation and concurrent redemption.
+6. Only then connect student task listing and submission upload.
+
+## 7. Explicit non-goals in this phase
+
+- No migration or deletion of `workspaces/{uid}` records.
+- No automatic transfer of teacher-owned rosters to a school.
+- No activation route or code issuance.
+- No public student upload endpoint.
+- No Firestore/Storage production writes.
+- No modification to existing grading, deadline, assessment or export behavior.
+
+This design must be reviewed against school registration and identity-verification policy before implementation. A unique NIS is not, by itself, proof that a person controls the corresponding student identity.
