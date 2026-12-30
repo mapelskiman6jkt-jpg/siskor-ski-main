@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express, { type Express, type Request, type Response } from 'express';
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { getAdminFirestore } from './firebaseAdmin.ts';
+import { isSafeSchoolId, isTenantRole } from './tenantValidation.ts';
 
 type SchoolRole = 'school_admin' | 'teacher' | 'student';
 type ActorRequest = Request & { actorUid?: string; actorEmail?: string };
@@ -25,14 +26,15 @@ async function requireSchoolAdmin(uid: string) {
   const member = await db().collection('schoolMemberships').doc(uid).get();
   if (!member.exists) throw Object.assign(new Error('Akun belum terdaftar sebagai anggota sekolah.'), { statusCode: 403 });
   const data = member.data()!;
-  if (data.status !== 'active' || data.role !== 'school_admin' || !data.schoolId) {
-    throw Object.assign(new Error('Hanya School Admin aktif yang dapat mengelola tautan sekolah.'), { statusCode: 403 });
+  const schoolId = typeof data.schoolId === 'string' ? data.schoolId.trim() : '';
+  if (data.status !== 'active' || data.role !== 'school_admin' || !isSafeSchoolId(schoolId)) {
+    throw Object.assign(new Error('Hanya School Admin aktif dengan identitas sekolah valid yang dapat mengelola tautan sekolah.'), { statusCode: 403 });
   }
-  const school = await db().collection('schools').doc(String(data.schoolId)).get();
+  const school = await db().collection('schools').doc(schoolId).get();
   if (!school.exists || school.get('status') !== 'active') {
     throw Object.assign(new Error('Sekolah tidak ditemukan atau tidak aktif.'), { statusCode: 403 });
   }
-  return { schoolId: String(data.schoolId), schoolName: String(school.get('name') || ''), member };
+  return { schoolId, schoolName: String(school.get('name') || ''), member };
 }
 
 function sendError(res: Response, error: unknown) {
@@ -51,7 +53,10 @@ export function registerSchoolTenantRoutes(app: Express) {
       if (!member.exists || member.get('status') !== 'active') {
         res.status(404).json({ ok: false, error: 'Keanggotaan sekolah aktif tidak ditemukan.' }); return;
       }
-      const schoolId = String(member.get('schoolId') || '');
+      const schoolId = typeof member.get('schoolId') === 'string' ? String(member.get('schoolId')).trim() : '';
+      if (!isSafeSchoolId(schoolId) || !isTenantRole(member.get('role'))) {
+        res.status(403).json({ ok: false, error: 'Data keanggotaan sekolah tidak valid.' }); return;
+      }
       const school = await db().collection('schools').doc(schoolId).get();
       if (!school.exists || school.get('status') !== 'active') {
         res.status(403).json({ ok: false, error: 'Sekolah tidak aktif.' }); return;
@@ -175,29 +180,33 @@ export function registerSchoolTenantRoutes(app: Express) {
         const memberSnap = await tx.get(membershipRef);
         if (!inviteSnap.exists) throw Object.assign(new Error('Undangan tidak ditemukan.'), { statusCode: 404 });
         const invite = inviteSnap.data()!;
+        const inviteSchoolId = typeof invite.schoolId === 'string' ? invite.schoolId.trim() : '';
+        if (!isSafeSchoolId(inviteSchoolId) || (invite.role !== 'teacher' && invite.role !== 'student')) {
+          throw Object.assign(new Error('Data undangan tidak valid.'), { statusCode: 400 });
+        }
         // Existing active members can safely retry the same join request after the
         // invite expires, is revoked, or reaches its use limit. No role is changed.
         if (memberSnap.exists && memberSnap.get('status') === 'active') {
-          if (memberSnap.get('schoolId') !== invite.schoolId) throw Object.assign(new Error('Akun sudah terikat pada sekolah lain. Hubungi administrator platform.'), { statusCode: 409 });
-          result = { schoolId: invite.schoolId, role: memberSnap.get('role'), alreadyMember: true };
+          if (memberSnap.get('schoolId') !== inviteSchoolId) throw Object.assign(new Error('Akun sudah terikat pada sekolah lain. Hubungi administrator platform.'), { statusCode: 409 });
+          result = { schoolId: inviteSchoolId, role: memberSnap.get('role'), alreadyMember: true };
           return;
         }
         const hash = tokenHash(token);
         if (!invite.tokenHash || !safeEqual(String(invite.tokenHash), hash)) throw Object.assign(new Error('Token undangan salah atau sudah diganti.'), { statusCode: 403 });
         if (invite.status !== 'active' || !invite.expiresAt || invite.expiresAt.toMillis() <= now.toMillis()) throw Object.assign(new Error('Undangan sudah kedaluwarsa atau dicabut.'), { statusCode: 410 });
         if (Number(invite.useCount || 0) >= Number(invite.maxUses || 1)) throw Object.assign(new Error('Batas penggunaan undangan sudah tercapai.'), { statusCode: 410 });
-        const schoolRef = schools.doc(String(invite.schoolId));
+        const schoolRef = schools.doc(inviteSchoolId);
         const schoolSnap = await tx.get(schoolRef);
         if (!schoolSnap.exists || schoolSnap.get('status') !== 'active') throw Object.assign(new Error('Sekolah tidak aktif.'), { statusCode: 403 });
         tx.set(membershipRef, {
-          uid, schoolId: invite.schoolId, role: invite.role, status: 'active',
+          uid, schoolId: inviteSchoolId, role: invite.role, status: 'active',
           joinedAt: now, invitedBy: invite.createdBy, inviteId
         });
         tx.update(inviteRef!, { useCount: FieldValue.increment(1), lastUsedAt: now });
         tx.create(schoolRef.collection('auditLogs').doc(), {
           action: 'school_invite_redeemed', actorUid: uid, inviteId, role: invite.role, createdAt: now
         });
-        result = { schoolId: invite.schoolId, schoolName: schoolSnap.get('name') || '', role: invite.role, alreadyMember: false };
+        result = { schoolId: inviteSchoolId, schoolName: schoolSnap.get('name') || '', role: invite.role, alreadyMember: false };
       });
       res.json({ ok: true, data: result });
     } catch (error) { sendError(res, error); }
