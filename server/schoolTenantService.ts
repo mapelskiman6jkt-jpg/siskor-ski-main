@@ -88,7 +88,7 @@ export function registerSchoolTenantRoutes(app: Express) {
           role, createdAt: now
         });
       });
-      const url = `${baseUrl}/join/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
+      const url = `${baseUrl}/join/${encodeURIComponent(id)}#token=${encodeURIComponent(token)}`;
       res.status(201).json({ ok: true, data: { inviteId: id, schoolId, schoolName, role, url, expiresAt: expiresAt.toDate().toISOString(), maxUses } });
     } catch (error) { sendError(res, error); }
   });
@@ -131,7 +131,7 @@ export function registerSchoolTenantRoutes(app: Express) {
           action: 'school_invite_regenerated', actorUid: uid, inviteId: ref.id, createdAt: now
         });
       });
-      const url = `${baseUrl}/join/${encodeURIComponent(ref.id)}?token=${encodeURIComponent(token)}`;
+      const url = `${baseUrl}/join/${encodeURIComponent(ref.id)}#token=${encodeURIComponent(token)}`;
       res.json({ ok: true, data: { inviteId: ref.id, schoolId, schoolName, role, url, expiresAt: expiresAt?.toDate().toISOString() } });
     } catch (error) { sendError(res, error); }
   });
