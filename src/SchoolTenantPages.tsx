@@ -217,8 +217,9 @@ export function SchoolAdminInvitesPage() {
               <div>Penggunaan: {invite.useCount}/{invite.maxUses}</div>
               <div>Kedaluwarsa: {invite.expiresAt ? new Date(invite.expiresAt).toLocaleString('id-ID') : '—'}</div>
             </div>
-            {invite.status === 'active' && <div className="mt-3 flex flex-wrap gap-2">
-              <button disabled={!!workingId} onClick={() => void regenerate(invite.inviteId)} className="rounded-lg border border-teal-700 px-3 py-2 text-xs font-semibold text-teal-800 disabled:opacity-50">{workingId === invite.inviteId ? 'Memproses...' : 'Buat ulang tautan'}</button>
+            {invite.status === 'active' && <div className="mt-3 flex flex-wrap items-center gap-2">
+              {invite.useCount < invite.maxUses && <button disabled={!!workingId} onClick={() => void regenerate(invite.inviteId)} className="rounded-lg border border-teal-700 px-3 py-2 text-xs font-semibold text-teal-800 disabled:opacity-50">{workingId === invite.inviteId ? 'Memproses...' : 'Buat ulang tautan'}</button>}
+              {invite.useCount >= invite.maxUses && <span className="text-xs text-amber-700">Kuota undangan habis · buat undangan baru</span>}
               <button disabled={!!workingId} onClick={() => void revoke(invite.inviteId)} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Cabut</button>
             </div>}
           </article>)}</div>}
