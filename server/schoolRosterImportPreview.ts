@@ -200,6 +200,33 @@ export function previewSchoolRosterImport(input: unknown): SchoolRosterPreviewRe
     };
   });
 
+  // NIS duplicates must also be detected across different class sheets,
+  // not only within an individual class.
+  const crossClassNis = new Map<string, Array<{ classIndex: number; rowIndex: number }>>();
+  classes.forEach((cls, classIndex) => {
+    cls.students.forEach((student) => {
+      if (!student.normalizedNis) return;
+      const entries = crossClassNis.get(student.normalizedNis) ?? [];
+      entries.push({ classIndex, rowIndex: student.rowIndex });
+      crossClassNis.set(student.normalizedNis, entries);
+    });
+  });
+  for (const entries of crossClassNis.values()) {
+    const classIndexes = new Set(entries.map((entry) => entry.classIndex));
+    if (entries.length > 1 && classIndexes.size > 1) {
+      duplicateNisCount += 1;
+      for (const entry of entries) {
+        const cls = classes[entry.classIndex];
+        const student = cls.students[entry.rowIndex];
+        if (!student.issues.includes('NIS duplikat lintas kelas; identitas wajib diverifikasi manual.')) {
+          student.issues.push('NIS duplikat lintas kelas; identitas wajib diverifikasi manual.');
+        }
+        if (student.status === 'candidate') student.status = 'needs_review';
+        if (cls.status === 'ready_for_admin_review') cls.status = 'needs_review';
+      }
+    }
+  }
+
   if (input.length === 0) errors.push('Roster tidak berisi kelas.');
   return {
     ok: errors.length === 0 && invalidClassCount === 0 && invalidStudentCount === 0,
