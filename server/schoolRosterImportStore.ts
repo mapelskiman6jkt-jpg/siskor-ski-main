@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminFirestore } from './firebaseAdmin.ts';
 import type { SchoolRosterPreviewResult } from './schoolRosterImportPreview.ts';
+import { isRosterPreviewApprovable } from './schoolRosterReviewRules.ts';
 
 const MAX_PREVIEW_BYTES = 700 * 1024;
 const IMPORT_ID_PATTERN = /^[a-f0-9]{64}$/i;\nconst UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -172,13 +173,7 @@ export async function decideRosterImport(input: {
     }
     if (input.decision === 'approved') {
       const preview = data.preview as SchoolRosterPreviewResult | undefined;
-      const hasReviewFlags = !!preview?.classes?.some((cls) =>
-        cls.status !== 'ready_for_admin_review' ||
-        cls.students.some((student) => student.status !== 'candidate')
-      );
-      if (!preview || preview.ok !== true || preview.errors?.length || hasReviewFlags ||
-          preview.summary?.invalidClassCount !== 0 || preview.summary?.invalidStudentCount !== 0 ||
-          preview.summary?.duplicateNisCount !== 0 || preview.summary?.duplicateStudentNumberCount !== 0) {
+      if (!isRosterPreviewApprovable(preview)) {
         throw new RosterImportRequestError('Roster masih memiliki data tidak valid atau perlu verifikasi manual. Perbaiki sebelum menyetujui.', 409);
       }
     }
