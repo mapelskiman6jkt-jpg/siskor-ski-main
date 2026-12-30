@@ -74,7 +74,7 @@ export function registerSchoolTenantRoutes(app: Express) {
       const token = newToken();
       const now = Timestamp.now();
       const expiresAt = Timestamp.fromMillis(now.toMillis() + days * 86400000);
-      const inviteRef = db().collection('schools').doc(schoolId).collection('invites').doc(id);
+      const inviteRef = db().collection('schoolInvites').doc(id);
       const auditRef = db().collection('schools').doc(schoolId).collection('auditLogs').doc();
       await db().runTransaction(async tx => {
         tx.create(inviteRef, {
@@ -95,7 +95,7 @@ export function registerSchoolTenantRoutes(app: Express) {
   router.get('/invites', async (req: ActorRequest, res) => {
     try {
       const { schoolId } = await requireSchoolAdmin(req.actorUid!);
-      const snap = await db().collection('schools').doc(schoolId).collection('invites').orderBy('createdAt', 'desc').limit(100).get();
+      const snap = await db().collection('schoolInvites').where('schoolId', '==', schoolId).orderBy('createdAt', 'desc').limit(100).get();
       res.json({ ok: true, data: snap.docs.map(d => {
         const v = d.data();
         return { inviteId: d.id, role: v.role, status: v.status, createdAt: v.createdAt?.toDate?.()?.toISOString() || null, expiresAt: v.expiresAt?.toDate?.()?.toISOString() || null, maxUses: v.maxUses, useCount: v.useCount, version: v.version };
@@ -107,7 +107,7 @@ export function registerSchoolTenantRoutes(app: Express) {
     try {
       const uid = req.actorUid!;
       const { schoolId, schoolName } = await requireSchoolAdmin(uid);
-      const ref = db().collection('schools').doc(schoolId).collection('invites').doc(req.params.inviteId);
+      const ref = db().collection('schoolInvites').doc(req.params.inviteId);
       const token = newToken();
       const now = Timestamp.now();
       let role = '';
@@ -116,6 +116,7 @@ export function registerSchoolTenantRoutes(app: Express) {
         const snap = await tx.get(ref);
         if (!snap.exists) throw Object.assign(new Error('Undangan tidak ditemukan.'), { statusCode: 404 });
         const old = snap.data()!;
+        if (old.schoolId !== schoolId) throw Object.assign(new Error('Undangan bukan milik sekolah Anda.'), { statusCode: 404 });
         if (old.status !== 'active' || old.expiresAt?.toMillis?.() <= now.toMillis()) {
           throw Object.assign(new Error('Undangan sudah tidak aktif atau kedaluwarsa.'), { statusCode: 409 });
         }
@@ -135,11 +136,11 @@ export function registerSchoolTenantRoutes(app: Express) {
     try {
       const uid = req.actorUid!;
       const { schoolId } = await requireSchoolAdmin(uid);
-      const ref = db().collection('schools').doc(schoolId).collection('invites').doc(req.params.inviteId);
+      const ref = db().collection('schoolInvites').doc(req.params.inviteId);
       const now = Timestamp.now();
       await db().runTransaction(async tx => {
         const snap = await tx.get(ref);
-        if (!snap.exists) throw Object.assign(new Error('Undangan tidak ditemukan.'), { statusCode: 404 });
+        if (!snap.exists || snap.get('schoolId') !== schoolId) throw Object.assign(new Error('Undangan tidak ditemukan.'), { statusCode: 404 });
         if (snap.get('status') === 'revoked') return;
         tx.update(ref, { status: 'revoked', revokedAt: now, revokedBy: uid, tokenHash: '' });
         tx.create(db().collection('schools').doc(schoolId).collection('auditLogs').doc(), {
@@ -161,16 +162,10 @@ export function registerSchoolTenantRoutes(app: Express) {
       const membershipRef = db().collection('schoolMemberships').doc(uid);
       const now = Timestamp.now();
       let result: any;
-      // Find the invite only within a school collection after validating its ID is UUID-like.
       if (!/^[0-9a-f-]{36}$/i.test(inviteId)) { res.status(404).json({ ok: false, error: 'Undangan tidak valid.' }); return; }
-      const candidates = await schools.where('status', '==', 'active').limit(1000).get();
-      let inviteRef: FirebaseFirestore.DocumentReference | null = null;
-      for (const school of candidates.docs) {
-        const candidate = school.ref.collection('invites').doc(inviteId);
-        const snap = await candidate.get();
-        if (snap.exists) { inviteRef = candidate; break; }
-      }
-      if (!inviteRef) { res.status(404).json({ ok: false, error: 'Undangan tidak ditemukan atau sekolah tidak aktif.' }); return; }
+      const inviteRef = db().collection('schoolInvites').doc(inviteId);
+      const initialInvite = await inviteRef.get();
+      if (!initialInvite.exists) { res.status(404).json({ ok: false, error: 'Undangan tidak ditemukan.' }); return; }
       await db().runTransaction(async tx => {
         const inviteSnap = await tx.get(inviteRef!);
         const memberSnap = await tx.get(membershipRef);
