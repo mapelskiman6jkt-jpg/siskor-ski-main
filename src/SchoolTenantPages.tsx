@@ -425,7 +425,7 @@ export function SchoolAdminRosterReviewPage() {
         <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Panel Sekolah</span>
         <div className="flex flex-wrap gap-3">
           <a href="/school-admin/roster-preview" className="text-sm font-medium text-teal-700 underline">Pratinjau roster</a>
-          <a href="/school-admin/invites" className="text-sm font-medium text-teal-700 underline">Kelola undangan</a>
+          <div className="flex flex-wrap gap-3"><a href="/school-admin/roster-review" className="text-sm font-medium text-teal-700 underline">Periksa roster</a><a href="/school-admin/invites" className="text-sm font-medium text-teal-700 underline">Kelola undangan</a></div>
         </div>
       </div>
       <h1 className="mt-4 text-2xl font-bold">Pemeriksaan roster sekolah</h1>
