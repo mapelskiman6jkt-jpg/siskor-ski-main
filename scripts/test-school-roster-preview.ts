@@ -31,6 +31,15 @@ assert.equal(duplicate.summary.duplicateStudentNumberCount, 1);
 assert.equal(duplicate.classes[0].status, 'needs_review');
 assert.ok(duplicate.classes[0].students.every((row) => row.status === 'needs_review'));
 
+const crossClassDuplicate = previewSchoolRosterImport([
+  { className: 'X-A', students: [{ no: 1, name: 'Siswa A', nis: '00888' }] },
+  { className: 'X-B', students: [{ no: 1, name: 'Siswa B', nis: '00888' }] },
+]);
+assert.equal(crossClassDuplicate.summary.duplicateNisCount, 1);
+assert.equal(crossClassDuplicate.classes[0].status, 'needs_review');
+assert.equal(crossClassDuplicate.classes[1].status, 'needs_review');
+assert.ok(crossClassDuplicate.classes.every((cls) => cls.students[0].status === 'needs_review'));
+
 const invalid = previewSchoolRosterImport([
   { className: ' ', students: [{ no: 0, name: '', nis: null }] },
 ]);
