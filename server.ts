@@ -186,7 +186,7 @@ app.post(
   requireTenantRole('school_admin'),
   (req, res) => {
     const preview = previewSchoolRosterImport(req.body?.rosters);
-    res.status(preview.ok ? 200 : 422).json(preview);
+    res.status(200).json(preview);
   }
 );
 
