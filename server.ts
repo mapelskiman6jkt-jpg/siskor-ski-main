@@ -86,6 +86,8 @@ import {
 } from './server/googleIntegrationStore.ts';
 import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
 import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
+import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
+import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -174,6 +176,19 @@ app.get('/api/integrations/google/callback', async (req, res) => {
 // ---------------------------------------------------------------------------
 app.use('/api', requireAuth);
 registerSchoolTenantRoutes(app);
+
+// School roster import preview is deliberately read-only. It accepts roster
+// rows supplied by an authenticated School Admin, but never writes or migrates
+// data and never issues student activation codes.
+app.post(
+  '/api/school-roster/preview',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  (req, res) => {
+    const preview = previewSchoolRosterImport(req.body?.rosters);
+    res.status(preview.ok ? 200 : 422).json(preview);
+  }
+);
 
 // Per-user Google OAuth connection management. Tokens are encrypted at rest
 // and scoped to the verified Firebase UID by googleIntegrationStore.
