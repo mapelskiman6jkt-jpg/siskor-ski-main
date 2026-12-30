@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test:tenant-isolation": "tsx scripts/test-tenant-isolation.ts",
     "test:school-tenant-isolation": "tsx scripts/test-school-tenant-isolation.ts",
-    "provision:school-admin": "tsx scripts/provision-school-admin.ts"
+    "provision:school-admin": "tsx scripts/provision-school-admin.ts",
+    "test:tenant-storage-paths": "tsx scripts/test-tenant-storage-paths.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
