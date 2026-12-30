@@ -93,7 +93,21 @@ An activation code may be issued only when:
 5. Add negative tests for cross-school, cross-class, duplicate NIS, duplicate UID, replay, expiry, revocation and concurrent redemption.
 6. Only then connect student task listing and submission upload.
 
-## 7. Explicit non-goals in this phase
+## 7. Implemented pending-review snapshot boundary
+
+The current implementation now adds:
+- `POST /api/school-roster/imports`, protected by Firebase authentication, active school tenant resolution, and the `school_admin` role.
+- `GET /api/school-roster/imports`, scoped to the authenticated School Admin's resolved school and limited to the latest 50 pending records.
+- A school-scoped snapshot at `schools/{schoolId}/rosterImports/{importId}`, with status `pending_review`, creator UID, server timestamp, summary, schema version, and payload hash.
+- A deterministic import document ID derived from a client-generated UUID idempotency key. Repeating the same key and same payload returns the existing record; reusing the key with a different payload or actor is rejected.
+- A 700 KiB serialized preview limit so the import snapshot stays below Firestore's single-document size ceiling with headroom.
+- The School Admin preview page can submit the preview for storage and displays the resulting import ID and pending status.
+
+This is a **review snapshot only**. It does not create or update `schools/{schoolId}/classes` or student profiles, does not modify `workspaces/{uid}`, does not issue activation codes, and does not publish student submission links. The preview payload is retained as received from the server-side validator; it is not treated as verified identity.
+
+The pending import API has not yet been exercised against a non-production Firebase project in this work session. Firestore index/deployment requirements and integration tests remain release gates.
+
+## 9. Explicit non-goals in this phase
 
 - No migration or deletion of `workspaces/{uid}` records.
 - No automatic transfer of teacher-owned rosters to a school.
