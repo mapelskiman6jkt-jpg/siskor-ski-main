@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import express, { type Express, type Request, type Response } from 'express';
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import { isSafeSchoolId, isTenantRole } from './tenantValidation.ts';
+import { isSafeSchoolId, isTenantRole, isInviteRole, isInviteId } from './tenantValidation.ts';
 
 type SchoolRole = 'school_admin' | 'teacher' | 'student';
 type ActorRequest = Request & { actorUid?: string; actorEmail?: string };
@@ -116,6 +116,7 @@ export function registerSchoolTenantRoutes(app: Express) {
       const uid = req.actorUid!;
       const { schoolId, schoolName } = await requireSchoolAdmin(uid);
       const baseUrl = publicBaseUrl();
+      if (!isInviteId(req.params.inviteId)) { res.status(404).json({ ok: false, error: 'Undangan tidak ditemukan.' }); return; }
       const ref = db().collection('schoolInvites').doc(req.params.inviteId);
       const token = newToken();
       const now = Timestamp.now();
@@ -125,8 +126,10 @@ export function registerSchoolTenantRoutes(app: Express) {
         const snap = await tx.get(ref);
         if (!snap.exists) throw Object.assign(new Error('Undangan tidak ditemukan.'), { statusCode: 404 });
         const old = snap.data()!;
-        if (old.schoolId !== schoolId) throw Object.assign(new Error('Undangan bukan milik sekolah Anda.'), { statusCode: 404 });
-        if (old.status !== 'active' || !old.expiresAt || old.expiresAt.toMillis() <= now.toMillis()) {
+        const storedSchoolId = typeof old.schoolId === 'string' ? old.schoolId.trim() : '';
+        if (!isSafeSchoolId(storedSchoolId) || storedSchoolId !== schoolId) throw Object.assign(new Error('Undangan bukan milik sekolah Anda.'), { statusCode: 404 });
+        if (!isInviteRole(old.role)) throw Object.assign(new Error('Data peran undangan tidak valid.'), { statusCode: 400 });
+        if (old.status !== 'active' || typeof old.expiresAt?.toMillis !== 'function' || old.expiresAt.toMillis() <= now.toMillis()) {
           throw Object.assign(new Error('Undangan sudah tidak aktif atau kedaluwarsa.'), { statusCode: 409 });
         }
         role = old.role;
@@ -145,6 +148,7 @@ export function registerSchoolTenantRoutes(app: Express) {
     try {
       const uid = req.actorUid!;
       const { schoolId } = await requireSchoolAdmin(uid);
+      if (!isInviteId(req.params.inviteId)) { res.status(404).json({ ok: false, error: 'Undangan tidak ditemukan.' }); return; }
       const ref = db().collection('schoolInvites').doc(req.params.inviteId);
       const now = Timestamp.now();
       await db().runTransaction(async tx => {
