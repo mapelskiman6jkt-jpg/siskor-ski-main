@@ -20,6 +20,7 @@ declare global {
 }
 
 const VALID_ROLES = new Set<TenantRole>(['school_admin', 'teacher', 'student']);
+const SAFE_SCHOOL_ID = /^[A-Za-z0-9_-]{1,150}$/;
 
 /**
  * Resolves school and role exclusively from server-owned Firestore membership.
@@ -34,7 +35,11 @@ export async function resolveTenantContext(uid: string): Promise<TenantContext |
   const membership = membershipSnap.data() || {};
   const schoolId = typeof membership.schoolId === 'string' ? membership.schoolId.trim() : '';
   const role = membership.role as TenantRole;
-  if (membership.status !== 'active' || !schoolId || !VALID_ROLES.has(role)) return null;
+  if (
+    membership.status !== 'active' ||
+    !SAFE_SCHOOL_ID.test(schoolId) ||
+    !VALID_ROLES.has(role)
+  ) return null;
 
   const schoolSnap = await db.collection('schools').doc(schoolId).get();
   if (!schoolSnap.exists || schoolSnap.get('status') !== 'active') return null;
