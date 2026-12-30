@@ -47,7 +47,7 @@ try {
 
   const url = new URL(invite.url);
   const redeemed = await request('/api/school-tenant/redeem', memberToken, {
-    method: 'POST', body: JSON.stringify({ inviteId: invite.inviteId, token: url.searchParams.get('token') })
+    method: 'POST', body: JSON.stringify({ inviteId: invite.inviteId, token: url.hash.startsWith('#token=') ? decodeURIComponent(url.hash.slice(7)) : '' })
   });
   assert.equal(redeemed.status, 200, `Member redemption failed: ${redeemed.status}`);
   assert.equal(redeemed.body.data.schoolId, contextA.body.data.schoolId);
