@@ -1,13 +1,22 @@
 import type { SchoolRosterPreviewResult } from './schoolRosterImportPreview.ts';
 
-/** Only a fully clean preview can pass the approval gate. */
+/** Only a structurally valid, fully clean preview can pass the approval gate. */
 export function isRosterPreviewApprovable(preview: SchoolRosterPreviewResult | null | undefined): boolean {
-  if (!preview || preview.mode !== 'read_only_preview' || preview.ok !== true || preview.errors.length > 0) return false;
-  if (preview.summary.invalidClassCount !== 0 || preview.summary.invalidStudentCount !== 0 ||
-      preview.summary.duplicateNisCount !== 0 || preview.summary.duplicateStudentNumberCount !== 0) return false;
+  if (!preview || preview.mode !== 'read_only_preview' || preview.ok !== true ||
+      !Array.isArray(preview.errors) || preview.errors.length > 0 ||
+      !Array.isArray(preview.classes) || !preview.summary || typeof preview.summary !== 'object') return false;
+
+  const counts = preview.summary;
+  if (counts.invalidClassCount !== 0 || counts.invalidStudentCount !== 0 ||
+      counts.duplicateNisCount !== 0 || counts.duplicateStudentNumberCount !== 0) return false;
+
   return preview.classes.every((cls) =>
-    cls.status === 'ready_for_admin_review' &&
-    cls.students.every((student) => student.status === 'candidate' && student.issues.length === 0) &&
-    cls.issues.length === 0
+    !!cls && cls.status === 'ready_for_admin_review' &&
+    Array.isArray(cls.issues) && cls.issues.length === 0 &&
+    Array.isArray(cls.students) &&
+    cls.students.every((student) =>
+      !!student && student.status === 'candidate' &&
+      Array.isArray(student.issues) && student.issues.length === 0
+    )
   );
 }
