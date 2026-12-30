@@ -25,6 +25,10 @@ Read-only inspection of the current school invitation implementation, authentica
 - A verified Firebase user without a school membership can still reach the existing UID-scoped API routes if the route only requires `requireAuth`. Authentication is not equivalent to school authorization.
 - Changing the storage path directly from `workspaces/{uid}` to a school path would risk making existing data appear missing and could expose or overwrite data if role rules are not designed first.
 
+## New tenant-context foundation (added after the initial audit)
+
+A new module, `server/tenantContext.ts`, now provides `resolveTenantContext`, `requireTenantContext`, and `requireTenantRole`. It resolves the school and role from server-owned membership records and rejects inactive memberships, invalid roles, missing schools, and suspended schools. The middleware is deliberately not mounted on legacy workspace/grading routes yet; those routes still require a compatibility adapter and route-by-route migration. This module is foundation code, not proof that the full application is tenant-isolated.
+
 ## Safe implementation sequence
 
 ### Stage A — Define authorization and data ownership
