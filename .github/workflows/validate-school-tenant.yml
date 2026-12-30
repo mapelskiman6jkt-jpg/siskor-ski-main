@@ -5,9 +5,13 @@ on:
     branches: ["main"]
     paths:
       - "server/**"
+      - "src/**"
+      - "shared/**"
       - "scripts/test-school-tenant-isolation.ts"
       - "package.json"
       - "tsconfig.json"
+      - "netlify.toml"
+      - "netlify/**"
       - ".github/workflows/validate-school-tenant.yml"
 
 permissions:
