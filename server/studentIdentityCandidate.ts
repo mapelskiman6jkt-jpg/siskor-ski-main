@@ -76,7 +76,16 @@ export function analyzeRosterIdentityCandidate(
   const matchingIndexes: number[] = [];
   for (let index = 0; index < roster.length; index += 1) {
     const row = roster[index] as Partial<LegacyRosterIdentityRow> | null;
-    if (!row || typeof row !== 'object') return denied('invalid_roster');
+    if (
+      !row ||
+      typeof row !== 'object' ||
+      typeof row.name !== 'string' ||
+      row.name.trim().length === 0 ||
+      typeof row.no !== 'number' ||
+      !Number.isFinite(row.no)
+    ) {
+      return denied('invalid_roster');
+    }
     if (normalizeNisForRosterCheck(row.nis) === nis) matchingIndexes.push(index);
   }
 
