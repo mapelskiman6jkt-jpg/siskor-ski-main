@@ -54,7 +54,7 @@ try {
   assert.equal(redeemed.body.data.role, 'teacher');
 
   const replay = await request('/api/school-tenant/redeem', memberToken, {
-    method: 'POST', body: JSON.stringify({ inviteId: invite.inviteId, token: url.searchParams.get('token') })
+    method: 'POST', body: JSON.stringify({ inviteId: invite.inviteId, token: (url.hash.startsWith('#token=') ? decodeURIComponent(url.hash.slice(7)) : '') })
   });
   assert.equal(replay.status, 200, 'Same member retry must be idempotent.');
 
