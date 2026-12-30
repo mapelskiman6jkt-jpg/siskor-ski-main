@@ -32,6 +32,7 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
   const [busy, setBusy] = useState(true);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
+  const [savedImport, setSavedImport] = useState<PendingRosterImport | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -173,6 +174,26 @@ export function SchoolAdminInvitesPage() {
     }
   };
 
+  const saveForReview = async () => {
+    if (!preview || working) return;
+    setWorking(true); setError('');
+    try {
+      const result = await apiPostJson<{ ok: boolean; data?: PendingRosterImport; error?: string }>(
+        '/api/school-roster/imports',
+        { rosters: preview.classes.map((item) => ({
+          className: item.className,
+          students: item.students.map((student) => ({
+            no: student.no, name: student.name, ...(student.nis ? { nis: student.nis } : {})
+          }))
+        })), idempotencyKey: crypto.randomUUID() }
+      );
+      if (!result.ok || !result.data) throw new Error(result.error || 'Paket pemeriksaan gagal disimpan.');
+      setSavedImport(result.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menyimpan paket pemeriksaan roster.');
+    } finally { setWorking(false); }
+  };
+
   return <PageShell>
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -245,6 +266,11 @@ type RosterPreview = {
   classes: PreviewClass[]; errors: string[];
   summary: { classCount: number; studentCount: number; invalidClassCount: number;
     invalidStudentCount: number; duplicateNisCount: number; duplicateStudentNumberCount: number };
+};
+type PendingRosterImport = {
+  importId: string; status: 'pending_review'; alreadyCreated: boolean;
+  createdAt: string;
+  summary: RosterPreview['summary'];
 };
 
 function normalizeHeader(value: unknown): string {
@@ -338,7 +364,7 @@ export function SchoolAdminRosterPreviewPage() {
   }, []);
 
   const inspectFile = async (file?: File) => {
-    setError(''); setPreview(null); setWarnings([]); setFileName('');
+    setError(''); setPreview(null); setWarnings([]); setFileName(''); setSavedImport(null);
     if (!file) return;
     if (!/\\.(xlsx|xls)$/i.test(file.name)) { setError('Gunakan file Excel .xlsx atau .xls.'); return; }
     if (file.size > 10 * 1024 * 1024) { setError('Ukuran file maksimal 10 MB.'); return; }
@@ -368,8 +394,8 @@ export function SchoolAdminRosterPreviewPage() {
       <p className="mt-2 text-sm text-slate-600">Sekolah: <strong>{schoolName || 'Memverifikasi...'}</strong></p>
       <p className="mt-2 text-sm leading-6 text-slate-600">Unggah Excel berisi daftar kelas. Setiap sheet sebaiknya mewakili satu kelas dan memiliki kolom No, Nama, serta NIS/NISN (NIS boleh tidak tersedia). Baris header dicari pada 30 baris pertama.</p>
       <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-        <strong>Pratinjau saja — belum menyimpan data.</strong>
-        <p className="mt-1">File hanya diperiksa. Tidak ada roster lama yang diubah, tidak ada siswa yang diaktifkan, dan belum ada tautan pengumpulan tugas yang diterbitkan.</p>
+        <strong>Pratinjau dan pengajuan pemeriksaan.</strong>
+        <p className="mt-1">Pemeriksaan awal tidak mengubah roster lama. Setelah Anda menekan tombol pengajuan, salinan hasil pratinjau disimpan di ruang sekolah dengan status menunggu pemeriksaan School Admin. Belum ada kelas/siswa kanonis yang dibuat dan tidak ada akun siswa yang diaktifkan.</p>
       </div>
       <label className="mt-5 block rounded-xl border-2 border-dashed border-slate-300 p-5 text-center">
         <span className="block font-semibold">Pilih file roster Excel</span>
@@ -396,7 +422,13 @@ export function SchoolAdminRosterPreviewPage() {
           {item.issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-rose-700">{item.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>}
           <div className="mt-3 space-y-2">{item.students.filter((student) => student.status !== 'candidate').slice(0, 10).map((student) => <div key={student.rowIndex} className="rounded-lg bg-amber-50 p-2 text-xs"><strong>Baris {student.rowIndex + 1}: {student.name || 'Nama kosong'}</strong><ul className="list-disc pl-4">{student.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div>)}</div>
         </article>)}</div>
-        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Tahap ini belum menyimpan atau menyetujui roster. Persetujuan dan pengikatan identitas siswa akan dibuat sebagai tahap terpisah setelah verifikasi.</p>
+        {savedImport ? <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <strong>Paket roster tersimpan untuk pemeriksaan.</strong>
+          <p className="mt-1">ID impor: {savedImport.importId}</p>
+          <p>Status: menunggu pemeriksaan School Admin · {savedImport.summary.classCount} kelas · {savedImport.summary.studentCount} siswa.</p>
+          <p className="mt-1 text-xs">Penyimpanan ini belum menyetujui atau mengaktifkan data siswa.</p>
+        </div> : <button onClick={() => void saveForReview()} disabled={working || !preview.classes.length} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{working ? 'Menyimpan paket pemeriksaan...' : 'Simpan untuk pemeriksaan School Admin'}</button>}
+        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Paket tersimpan sebagai snapshot pemeriksaan yang terpisah. Persetujuan, koreksi, dan pembentukan roster sekolah kanonis tetap menjadi tahap terpisah.</p>
       </div>}
     </section>
   </PageShell>;
