@@ -8,6 +8,7 @@ on:
       - "src/**"
       - "shared/**"
       - "scripts/test-school-tenant-isolation.ts"
+      - "scripts/test-tenant-storage-paths.ts"
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/validate-school-tenant.yml"
@@ -27,5 +28,7 @@ jobs:
       - run: npm install --legacy-peer-deps
       - name: TypeScript validation
         run: npm run lint
+      - name: Tenant storage path unit tests
+        run: npm run test:tenant-storage-paths
       - name: Frontend build
         run: npm run build
