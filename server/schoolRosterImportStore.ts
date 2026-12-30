@@ -4,7 +4,7 @@ import { getAdminFirestore } from './firebaseAdmin.ts';
 import type { SchoolRosterPreviewResult } from './schoolRosterImportPreview.ts';
 
 const MAX_PREVIEW_BYTES = 700 * 1024;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const IMPORT_ID_PATTERN = /^[a-f0-9]{64}$/i;\nconst UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export class RosterImportRequestError extends Error {
   constructor(message: string, public statusCode: number) {
@@ -119,4 +119,78 @@ export async function listPendingRosterImports(schoolId: string) {
       summary: data.summary || null,
     };
   }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 50);
+}
+
+export async function getRosterImportDetail(schoolId: string, importId: string) {
+  if (!IMPORT_ID_PATTERN.test(importId)) {
+    throw new RosterImportRequestError('ID impor tidak valid.', 400);
+  }
+  const snap = await getAdminFirestore()
+    .collection('schools').doc(schoolId).collection('rosterImports').doc(importId).get();
+  if (!snap.exists) throw new RosterImportRequestError('Paket impor tidak ditemukan pada sekolah ini.', 404);
+  const data = snap.data()!;
+  return {
+    importId: snap.id,
+    status: data.status,
+    createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : null,
+    createdByUid: data.createdByUid,
+    summary: data.summary,
+    preview: data.preview,
+    approval: data.approval || null,
+    rejection: data.rejection || null,
+  };
+}
+
+export async function decideRosterImport(input: {
+  schoolId: string;
+  actorUid: string;
+  importId: string;
+  decision: 'approved' | 'rejected';
+  reason?: string;
+}) {
+  if (!IMPORT_ID_PATTERN.test(input.importId)) {
+    throw new RosterImportRequestError('ID impor tidak valid.', 400);
+  }
+  const reason = (input.reason || '').normalize('NFKC').trim().slice(0, 500);
+  if (input.decision === 'rejected' && reason.length < 5) {
+    throw new RosterImportRequestError('Alasan penolakan wajib diisi minimal 5 karakter.', 400);
+  }
+
+  const db = getAdminFirestore();
+  const importRef = db.collection('schools').doc(input.schoolId)
+    .collection('rosterImports').doc(input.importId);
+  const auditRef = db.collection('schools').doc(input.schoolId)
+    .collection('auditLogs').doc();
+  const now = Timestamp.now();
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(importRef);
+    if (!snap.exists) throw new RosterImportRequestError('Paket impor tidak ditemukan pada sekolah ini.', 404);
+    const data = snap.data()!;
+    if (data.status !== 'pending_review') {
+      throw new RosterImportRequestError('Paket ini sudah diproses; keputusan tidak dapat diubah melalui tindakan ini.', 409);
+    }
+    if (input.decision === 'approved') {
+      const preview = data.preview as SchoolRosterPreviewResult | undefined;
+      if (!preview || preview.ok !== true || preview.errors?.length ||
+          preview.summary?.invalidClassCount !== 0 || preview.summary?.invalidStudentCount !== 0) {
+        throw new RosterImportRequestError('Roster masih memiliki data tidak valid. Perbaiki dan ajukan ulang sebelum menyetujui.', 409);
+      }
+    }
+
+    const decisionData = input.decision === 'approved'
+      ? { status: 'approved', approval: { approvedByUid: input.actorUid, approvedAt: now }, rejection: null }
+      : { status: 'rejected', rejection: { rejectedByUid: input.actorUid, rejectedAt: now, reason }, approval: null };
+
+    tx.update(importRef, { ...decisionData, updatedAt: now });
+    tx.create(auditRef, {
+      eventType: input.decision === 'approved' ? 'school_roster_import_approved' : 'school_roster_import_rejected',
+      actorUid: input.actorUid,
+      targetImportId: input.importId,
+      reason: input.decision === 'rejected' ? reason : null,
+      createdAt: now,
+      effect: 'review_status_only_no_canonical_roster_write',
+    });
+    return { importId: input.importId, status: input.decision, decidedAt: now.toDate().toISOString() };
+  });
 }
