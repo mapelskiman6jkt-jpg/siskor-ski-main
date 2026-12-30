@@ -64,6 +64,7 @@ export function registerSchoolTenantRoutes(app: Express) {
     try {
       const uid = req.actorUid!;
       const { schoolId, schoolName } = await requireSchoolAdmin(uid);
+      const baseUrl = publicBaseUrl();
       const role = String(req.body?.role || '');
       if (role !== 'teacher' && role !== 'student') {
         res.status(400).json({ ok: false, error: 'Role undangan hanya boleh teacher atau student.' }); return;
@@ -87,7 +88,7 @@ export function registerSchoolTenantRoutes(app: Express) {
           role, createdAt: now
         });
       });
-      const url = `${publicBaseUrl()}/join/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
+      const url = `${baseUrl}/join/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
       res.status(201).json({ ok: true, data: { inviteId: id, schoolId, schoolName, role, url, expiresAt: expiresAt.toDate().toISOString(), maxUses } });
     } catch (error) { sendError(res, error); }
   });
@@ -107,6 +108,7 @@ export function registerSchoolTenantRoutes(app: Express) {
     try {
       const uid = req.actorUid!;
       const { schoolId, schoolName } = await requireSchoolAdmin(uid);
+      const baseUrl = publicBaseUrl();
       const ref = db().collection('schoolInvites').doc(req.params.inviteId);
       const token = newToken();
       const now = Timestamp.now();
@@ -127,7 +129,7 @@ export function registerSchoolTenantRoutes(app: Express) {
           action: 'school_invite_regenerated', actorUid: uid, inviteId: ref.id, createdAt: now
         });
       });
-      const url = `${publicBaseUrl()}/join/${encodeURIComponent(ref.id)}?token=${encodeURIComponent(token)}`;
+      const url = `${baseUrl}/join/${encodeURIComponent(ref.id)}?token=${encodeURIComponent(token)}`;
       res.json({ ok: true, data: { inviteId: ref.id, schoolId, schoolName, role, url, expiresAt: expiresAt?.toDate().toISOString() } });
     } catch (error) { sendError(res, error); }
   });
@@ -175,7 +177,11 @@ export function registerSchoolTenantRoutes(app: Express) {
         if (!invite.tokenHash || !safeEqual(String(invite.tokenHash), hash)) throw Object.assign(new Error('Token undangan salah atau sudah diganti.'), { statusCode: 403 });
         if (invite.status !== 'active' || !invite.expiresAt || invite.expiresAt.toMillis() <= now.toMillis()) throw Object.assign(new Error('Undangan sudah kedaluwarsa atau dicabut.'), { statusCode: 410 });
         if (Number(invite.useCount || 0) >= Number(invite.maxUses || 1)) throw Object.assign(new Error('Batas penggunaan undangan sudah tercapai.'), { statusCode: 410 });
-        if (memberSnap.exists && memberSnap.get('status') === 'active' && memberSnap.get('schoolId') !== invite.schoolId) throw Object.assign(new Error('Akun sudah terikat pada sekolah lain. Hubungi administrator platform.'), { statusCode: 409 });
+        if (memberSnap.exists && memberSnap.get('status') === 'active') {
+          if (memberSnap.get('schoolId') !== invite.schoolId) throw Object.assign(new Error('Akun sudah terikat pada sekolah lain. Hubungi administrator platform.'), { statusCode: 409 });
+          result = { schoolId: invite.schoolId, role: memberSnap.get('role'), alreadyMember: true };
+          return; // Idempotent retry: do not consume another invite use or change an existing role.
+        }
         const schoolRef = schools.doc(String(invite.schoolId));
         const schoolSnap = await tx.get(schoolRef);
         if (!schoolSnap.exists || schoolSnap.get('status') !== 'active') throw Object.assign(new Error('Sekolah tidak aktif.'), { statusCode: 403 });
@@ -187,7 +193,7 @@ export function registerSchoolTenantRoutes(app: Express) {
         tx.create(schoolRef.collection('auditLogs').doc(), {
           action: 'school_invite_redeemed', actorUid: uid, inviteId, role: invite.role, createdAt: now
         });
-        result = { schoolId: invite.schoolId, schoolName: schoolSnap.get('name') || '', role: invite.role };
+        result = { schoolId: invite.schoolId, schoolName: schoolSnap.get('name') || '', role: invite.role, alreadyMember: false };
       });
       res.json({ ok: true, data: result });
     } catch (error) { sendError(res, error); }
