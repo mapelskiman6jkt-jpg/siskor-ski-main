@@ -97,7 +97,7 @@ export async function createPendingRosterImport(input: {
       createdAt: now.toDate().toISOString(),
       summary: input.preview.summary,
     };
-  }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 50);
+  });
 }
 
 export async function listPendingRosterImports(schoolId: string) {
@@ -118,5 +118,5 @@ export async function listPendingRosterImports(schoolId: string) {
       rowCount: data.rowCount || 0,
       summary: data.summary || null,
     };
-  });
+  }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 50);
 }
