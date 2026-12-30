@@ -69,8 +69,8 @@ export function registerSchoolTenantRoutes(app: Express) {
       if (role !== 'teacher' && role !== 'student') {
         res.status(400).json({ ok: false, error: 'Role undangan hanya boleh teacher atau student.' }); return;
       }
-      const days = Math.min(30, Math.max(1, Number(req.body?.expiresInDays) || 7));
-      const maxUses = Math.min(5000, Math.max(1, Number(req.body?.maxUses) || 1));
+      const days = Math.floor(Math.min(30, Math.max(1, Number(req.body?.expiresInDays) || 7)));
+      const maxUses = Math.floor(Math.min(5000, Math.max(1, Number(req.body?.maxUses) || 1)));
       const id = crypto.randomUUID();
       const token = newToken();
       const now = Timestamp.now();
