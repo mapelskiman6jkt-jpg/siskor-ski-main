@@ -90,6 +90,7 @@ import {
   getGoogleIntegrationStatus,
 } from './server/googleIntegrationStore.ts';
 import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
+import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -180,6 +181,7 @@ app.get('/api/integrations/google/callback', async (req, res) => {
 // Workspace Authentication & Isolation Middleware for all /api/* routes
 // ---------------------------------------------------------------------------
 app.use('/api', requireAuth);
+registerSchoolTenantRoutes(app);
 
 // Per-user Google OAuth connection management. Tokens are encrypted at rest
 // and scoped to the verified Firebase UID by googleIntegrationStore.
