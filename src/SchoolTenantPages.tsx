@@ -33,6 +33,7 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const [savedImport, setSavedImport] = useState<PendingRosterImport | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState('');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -185,7 +186,7 @@ export function SchoolAdminInvitesPage() {
           students: item.students.map((student) => ({
             no: student.no, name: student.name, ...(student.nis ? { nis: student.nis } : {})
           }))
-        })), idempotencyKey: crypto.randomUUID() }
+        })), idempotencyKey }
       );
       if (!result.ok || !result.data) throw new Error(result.error || 'Paket pemeriksaan gagal disimpan.');
       setSavedImport(result.data);
@@ -364,7 +365,7 @@ export function SchoolAdminRosterPreviewPage() {
   }, []);
 
   const inspectFile = async (file?: File) => {
-    setError(''); setPreview(null); setWarnings([]); setFileName(''); setSavedImport(null);
+    setError(''); setPreview(null); setWarnings([]); setFileName(''); setSavedImport(null); setIdempotencyKey('');
     if (!file) return;
     if (!/\\.(xlsx|xls)$/i.test(file.name)) { setError('Gunakan file Excel .xlsx atau .xls.'); return; }
     if (file.size > 10 * 1024 * 1024) { setError('Ukuran file maksimal 10 MB.'); return; }
@@ -377,6 +378,7 @@ export function SchoolAdminRosterPreviewPage() {
       const response = await apiPostJson<RosterPreview>('/api/school-roster/preview', { rosters: parsed.rosters });
       if (!response || response.mode !== 'read_only_preview') throw new Error('Respons pratinjau server tidak sesuai.');
       setPreview(response);
+      setIdempotencyKey(crypto.randomUUID());
       setWarnings(parsed.warnings);
       setFileName(file.name);
     } catch (e) {
