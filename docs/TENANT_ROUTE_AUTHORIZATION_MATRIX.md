@@ -16,7 +16,7 @@ All routes below are currently behind `requireAuth` except the health endpoint a
 
 | Route | Current purpose | Required future authorization | Migration note |
 |---|---|---|---|
-| `GET /api/health` | Service health/config status | Public but disclose no secrets or sensitive configuration | Current response exposes Gemini configuration counts/rotation stats; review before public production use |
+| `GET /api/health` | Service health/config status | Public but disclose no secrets or sensitive configuration | Branch update now removes Gemini configuration counts/rotation stats from the public response; verify through CI and production-like smoke test before release |
 | `GET /api/integrations/google/callback` | OAuth callback | Public callback with single-use, short-lived state bound to UID | Keep callback exception; validate state and redirect allowlist |
 | `GET /api/integrations/google/connect` | Start integration | Active teacher/admin membership and owner UID | Integration credentials remain user-private |
 | `GET /api/integrations/google/status` | Read integration status | Owner UID; school admin must not automatically see credentials | Keep user-private |
