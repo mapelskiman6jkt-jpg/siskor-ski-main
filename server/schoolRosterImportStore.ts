@@ -97,15 +97,14 @@ export async function createPendingRosterImport(input: {
       createdAt: now.toDate().toISOString(),
       summary: input.preview.summary,
     };
-  });
+  }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 50);
 }
 
 export async function listPendingRosterImports(schoolId: string) {
   const snap = await getAdminFirestore()
     .collection('schools').doc(schoolId).collection('rosterImports')
     .where('status', '==', 'pending_review')
-    .orderBy('createdAt', 'desc')
-    .limit(50)
+    .limit(100)
     .get();
 
   return snap.docs.map((doc) => {
