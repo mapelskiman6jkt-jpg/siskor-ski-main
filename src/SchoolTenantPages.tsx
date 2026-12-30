@@ -341,6 +341,142 @@ function workbookToRosterRows(workbook: XLSX.WorkBook): { rosters: unknown[]; wa
   return { rosters, warnings };
 }
 
+
+type RosterImportListItem = {
+  importId: string; status: string; createdAt: string | null;
+  createdByUid: string; classCount: number; rowCount: number;
+  summary: RosterPreview['summary'];
+};
+type RosterImportDetail = RosterImportListItem & {
+  preview: RosterPreview;
+  approval: { approvedByUid: string; approvedAt: string } | null;
+  rejection: { rejectedByUid: string; rejectedAt: string; reason: string } | null;
+};
+
+export function SchoolAdminRosterReviewPage() {
+  const [items, setItems] = useState<RosterImportListItem[]>([]);
+  const [selected, setSelected] = useState<RosterImportDetail | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    setBusy(true); setError('');
+    try {
+      await ensureAnonymousAuth();
+      const result = await apiGetJson<ApiEnvelope<RosterImportListItem[]>>('/api/school-roster/imports');
+      if (!result.ok) throw new Error(result.error || 'Gagal memuat daftar roster.');
+      setItems(result.data || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat daftar pemeriksaan roster.');
+    } finally { setBusy(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const openDetail = async (importId: string) => {
+    setWorking(true); setError(''); setNotice('');
+    try {
+      const result = await apiGetJson<ApiEnvelope<RosterImportDetail>>('/api/school-roster/imports/' + encodeURIComponent(importId));
+      if (!result.ok) throw new Error(result.error || 'Gagal memuat detail roster.');
+      setSelected(result.data);
+      setReason('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat detail roster.');
+    } finally { setWorking(false); }
+  };
+
+  const decide = async (decision: 'approved' | 'rejected') => {
+    if (!selected || working) return;
+    if (decision === 'rejected' && reason.trim().length < 5) {
+      setError('Alasan penolakan wajib diisi minimal 5 karakter.');
+      return;
+    }
+    if (decision === 'approved' && (!selected.preview.ok || selected.preview.summary.invalidClassCount || selected.preview.summary.invalidStudentCount)) {
+      setError('Roster masih memiliki data tidak valid dan belum dapat disetujui.');
+      return;
+    }
+    const confirmation = decision === 'approved'
+      ? window.confirm('Setujui hasil pemeriksaan roster ini? Persetujuan hanya mengubah status impor; belum membuat data kelas/siswa resmi.')
+      : window.confirm('Tolak paket roster ini dengan alasan yang tercantum?');
+    if (!confirmation) return;
+    setWorking(true); setError(''); setNotice('');
+    try {
+      const result = await apiPostJson<ApiEnvelope<{ importId: string; status: string }>>(
+        '/api/school-roster/imports/' + encodeURIComponent(selected.importId) + '/decision',
+        { decision, reason: reason.trim() }
+      );
+      if (!result.ok) throw new Error(result.error || 'Keputusan gagal disimpan.');
+      setNotice(decision === 'approved'
+        ? 'Pemeriksaan disetujui. Data kelas/siswa kanonis belum dibuat.'
+        : 'Paket roster ditolak dan alasan penolakan tercatat.');
+      setSelected(null);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menyimpan keputusan.');
+    } finally { setWorking(false); }
+  };
+
+  return <PageShell>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Panel Sekolah</span>
+        <div className="flex flex-wrap gap-3">
+          <a href="/school-admin/roster-preview" className="text-sm font-medium text-teal-700 underline">Pratinjau roster</a>
+          <a href="/school-admin/invites" className="text-sm font-medium text-teal-700 underline">Kelola undangan</a>
+        </div>
+      </div>
+      <h1 className="mt-4 text-2xl font-bold">Pemeriksaan roster sekolah</h1>
+      <p className="mt-2 text-sm text-slate-600">Periksa data yang diajukan sebelum mengambil keputusan. Persetujuan pada tahap ini hanya mengubah status paket pemeriksaan, bukan membuat atau menimpa roster resmi.</p>
+      <ErrorText value={error} />
+      {notice && <div role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <h2 className="font-semibold">Menunggu pemeriksaan</h2>
+        <button onClick={() => void load()} disabled={busy || working} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Muat ulang</button>
+      </div>
+      {busy ? <p className="mt-3 text-sm text-slate-500">Memuat daftar...</p> :
+        items.length === 0 ? <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Belum ada paket roster yang menunggu pemeriksaan.</p> :
+        <div className="mt-3 space-y-2">{items.map((item) => <button key={item.importId} onClick={() => void openDetail(item.importId)} disabled={working} className="w-full rounded-xl border border-slate-200 p-4 text-left hover:bg-slate-50">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.classCount} kelas · {item.rowCount} siswa</strong><span className="rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800">Menunggu pemeriksaan</span></div>
+          <p className="mt-1 break-all text-xs text-slate-500">ID: {item.importId}</p>
+          <p className="mt-1 text-xs text-slate-500">Diajukan: {item.createdAt ? new Date(item.createdAt).toLocaleString('id-ID') : 'Waktu tidak tersedia'}</p>
+          <p className="mt-1 text-xs text-slate-600">NIS duplikat: {item.summary?.duplicateNisCount ?? '-'} · Nomor duplikat: {item.summary?.duplicateStudentNumberCount ?? '-'}</p>
+        </button>)}</div>
+      }
+      {selected && <div className="mt-6 border-t border-slate-200 pt-5">
+        <h2 className="text-lg font-bold">Detail paket pemeriksaan</h2>
+        <p className="mt-1 break-all text-xs text-slate-500">ID: {selected.importId}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="rounded-lg bg-slate-50 p-3 text-sm">Kelas<strong className="block text-xl">{selected.preview.summary.classCount}</strong></div>
+          <div className="rounded-lg bg-slate-50 p-3 text-sm">Siswa<strong className="block text-xl">{selected.preview.summary.studentCount}</strong></div>
+          <div className="rounded-lg bg-slate-50 p-3 text-sm">NIS duplikat<strong className="block text-xl">{selected.preview.summary.duplicateNisCount}</strong></div>
+          <div className="rounded-lg bg-slate-50 p-3 text-sm">Nomor duplikat<strong className="block text-xl">{selected.preview.summary.duplicateStudentNumberCount}</strong></div>
+          <div className="rounded-lg bg-slate-50 p-3 text-sm">Kelas bermasalah<strong className="block text-xl">{selected.preview.summary.invalidClassCount}</strong></div>
+          <div className="rounded-lg bg-slate-50 p-3 text-sm">Baris bermasalah<strong className="block text-xl">{selected.preview.summary.invalidStudentCount}</strong></div>
+        </div>
+        <div className="mt-4 space-y-3">{selected.preview.classes.map((cls) => <article key={cls.sourceIndex} className="rounded-xl border border-slate-200 p-3">
+          <div className="font-semibold">{cls.className || 'Kelas tanpa nama'} <span className="text-xs font-normal text-slate-500">· {cls.students.length} siswa</span></div>
+          {cls.issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-rose-700">{cls.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
+          <div className="mt-2 max-h-72 space-y-2 overflow-auto">{cls.students.map((student) => <div key={student.rowIndex} className="rounded-lg bg-slate-50 p-2 text-xs">
+            <div className="font-semibold">{student.no || '—'}. {student.name || 'Nama kosong'} <span className="font-normal text-slate-500">· NIS: {student.nis || '—'}</span></div>
+            {student.issues.length > 0 && <ul className="mt-1 list-disc pl-4 text-rose-700">{student.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
+          </div>)}</div>
+        </article>)}</div>
+        <label className="mt-4 block text-sm font-medium">Alasan penolakan (wajib jika menolak)
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Jelaskan data yang perlu diperbaiki..." />
+        </label>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <button onClick={() => void decide('approved')} disabled={working || !selected.preview.ok || !!selected.preview.summary.invalidClassCount || !!selected.preview.summary.invalidStudentCount} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Setujui pemeriksaan</button>
+          <button onClick={() => void decide('rejected')} disabled={working} className="rounded-xl border border-rose-300 px-4 py-3 text-sm font-semibold text-rose-700 disabled:opacity-40">Tolak paket roster</button>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">Keputusan dicatat bersama UID pemeriksa dan waktu server pada audit log sekolah. Tidak ada pembuatan akun atau perubahan roster guru.</p>
+      </div>}
+    </section>
+  </PageShell>;
+}
+
 export function SchoolAdminRosterPreviewPage() {
   const [schoolName, setSchoolName] = useState('');
   const [fileName, setFileName] = useState('');
