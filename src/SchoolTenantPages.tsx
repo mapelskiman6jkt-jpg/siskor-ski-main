@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth } from './lib/firebaseClient';
 import { apiGetJson, apiPostJson } from './lib/apiClient';
+import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
 type SchoolMe = { schoolId: string; schoolName: string; role: 'school_admin' | 'teacher' | 'student' };
@@ -224,6 +225,179 @@ export function SchoolAdminInvitesPage() {
             </div>}
           </article>)}</div>}
       </div>
+    </section>
+  </PageShell>;
+}
+
+
+type PreviewStudent = {
+  rowIndex: number; no: number; name: string; nis: string | null;
+  normalizedNis: string | null; status: 'candidate' | 'needs_review' | 'invalid'; issues: string[];
+};
+type PreviewClass = {
+  sourceIndex: number; className: string; normalizedClassKey: string;
+  status: 'ready_for_admin_review' | 'needs_review' | 'invalid';
+  students: PreviewStudent[]; issues: string[];
+};
+type RosterPreview = {
+  ok: boolean; mode: 'read_only_preview'; canWriteFirestore: false;
+  canIssueActivationCodes: false; requiresSchoolAdminApproval: true;
+  classes: PreviewClass[]; errors: string[];
+  summary: { classCount: number; studentCount: number; invalidClassCount: number;
+    invalidStudentCount: number; duplicateNisCount: number; duplicateStudentNumberCount: number };
+};
+
+function normalizeHeader(value: unknown): string {
+  return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase('id-ID')
+    .replace(/[.\\s_-]+/g, '');
+}
+
+function toPositiveInteger(value: unknown): number {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
+  const parsed = Number(String(value ?? '').trim());
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function workbookToRosterRows(workbook: XLSX.WorkBook): { rosters: unknown[]; warnings: string[] } {
+  const rosters: unknown[] = [];
+  const warnings: string[] = [];
+  workbook.SheetNames.forEach((sheetName) => {
+    const sheet = workbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: true });
+    let headerIndex = -1;
+    let noColumn = -1;
+    let nameColumn = -1;
+    let nisColumn = -1;
+    let classColumn = -1;
+
+    for (let index = 0; index < Math.min(rows.length, 30); index += 1) {
+      const cells = (rows[index] || []).map(normalizeHeader);
+      const foundName = cells.findIndex((value) => ['nama', 'namasiswa', 'namalengkap'].includes(value));
+      const foundNo = cells.findIndex((value) => ['no', 'nomor', 'nomorurut', 'nourut'].includes(value));
+      const foundNis = cells.findIndex((value) => value === 'nis' || value === 'nisn');
+      const foundClass = cells.findIndex((value) => value === 'kelas' || value === 'rombel');
+      if (foundName >= 0 && (foundNo >= 0 || foundNis >= 0)) {
+        headerIndex = index; noColumn = foundNo; nameColumn = foundName;
+        nisColumn = foundNis; classColumn = foundClass; break;
+      }
+    }
+
+    if (headerIndex < 0) {
+      warnings.push('Sheet "' + sheetName + '": header Nama serta No atau NIS tidak ditemukan.');
+      return;
+    }
+
+    const students: Array<{ no: number; name: string; nis?: string }> = [];
+    let sheetClassName = '';
+    for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+      const row = rows[rowIndex] || [];
+      const name = String(row[nameColumn] ?? '').trim();
+      const rawNo = noColumn >= 0 ? row[noColumn] : students.length + 1;
+      const no = toPositiveInteger(rawNo);
+      const rawNis = nisColumn >= 0 ? row[nisColumn] : '';
+      const nis = rawNis === '' || rawNis === null || rawNis === undefined ? undefined : String(rawNis).trim();
+      const rowClass = classColumn >= 0 ? String(row[classColumn] ?? '').trim() : '';
+      if (rowClass && !sheetClassName) sheetClassName = rowClass;
+      if (!name && !nis && !no) continue;
+      students.push({ no, name, ...(nis ? { nis } : {}) });
+    }
+
+    const className = sheetClassName || sheetName.trim();
+    if (!className || /^sheet\\d+$/i.test(className)) {
+      warnings.push('Sheet "' + sheetName + '": nama kelas belum jelas; ubah nama sheet atau isi kolom Kelas.');
+      return;
+    }
+    if (students.length === 0) {
+      warnings.push('Sheet "' + sheetName + '": tidak ada baris siswa yang terbaca.');
+      return;
+    }
+    rosters.push({ className, students });
+  });
+  return { rosters, warnings };
+}
+
+export function SchoolAdminRosterPreviewPage() {
+  const [schoolName, setSchoolName] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [preview, setPreview] = useState<RosterPreview | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void ensureAnonymousAuth().then(() => apiGetJson<ApiEnvelope<SchoolMe>>('/api/school-tenant/me'))
+      .then((result) => {
+        if (!result.ok || result.data.role !== 'school_admin') throw new Error('Halaman ini hanya untuk School Admin aktif.');
+        if (active) setSchoolName(result.data.schoolName);
+      })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Gagal memverifikasi akun sekolah.'); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, []);
+
+  const inspectFile = async (file?: File) => {
+    setError(''); setPreview(null); setWarnings([]); setFileName('');
+    if (!file) return;
+    if (!/\\.(xlsx|xls)$/i.test(file.name)) { setError('Gunakan file Excel .xlsx atau .xls.'); return; }
+    if (file.size > 10 * 1024 * 1024) { setError('Ukuran file maksimal 10 MB.'); return; }
+    setWorking(true);
+    try {
+      const bytes = await file.arrayBuffer();
+      const workbook = XLSX.read(bytes, { type: 'array', cellDates: false });
+      const parsed = workbookToRosterRows(workbook);
+      if (!parsed.rosters.length) throw new Error(parsed.warnings[0] || 'Tidak ada data kelas yang dapat dibaca.');
+      const response = await apiPostJson<RosterPreview>('/api/school-roster/preview', { rosters: parsed.rosters });
+      if (!response || response.mode !== 'read_only_preview') throw new Error('Respons pratinjau server tidak sesuai.');
+      setPreview(response);
+      setWarnings(parsed.warnings);
+      setFileName(file.name);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal membaca atau memeriksa file roster.');
+    } finally { setWorking(false); }
+  };
+
+  return <PageShell>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Panel Sekolah</span>
+        <a href="/school-admin/invites" className="text-sm font-medium text-teal-700 underline">Kelola undangan</a>
+      </div>
+      <h1 className="mt-4 text-2xl font-bold">Pratinjau roster kelas dan siswa</h1>
+      <p className="mt-2 text-sm text-slate-600">Sekolah: <strong>{schoolName || 'Memverifikasi...'}</strong></p>
+      <p className="mt-2 text-sm leading-6 text-slate-600">Unggah Excel berisi daftar kelas. Setiap sheet sebaiknya mewakili satu kelas dan memiliki kolom No, Nama, serta NIS/NISN (NIS boleh tidak tersedia). Baris header dicari pada 30 baris pertama.</p>
+      <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <strong>Pratinjau saja — belum menyimpan data.</strong>
+        <p className="mt-1">File hanya diperiksa. Tidak ada roster lama yang diubah, tidak ada siswa yang diaktifkan, dan belum ada tautan pengumpulan tugas yang diterbitkan.</p>
+      </div>
+      <label className="mt-5 block rounded-xl border-2 border-dashed border-slate-300 p-5 text-center">
+        <span className="block font-semibold">Pilih file roster Excel</span>
+        <span className="mt-1 block text-xs text-slate-500">.xlsx / .xls · maksimal 10 MB</span>
+        <input className="mt-4 block w-full text-sm" type="file" accept=".xlsx,.xls" disabled={busy || working} onChange={(event) => void inspectFile(event.target.files?.[0])} />
+      </label>
+      {busy && <p className="mt-3 text-sm text-slate-500">Memverifikasi akses sekolah...</p>}
+      {working && <p role="status" className="mt-3 text-sm text-teal-800">Membaca Excel dan memeriksa roster...</p>}
+      <ErrorText value={error} />
+      {warnings.length > 0 && <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>Catatan pembacaan file</strong><ul className="mt-2 list-disc space-y-1 pl-5">{warnings.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+      {preview && <div className="mt-6">
+        <h2 className="font-semibold">Hasil pemeriksaan: {fileName}</h2>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Kelas</div><strong className="text-xl">{preview.summary.classCount}</strong></div>
+          <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Siswa</div><strong className="text-xl">{preview.summary.studentCount}</strong></div>
+          <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">NIS duplikat</div><strong className="text-xl">{preview.summary.duplicateNisCount}</strong></div>
+          <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Nomor siswa duplikat</div><strong className="text-xl">{preview.summary.duplicateStudentNumberCount}</strong></div>
+          <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Kelas bermasalah</div><strong className="text-xl">{preview.summary.invalidClassCount}</strong></div>
+          <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Baris siswa bermasalah</div><strong className="text-xl">{preview.summary.invalidStudentCount}</strong></div>
+        </div>
+        <div className="mt-4 space-y-3">{preview.classes.map((item) => <article key={item.sourceIndex} className="rounded-xl border border-slate-200 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.className || 'Kelas tanpa nama'}</strong><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{item.status === 'ready_for_admin_review' ? 'Siap ditinjau' : item.status === 'needs_review' ? 'Perlu verifikasi' : 'Data tidak valid'}</span></div>
+          <p className="mt-1 text-xs text-slate-500">{item.students.length} siswa</p>
+          {item.issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-rose-700">{item.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>}
+          <div className="mt-3 space-y-2">{item.students.filter((student) => student.status !== 'candidate').slice(0, 10).map((student) => <div key={student.rowIndex} className="rounded-lg bg-amber-50 p-2 text-xs"><strong>Baris {student.rowIndex + 1}: {student.name || 'Nama kosong'}</strong><ul className="list-disc pl-4">{student.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div>)}</div>
+        </article>)}</div>
+        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Tahap ini belum menyimpan atau menyetujui roster. Persetujuan dan pengikatan identitas siswa akan dibuat sebagai tahap terpisah setelah verifikasi.</p>
+      </div>}
     </section>
   </PageShell>;
 }
