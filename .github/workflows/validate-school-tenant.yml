@@ -12,6 +12,7 @@ on:
       - "scripts/test-tenant-validation.ts"
       - "scripts/test-student-identity-candidate.ts"
       - "scripts/test-school-roster-preview.ts"
+      - "scripts/test-school-roster-review-rules.ts"
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/validate-school-tenant.yml"
@@ -39,5 +40,7 @@ jobs:
         run: npm run test:student-identity-candidate
       - name: School roster read-only preview unit tests
         run: npm run test:school-roster-preview
+      - name: School roster review rule tests
+        run: npm run test:school-roster-review-rules
       - name: Frontend build
         run: npm run build
