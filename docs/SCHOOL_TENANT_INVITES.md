@@ -64,3 +64,9 @@ Run `npm run test:school-tenant-isolation`. The test creates a temporary invite 
 ## Important scope boundary
 
 This adds school membership and invite APIs. It does not yet migrate existing user workspaces, roster/assessment records, GAS tenant records, or the frontend into school-scoped storage. Do not deploy this as a complete multi-school migration until all data access paths have been changed to derive and enforce the same server-verified school membership. It also does not prove 5,000 concurrent active users; that requires separate load testing.
+
+## Existing grading queue recovery gap (separate follow-up)
+
+The current `server/jobQueueManager.ts` keeps active worker state and remaining task units in process memory. On a new process, persisted job summaries with `running`, `queued`, or `waiting_quota_reset` are normalized to `cancelled`; remaining task units are not reconstructed. Therefore, the current queue is not a durable, restart-resumable queue. Completed student submission writes are saved independently as they finish, but unprocessed queue items must not be described as guaranteed to resume after a server restart.
+
+A safe fix requires persisting a durable task manifest and input artifacts (including uploaded binary files in object storage), then using transactional task claiming/leases, idempotent result writes, retry/backoff, and stale-lease recovery. This is intentionally not patched by this invite PR because changing the grading worker's lifecycle without a full artifact-persistence and replay test could cause duplicate grades or lost source files.
