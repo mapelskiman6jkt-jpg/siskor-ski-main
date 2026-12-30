@@ -113,12 +113,12 @@ The branch now includes:
 - A School Admin review page at `/school-admin/roster-review` with a list of pending imports and a detail view.
 - Tenant-scoped detail retrieval at `GET /api/school-roster/imports/:importId`; the school ID is resolved from the authenticated membership, never accepted from the browser.
 - Transactional decision endpoint at `POST /api/school-roster/imports/:importId/decision`.
-- Approval is allowed only when every class and student is clean: no invalid rows, duplicate student numbers, duplicate NIS, or `needs_review` flags.
+- Approval is allowed only when every class and student is clean: no invalid rows, duplicate student numbers, duplicate NIS (including duplicates across different classes/sheets), or `needs_review` flags.
 - Rejection requires a reason (minimum five characters).
 - The decision and actor UID are recorded in the school's audit log. A second decision attempt is rejected as a conflict.
 - Approval changes only the import's review status. It does not create canonical classes/student profiles or issue activation codes.
 
-A unit-test gate now covers clean roster approval, duplicate NIS, duplicate student numbers, invalid student rows, and missing preview data.
+A unit-test gate now covers clean roster approval, duplicate NIS within/across classes, duplicate student numbers, invalid student rows, and missing preview data.
 
 **Still outstanding in this phase:** editable correction workflow and end-to-end Firestore transaction tests against a non-production Firebase project. The current page can inspect and approve clean imports or reject with a reason; it does not yet edit problematic rows in place.
 
