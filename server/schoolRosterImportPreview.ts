@@ -182,7 +182,8 @@ export function previewSchoolRosterImport(input: unknown): SchoolRosterPreviewRe
     invalidStudentCount += normalizedRows.filter((row) => row.status === 'invalid').length;
 
     const hasStudentReview = normalizedRows.some((row) => row.status !== 'candidate');
-    const status = classIssues.length
+    const hasInvalidStudent = normalizedRows.some((row) => row.status === 'invalid');
+    const status = classIssues.length || hasInvalidStudent
       ? 'invalid'
       : hasStudentReview
         ? 'needs_review'
@@ -201,7 +202,7 @@ export function previewSchoolRosterImport(input: unknown): SchoolRosterPreviewRe
 
   if (input.length === 0) errors.push('Roster tidak berisi kelas.');
   return {
-    ok: errors.length === 0 && invalidClassCount === 0,
+    ok: errors.length === 0 && invalidClassCount === 0 && invalidStudentCount === 0,
     mode: 'read_only_preview',
     canWriteFirestore: false,
     canIssueActivationCodes: false,
