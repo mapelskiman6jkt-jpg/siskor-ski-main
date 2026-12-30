@@ -15,7 +15,8 @@
     "provision:school-admin": "tsx scripts/provision-school-admin.ts",
     "test:tenant-storage-paths": "tsx scripts/test-tenant-storage-paths.ts",
     "test:tenant-validation": "tsx scripts/test-tenant-validation.ts",
-    "test:student-identity-candidate": "tsx scripts/test-student-identity-candidate.ts"
+    "test:student-identity-candidate": "tsx scripts/test-student-identity-candidate.ts",
+    "test:school-roster-preview": "tsx scripts/test-school-roster-preview.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
