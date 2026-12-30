@@ -394,7 +394,7 @@ export function SchoolAdminRosterReviewPage() {
       setError('Alasan penolakan wajib diisi minimal 5 karakter.');
       return;
     }
-    if (decision === 'approved' && (!selected.preview.ok || selected.preview.summary.invalidClassCount || selected.preview.summary.invalidStudentCount)) {
+    if (decision === 'approved' && (!selected.preview.ok || selected.preview.classes.some((cls) => cls.status !== 'ready_for_admin_review' || cls.students.some((student) => student.status !== 'candidate')) || selected.preview.summary.invalidClassCount || selected.preview.summary.invalidStudentCount || selected.preview.summary.duplicateNisCount || selected.preview.summary.duplicateStudentNumberCount)) {
       setError('Roster masih memiliki data tidak valid dan belum dapat disetujui.');
       return;
     }
@@ -468,7 +468,7 @@ export function SchoolAdminRosterReviewPage() {
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Jelaskan data yang perlu diperbaiki..." />
         </label>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <button onClick={() => void decide('approved')} disabled={working || !selected.preview.ok || !!selected.preview.summary.invalidClassCount || !!selected.preview.summary.invalidStudentCount} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Setujui pemeriksaan</button>
+          <button onClick={() => void decide('approved')} disabled={working || !selected.preview.ok || selected.preview.classes.some((cls) => cls.status !== 'ready_for_admin_review' || cls.students.some((student) => student.status !== 'candidate')) || !!selected.preview.summary.invalidClassCount || !!selected.preview.summary.invalidStudentCount || !!selected.preview.summary.duplicateNisCount || !!selected.preview.summary.duplicateStudentNumberCount} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Setujui pemeriksaan</button>
           <button onClick={() => void decide('rejected')} disabled={working} className="rounded-xl border border-rose-300 px-4 py-3 text-sm font-semibold text-rose-700 disabled:opacity-40">Tolak paket roster</button>
         </div>
         <p className="mt-3 text-xs text-slate-500">Keputusan dicatat bersama UID pemeriksa dan waktu server pada audit log sekolah. Tidak ada pembuatan akun atau perubahan roster guru.</p>
