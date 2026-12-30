@@ -175,16 +175,16 @@ export function registerSchoolTenantRoutes(app: Express) {
         const memberSnap = await tx.get(membershipRef);
         if (!inviteSnap.exists) throw Object.assign(new Error('Undangan tidak ditemukan.'), { statusCode: 404 });
         const invite = inviteSnap.data()!;
-        const hash = tokenHash(token);
-        if (!invite.tokenHash || !safeEqual(String(invite.tokenHash), hash)) throw Object.assign(new Error('Token undangan salah atau sudah diganti.'), { statusCode: 403 });
-        if (invite.status !== 'active' || !invite.expiresAt || invite.expiresAt.toMillis() <= now.toMillis()) throw Object.assign(new Error('Undangan sudah kedaluwarsa atau dicabut.'), { statusCode: 410 });
-        // A member who already redeemed this same school's invite may safely retry,
-        // even when the invite's maxUses counter has since been reached.
+        // Existing active members can safely retry the same join request after the
+        // invite expires, is revoked, or reaches its use limit. No role is changed.
         if (memberSnap.exists && memberSnap.get('status') === 'active') {
           if (memberSnap.get('schoolId') !== invite.schoolId) throw Object.assign(new Error('Akun sudah terikat pada sekolah lain. Hubungi administrator platform.'), { statusCode: 409 });
           result = { schoolId: invite.schoolId, role: memberSnap.get('role'), alreadyMember: true };
-          return; // Idempotent retry: do not consume another invite use or change an existing role.
+          return;
         }
+        const hash = tokenHash(token);
+        if (!invite.tokenHash || !safeEqual(String(invite.tokenHash), hash)) throw Object.assign(new Error('Token undangan salah atau sudah diganti.'), { statusCode: 403 });
+        if (invite.status !== 'active' || !invite.expiresAt || invite.expiresAt.toMillis() <= now.toMillis()) throw Object.assign(new Error('Undangan sudah kedaluwarsa atau dicabut.'), { statusCode: 410 });
         if (Number(invite.useCount || 0) >= Number(invite.maxUses || 1)) throw Object.assign(new Error('Batas penggunaan undangan sudah tercapai.'), { statusCode: 410 });
         const schoolRef = schools.doc(String(invite.schoolId));
         const schoolSnap = await tx.get(schoolRef);
