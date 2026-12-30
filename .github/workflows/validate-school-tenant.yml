@@ -9,6 +9,7 @@ on:
       - "shared/**"
       - "scripts/test-school-tenant-isolation.ts"
       - "scripts/test-tenant-storage-paths.ts"
+      - "scripts/test-tenant-validation.ts"
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/validate-school-tenant.yml"
@@ -30,5 +31,7 @@ jobs:
         run: npm run lint
       - name: Tenant storage path unit tests
         run: npm run test:tenant-storage-paths
+      - name: Tenant identity validation unit tests
+        run: npm run test:tenant-validation
       - name: Frontend build
         run: npm run build
