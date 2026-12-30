@@ -31,12 +31,7 @@ import { auditAssessmentDesignSimilarity } from './server/designSimilarityEngine
 import { buildEnhancedExportPayload } from './server/customRubricExportEnhancer.ts';
 import { formatNowWIB } from './server/deadlineEngine.ts';
 import { processTeacherAiCommand } from './server/aiCommandEngine.ts';
-import {
-  AllKeysExhaustedError,
-  getConfiguredGeminiKeys,
-  getGeminiRotationStats,
-  hasConfiguredGeminiKeys,
-} from './server/geminiKeyManager.ts';
+import { AllKeysExhaustedError } from './server/geminiKeyManager.ts';
 import {
   BadRequestError as RubricBadRequestError,
   ConflictError,
@@ -135,15 +130,12 @@ const upload = multer({
 // Health & Public Status Endpoint
 // ---------------------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
-  const geminiRotation = getGeminiRotationStats();
+  // Public health response intentionally excludes provider-key configuration,
+  // quota/rotation counters, and claims about tenant authorization.
   res.json({
     ok: true,
     timezone: 'Asia/Jakarta (WIB / UTC+7)',
     serverTimeWIB: formatNowWIB(),
-    hasGeminiKey: hasConfiguredGeminiKeys(),
-    geminiKeyCount: getConfiguredGeminiKeys().length,
-    geminiRotation,
-    isolatedWorkspaceAuth: true,
   });
 });
 
