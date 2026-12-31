@@ -138,6 +138,8 @@ export async function getRosterImportDetail(schoolId: string, importId: string) 
     createdByUid: data.createdByUid,
     summary: data.summary,
     preview: data.preview,
+    correctionRevision: Number.isSafeInteger(data.correctionRevision) ? data.correctionRevision : 0,
+    sourcePreviewAvailable: true,
     approval: data.approval || null,
     rejection: data.rejection || null,
   };
@@ -175,6 +177,8 @@ export async function correctPendingRosterImport(input: {
     .collection('rosterImports').doc(input.importId);
   const auditRef = db.collection('schools').doc(input.schoolId)
     .collection('auditLogs').doc();
+  const history = importRef.collection('correctionHistory');
+  const sourceHistoryRef = history.doc('source');
   const payloadHash = hash(serialized);
   const now = Timestamp.now();
 
@@ -186,9 +190,30 @@ export async function correctPendingRosterImport(input: {
       throw new RosterImportRequestError('Koreksi hanya dapat dilakukan selama paket masih menunggu pemeriksaan.', 409);
     }
     const revision = Number.isSafeInteger(data.correctionRevision) ? data.correctionRevision + 1 : 1;
-    const sourcePreview = data.sourcePreview || data.preview;
+    const revisionRef = history.doc('revision_' + String(revision).padStart(6, '0'));
+    const sourceSnap = await tx.get(sourceHistoryRef);
+    const revisionSnap = await tx.get(revisionRef);
+    if (revisionSnap.exists) {
+      throw new RosterImportRequestError('Nomor revisi sudah digunakan. Muat ulang detail paket sebelum mencoba lagi.', 409);
+    }
+    if (!sourceSnap.exists) {
+      tx.create(sourceHistoryRef, {
+        kind: 'original_source_preview',
+        preview: data.preview,
+        payloadHash: data.payloadHash || null,
+        capturedAt: now,
+      });
+    }
+    tx.create(revisionRef, {
+      kind: 'corrected_preview',
+      revision,
+      preview,
+      summary: preview.summary,
+      payloadHash,
+      correctedByUid: input.actorUid,
+      correctedAt: now,
+    });
     tx.update(importRef, {
-      sourcePreview,
       preview,
       summary: preview.summary,
       payloadHash,
