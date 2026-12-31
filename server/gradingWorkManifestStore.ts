@@ -81,14 +81,15 @@ export async function createGradingWorkManifest(input: {
     throw new GradingManifestError('Manifest harus memiliki 1 sampai 20 snapshot.', 400);
   }
   input.files.forEach(validateFile);
-  const expectedObjectKeyPattern = new RegExp(
-    '^workspaces/' + input.uid.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  const expectedObjectPrefix = `workspaces/${input.uid}/incoming/`;
+  const expectedObjectPrefix = `workspaces/${input.uid}/incoming/`;
   for (const [index, file] of input.files.entries()) {
-    if (!file.objectKey.startsWith(expectedObjectPrefix) || file.objectKey.length <= expectedObjectPrefix.length) {
-      throw new GradingManifestError('Object key file ke-' + index + ' tidak berada dalam ruang kerja pemilik.', 403);
+    const objectId = file.objectKey.startsWith(expectedObjectPrefix)
+      ? file.objectKey.slice(expectedObjectPrefix.length)
+      : '';
+    if (!/^[a-f0-9-]{36}$/i.test(objectId)) {
+      throw new GradingManifestError('Object key file ke-' + index + ' tidak sesuai format objek privat milik workspace.', 403);
     }
-  }') +
-      '/incoming/[a-f0-9-]{36}
+  }
   input.snapshots.forEach(validateSnapshot);
   const totalBytes = input.files.reduce((sum, file) => sum + file.sizeBytes, 0);
   if (!Number.isSafeInteger(totalBytes) || totalBytes > 500 * 1024 * 1024) {
