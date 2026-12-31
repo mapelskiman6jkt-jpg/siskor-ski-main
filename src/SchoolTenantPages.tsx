@@ -208,7 +208,7 @@ export function SchoolAdminInvitesPage() {
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Panel Sekolah</span>
-        <div className="flex flex-wrap gap-3"><a href="/school-admin/roster-review" className="text-sm font-medium text-teal-700 underline">Periksa roster</a><a href="/school-admin/roster-preview" className="text-sm font-medium text-teal-700 underline">Pratinjau roster</a><a href="/" className="text-sm font-medium text-teal-700 underline">Halaman utama</a></div>
+        <div className="flex flex-wrap gap-3"><a href="/school-admin/roster-review" className="text-sm font-medium text-teal-700 underline">Periksa roster</a><a href="/school-admin/roster-preview" className="text-sm font-medium text-teal-700 underline">Pratinjau roster</a><a href="/school-admin/student-activation" className="text-sm font-medium text-teal-700 underline">Aktivasi siswa</a><a href="/" className="text-sm font-medium text-teal-700 underline">Halaman utama</a></div>
       </div>
       <h1 className="mt-4 text-2xl font-bold">Kelola tautan pendaftaran</h1>
       <p className="mt-2 text-sm text-slate-600">Tautan undangan umum saat ini hanya untuk guru. Akun siswa akan diaktifkan melalui pencocokan roster agar tidak salah terikat ke data siswa lain.</p>
@@ -711,6 +711,157 @@ export function SchoolAdminRosterPreviewPage() {
         </div> : <button onClick={() => void saveForReview()} disabled={working || !preview.classes.length} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{working ? 'Menyimpan paket pemeriksaan...' : 'Simpan untuk pemeriksaan School Admin'}</button>}
         <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Paket tersimpan sebagai snapshot pemeriksaan yang terpisah. Persetujuan, koreksi, dan pembentukan roster sekolah kanonis tetap menjadi tahap terpisah.</p>
       </div>}
+    </section>
+  </PageShell>;
+}
+
+
+type ActivationCandidate = {
+  studentId: string; displayName: string; className: string;
+  activationStatus: string; identityStatus: string;
+};
+
+export function SchoolAdminStudentActivationPage() {
+  const [students, setStudents] = useState<ActivationCandidate[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [issuedCode, setIssuedCode] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    setBusy(true); setError('');
+    try {
+      await ensureAnonymousAuth();
+      const result = await apiGetJson<ApiEnvelope<ActivationCandidate[]>>('/api/school-roster/students/activation-candidates');
+      if (!result.ok) throw new Error(result.error || 'Gagal memuat roster siswa.');
+      setStudents(result.data || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat daftar siswa.');
+    } finally { setBusy(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const issue = async () => {
+    const student = students.find((item) => item.studentId === selectedId);
+    if (!student) { setError('Pilih siswa dari roster sekolah.'); return; }
+    const confirmed = window.confirm(
+      'KONFIRMASI IDENTITAS SISWA\n\nPastikan Anda telah mencocokkan siswa secara langsung dengan dokumen/identitas resmi sekolah dan baris roster yang benar. Kode akan mengikat akun Google siswa ini secara permanen ke data roster terpilih. Lanjutkan?'
+    );
+    if (!confirmed) return;
+    setWorking(true); setError(''); setNotice(''); setIssuedCode('');
+    try {
+      const result = await apiPostJson<ApiEnvelope<{ studentId: string; code: string; expiresAt: string; oneTimeDisplay: boolean }>>(
+        '/api/school-roster/students/' + encodeURIComponent(student.studentId) + '/activation-code',
+        { confirmRosterIdentity: true }
+      );
+      if (!result.ok || !result.data?.code) throw new Error(result.error || 'Kode aktivasi tidak diterbitkan.');
+      setIssuedCode(result.data.code);
+      setExpiresAt(result.data.expiresAt);
+      setNotice('Kode berhasil diterbitkan. Kode hanya ditampilkan pada sesi ini; serahkan langsung kepada siswa yang identitasnya sudah Anda cocokkan.');
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menerbitkan kode aktivasi.');
+    } finally { setWorking(false); }
+  };
+
+  const copyCode = async () => {
+    try { await navigator.clipboard.writeText(issuedCode); setNotice('Kode berhasil disalin. Bagikan hanya kepada siswa yang benar.'); }
+    catch { setNotice('Salin kode secara manual. Jangan bagikan kode di grup kelas.'); }
+  };
+
+  return <PageShell>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      <div className="flex flex-wrap justify-between gap-3">
+        <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Panel Sekolah</span>
+        <a href="/school-admin/invites" className="text-sm text-teal-700 underline">Kembali ke panel sekolah</a>
+      </div>
+      <h1 className="mt-4 text-2xl font-bold">Aktivasi akun siswa berbasis roster</h1>
+      <p className="mt-2 text-sm leading-6 text-slate-600">Daftar di bawah hanya berasal dari roster kanonis sekolah yang sedang Anda kelola. NIS/NISN dan hash identitas tidak ditampilkan.</p>
+      <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <strong>Penting — pemeriksaan manual wajib.</strong>
+        <p className="mt-1">Sebelum menerbitkan kode, School Admin harus memastikan siswa yang hadir benar-benar cocok dengan nama dan kelas pada roster. Sistem tidak dapat membuktikan identitas fisik siswa hanya dari nama. Kode berlaku 24 jam dan hanya dapat dipakai satu kali oleh akun Google dengan email terverifikasi.</p>
+      </div>
+      <ErrorText value={error} />
+      {notice && <div role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
+      {busy ? <p className="py-5 text-sm text-slate-500">Memuat roster siswa...</p> : students.length === 0 ?
+        <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Tidak ada siswa yang menunggu aktivasi pada roster kanonis sekolah.</p> :
+        <div className="mt-5 space-y-3">
+          <label className="block text-sm font-semibold">Pilih siswa
+            <select value={selectedId} onChange={(e) => { setSelectedId(e.target.value); setIssuedCode(''); setNotice(''); }} className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <option value="">— Pilih nama dan kelas —</option>
+              {students.map((student) => <option key={student.studentId} value={student.studentId}>{student.className} · {student.displayName} · {student.activationStatus === 'code_issued' ? 'Kode pernah diterbitkan' : 'Belum aktif'}</option>)}
+            </select>
+          </label>
+          <button onClick={() => void issue()} disabled={!selectedId || working} className="w-full rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{working ? 'Menerbitkan kode...' : 'Konfirmasi identitas & terbitkan kode'}</button>
+        </div>}
+      {issuedCode && <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50 p-4">
+        <div className="font-semibold text-teal-950">Kode aktivasi — tampil satu kali</div>
+        <div className="mt-3 break-all rounded-lg border border-teal-200 bg-white p-3 text-center font-mono text-lg font-bold tracking-wider">{issuedCode}</div>
+        <button onClick={() => void copyCode()} className="mt-3 w-full rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white">Salin kode</button>
+        <p className="mt-2 text-xs text-teal-950">Berlaku sampai {new Date(expiresAt).toLocaleString('id-ID')}. Jangan kirim ke grup atau orang lain.</p>
+      </div>}
+      <button onClick={() => void load()} disabled={busy || working} className="mt-5 text-sm font-medium text-teal-700 underline">Muat ulang daftar siswa</button>
+    </section>
+  </PageShell>;
+}
+
+export function StudentActivationPage() {
+  const [code, setCode] = useState('');
+  const [verifiedIdentity, setVerifiedIdentity] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [done, setDone] = useState<{ schoolName: string; role: string } | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    void ensureAnonymousAuth().then((user) => {
+      setVerifiedIdentity(user.emailVerified && user.providerData.some((provider) => provider.providerId === 'google.com'));
+    }).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Sesi tidak dapat disiapkan.'))
+      .finally(() => setBusy(false));
+  }, []);
+
+  const connectGoogle = async () => {
+    setLinkingGoogle(true); setError('');
+    try {
+      await linkCurrentWorkspaceToGoogle();
+      const user = await ensureAnonymousAuth();
+      const verified = user.emailVerified && user.providerData.some((provider) => provider.providerId === 'google.com');
+      setVerifiedIdentity(verified);
+      if (!verified) setError('Akun Google belum memiliki email terverifikasi. Verifikasi email lalu coba lagi.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Gagal menghubungkan akun Google.'); }
+    finally { setLinkingGoogle(false); }
+  };
+
+  const redeem = async () => {
+    if (!verifiedIdentity || !code.trim()) return;
+    setBusy(true); setError('');
+    try {
+      const result = await apiPostJson<ApiEnvelope<{ schoolId: string; schoolName: string; role: string }>>('/api/student-activation/redeem', { code: code.trim() });
+      if (!result.ok) throw new Error(result.error || 'Aktivasi siswa gagal.');
+      setDone({ schoolName: result.data.schoolName, role: result.data.role });
+      setCode('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Aktivasi siswa gagal.'); }
+    finally { setBusy(false); }
+  };
+
+  return <PageShell>
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="inline-flex rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Aktivasi Siswa</div>
+      <h1 className="mt-4 text-2xl font-bold">Aktifkan akun siswa</h1>
+      {done ? <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900"><strong>Aktivasi berhasil.</strong><p className="mt-1 text-sm">Akun Anda telah terikat ke roster sekolah {done.schoolName}. Silakan lanjut ke halaman utama SISKOR-SKI.</p><a href="/" className="mt-4 inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Buka SISKOR-SKI</a></div> : <>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Gunakan kode yang diberikan langsung oleh School Admin. Kode hanya berlaku satu kali dan kedaluwarsa setelah 24 jam.</p>
+        <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">{busy ? 'Menyiapkan sesi...' : verifiedIdentity ? 'Akun Google terverifikasi siap digunakan.' : 'Hubungkan akun Google dengan email terverifikasi sebelum memasukkan kode.'}</div>
+        <ErrorText value={error} />
+        {!verifiedIdentity && <button onClick={() => void connectGoogle()} disabled={busy || linkingGoogle} className="mt-4 w-full rounded-xl border border-teal-700 px-4 py-3 font-semibold text-teal-800 disabled:opacity-50">{linkingGoogle ? 'Menghubungkan Google...' : 'Hubungkan akun Google terverifikasi'}</button>}
+        <label className="mt-5 block text-sm font-semibold">Kode aktivasi
+          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} autoComplete="one-time-code" maxLength={32} className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono tracking-wider" placeholder="Masukkan 32 karakter kode" />
+        </label>
+        <button onClick={() => void redeem()} disabled={busy || !verifiedIdentity || code.length !== 32} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Memproses...' : 'Aktifkan akun siswa'}</button>
+      </>}
     </section>
   </PageShell>;
 }
