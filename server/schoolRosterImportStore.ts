@@ -60,7 +60,7 @@ export async function createPendingRosterImport(input: {
     const existing = await tx.get(ref);
     if (existing.exists) {
       const old = existing.data()!;
-      if (old.payloadHash !== payloadHash || old.createdByUid !== input.actorUid) {
+      if ((old.sourcePayloadHash || old.payloadHash) !== payloadHash || old.createdByUid !== input.actorUid) {
         throw new RosterImportRequestError('Kunci permintaan ini sudah digunakan untuk data impor yang berbeda.', 409);
       }
       const createdAt = typeof old.createdAt?.toDate === 'function'
@@ -83,6 +83,7 @@ export async function createPendingRosterImport(input: {
       updatedAt: now,
       idempotencyKeyHash: hash(input.idempotencyKey),
       payloadHash,
+      sourcePayloadHash: payloadHash,
       preview: input.preview,
       summary: input.preview.summary,
       rowCount: input.preview.summary.studentCount,
@@ -131,7 +132,7 @@ export async function getRosterImportDetail(schoolId: string, importId: string) 
     .collection('schools').doc(schoolId).collection('rosterImports').doc(importId).get();
   if (!snap.exists) throw new RosterImportRequestError('Paket impor tidak ditemukan pada sekolah ini.', 404);
   const data = snap.data()!;
-  const historySnap = await snap.ref.collection('correctionHistory').get();
+  const historySnap = await snap.ref.collection('correctionHistory').orderBy('revision', 'desc').limit(50).get();
   const correctionHistory = historySnap.docs
     .map((doc) => ({ id: doc.id, ...doc.data() }))
     .filter((entry: any) => entry.kind === 'corrected_preview')
