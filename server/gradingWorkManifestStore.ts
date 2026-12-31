@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { getAdminFirestore } from './firebaseAdmin.ts';
 
 export interface GradingManifestFile {
@@ -94,7 +95,7 @@ export async function createGradingWorkManifest(input: {
   if (Buffer.byteLength(serialized, 'utf8') > 700 * 1024) {
     throw new GradingManifestError('Metadata manifest terlalu besar untuk satu dokumen Firestore.', 413);
   }
-  const manifestHash = (await import('node:crypto')).createHash('sha256').update(serialized).digest('hex');
+  const manifestHash = crypto.createHash('sha256').update(serialized).digest('hex');
   const manifest: GradingWorkManifest = { ...base, createdAtMs: input.nowMs ?? Date.now(), manifestHash };
   const ref = getAdminFirestore().doc(`workspaces/${input.uid}/gradingWorkManifests/${input.manifestId}`);
   return getAdminFirestore().runTransaction(async (tx) => {
