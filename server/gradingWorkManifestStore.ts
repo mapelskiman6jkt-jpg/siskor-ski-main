@@ -44,7 +44,7 @@ function validateFile(file: GradingManifestFile, index: number) {
       !/^[A-Za-z0-9_./=-]+$/.test(file.objectKey)) {
     throw new GradingManifestError('Object key file ke-' + index + ' tidak valid.', 400);
   }
-  if (!file.originalName || file.originalName.length > 255 || /[\\r\\n\\0]/.test(file.originalName)) {
+  if (!file.originalName || file.originalName.length > 255 || /[\r\n\0]/.test(file.originalName)) {
     throw new GradingManifestError('Nama file ke-' + index + ' tidak valid.', 400);
   }
   if (!file.contentType || file.contentType.length > 128) throw new GradingManifestError('Tipe file ke-' + index + ' tidak valid.', 400);
