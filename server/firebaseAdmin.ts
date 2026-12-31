@@ -69,7 +69,7 @@ export function getFirebaseAdminApp(): App {
     }
 
     const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST?.trim() || '';
-    const isLocalFirestoreEmulator = /^(127\\.0\\.0\\.1|localhost):8080$/.test(emulatorHost);
+    const isLocalFirestoreEmulator = /^(127\.0\.0\.1|localhost):8080$/.test(emulatorHost);
     if (emulatorHost && !isLocalFirestoreEmulator) {
       throw new Error('FIRESTORE_EMULATOR_HOST hanya boleh menunjuk emulator lokal pada port 8080.');
     }
