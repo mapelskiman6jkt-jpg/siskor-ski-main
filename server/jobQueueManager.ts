@@ -52,6 +52,7 @@ import {
 import { preprocessFilesForPptx } from './pptxParser.ts';
 import { loadSingleRubric, validateRubricInput } from './rubricStore.ts';
 import {
+  BadRequestError,
   deleteGradingJobDoc,
   loadAllAssessments,
   loadAllRosters,
