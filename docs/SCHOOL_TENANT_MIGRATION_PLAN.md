@@ -121,3 +121,20 @@ Before the endpoint can be used in a non-production staging environment, set `SI
 - Firestore Emulator or dedicated non-production Firebase integration tests for atomic publication, idempotent retry, rejection of non-approved imports, pre-existing canonical roster refusal, and School A/School B isolation.
 - A staging-only configuration check for the identity pepper.
 - Review of any Firestore composite indexes needed by roster-import listing.
+
+
+## 10. Verified human identity gate for school invite redemption
+
+A security review found that the existing join page initialized Firebase Anonymous Auth and the invite redemption endpoint accepted any valid Firebase ID token. A valid token is not equivalent to a verified person identity.
+
+The branch now adds a fail-closed identity gate:
+
+- `requireAuth` derives `actorIsVerifiedHuman` from verified Firebase token claims using a pure validator.
+- School invite redemption rejects anonymous sessions and accounts without a verified email.
+- The accepted provider is explicitly `google.com` with `email_verified === true`.
+- The join page offers linking the current anonymous workspace to Google, preserving the Firebase UID, and only enables redemption after the client sees a verified Google-linked account. The server independently verifies the claims; client state is not trusted.
+- A focused unit test covers Google verified, anonymous, unverified Google, other provider, and null claims.
+
+This is an onboarding identity gate, not a complete student-to-roster binding mechanism. It does not prove that a Google account belongs to the student named on a roster. Student activation still requires a separately controlled, single-use roster matching process and must not be inferred from name/email alone.
+
+The CI workflow now runs the new identity validator test. No Firebase production or staging account was created or modified by these code changes.
