@@ -351,6 +351,7 @@ type RosterImportDetail = RosterImportListItem & {
   preview: RosterPreview;
   approval: { approvedByUid: string; approvedAt: string } | null;
   rejection: { rejectedByUid: string; rejectedAt: string; reason: string } | null;
+  correctionRevision?: number;
 };
 
 export function SchoolAdminRosterReviewPage() {
@@ -388,13 +389,68 @@ export function SchoolAdminRosterReviewPage() {
     } finally { setWorking(false); }
   };
 
+  const updateClassName = (classIndex: number, className: string) => {
+    setSelected((current) => current ? ({
+      ...current,
+      preview: { ...current.preview, classes: current.preview.classes.map((cls, index) =>
+        index === classIndex ? { ...cls, className } : cls
+      ) },
+    }) : current);
+  };
+
+  const updateStudent = (classIndex: number, rowIndex: number, field: 'no' | 'name' | 'nis', value: string) => {
+    setSelected((current) => current ? ({
+      ...current,
+      preview: { ...current.preview, classes: current.preview.classes.map((cls, index) =>
+        index !== classIndex ? cls : {
+          ...cls,
+          students: cls.students.map((student) => student.rowIndex !== rowIndex ? student : {
+            ...student,
+            [field]: field === 'no' ? (value.trim() ? Number(value) : 0) : field === 'nis' ? (value.trim() || null) : value,
+          }),
+        }
+      ) },
+    }) : current);
+  };
+
+  const saveCorrections = async () => {
+    if (!selected || working) return;
+    const rosters = selected.preview.classes.map((cls) => ({
+      className: cls.className,
+      students: cls.students.map((student) => ({
+        no: student.no,
+        name: student.name,
+        ...(student.nis ? { nis: student.nis } : {}),
+      })),
+    }));
+    setWorking(true); setError(''); setNotice('');
+    try {
+      const result = await apiPostJson<ApiEnvelope<{ correctionRevision: number }>>(
+        '/api/school-roster/imports/' + encodeURIComponent(selected.importId) + '/corrections',
+        { rosters }
+      );
+      if (!result.ok) throw new Error(result.error || 'Koreksi roster gagal disimpan.');
+      setNotice('Koreksi tersimpan dan diperiksa ulang oleh server. Riwayat revisi: ' + result.data.correctionRevision + '.');
+      await openDetail(selected.importId);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menyimpan koreksi roster.');
+    } finally { setWorking(false); }
+  };
+
+  const canApprove = !!selected && selected.preview.ok &&
+    selected.preview.classes.every((cls) => cls.status === 'ready_for_admin_review' &&
+      cls.students.every((student) => student.status === 'candidate')) &&
+    !selected.preview.summary.invalidClassCount && !selected.preview.summary.invalidStudentCount &&
+    !selected.preview.summary.duplicateNisCount && !selected.preview.summary.duplicateStudentNumberCount;
+
   const decide = async (decision: 'approved' | 'rejected') => {
     if (!selected || working) return;
     if (decision === 'rejected' && reason.trim().length < 5) {
       setError('Alasan penolakan wajib diisi minimal 5 karakter.');
       return;
     }
-    if (decision === 'approved' && (!selected.preview.ok || selected.preview.classes.some((cls) => cls.status !== 'ready_for_admin_review' || cls.students.some((student) => student.status !== 'candidate')) || selected.preview.summary.invalidClassCount || selected.preview.summary.invalidStudentCount || selected.preview.summary.duplicateNisCount || selected.preview.summary.duplicateStudentNumberCount)) {
+    if (decision === 'approved' && !canApprove) {
       setError('Roster masih memiliki data tidak valid dan belum dapat disetujui.');
       return;
     }
@@ -425,11 +481,11 @@ export function SchoolAdminRosterReviewPage() {
         <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800">SISKOR-SKI · Panel Sekolah</span>
         <div className="flex flex-wrap gap-3">
           <a href="/school-admin/roster-preview" className="text-sm font-medium text-teal-700 underline">Pratinjau roster</a>
-          <div className="flex flex-wrap gap-3"><a href="/school-admin/roster-review" className="text-sm font-medium text-teal-700 underline">Periksa roster</a><a href="/school-admin/invites" className="text-sm font-medium text-teal-700 underline">Kelola undangan</a></div>
+          <a href="/school-admin/invites" className="text-sm font-medium text-teal-700 underline">Kelola undangan</a>
         </div>
       </div>
       <h1 className="mt-4 text-2xl font-bold">Pemeriksaan roster sekolah</h1>
-      <p className="mt-2 text-sm text-slate-600">Periksa data yang diajukan sebelum mengambil keputusan. Persetujuan pada tahap ini hanya mengubah status paket pemeriksaan, bukan membuat atau menimpa roster resmi.</p>
+      <p className="mt-2 text-sm text-slate-600">Periksa dan koreksi nama kelas, nomor siswa, nama siswa, serta NIS sebelum keputusan. Koreksi hanya mengubah snapshot pemeriksaan, bukan roster resmi.</p>
       <ErrorText value={error} />
       {notice && <div role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
       <div className="mt-5 flex items-center justify-between gap-3">
@@ -446,8 +502,9 @@ export function SchoolAdminRosterReviewPage() {
         </button>)}</div>
       }
       {selected && <div className="mt-6 border-t border-slate-200 pt-5">
-        <h2 className="text-lg font-bold">Detail paket pemeriksaan</h2>
+        <h2 className="text-lg font-bold">Detail dan koreksi paket</h2>
         <p className="mt-1 break-all text-xs text-slate-500">ID: {selected.importId}</p>
+        <p className="mt-1 text-xs text-slate-500">Revisi koreksi tersimpan: {selected.correctionRevision || 0}</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3 text-sm">Kelas<strong className="block text-xl">{selected.preview.summary.classCount}</strong></div>
           <div className="rounded-lg bg-slate-50 p-3 text-sm">Siswa<strong className="block text-xl">{selected.preview.summary.studentCount}</strong></div>
@@ -456,22 +513,35 @@ export function SchoolAdminRosterReviewPage() {
           <div className="rounded-lg bg-slate-50 p-3 text-sm">Kelas bermasalah<strong className="block text-xl">{selected.preview.summary.invalidClassCount}</strong></div>
           <div className="rounded-lg bg-slate-50 p-3 text-sm">Baris bermasalah<strong className="block text-xl">{selected.preview.summary.invalidStudentCount}</strong></div>
         </div>
-        <div className="mt-4 space-y-3">{selected.preview.classes.map((cls) => <article key={cls.sourceIndex} className="rounded-xl border border-slate-200 p-3">
-          <div className="font-semibold">{cls.className || 'Kelas tanpa nama'} <span className="text-xs font-normal text-slate-500">· {cls.students.length} siswa</span></div>
+        <div className="mt-4 space-y-3">{selected.preview.classes.map((cls, classIndex) => <article key={cls.sourceIndex} className="rounded-xl border border-slate-200 p-3">
+          <label className="block text-sm font-semibold">Nama kelas
+            <input value={cls.className} onChange={(e) => updateClassName(classIndex, e.target.value)} disabled={working} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
+          </label>
           {cls.issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-rose-700">{cls.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
-          <div className="mt-2 max-h-72 space-y-2 overflow-auto">{cls.students.map((student) => <div key={student.rowIndex} className="rounded-lg bg-slate-50 p-2 text-xs">
-            <div className="font-semibold">{student.no || '—'}. {student.name || 'Nama kosong'} <span className="font-normal text-slate-500">· NIS: {student.nis || '—'}</span></div>
-            {student.issues.length > 0 && <ul className="mt-1 list-disc pl-4 text-rose-700">{student.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
+          <div className="mt-3 space-y-3">{cls.students.map((student) => <div key={student.rowIndex} className="rounded-lg bg-slate-50 p-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <label className="text-xs font-medium">No. urut
+                <input type="number" min="1" value={student.no || ''} onChange={(e) => updateStudent(classIndex, student.rowIndex, 'no', e.target.value)} disabled={working} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" />
+              </label>
+              <label className="text-xs font-medium sm:col-span-2">Nama siswa
+                <input value={student.name} onChange={(e) => updateStudent(classIndex, student.rowIndex, 'name', e.target.value)} disabled={working} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" />
+              </label>
+              <label className="text-xs font-medium sm:col-span-3">NIS / NISN
+                <input value={student.nis || ''} onChange={(e) => updateStudent(classIndex, student.rowIndex, 'nis', e.target.value)} disabled={working} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" />
+              </label>
+            </div>
+            {student.issues.length > 0 && <ul className="mt-2 list-disc pl-4 text-xs text-rose-700">{student.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
           </div>)}</div>
         </article>)}</div>
+        <button onClick={() => void saveCorrections()} disabled={working} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Simpan koreksi dan periksa ulang</button>
         <label className="mt-4 block text-sm font-medium">Alasan penolakan (wajib jika menolak)
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Jelaskan data yang perlu diperbaiki..." />
         </label>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <button onClick={() => void decide('approved')} disabled={working || !selected.preview.ok || selected.preview.classes.some((cls) => cls.status !== 'ready_for_admin_review' || cls.students.some((student) => student.status !== 'candidate')) || !!selected.preview.summary.invalidClassCount || !!selected.preview.summary.invalidStudentCount || !!selected.preview.summary.duplicateNisCount || !!selected.preview.summary.duplicateStudentNumberCount} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Setujui pemeriksaan</button>
+          <button onClick={() => void decide('approved')} disabled={working || !canApprove} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Setujui pemeriksaan</button>
           <button onClick={() => void decide('rejected')} disabled={working} className="rounded-xl border border-rose-300 px-4 py-3 text-sm font-semibold text-rose-700 disabled:opacity-40">Tolak paket roster</button>
         </div>
-        <p className="mt-3 text-xs text-slate-500">Keputusan dicatat bersama UID pemeriksa dan waktu server pada audit log sekolah. Tidak ada pembuatan akun atau perubahan roster guru.</p>
+        <p className="mt-3 text-xs text-slate-500">Setiap koreksi disimpan sebagai revisi dan dicatat pada audit log. Snapshot sumber awal tetap dipertahankan. Persetujuan belum membuat kelas/siswa kanonis dan tidak mengaktifkan akun.</p>
       </div>}
     </section>
   </PageShell>;
