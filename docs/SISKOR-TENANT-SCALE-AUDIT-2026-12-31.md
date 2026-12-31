@@ -115,3 +115,27 @@ Aplikasi tidak dinyatakan tuntas hanya karena URL publik dapat dibuka atau CI bu
 - Job grading pulih setelah restart/worker mati dan tidak memproses hasil yang sama dua kali.
 - Upload tidak mengandalkan RAM besar dan memiliki batas total.
 - Uji beban staging membuktikan target yang disepakati dengan metrik dan tidak ada jawaban hilang/tertukar.
+
+
+## Audit integrasi frontend dan pemisahan tenant — temuan tambahan
+
+### 19. Frontend utama masih menunjuk langsung ke GAS produksi
+`src/App.tsx` mendefinisikan URL Web App GAS produksi secara literal dan memanggilnya untuk bootstrap workspace, membuat assignment, serta grading submission. Ini bertentangan dengan batas kerja branch/salinan: bila frontend branch ini dipakai untuk uji, beberapa aksi dapat menyentuh GAS produksi. Sebelum pengujian apa pun, URL harus dipindah ke konfigurasi environment yang wajib eksplisit untuk staging; konfigurasi test harus menolak URL produksi. Jangan menjalankan UI aksi tulis ini sampai pemisahan endpoint terbukti.
+
+### 20. Ada dua klien GAS dengan kontrak payload yang berbeda
+`src/lib/gasSecureClient.ts` mengirim `action: secure_v2`, `secureAction`, dan token dengan helper terpusat. Namun `src/App.tsx` memiliki implementasi fetch tersendiri yang mengirim payload `action: secure_v2`, `operation`, dan `idToken`. Keduanya belum terbukti menggunakan kontrak dispatcher yang sama. Harus ada satu adapter kanonis dan tes kontrak payload/response untuk setiap secureAction; hindari mengubah kontrak GAS sebelum kompatibilitas dispatcher diverifikasi.
+
+### 21. Alur join sekolah masih memakai anonymous auth
+`SchoolJoinPage` memanggil `ensureAnonymousAuth()` sebelum redeem undangan. Token undangan mengikat akun Firebase UID, tetapi UID anonim pada perangkat tidak membuktikan identitas siswa/guru. Jika perangkat berganti atau sesi hilang, identitas roster belum terikat kuat; jika link undangan dibagikan, penerima pertama dapat menjadi UID yang tercatat. Perlu kebijakan verifikasi identitas yang sesuai: akun Google terverifikasi, atau aktivasi roster dengan kode sekali pakai dan pencocokan data yang dilakukan server. Nama/kelas yang diketik pengguna tidak boleh menjadi bukti identitas.
+
+### 22. Roster yang disetujui belum menjadi roster kanonis
+UI pemeriksaan roster sendiri menyatakan persetujuan hanya mengubah status impor dan belum membentuk data kelas/siswa resmi. Maka school tenant onboarding belum menghasilkan daftar siswa kanonis yang bisa menjadi dasar otorisasi submission. Tahap berikutnya perlu proses publish/migrasi roster yang eksplisit, idempotent, dapat dibatalkan/ditinjau, dan mencatat audit; jangan menganggap tombol approve saat ini sudah mengaktifkan siswa.
+
+### 23. Batas migrasi tenant belum diterapkan menyeluruh
+`tenantContext.ts` secara eksplisit mempertahankan route workspace UID lama pada perilaku sebelumnya sampai migrasi dilakukan. Beberapa halaman tenant baru memakai endpoint tenant sekolah, sedangkan `App.tsx` masih memuat workspace/assignment/submission melalui jalur GAS tersendiri. Ini berarti invite tenant dan halaman roster belum membuktikan bahwa alur utama tugas, kiriman, penilaian, dan ekspor sudah school-scoped. Sebelum mengaktifkan sekolah, petakan dan migrasikan semua operasi utama ke tenant context server-side, serta uji penolakan akses lintas sekolah.
+
+## Gerbang keamanan sebelum menjalankan tes end-to-end
+- Jangan gunakan `src/App.tsx` pada preview atau test dengan URL GAS produksi yang tertanam.
+- Gunakan deployment GAS salinan/staging dan konfigurasi environment terpisah; jika tidak tersedia, tes hanya boleh berupa unit/static.
+- Jangan menyetujui atau menerbitkan roster sebagai roster aktif sebelum identitas dan membership siswa dirancang.
+- Semua route tugas, submission, nilai, dan ekspor harus memerlukan tenant membership yang diverifikasi server, bukan schoolId dari klien.
