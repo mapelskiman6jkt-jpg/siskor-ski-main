@@ -331,6 +331,7 @@ type RosterImportDetail = RosterImportListItem & {
   preview: RosterPreview;
   approval: { approvedByUid: string; approvedAt: string } | null;
   rejection: { rejectedByUid: string; rejectedAt: string; reason: string } | null;
+  published?: { publishedByUid: string; publishedAt: string; classCount: number; studentCount: number } | null;
   correctionRevision?: number;
   correctionHistory?: Array<{ revision: number; correctedByUid: string; correctedAt: string | null; payloadHash: string }>;
 };
@@ -425,6 +426,26 @@ export function SchoolAdminRosterReviewPage() {
     !selected.preview.summary.invalidClassCount && !selected.preview.summary.invalidStudentCount &&
     !selected.preview.summary.duplicateNisCount && !selected.preview.summary.duplicateStudentNumberCount;
 
+  const publishRoster = async () => {
+    if (!selected || working || selected.status !== 'approved') return;
+    const confirmed = window.confirm(
+      'Terbitkan roster awal sekolah ini menjadi data kelas dan siswa kanonis? Tindakan ini tidak membuat akun siswa atau mengaktifkan akses tugas. Publikasi awal hanya dapat dilakukan jika sekolah belum memiliki roster kanonis.'
+    );
+    if (!confirmed) return;
+    setWorking(true); setError(''); setNotice('');
+    try {
+      const result = await apiPostJson<ApiEnvelope<{ classCount: number; studentCount: number; alreadyPublished: boolean }>>(
+        '/api/school-roster/imports/' + encodeURIComponent(selected.importId) + '/publish', {}
+      );
+      if (!result.ok) throw new Error(result.error || 'Publikasi roster gagal.');
+      setNotice('Roster kanonis berhasil diterbitkan: ' + result.data.classCount + ' kelas dan ' + result.data.studentCount + ' siswa. Akun siswa belum diaktifkan.');
+      await openDetail(selected.importId);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menerbitkan roster sekolah.');
+    } finally { setWorking(false); }
+  };
+
   const decide = async (decision: 'approved' | 'rejected') => {
     if (!selected || working) return;
     if (decision === 'rejected' && reason.trim().length < 5) {
@@ -446,10 +467,13 @@ export function SchoolAdminRosterReviewPage() {
         { decision, reason: reason.trim() }
       );
       if (!result.ok) throw new Error(result.error || 'Keputusan gagal disimpan.');
-      setNotice(decision === 'approved'
-        ? 'Pemeriksaan disetujui. Data kelas/siswa kanonis belum dibuat.'
-        : 'Paket roster ditolak dan alasan penolakan tercatat.');
-      setSelected(null);
+      if (decision === 'approved') {
+        setNotice('Pemeriksaan disetujui. Periksa kembali paket ini, lalu gunakan tombol publikasi untuk membuat data kelas/siswa kanonis.');
+        await openDetail(selected.importId);
+      } else {
+        setNotice('Paket roster ditolak dan alasan penolakan tercatat.');
+        setSelected(null);
+      }
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyimpan keputusan.');
@@ -521,7 +545,17 @@ export function SchoolAdminRosterReviewPage() {
             {student.issues.length > 0 && <ul className="mt-2 list-disc pl-4 text-xs text-rose-700">{student.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
           </div>)}</div>
         </article>)}</div>
-        <button onClick={() => void saveCorrections()} disabled={working} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Simpan koreksi dan periksa ulang</button>
+        {selected.status === 'approved' && !selected.published && <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <strong className="text-sm text-amber-950">Pemeriksaan telah disetujui</strong>
+          <p className="mt-1 text-xs text-amber-900">Langkah berikutnya menerbitkan kelas dan profil roster siswa. Ini belum mengaktifkan akun, belum mengikat identitas siswa, dan belum membuka pengiriman tugas.</p>
+          <button onClick={() => void publishRoster()} disabled={working} className="mt-3 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">{working ? 'Menerbitkan...' : 'Terbitkan roster kanonis'}</button>
+        </div>}
+        {selected.published && <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <strong>Roster kanonis sudah diterbitkan</strong>
+          <p className="mt-1">{selected.published.classCount} kelas · {selected.published.studentCount} siswa.</p>
+          <p className="mt-1 text-xs">Akun siswa dan akses pengiriman tugas belum diaktifkan.</p>
+        </div>}
+        {selected.status === 'pending_review' && <button onClick={() => void saveCorrections()} disabled={working} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Simpan koreksi dan periksa ulang</button>}
         <label className="mt-4 block text-sm font-medium">Alasan penolakan (wajib jika menolak)
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Jelaskan data yang perlu diperbaiki..." />
         </label>
@@ -529,7 +563,7 @@ export function SchoolAdminRosterReviewPage() {
           <button onClick={() => void decide('approved')} disabled={working || !canApprove} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40">Setujui pemeriksaan</button>
           <button onClick={() => void decide('rejected')} disabled={working} className="rounded-xl border border-rose-300 px-4 py-3 text-sm font-semibold text-rose-700 disabled:opacity-40">Tolak paket roster</button>
         </div>
-        <p className="mt-3 text-xs text-slate-500">Setiap koreksi disimpan sebagai revisi dan dicatat pada audit log. Snapshot sumber awal tetap dipertahankan. Persetujuan belum membuat kelas/siswa kanonis dan tidak mengaktifkan akun.</p>
+        <p className="mt-3 text-xs text-slate-500">Setiap koreksi disimpan sebagai revisi dan dicatat pada audit log. Publikasi hanya membuat data kelas dan profil roster kanonis; aktivasi identitas siswa dan akses tugas tetap merupakan tahap keamanan terpisah.</p>
       </div>}
     </section>
   </PageShell>;
