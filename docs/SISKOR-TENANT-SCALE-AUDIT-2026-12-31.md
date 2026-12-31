@@ -69,3 +69,25 @@ Job tenant tersebut menjalankan TypeScript validation, unit tests tenant/storage
 - Putuskan model identitas final bagi guru/siswa yang tetap mudah digunakan dari ponsel tetapi dapat dipulihkan lintas perangkat.
 - Audit penggunaan memori, batas request, dan model hosting sebenarnya sebelum menetapkan parameter uji beban.
 - Jalankan integration test dua sekolah di lingkungan staging khusus setelah kredensial uji disediakan melalui secret manager (jangan commit token).
+
+
+## Pemeriksaan GAS lebih mendalam — temuan kritis
+
+### 11. Idempotensi perubahan nilai belum memiliki pemulihan PENDING
+Pada `sksUpdateTenantSubmissionGrade_`, sistem menambahkan baris `PENDING`, lalu mengubah kolom nilai, menulis audit, dan terakhir mengubah status menjadi `COMMITTED`. Jika eksekusi berhenti setelah perubahan nilai tetapi sebelum status COMMITTED, pengiriman ulang dengan requestId yang sama akan ditolak sebagai CONFLICT karena status masih PENDING. Belum terlihat prosedur rekonsiliasi yang menentukan apakah perubahan nilai sudah diterapkan dan melanjutkan commit dengan aman. Ini berisiko meninggalkan request menggantung dan perlu diperbaiki dengan state machine/recovery yang memeriksa kondisi aktual, bukan sekadar mengulang penulisan.
+
+### 12. ScriptLock GAS membuat semua perubahan nilai satu deployment saling mengantre
+Fungsi perubahan nilai menggunakan `LockService.getScriptLock()`. Kunci ini berada pada cakupan seluruh project script, bukan per sekolah atau per submission. Jadi perubahan nilai dari sekolah berbeda pun terserialisasi. Ini dapat menjadi hambatan throughput ketika banyak guru menyimpan nilai bersamaan. Jangan memperbesar timeout sebagai solusi; pindahkan operasi kritis ke penyimpanan transaksional yang mendukung konkurensi dan gunakan GAS sebagai adapter terbatas bila masih diperlukan.
+
+### 13. GAS tenant store membaca seluruh baris sheet untuk banyak pemeriksaan
+Helper `sksTenantRows_` membaca seluruh isi sheet ke memori lalu filter di Apps Script. Pada data yang membesar, pola ini memperlambat setiap permintaan dan meningkatkan konsumsi runtime. Spreadsheet tunggal dengan pencarian berulang bukan fondasi yang dapat diasumsikan melayani 5.000 pengguna serentak. Perlu batas ukuran, indeks/penyimpanan terstruktur, dan uji performa nyata; target skala harus dipindahkan ke backend/database yang dirancang untuk konkurensi.
+
+### 14. Batas klaim kesiapan GAS
+File GAS yang diperiksa menyebut beberapa fungsi masih additive/not wired, sementara router secure_v2 sudah memanggil fungsi tertentu. Kecocokan semua file yang saat ini berada di GAS SALINAN belum diverifikasi melalui runtime deployment khusus pengujian. Pemeriksaan sintaks JavaScript saja tidak cukup untuk membuktikan ketersediaan layanan Apps Script (PropertiesService, SpreadsheetApp, LockService, UrlFetchApp), struktur spreadsheet, atau respons HTTP/CORS.
+
+## Keputusan arsitektur yang disarankan sebelum implementasi skala
+- Jangan jadikan Google Sheets sebagai database transaksi utama untuk 5.000 pengguna serentak.
+- Pisahkan penerimaan jawaban (durable write) dari penilaian AI; acknowledgment hanya setelah data benar-benar tersimpan.
+- Gunakan Firestore/Cloud SQL atau storage transaksional sesuai kebutuhan, dengan server-side tenant scope, requestId idempotensi, conditional writes/transactions, dan worker queue yang klaim job-nya atomik.
+- Simpan file di object storage, bukan di RAM server atau sel spreadsheet; batasi ukuran total dan lakukan streaming/direct upload.
+- Pertahankan GAS hanya untuk kompatibilitas/migrasi terbatas, bukan sebagai jalur hot-path untuk semua kiriman massal.
