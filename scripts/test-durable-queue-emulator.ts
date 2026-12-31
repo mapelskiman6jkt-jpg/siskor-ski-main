@@ -36,7 +36,7 @@ async function main() {
     const owner = claimA ? workerA : workerB;
     const other = owner === workerA ? workerB : workerA;
     assert.equal(await heartbeatDurableJob({ uid, jobId: requestId, workerId: other, nowMs: 2_500 }), false);
-    assert.equal(await heartbeatDurableJob({ uid, jobId: requestId, workerId: owner, nowMs: 2_500 }), true);
+    assert.equal(await heartbeatDurableJob({ uid, jobId: requestId, workerId: owner, nowMs: 2_500, leaseMs: 5_000 }), true);
 
     const reclaimed = await claimDurableJob({ uid, jobId: requestId, workerId: other, nowMs: 8_000, leaseMs: 5_000 });
     assert.ok(reclaimed, 'lease kedaluwarsa harus bisa direbut worker lain');
