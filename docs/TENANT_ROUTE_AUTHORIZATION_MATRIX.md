@@ -8,7 +8,7 @@ Status: design/audit only. No route middleware was changed by this document.
 
 The current `requireAuth` middleware validates a Firebase ID token and derives `req.actorUid` from its decoded UID. That is identity authentication. A school-scoped endpoint must additionally resolve the active membership and school status from server-owned Firestore records, then enforce role and class assignment. A client-provided `schoolId`, `className`, `studentKey`, or role is never proof of permission.
 
-The current `requireTenantContext` and `requireTenantRole` helpers exist, but the route list below is not yet mounted behind them. Do not apply them globally until the legacy-to-school data compatibility layer is ready.
+The current `requireTenantContext` and `requireTenantRole` helpers exist. The school tenant invitation and roster-import review routes are mounted behind these checks; the legacy workspace, grading, rubric, roster and export routes remain UID-workspace scoped. Do not apply tenant middleware globally until the legacy-to-school data compatibility layer is ready.
 
 ## Current route inventory
 
@@ -46,6 +46,10 @@ All routes below are currently behind `requireAuth` except the health endpoint a
 | `GET /api/school-tenant/me` | Current membership | Authenticated user; returns only own membership and school metadata | Existing implementation |
 | `POST /api/school-tenant/invites`, `GET /api/school-tenant/invites`, `POST /api/school-tenant/invites/:inviteId/regenerate`, `POST /api/school-tenant/invites/:inviteId/revoke` | Manage invitations | Active school admin only; server-resolved school ID | Existing implementation checks school admin |
 | `POST /api/school-tenant/redeem` | Redeem invite | Authenticated user; token, invite status, school status, max uses validated transactionally | Existing implementation |
+| `POST /api/school-roster/preview` | Read-only roster validation preview | Active School Admin; school resolved from verified membership | Does not write canonical records |
+| `POST /api/school-roster/imports`, `GET /api/school-roster/imports`, `GET /api/school-roster/imports/:importId` | Create/list/read pending review snapshots | Active School Admin; import document scoped to server-resolved school | Snapshot only; no canonical roster writes |
+| `POST /api/school-roster/imports/:importId/corrections` | Correct class/student values in pending snapshot | Active School Admin; pending status; expected revision; server-side revalidation | Original preview and correction revisions retained in school-scoped history; audit logged |
+| `POST /api/school-roster/imports/:importId/decision` | Approve or reject roster review snapshot | Active School Admin; approval requires clean revalidated preview; rejection requires reason | Decision only; does not create canonical classes/students or activation codes |
 
 ## Student submission API that must be designed separately
 
