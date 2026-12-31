@@ -12,7 +12,7 @@ async function main() {
     uid, manifestId, requestId, assignmentId: 'assignment-123',
     schoolId: 'school-12345678',
     files: [{
-      objectKey: 'schools/school-12345678/submissions/sha256/example.pdf',
+      objectKey: `workspaces/${uid}/incoming/123e4567-e89b-42d3-a456-426614174000`,
       originalName: 'tugas.pdf', contentType: 'application/pdf',
       sizeBytes: 4096, sha256: 'a'.repeat(64),
     }],
@@ -41,6 +41,14 @@ async function main() {
     await assert.rejects(
       () => createGradingWorkManifest({ ...input, files: [{ ...input.files[0], objectKey: '../private/other.pdf' }] }),
       /Object key/
+    );
+    await assert.rejects(
+      () => createGradingWorkManifest({
+        ...input,
+        manifestId: 'manifest-cross-tenant-123',
+        files: [{ ...input.files[0], objectKey: 'workspaces/another-user-123456/incoming/123e4567-e89b-42d3-a456-426614174000' }],
+      }),
+      /ruang kerja pemilik/
     );
     await assert.rejects(
       () => createGradingWorkManifest({ ...input, manifestId, files: [{ ...input.files[0], sha256: 'f'.repeat(64) }] }),
