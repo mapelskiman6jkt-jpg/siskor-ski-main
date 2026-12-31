@@ -51,6 +51,14 @@ async function main() {
       /ruang kerja pemilik/
     );
     await assert.rejects(
+      () => createGradingWorkManifest({
+        ...input,
+        manifestId: 'manifest-nested-object-123',
+        files: [{ ...input.files[0], objectKey: `workspaces/${uid}/incoming/folder/123e4567-e89b-42d3-a456-426614174000` }],
+      }),
+      /format objek privat/
+    );
+    await assert.rejects(
       () => createGradingWorkManifest({ ...input, manifestId, files: [{ ...input.files[0], sha256: 'f'.repeat(64) }] }),
       /Manifest ID sudah digunakan/
     );
