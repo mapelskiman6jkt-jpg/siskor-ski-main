@@ -48,7 +48,7 @@ async function main() {
         manifestId: 'manifest-cross-tenant-123',
         files: [{ ...input.files[0], objectKey: 'workspaces/another-user-123456/incoming/123e4567-e89b-42d3-a456-426614174000' }],
       }),
-      /ruang kerja pemilik/
+      /format objek privat/
     );
     await assert.rejects(
       () => createGradingWorkManifest({
