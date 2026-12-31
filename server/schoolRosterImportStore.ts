@@ -106,7 +106,7 @@ export async function createPendingRosterImport(input: {
 export async function listPendingRosterImports(schoolId: string) {
   const snap = await getAdminFirestore()
     .collection('schools').doc(schoolId).collection('rosterImports')
-    .where('status', '==', 'pending_review')
+    .where('status', 'in', ['pending_review', 'approved', 'published', 'rejected'])
     .limit(100)
     .get();
 
