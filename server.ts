@@ -293,6 +293,30 @@ app.post(
   }
 );
 
+app.get('/api/school-roster/students/activation-candidates', requireTenantContext, requireTenantRole('school_admin'), async (req, res) => {
+  try {
+    const db = (await import('./server/firebaseAdmin.ts')).getAdminFirestore();
+    const snapshot = await db.collection('schools').doc(req.tenantContext!.schoolId)
+      .collection('students').where('status', '==', 'active').limit(500).get();
+    const data = snapshot.docs
+      .map((doc) => {
+        const row = doc.data();
+        return {
+          studentId: doc.id,
+          displayName: String(row.displayName || ''),
+          className: String(row.className || ''),
+          activationStatus: String(row.activationStatus || 'not_activated'),
+          identityStatus: String(row.identityStatus || 'manual_identity_verification_required'),
+        };
+      })
+      .filter((row) => row.activationStatus !== 'activated')
+      .sort((a, b) => a.className.localeCompare(b.className, 'id') || a.displayName.localeCompare(b.displayName, 'id'));
+    res.json({ ok: true, data });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err?.message || 'Gagal memuat daftar siswa untuk aktivasi.' });
+  }
+});
+
 app.post('/api/school-roster/students/:studentId/activation-code', requireTenantContext, requireTenantRole('school_admin'), async (req, res) => {
   try {
     const result = await issueStudentActivationCode({
