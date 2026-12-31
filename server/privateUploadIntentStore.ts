@@ -72,11 +72,10 @@ export async function createPrivateUploadIntentRecord(input: {
   try {
     intent = createObjectUploadIntent({
       uid: input.uid,
-      originalName,
       sizeBytes: input.sizeBytes,
       sha256: input.sha256,
       contentType: input.contentType,
-    } as Parameters<typeof createObjectUploadIntent>[0]);
+    });
   } catch (error) {
     const e = error as Error & { statusCode?: number };
     throw new PrivateUploadIntentError(e.message || 'Gagal membuat upload intent.', e.statusCode || 503);
