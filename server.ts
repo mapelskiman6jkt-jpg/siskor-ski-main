@@ -257,6 +257,7 @@ app.post(
         schoolId: req.tenantContext!.schoolId,
         actorUid: req.tenantContext!.uid,
         importId: req.params.importId,
+        expectedRevision: Number.isSafeInteger(req.body?.expectedRevision) ? req.body.expectedRevision : -1,
         rosters: req.body?.rosters,
       });
       res.json({ ok: true, data });
