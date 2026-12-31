@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import express, { type Express, type Request, type Response } from 'express';
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import { isSafeSchoolId, isTenantRole, isInviteRole, isGenericInviteRole, isInviteId } from './tenantValidation.ts';
+import { isSafeSchoolId, isTenantRole, isGenericInviteRole, isInviteId } from './tenantValidation.ts';
 
 type SchoolRole = 'school_admin' | 'teacher' | 'student';
 type ActorRequest = Request & { actorUid?: string; actorEmail?: string; actorIsVerifiedHuman?: boolean };
