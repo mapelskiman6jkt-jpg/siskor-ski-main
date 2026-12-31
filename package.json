@@ -19,7 +19,8 @@
     "test:verified-human-identity": "tsx scripts/test-verified-human-identity.ts",
     "test:school-roster-preview": "tsx scripts/test-school-roster-preview.ts",
     "test:school-roster-review-rules": "tsx scripts/test-school-roster-review-rules.ts",
-    "test:student-activation-guards": "tsx scripts/test-student-activation-guards.ts"
+    "test:student-activation-guards": "tsx scripts/test-student-activation-guards.ts",
+    "test:student-activation-emulator": "tsx scripts/test-student-activation-emulator.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
