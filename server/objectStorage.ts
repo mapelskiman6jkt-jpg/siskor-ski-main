@@ -36,6 +36,16 @@ function readConfig(): ObjectStorageConfig {
   return { endpoint: parsed.origin, bucket, accessKeyId, secretAccessKey, region };
 }
 
+function assertPrivateObjectKey(uid: string, objectKey: string): void {
+  const prefix = `workspaces/${uid}/incoming/`;
+  const objectId = typeof objectKey === 'string' && objectKey.startsWith(prefix)
+    ? objectKey.slice(prefix.length)
+    : '';
+  if (!SAFE_UID.test(uid) || !/^[a-f0-9-]{36}$/i.test(objectId)) {
+    throw new ObjectStorageError('Object key tidak berada dalam ruang kerja pemilik atau formatnya tidak valid.', 403);
+  }
+}
+
 function sha256(value: string | Buffer): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
@@ -121,10 +131,7 @@ export async function verifyPrivateObject(input: {
   expectedSha256: string;
   now?: Date;
 }): Promise<{ sizeBytes: number; sha256: string }> {
-  if (!SAFE_UID.test(input.uid) || !input.objectKey.startsWith(`workspaces/${input.uid}/incoming/`) ||
-      input.objectKey.includes('..') || input.objectKey.includes('\\')) {
-    throw new ObjectStorageError('Object key tidak berada dalam ruang kerja pemilik.', 403);
-  }
+  assertPrivateObjectKey(input.uid, input.objectKey);
   if (!Number.isSafeInteger(input.expectedSizeBytes) || input.expectedSizeBytes < 1 ||
       input.expectedSizeBytes > MAX_OBJECT_BYTES || !SHA256.test(input.expectedSha256)) {
     throw new ObjectStorageError('Metadata verifikasi file tidak valid.');
@@ -142,7 +149,7 @@ export async function verifyPrivateObject(input: {
   }
   if (!response.body) throw new ObjectStorageError('Penyimpanan tidak mengembalikan isi file.', 502);
   const reader = response.body.getReader();
-  const chunks: Buffer[] = [];
+  const digest = crypto.createHash('sha256');
   let totalBytes = 0;
   while (true) {
     const part = await reader.read();
@@ -152,19 +159,16 @@ export async function verifyPrivateObject(input: {
       await reader.cancel();
       throw new ObjectStorageError('Ukuran file yang tersimpan melewati batas atau tidak cocok.', 413);
     }
-    chunks.push(Buffer.from(part.value));
+    digest.update(part.value);
   }
   if (totalBytes !== input.expectedSizeBytes) throw new ObjectStorageError('Ukuran file yang tersimpan tidak cocok.', 409);
-  const actualHash = sha256(Buffer.concat(chunks, totalBytes));
+  const actualHash = digest.digest('hex');
   if (actualHash !== input.expectedSha256.toLowerCase()) throw new ObjectStorageError('Hash file yang tersimpan tidak cocok.', 409);
   return { sizeBytes: totalBytes, sha256: actualHash };
 }
 
 export function createPrivateObjectDownloadUrl(input: { uid: string; objectKey: string }): string {
-  if (!SAFE_UID.test(input.uid) || !input.objectKey.startsWith(`workspaces/${input.uid}/incoming/`) ||
-      input.objectKey.includes('..') || input.objectKey.includes('\\')) {
-    throw new ObjectStorageError('Object key tidak berada dalam ruang kerja pemilik.', 403);
-  }
+  assertPrivateObjectKey(input.uid, input.objectKey);
   return presign('GET', input.objectKey, 300);
 }
 
