@@ -52,7 +52,6 @@ import {
 import { preprocessFilesForPptx } from './pptxParser.ts';
 import { loadSingleRubric, validateRubricInput } from './rubricStore.ts';
 import {
-  clearSubmissionsForClasses,
   deleteGradingJobDoc,
   loadAllAssessments,
   loadAllRosters,
@@ -1624,6 +1623,14 @@ export async function enqueueAssignmentJobs(params: {
   const { uid, files, targetClassName, isSupplemental = false, replaceExisting = false, rubricId } =
     params;
 
+  // Replacement currently has no transactional staging/rollback. Reject it before
+  // parsing or queue creation rather than deleting valid submissions prematurely.
+  if (replaceExisting && !isSupplemental) {
+    throw new BadRequestError(
+      'Mode ganti tugas sementara dinonaktifkan untuk melindungi nilai lama. Gunakan proses penilaian biasa sampai penggantian atomik tersedia.'
+    );
+  }
+
   let rubricTitle: string | undefined;
   if (rubricId) {
     const rawRubric = await loadSingleRubric(uid, rubricId);
@@ -1635,13 +1642,6 @@ export async function enqueueAssignmentJobs(params: {
   const storedRosters = await loadAllRosters(uid);
   const rosters =
     params.rosters && params.rosters.length > 0 ? params.rosters : storedRosters;
-
-  if (replaceExisting && !isSupplemental) {
-    await clearSubmissionsForClasses(
-      uid,
-      targetClassName ? [targetClassName] : undefined
-    );
-  }
 
   const existingAssessments = await loadAllAssessments(uid);
   const nowWib = formatNowWIB();
