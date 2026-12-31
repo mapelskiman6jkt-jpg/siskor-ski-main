@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isSafeSchoolId, isTenantRole, isInviteRole, isInviteId } from '../server/tenantValidation.ts';
+import { isSafeSchoolId, isTenantRole, isInviteRole, isGenericInviteRole, isInviteId } from '../server/tenantValidation.ts';
 
 for (const valid of ['school_01', 'MAN6-JKT', 'tenant123', 'a']) {
   assert.equal(isSafeSchoolId(valid), true, `Expected safe school ID: ${valid}`);
@@ -18,6 +18,10 @@ for (const role of ['', 'admin', 'super_admin', 'Teacher', null, undefined, 1]) 
 for (const role of ['teacher', 'student']) {
   assert.equal(isInviteRole(role), true);
 }
+assert.equal(isGenericInviteRole('teacher'), true);
+assert.equal(isGenericInviteRole('student'), false);
+assert.equal(isGenericInviteRole('school_admin'), false);
+assert.equal(isGenericInviteRole(null), false);
 for (const role of ['school_admin', 'admin', '', null, undefined]) {
   assert.equal(isInviteRole(role), false);
 }
