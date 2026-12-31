@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import express, { type Express, type Request, type Response } from 'express';
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import { isSafeSchoolId, isTenantRole, isInviteRole, isInviteId } from './tenantValidation.ts';
+import { isSafeSchoolId, isTenantRole, isInviteRole, isGenericInviteRole, isInviteId } from './tenantValidation.ts';
 
 type SchoolRole = 'school_admin' | 'teacher' | 'student';
 type ActorRequest = Request & { actorUid?: string; actorEmail?: string; actorIsVerifiedHuman?: boolean };
@@ -71,8 +71,8 @@ export function registerSchoolTenantRoutes(app: Express) {
       const { schoolId, schoolName } = await requireSchoolAdmin(uid);
       const baseUrl = publicBaseUrl();
       const role = String(req.body?.role || '');
-      if (role !== 'teacher' && role !== 'student') {
-        res.status(400).json({ ok: false, error: 'Role undangan hanya boleh teacher atau student.' }); return;
+      if (!isGenericInviteRole(role)) {
+        res.status(400).json({ ok: false, error: 'Undangan umum hanya boleh untuk guru. Akun siswa wajib diaktifkan melalui pencocokan roster sekolah.' }); return;
       }
       const days = Math.floor(Math.min(30, Math.max(1, Number(req.body?.expiresInDays) || 7)));
       const maxUses = Math.floor(Math.min(5000, Math.max(1, Number(req.body?.maxUses) || 1)));
@@ -128,7 +128,7 @@ export function registerSchoolTenantRoutes(app: Express) {
         const old = snap.data()!;
         const storedSchoolId = typeof old.schoolId === 'string' ? old.schoolId.trim() : '';
         if (!isSafeSchoolId(storedSchoolId) || storedSchoolId !== schoolId) throw Object.assign(new Error('Undangan bukan milik sekolah Anda.'), { statusCode: 404 });
-        if (!isInviteRole(old.role)) throw Object.assign(new Error('Data peran undangan tidak valid.'), { statusCode: 400 });
+        if (!isGenericInviteRole(old.role)) throw Object.assign(new Error('Undangan siswa lama tidak dapat diperbarui melalui jalur undangan umum. Aktivasi siswa wajib melalui roster sekolah.'), { statusCode: 409 });
         if (old.status !== 'active' || typeof old.expiresAt?.toMillis !== 'function' || old.expiresAt.toMillis() <= now.toMillis()) {
           throw Object.assign(new Error('Undangan sudah tidak aktif atau kedaluwarsa.'), { statusCode: 409 });
         }
@@ -191,6 +191,9 @@ export function registerSchoolTenantRoutes(app: Express) {
         const inviteSchoolId = typeof invite.schoolId === 'string' ? invite.schoolId.trim() : '';
         if (!isSafeSchoolId(inviteSchoolId) || (invite.role !== 'teacher' && invite.role !== 'student')) {
           throw Object.assign(new Error('Data undangan tidak valid.'), { statusCode: 400 });
+        }
+        if (invite.role !== 'teacher') {
+          throw Object.assign(new Error('Undangan umum tidak dapat mengaktifkan akun siswa. Siswa harus dicocokkan dan diaktifkan melalui roster sekolah.'), { statusCode: 403 });
         }
         // Existing active members can safely retry the same join request after the
         // invite expires, is revoked, or reaches its use limit. No role is changed.
