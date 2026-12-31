@@ -16,6 +16,7 @@
     "test:tenant-storage-paths": "tsx scripts/test-tenant-storage-paths.ts",
     "test:tenant-validation": "tsx scripts/test-tenant-validation.ts",
     "test:student-identity-candidate": "tsx scripts/test-student-identity-candidate.ts",
+    "test:verified-human-identity": "tsx scripts/test-verified-human-identity.ts",
     "test:school-roster-preview": "tsx scripts/test-school-roster-preview.ts",
     "test:school-roster-review-rules": "tsx scripts/test-school-roster-review-rules.ts"
   },
