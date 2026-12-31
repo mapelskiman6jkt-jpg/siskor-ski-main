@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import type { SchoolRosterPreviewResult } from './schoolRosterImportPreview.ts';
+import { previewSchoolRosterImport, type SchoolRosterPreviewResult } from './schoolRosterImportPreview.ts';
 import { isRosterPreviewApprovable } from './schoolRosterReviewRules.ts';
 
 const MAX_PREVIEW_BYTES = 700 * 1024;
@@ -16,7 +16,7 @@ export class RosterImportRequestError extends Error {
 
 export interface PendingRosterImportResult {
   importId: string;
-  status: 'pending_review';
+  status: 'pending_review' | 'approved' | 'rejected';
   alreadyCreated: boolean;
   createdAt: string;
   summary: SchoolRosterPreviewResult['summary'];
@@ -67,7 +67,7 @@ export async function createPendingRosterImport(input: {
         : now.toDate().toISOString();
       return {
         importId,
-        status: 'pending_review',
+        status: old.status === 'approved' || old.status === 'rejected' ? old.status : 'pending_review',
         alreadyCreated: true,
         createdAt,
         summary: old.summary as SchoolRosterPreviewResult['summary'],
@@ -140,6 +140,75 @@ export async function getRosterImportDetail(schoolId: string, importId: string) 
     approval: data.approval || null,
     rejection: data.rejection || null,
   };
+}
+
+
+/**
+ * Revalidates School Admin corrections and updates only the pending review snapshot.
+ * The original source preview is retained on the first correction; canonical roster
+ * records, legacy workspaces, memberships and activation credentials are untouched.
+ */
+export async function correctPendingRosterImport(input: {
+  schoolId: string;
+  actorUid: string;
+  importId: string;
+  rosters: unknown;
+}) {
+  if (!IMPORT_ID_PATTERN.test(input.importId)) {
+    throw new RosterImportRequestError('ID impor tidak valid.', 400);
+  }
+  if (!Array.isArray(input.rosters) || input.rosters.length === 0 || input.rosters.length > 100) {
+    throw new RosterImportRequestError('Data koreksi harus berisi 1 sampai 100 kelas.', 400);
+  }
+  const preview = previewSchoolRosterImport(input.rosters);
+  if (preview.errors.length > 0) {
+    throw new RosterImportRequestError(preview.errors.join(' '), 400);
+  }
+  const serialized = JSON.stringify(preview);
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_PREVIEW_BYTES) {
+    throw new RosterImportRequestError('Hasil koreksi terlalu besar. Pecah roster menjadi beberapa paket.', 413);
+  }
+
+  const db = getAdminFirestore();
+  const importRef = db.collection('schools').doc(input.schoolId)
+    .collection('rosterImports').doc(input.importId);
+  const auditRef = db.collection('schools').doc(input.schoolId)
+    .collection('auditLogs').doc();
+  const payloadHash = hash(serialized);
+  const now = Timestamp.now();
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(importRef);
+    if (!snap.exists) throw new RosterImportRequestError('Paket impor tidak ditemukan pada sekolah ini.', 404);
+    const data = snap.data()!;
+    if (data.status !== 'pending_review') {
+      throw new RosterImportRequestError('Koreksi hanya dapat dilakukan selama paket masih menunggu pemeriksaan.', 409);
+    }
+    const revision = Number.isSafeInteger(data.correctionRevision) ? data.correctionRevision + 1 : 1;
+    const sourcePreview = data.sourcePreview || data.preview;
+    tx.update(importRef, {
+      sourcePreview,
+      preview,
+      summary: preview.summary,
+      payloadHash,
+      rowCount: preview.summary.studentCount,
+      classCount: preview.summary.classCount,
+      correctionRevision: revision,
+      lastCorrection: { correctedByUid: input.actorUid, correctedAt: now },
+      updatedAt: now,
+    });
+    tx.create(auditRef, {
+      eventType: 'school_roster_import_corrected',
+      actorUid: input.actorUid,
+      targetImportId: input.importId,
+      correctionRevision: revision,
+      beforePayloadHash: data.payloadHash || null,
+      afterPayloadHash: payloadHash,
+      createdAt: now,
+      effect: 'review_snapshot_only_no_canonical_roster_write',
+    });
+    return { importId: input.importId, status: 'pending_review', correctionRevision: revision, summary: preview.summary };
+  });
 }
 
 export async function decideRosterImport(input: {
