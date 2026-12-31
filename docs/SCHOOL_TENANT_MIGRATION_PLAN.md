@@ -94,3 +94,30 @@ I. Only after explicit owner approval, plan a reversible production migration wi
 - No GAS production URL invocation or deployment.
 - No production Firestore migration or rule changes.
 - No claim that 5,000 concurrent users are supported until staging load tests demonstrate it.
+
+
+## 9. Initial canonical roster publication added on the isolated branch
+
+The branch now includes an explicit School Admin action and backend endpoint:
+
+- `POST /api/school-roster/imports/:importId/publish`
+- Requires Firebase authentication, active school tenant context, and `school_admin` role.
+- Requires the roster import to be approved and pass the roster approval validator again on the server.
+- Creates school-scoped `classes` and `students` records in one Firestore transaction.
+- Uses deterministic class/student IDs; NIS-derived identity keys use HMAC with a server-only `SISKOR_STUDENT_IDENTITY_PEPPER` value (minimum 32 characters). Raw NIS is not copied into canonical student documents.
+- Requires the school to have no canonical class/student records yet. It refuses to merge or overwrite existing canonical rosters; later imports need a dedicated reviewed reconciliation workflow.
+- Enforces a conservative maximum of 350 total class + student records per initial atomic publication to remain below Firestore transaction write limits with room for metadata/audit writes.
+- Repeated publication of the same already-published import returns the existing publication result.
+- Records an audit event and marks the import `published` transactionally.
+- Does not create Firebase student accounts, issue activation codes, bind student UIDs, enable student routes, or modify legacy workspaces.
+
+### Operational configuration gate
+
+Before the endpoint can be used in a non-production staging environment, set `SISKOR_STUDENT_IDENTITY_PEPPER` in that environment's secret manager. Do not put it in source code, frontend variables, GitHub commits, or logs. If absent or too short, publication fails closed with HTTP 503.
+
+### Validation still required
+
+- CI TypeScript and frontend build for the latest commit.
+- Firestore Emulator or dedicated non-production Firebase integration tests for atomic publication, idempotent retry, rejection of non-approved imports, pre-existing canonical roster refusal, and School A/School B isolation.
+- A staging-only configuration check for the identity pepper.
+- Review of any Firestore composite indexes needed by roster-import listing.
