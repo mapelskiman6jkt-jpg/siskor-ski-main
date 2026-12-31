@@ -11,6 +11,7 @@ on:
       - "scripts/test-tenant-storage-paths.ts"
       - "scripts/test-tenant-validation.ts"
       - "scripts/test-student-identity-candidate.ts"
+      - "scripts/test-verified-human-identity.ts"
       - "scripts/test-school-roster-preview.ts"
       - "scripts/test-school-roster-review-rules.ts"
       - "package.json"
@@ -37,6 +38,8 @@ jobs:
         run: npm run test:tenant-validation
       - name: Student identity candidate unit tests
         run: npm run test:student-identity-candidate
+      - name: Verified human identity unit tests
+        run: npm run test:verified-human-identity
       - name: School roster read-only preview unit tests
         run: npm run test:school-roster-preview
       - name: School roster review rule tests
