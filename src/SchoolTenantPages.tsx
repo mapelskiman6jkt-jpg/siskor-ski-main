@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ensureAnonymousAuth } from './lib/firebaseClient';
+import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
 import { apiGetJson, apiPostJson } from './lib/apiClient';
 import * as XLSX from 'xlsx';
 
@@ -31,6 +31,8 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(true);
   const [done, setDone] = useState(false);
+  const [verifiedIdentity, setVerifiedIdentity] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -38,12 +40,38 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
     const inviteToken = params.get('token') || '';
     setToken(inviteToken);
     void ensureAnonymousAuth()
-      .then(() => setBusy(false))
+      .then((user) => {
+        setVerifiedIdentity(
+          user.emailVerified &&
+          user.providerData.some((provider) => provider.providerId === 'google.com')
+        );
+        setBusy(false);
+      })
       .catch((e: unknown) => {
         setError(e instanceof Error ? e.message : 'Sesi tidak dapat disiapkan. Muat ulang halaman.');
         setBusy(false);
       });
   }, []);
+
+  const connectGoogle = async () => {
+    setLinkingGoogle(true);
+    setError('');
+    try {
+      await linkCurrentWorkspaceToGoogle();
+      const user = await ensureAnonymousAuth();
+      setVerifiedIdentity(
+        user.emailVerified &&
+        user.providerData.some((provider) => provider.providerId === 'google.com')
+      );
+      if (!user.emailVerified) {
+        setError('Google terhubung, tetapi email belum terverifikasi. Verifikasi email lalu muat ulang halaman.');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menghubungkan akun Google.');
+    } finally {
+      setLinkingGoogle(false);
+    }
+  };
 
   const redeem = async () => {
     if (!token || !inviteId) {
@@ -77,10 +105,13 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
         <a className="mt-4 inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" href="/">Buka SISKOR-SKI</a>
       </div> : <>
         <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
-          {busy ? 'Menyiapkan sesi aman...' : token ? 'Undangan terdeteksi. Tekan tombol untuk mengonfirmasi keanggotaan.' : 'Token tidak ditemukan pada tautan ini. Minta administrator membuat atau membagikan ulang tautan undangan.'}
+          {busy ? 'Menyiapkan sesi...' : !token ? 'Token tidak ditemukan pada tautan ini. Minta administrator membuat atau membagikan ulang tautan undangan.' : verifiedIdentity ? 'Akun Google dengan email terverifikasi siap digunakan untuk bergabung.' : 'Undangan terdeteksi. Sebelum bergabung, hubungkan akun Google dengan email terverifikasi agar keanggotaan terikat pada identitas yang dapat dipulihkan.'}
         </div>
         <ErrorText value={error} />
-        <button disabled={busy || !token} onClick={() => void redeem()} className="mt-5 w-full rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+        {!verifiedIdentity && <button disabled={busy || linkingGoogle || !token} onClick={() => void connectGoogle()} className="mt-5 w-full rounded-xl border border-teal-700 px-4 py-3 font-semibold text-teal-800 disabled:opacity-50">
+          {linkingGoogle ? 'Menghubungkan Google...' : 'Hubungkan akun Google terverifikasi'}
+        </button>}
+        <button disabled={busy || !token || !verifiedIdentity} onClick={() => void redeem()} className="mt-3 w-full rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? 'Memproses...' : 'Konfirmasi dan gabung sekolah'}
         </button>
       </>}
