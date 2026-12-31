@@ -15,6 +15,14 @@ async function main() {
     access: process.env.OBJECT_STORAGE_ACCESS_KEY_ID,
     secret: process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY,
   };
+  delete process.env.OBJECT_STORAGE_ENDPOINT;
+  delete process.env.OBJECT_STORAGE_BUCKET;
+  delete process.env.OBJECT_STORAGE_ACCESS_KEY_ID;
+  delete process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY;
+  assert.throws(() => createObjectUploadIntent({
+    uid: 'firebase-user-123456789', sizeBytes: 1, sha256: 'a'.repeat(64), contentType: 'application/pdf',
+  }), (error: unknown) => error instanceof ObjectStorageError && error.statusCode === 503);
+
   process.env.OBJECT_STORAGE_ENDPOINT = 'https://account-id.r2.cloudflarestorage.com';
   process.env.OBJECT_STORAGE_BUCKET = 'siskor-private';
   process.env.OBJECT_STORAGE_ACCESS_KEY_ID = 'test-access-key';
