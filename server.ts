@@ -88,6 +88,7 @@ import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
 import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
+import { createPrivateUploadIntentRecord, finalizePrivateUploadIntent, PrivateUploadIntentError } from './server/privateUploadIntentStore.ts';
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
 import { getAdminFirestore } from './server/firebaseAdmin.ts';
@@ -468,6 +469,50 @@ app.get('/api/jobs', async (req, res) => {
     res.json(snapshot);
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat status antrean penilaian.' });
+  }
+});
+
+// Private object upload is a separate staged path. It does not yet enqueue grading.
+app.post('/api/uploads/intents', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const intent = await createPrivateUploadIntentRecord({
+      uid,
+      originalName: req.body?.originalName,
+      contentType: req.body?.contentType,
+      sizeBytes: req.body?.sizeBytes,
+      sha256: req.body?.sha256,
+    });
+    res.status(201).json(intent);
+  } catch (err: any) {
+    const status = err instanceof PrivateUploadIntentError ? err.statusCode : 500;
+    res.status(status).json({ error: err?.message || 'Gagal membuat izin unggah privat.' });
+  }
+});
+
+app.post('/api/uploads/finalize', async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    if (typeof req.body?.objectKey !== 'string') {
+      res.status(400).json({ error: 'Object key wajib diisi.' });
+      return;
+    }
+    const result = await finalizePrivateUploadIntent({ uid, objectKey: req.body.objectKey });
+    res.status(200).json({
+      status: 'finalized',
+      duplicate: result.duplicate,
+      file: {
+        objectKey: result.file.objectKey,
+        originalName: result.file.originalName,
+        contentType: result.file.contentType,
+        sizeBytes: result.file.sizeBytes,
+        sha256: result.file.sha256,
+        finalizedAtMs: result.file.finalizedAtMs,
+      },
+    });
+  } catch (err: any) {
+    const status = err instanceof PrivateUploadIntentError ? err.statusCode : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memfinalisasi unggahan privat.' });
   }
 });
 
