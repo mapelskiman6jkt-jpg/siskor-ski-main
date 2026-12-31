@@ -16,6 +16,8 @@ on:
       - "scripts/test-durable-queue-emulator.ts"
       - "server/durableQueueStore.ts"
       - "server/gradingWorkManifestStore.ts"
+      - "server/objectStorage.ts"
+      - "scripts/test-object-storage.ts"
       - "scripts/test-grading-work-manifest-emulator.ts"
       - "firebase.json"
       - "scripts/test-verified-human-identity.ts"
@@ -53,6 +55,8 @@ jobs:
         run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:durable-queue-emulator"
       - name: Grading work manifest Firestore Emulator integration tests
         run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:grading-work-manifest-emulator"
+      - name: Private object storage signing and integrity tests
+        run: npm run test:object-storage
       - name: Verified human identity unit tests
         run: npm run test:verified-human-identity
       - name: School roster read-only preview unit tests
