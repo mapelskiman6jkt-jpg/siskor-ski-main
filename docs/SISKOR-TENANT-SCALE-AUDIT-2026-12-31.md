@@ -47,3 +47,25 @@ Token undangan dibuat acak 32 byte, yang disimpan adalah SHA-256 hash, dan opera
 
 ## Status
 Tahap audit statis masih berjalan. Tidak ada klaim bahwa 5.000 concurrent users sudah didukung atau bahwa aplikasi siap dibagikan. Semua perubahan lanjutan tetap di branch kerja dan GAS salinan sampai pengujian serta persetujuan rilis.
+
+
+## Pemeriksaan lanjutan setelah audit awal
+
+### 8. Join page saat ini membuat sesi anonim, bukan memverifikasi identitas personal
+`SchoolJoinPage` memanggil `ensureAnonymousAuth()` sebelum redeem. Firebase Anonymous Auth memberi UID unik pada sesi/perangkat, tetapi tidak membuktikan nama, email, atau identitas siswa/guru. Ada helper untuk menautkan akun Google pada modul Firebase, tetapi halaman join belum meminta atau mewajibkan penautan tersebut. Karena itu, membership yang tercipta belum otomatis cocok dengan identitas pada roster sekolah. Sebelum mengaktifkan pengiriman tugas siswa, harus diputuskan dan diuji mekanisme pengikatan identitas (misalnya akun Google/email terverifikasi atau kode aktivasi roster yang sekali pakai). Jangan menjadikan nama/kelas yang diketik sendiri oleh browser sebagai bukti identitas.
+
+### 9. Batas unggah saat ini berpotensi menghabiskan memori
+`server.ts` menggunakan Multer `memoryStorage()`, dengan batas 100 MB per file dan sampai 100 file per request; parser JSON juga mengizinkan body 100 MB. Artinya batas teoritis payload unggahan per request sangat besar dan seluruh file masuk ke memori proses. Pola ini tidak aman diasumsikan untuk ribuan pengguna serentak. Sebelum load test, unggahan perlu dialihkan ke object storage atau streaming dengan batas ukuran total/request yang realistis, kuota per pengguna/sekolah, dan backpressure.
+
+### 10. Validasi otomatis branch sudah berjalan, tetapi belum menguji integrasi live
+Pada commit audit `9be5d1dad04582cad610a9489b2533b9a05063e7`, GitHub Actions melaporkan:
+- `Validate School Tenant Isolation`: success.
+- `Validate GAS identity diagnostic Pages`: success.
+
+Job tenant tersebut menjalankan TypeScript validation, unit tests tenant/storage/roster, dan frontend build sesuai workflow. Namun workflow tidak menjalankan `test:school-tenant-isolation` karena skrip itu membutuhkan URL server dan token akun uji. Jadi hasil CI hijau adalah bukti build dan unit test yang tercantum lulus, bukan bukti isolasi live dua sekolah atau beban 5.000 pengguna.
+
+### Tindakan tahap audit yang masih wajib
+- Audit seluruh route unggah dan grading untuk memastikan batas ukuran, otorisasi tenant, dan tidak menerima identitas sekolah/siswa dari klien.
+- Putuskan model identitas final bagi guru/siswa yang tetap mudah digunakan dari ponsel tetapi dapat dipulihkan lintas perangkat.
+- Audit penggunaan memori, batas request, dan model hosting sebenarnya sebelum menetapkan parameter uji beban.
+- Jalankan integration test dua sekolah di lingkungan staging khusus setelah kredensial uji disediakan melalui secret manager (jangan commit token).
