@@ -155,6 +155,7 @@ export async function correctPendingRosterImport(input: {
   schoolId: string;
   actorUid: string;
   importId: string;
+  expectedRevision: number;
   rosters: unknown;
 }) {
   if (!IMPORT_ID_PATTERN.test(input.importId)) {
@@ -189,7 +190,11 @@ export async function correctPendingRosterImport(input: {
     if (data.status !== 'pending_review') {
       throw new RosterImportRequestError('Koreksi hanya dapat dilakukan selama paket masih menunggu pemeriksaan.', 409);
     }
-    const revision = Number.isSafeInteger(data.correctionRevision) ? data.correctionRevision + 1 : 1;
+    const currentRevision = Number.isSafeInteger(data.correctionRevision) ? data.correctionRevision : 0;
+    if (input.expectedRevision !== currentRevision) {
+      throw new RosterImportRequestError('Paket telah dikoreksi oleh pemeriksa lain. Muat ulang data terbaru sebelum menyimpan.', 409);
+    }
+    const revision = currentRevision + 1;
     const revisionRef = history.doc('revision_' + String(revision).padStart(6, '0'));
     const sourceSnap = await tx.get(sourceHistoryRef);
     const revisionSnap = await tx.get(revisionRef);
