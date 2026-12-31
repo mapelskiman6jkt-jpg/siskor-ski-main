@@ -427,11 +427,11 @@ export function SchoolAdminRosterReviewPage() {
     try {
       const result = await apiPostJson<ApiEnvelope<{ correctionRevision: number }>>(
         '/api/school-roster/imports/' + encodeURIComponent(selected.importId) + '/corrections',
-        { rosters }
+        { rosters, expectedRevision: selected.correctionRevision || 0 }
       );
       if (!result.ok) throw new Error(result.error || 'Koreksi roster gagal disimpan.');
-      setNotice('Koreksi tersimpan dan diperiksa ulang oleh server. Riwayat revisi: ' + result.data.correctionRevision + '.');
       await openDetail(selected.importId);
+      setNotice('Koreksi tersimpan dan diperiksa ulang oleh server. Riwayat revisi: ' + result.data.correctionRevision + '.');
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyimpan koreksi roster.');
