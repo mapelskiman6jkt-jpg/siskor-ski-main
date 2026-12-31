@@ -91,3 +91,27 @@ File GAS yang diperiksa menyebut beberapa fungsi masih additive/not wired, semen
 - Gunakan Firestore/Cloud SQL atau storage transaksional sesuai kebutuhan, dengan server-side tenant scope, requestId idempotensi, conditional writes/transactions, dan worker queue yang klaim job-nya atomik.
 - Simpan file di object storage, bukan di RAM server atau sel spreadsheet; batasi ukuran total dan lakukan streaming/direct upload.
 - Pertahankan GAS hanya untuk kompatibilitas/migrasi terbatas, bukan sebagai jalur hot-path untuk semua kiriman massal.
+
+
+## Pemeriksaan antrean dan jalur unggah lebih rinci
+
+### 15. Job grading yang sedang berjalan tidak otomatis dilanjutkan setelah restart
+Pada pemulihan `getWorkspaceJobsSnapshot`, status tersimpan `running`, `queued`, atau `waiting_quota_reset` dinormalisasi menjadi `cancelled` dengan pesan bahwa sesi server sebelumnya dimulai ulang. Ini menjaga agar status tidak berpura-pura aktif, tetapi berarti job yang belum selesai tidak otomatis dipulihkan/dilanjutkan. Sebelum aplikasi digunakan serentak, perlu durable job state dan worker lease/claim yang dapat mengambil alih job kedaluwarsa dengan aman; hasil unit yang sudah tersimpan harus dihindari dari proses ganda.
+
+### 16. Rate limit dan guard grading per UID tidak dibagi antar-instance
+`authMiddleware.ts` memakai `Map` dan `Set` di memori proses. Jika aplikasi berjalan pada beberapa instance, setiap instance memiliki hitungan rate limit dan active grading lock sendiri. Ini tidak cukup sebagai pengaman global dan dapat menghasilkan batas yang berbeda antar-instance. Gunakan rate limiter/coordination bersama atau transaksi database dengan TTL/lease.
+
+### 17. Batas unggahan perlu dilihat sebagai batas per file, bukan kapasitas aman
+Multer menggunakan `memoryStorage()`, file hingga 100 MB, maksimal 100 file per request, serta body JSON/urlencoded 100 MB. Ini berpotensi membuat satu request besar menghabiskan memori, apalagi jika banyak request terjadi bersamaan. Implementasi berikutnya harus membatasi total byte per request dan per akun/sekolah, memakai streaming atau direct-to-object-storage upload, dan memindai/validasi berkas sebelum diproses.
+
+### 18. Jalur GAS belum layak menjadi jalur utama pengiriman massal
+GAS tenant module membaca Spreadsheet untuk menentukan membership, kelas, assignment, dan submission. Secure grade update memakai ScriptLock global. Ini cocok diperlakukan sebagai bridge/migrasi terbatas, bukan database transaksi dan antrean utama untuk beban ribuan pengguna. Penerimaan jawaban siswa harus ditangani layanan backend/database dengan konfirmasi durable, sedangkan GAS dapat dipertahankan sementara untuk kompatibilitas yang sudah diuji.
+
+## Implikasi terhadap definisi "tuntas"
+Aplikasi tidak dinyatakan tuntas hanya karena URL publik dapat dibuka atau CI build hijau. Kriteria tuntas mencakup:
+- Identitas pengguna terikat pada roster/membership yang diverifikasi.
+- Semua route baca/tulis penting tenant-scoped dan ada test negatif lintas sekolah.
+- Jawaban mendapat acknowledgment hanya setelah durable write berhasil; retry tidak menggandakan submission.
+- Job grading pulih setelah restart/worker mati dan tidak memproses hasil yang sama dua kali.
+- Upload tidak mengandalkan RAM besar dan memiliki batas total.
+- Uji beban staging membuktikan target yang disepakati dengan metrik dan tidak ada jawaban hilang/tertukar.
