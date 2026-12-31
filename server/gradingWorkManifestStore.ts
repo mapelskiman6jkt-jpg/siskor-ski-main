@@ -81,10 +81,61 @@ export async function createGradingWorkManifest(input: {
     throw new GradingManifestError('Manifest harus memiliki 1 sampai 20 snapshot.', 400);
   }
   input.files.forEach(validateFile);
-  const expectedObjectPrefix = `workspaces/${input.uid}/incoming/`;
+  const expectedObjectKeyPattern = new RegExp(
+    '^workspaces/' + input.uid.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  const expectedObjectPrefix = `workspaces/${input.uid}/incoming/`;
   for (const [index, file] of input.files.entries()) {
     if (!file.objectKey.startsWith(expectedObjectPrefix) || file.objectKey.length <= expectedObjectPrefix.length) {
       throw new GradingManifestError('Object key file ke-' + index + ' tidak berada dalam ruang kerja pemilik.', 403);
+    }
+  }') +
+      '/incoming/[a-f0-9-]{36}
+  input.snapshots.forEach(validateSnapshot);
+  const totalBytes = input.files.reduce((sum, file) => sum + file.sizeBytes, 0);
+  if (!Number.isSafeInteger(totalBytes) || totalBytes > 500 * 1024 * 1024) {
+    throw new GradingManifestError('Total ukuran manifest melebihi 500 MiB.', 413);
+  }
+  const base = {
+    manifestId: input.manifestId, uid: input.uid, ...(input.schoolId ? { schoolId: input.schoolId } : {}),
+    assignmentId: input.assignmentId, requestId: input.requestId,
+    files: input.files, snapshots: input.snapshots,
+  };
+  const serialized = canonicalHash(base);
+  if (Buffer.byteLength(serialized, 'utf8') > 700 * 1024) {
+    throw new GradingManifestError('Metadata manifest terlalu besar untuk satu dokumen Firestore.', 413);
+  }
+  const manifestHash = crypto.createHash('sha256').update(serialized).digest('hex');
+  const manifest: GradingWorkManifest = { ...base, createdAtMs: input.nowMs ?? Date.now(), manifestHash };
+  const ref = getAdminFirestore().doc(`workspaces/${input.uid}/gradingWorkManifests/${input.manifestId}`);
+  return getAdminFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists) {
+      const prior = snap.data() as GradingWorkManifest;
+      if (prior.manifestHash !== manifestHash || prior.requestId !== input.requestId) {
+        throw new GradingManifestError('Manifest ID sudah digunakan untuk data berbeda.', 409);
+      }
+      return { manifest: prior, duplicate: true };
+    }
+    tx.create(ref, manifest);
+    return { manifest, duplicate: false };
+  });
+}
+
+export async function getGradingWorkManifest(uid: string, manifestId: string): Promise<GradingWorkManifest | null> {
+  requiredId(uid, 'UID'); requiredId(manifestId, 'Manifest ID');
+  const snap = await getAdminFirestore().doc(`workspaces/${uid}/gradingWorkManifests/${manifestId}`).get();
+  if (!snap.exists) return null;
+  const manifest = snap.data() as GradingWorkManifest;
+  if (manifest.uid !== uid || manifest.manifestId !== manifestId) {
+    throw new GradingManifestError('Kepemilikan manifest tidak cocok.', 403);
+  }
+  return manifest;
+}
+,
+    'i'
+  );
+  for (const [index, file] of input.files.entries()) {
+    if (!expectedObjectKeyPattern.test(file.objectKey)) {
+      throw new GradingManifestError('Object key file ke-' + index + ' tidak sesuai format objek privat milik workspace.', 403);
     }
   }
   input.snapshots.forEach(validateSnapshot);
