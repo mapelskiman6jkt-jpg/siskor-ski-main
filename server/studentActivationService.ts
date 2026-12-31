@@ -53,8 +53,8 @@ export async function redeemStudentActivationCode(input: { uid: string; code: st
     const [school, student, membership] = await Promise.all([tx.get(schoolRef), tx.get(studentRef), tx.get(membershipRef)]);
     if (!school.exists || school.get('status') !== 'active') throw new StudentActivationError('Sekolah tidak aktif.', 403);
     if (!student.exists || student.get('activationStatus') !== 'code_issued' || student.get('activationCodeHash') !== codeHash) throw new StudentActivationError('Kode tidak lagi terikat pada data siswa aktif.', 409);
-    if (code.get('expiresAt')?.toMillis?.() <= now.toMillis() || student.get('activationCodeExpiresAt')?.toMillis?.() <= now.toMillis()) throw new StudentActivationError('Kode aktivasi kedaluwarsa. Minta kode baru kepada sekolah.', 410);
-    if (membership.exists && membership.get('status') === 'active') throw new StudentActivationError('Akun ini sudah menjadi anggota sekolah. Hubungi administrator jika perlu koreksi.', 409);
+    if (typeof code.get('expiresAt')?.toMillis !== 'function' || typeof student.get('activationCodeExpiresAt')?.toMillis !== 'function' || code.get('expiresAt').toMillis() <= now.toMillis() || student.get('activationCodeExpiresAt').toMillis() <= now.toMillis()) throw new StudentActivationError('Kode aktivasi kedaluwarsa. Minta kode baru kepada sekolah.', 410);
+    if (membership.exists) throw new StudentActivationError('Akun ini sudah memiliki catatan keanggotaan. Hubungi administrator untuk pemeriksaan resmi.', 409);
     if (student.get('uid')) throw new StudentActivationError('Data siswa sudah terikat pada akun lain.', 409);
     tx.update(codeRef, { status: 'redeemed', redeemedByUid: input.uid, redeemedAt: now });
     tx.update(studentRef, { uid: input.uid, activationStatus: 'activated', identityStatus: 'activated', activatedAt: now, activationCodeHash: '', activationCodeExpiresAt: null });
