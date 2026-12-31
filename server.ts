@@ -89,6 +89,7 @@ import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
+import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
 import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, correctPendingRosterImport, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
@@ -291,6 +292,31 @@ app.post(
     }
   }
 );
+
+app.post('/api/school-roster/students/:studentId/activation-code', requireTenantContext, requireTenantRole('school_admin'), async (req, res) => {
+  try {
+    const result = await issueStudentActivationCode({
+      schoolId: req.tenantContext!.schoolId, actorUid: req.tenantContext!.uid,
+      studentId: req.params.studentId, confirmRosterIdentity: req.body?.confirmRosterIdentity === true,
+    });
+    res.status(201).json({ ok: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof StudentActivationError ? err.statusCode : 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal menerbitkan kode aktivasi siswa.' });
+  }
+});
+app.post('/api/student-activation/redeem', async (req, res) => {
+  try {
+    if (req.actorIsVerifiedHuman !== true) {
+      res.status(403).json({ ok: false, error: 'Hubungkan akun Google dengan email terverifikasi sebelum aktivasi.' }); return;
+    }
+    const result = await redeemStudentActivationCode({ uid: req.actorUid!, code: String(req.body?.code || '') });
+    res.json({ ok: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof StudentActivationError ? err.statusCode : 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal mengaktifkan akun siswa.' });
+  }
+});
 
 app.post(
   '/api/school-roster/imports/:importId/decision',
