@@ -138,3 +138,12 @@ The branch now adds a fail-closed identity gate:
 This is an onboarding identity gate, not a complete student-to-roster binding mechanism. It does not prove that a Google account belongs to the student named on a roster. Student activation still requires a separately controlled, single-use roster matching process and must not be inferred from name/email alone.
 
 The CI workflow now runs the new identity validator test. No Firebase production or staging account was created or modified by these code changes.
+
+
+## 11. Pembatasan undangan umum dan aktivasi siswa
+
+Undangan umum berbasis tautan hanya boleh menerbitkan keanggotaan **guru**. Endpoint pembuatan undangan menolak role siswa; endpoint regenerasi menolak undangan siswa lama; endpoint redeem juga menolak undangan ber-role siswa meskipun token dan akun Google valid. Pilihan siswa pada panel School Admin dinonaktifkan sementara.
+
+Alasan: Google terverifikasi membuktikan kontrol atas akun Google, tetapi tidak membuktikan bahwa pemilik akun adalah siswa pada baris roster tertentu. Keanggotaan siswa harus menunggu proses pencocokan roster sekolah dan aktivasi satu kali yang terikat pada satu dokumen siswa. NIS unik saja juga belum cukup untuk menerbitkan kode aktivasi. Tidak ada akun siswa atau UID siswa yang otomatis dibuat oleh perubahan ini.
+
+Tes kebijakan generic invite ditambahkan pada `test-tenant-validation`. Aktivasi siswa tetap menjadi pekerjaan Tahap 3; pembatasan ini adalah pengamanan sementara agar tautan guru tidak dapat dipakai untuk mendaftarkan akun siswa secara keliru.
