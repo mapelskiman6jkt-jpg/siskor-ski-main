@@ -12,6 +12,8 @@ on:
       - "scripts/test-tenant-validation.ts"
       - "scripts/test-student-identity-candidate.ts"
       - "scripts/test-student-activation-guards.ts"
+      - "scripts/test-student-activation-emulator.ts"
+      - "firebase.json"
       - "scripts/test-verified-human-identity.ts"
       - "scripts/test-school-roster-preview.ts"
       - "scripts/test-school-roster-review-rules.ts"
@@ -41,6 +43,8 @@ jobs:
         run: npm run test:student-identity-candidate
       - name: Student activation code and expiry guard tests
         run: npm run test:student-activation-guards
+      - name: Student activation Firestore transaction integration tests
+        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:student-activation-emulator"
       - name: Verified human identity unit tests
         run: npm run test:verified-human-identity
       - name: School roster read-only preview unit tests
