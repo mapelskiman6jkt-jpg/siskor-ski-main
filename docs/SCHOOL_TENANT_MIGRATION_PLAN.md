@@ -1,0 +1,96 @@
+# SISKOR-SKI — School Tenant Migration Plan
+
+Status: design baseline for isolated development branch only.
+Branch: work/school-links-tenant-scale
+Production safety: no GAS production deployment, no main-branch changes, no live data migration.
+
+## 1. Current verified baseline
+
+- School invitation and membership records exist in Firestore.
+- Server resolves tenant context from authenticated Firebase UID and server-side membership; it does not accept schoolId/role from request parameters as authority.
+- School Admin roster import currently creates a pending review snapshot. Approval does not yet publish canonical class/student records.
+- School join currently starts with Firebase anonymous authentication; that is insufficient as the final proof of a real student/teacher identity.
+- Main application still contains a literal GAS production endpoint and a separate GAS request helper. It must not be used for write testing until endpoint isolation is fixed.
+- Existing legacy UID workspace routes remain in place and have not all been migrated to school tenant scope.
+
+## 2. Canonical Firestore model proposal
+
+All records are scoped below a school document or include a server-validated schoolId with composite query/index constraints.
+
+    schools/{schoolId}
+      profile: { name, status, createdAt, schemaVersion }
+      members/{uid}: { role, status, joinedAt, identityProvider, emailVerified }
+      classes/{classId}: { name, academicYear, status }
+      students/{studentId}: { rosterNumber, nisHash, displayName, classId, status, activationStatus }
+      assignments/{assignmentId}: { title, taskType, deadlineAt, deadlineTimezone, status, createdBy, rubricVersion }
+      submissions/{submissionId}: { studentId, assignmentId, requestId, status, objectPath, submittedAt, contentHash }
+      gradeResults/{submissionId}: { score, rubricBreakdown, evidenceRefs, graderVersion, reviewedAt }
+      auditLogs/{eventId}: { actorUid, action, targetType, targetId, createdAt }
+      idempotency/{requestId}: { actorUid, operation, payloadHash, resultRef, state, expiresAt }
+      gradingJobs/{jobId}: { state, leaseOwner, leaseUntil, attempts, nextAttemptAt, createdAt }
+
+The model is a proposal, not an instruction to migrate current production documents. Existing school membership and invite collection paths must be reconciled before implementation.
+
+## 3. Identity and roster activation
+
+1. School Admin uploads roster; server validates duplicate NIS/roster numbers and class membership.
+2. Admin reviews and approves a versioned snapshot.
+3. A separate publish action writes canonical class/student records idempotently and records the source import revision.
+4. Each student receives a one-time activation code or school-issued identity credential. Store only a hash of the code; expire it and mark it consumed in a Firestore transaction.
+5. Activation checks the student roster record, school, class, and status server-side. Do not trust a client-supplied name, class, NIS, or schoolId as proof.
+6. Where practical, link the activated identity to a verified Google account. Anonymous Firebase UID may be used only as a temporary session before activation, not as sufficient identity.
+7. Teacher membership must be created by a school admin invitation and must not permit role escalation or school switching from client input.
+
+## 4. Submission acceptance contract
+
+- Client generates a cryptographically random requestId once per logical submission and reuses it on retry.
+- Server derives UID and schoolId from verified token + active membership; derives studentId from the activated membership/roster.
+- Validate assignment belongs to same school and is open according to server time and the configured deadline policy.
+- Upload binary directly to private object storage using a short-lived signed upload URL; enforce per-file and per-assignment limits, content type checks, and checksum.
+- Finalize submission in a Firestore transaction: create idempotency record and submission record only if requestId is new; if same requestId and same payload hash, return the original receipt; if payload differs, return conflict.
+- Return success only after the database transaction is committed and the object is verified. Receipt includes submissionId, server timestamp, and durable status.
+- AI grading is asynchronous. Failure or quota exhaustion must not undo accepted submission.
+- Queue claim uses Firestore transaction or a managed durable queue; workers use leases, retry policy, dead-letter handling, and per-submission idempotency.
+- Keep original uploaded file immutable; corrections/re-submissions are new versioned records with explicit audit trail.
+
+## 5. Authorization rules
+
+- Client never chooses an authoritative schoolId, studentId, role, or teacher identity.
+- Every read/write query is constructed server-side with schoolId from tenant context.
+- School Admin may manage only their own school.
+- Teacher can access only assigned classes/assignments within their school.
+- Student can read eligible assignments and create/read only their own submissions.
+- Grade changes require teacher/admin role, assignment/class scope, expectedVersion, requestId, and audit record.
+- Cross-school access returns a generic not-found/forbidden response without disclosing another tenant's existence.
+- Firestore client rules remain default-deny while backend service-account access is used; do not loosen rules as a shortcut.
+
+## 6. Migration sequence and safety gates
+
+A. Inventory current collections/sheets and map old workspace UID records to schoolId only where ownership can be proven. Unknown ownership remains quarantined for manual review.
+B. Implement canonical roster publish in a staging project/namespace; do not mutate current live roster.
+C. Implement student activation and verified teacher membership.
+D. Implement school-scoped assignment CRUD and read paths.
+E. Implement durable submission upload/finalization and receipt.
+F. Implement grading queue and grade result paths.
+G. Add exports with tenant-scoped queries.
+H. Run School A/School B positive and negative tests, duplicate/retry tests, restart recovery tests, and audit-log verification.
+I. Only after explicit owner approval, plan a reversible production migration with backup, dry-run report, counts, checksum reconciliation, and rollback plan.
+
+## 7. Acceptance tests required before release
+
+- A student from School A cannot view School B assignment or submission even with guessed IDs.
+- A teacher from School A cannot grade School B submission.
+- A School Admin from A cannot list/regenerate/revoke B invitations.
+- Replaying same requestId and same payload returns same receipt and creates one submission.
+- Replaying same requestId with different payload is rejected.
+- Worker restart recovers expired lease and never duplicates a committed grade.
+- Upload interruption before finalize creates no accepted submission; retry can safely resume.
+- Accepted submission count equals durable submission count after load test; no cross-student or cross-school records.
+- Load test reports p50/p95/p99, throughput, error rate, queue drain time, and exact accepted/lost/duplicate counts.
+
+## 8. Non-goals for this stage
+
+- No main branch merge.
+- No GAS production URL invocation or deployment.
+- No production Firestore migration or rule changes.
+- No claim that 5,000 concurrent users are supported until staging load tests demonstrate it.
