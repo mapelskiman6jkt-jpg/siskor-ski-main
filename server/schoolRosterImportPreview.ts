@@ -113,7 +113,7 @@ export function previewSchoolRosterImport(input: unknown): SchoolRosterPreviewRe
     }
 
     const rawStudents = Array.isArray(record.students) ? record.students : [];
-    const normalizedRows = rawStudents.map((rawStudent, rowIndex) => {
+    const normalizedRows: SchoolRosterPreviewStudent[] = rawStudents.map((rawStudent, rowIndex) => {
       const issues: string[] = [];
       if (!rawStudent || typeof rawStudent !== 'object' || Array.isArray(rawStudent)) {
         return {
