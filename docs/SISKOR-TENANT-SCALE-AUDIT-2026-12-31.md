@@ -1,0 +1,49 @@
+# SISKOR-SKI — Audit Teknis Tenant & Kapasitas (31 Desember 2026)
+
+## Ruang lingkup
+Audit baca-saja terhadap branch `work/school-links-tenant-scale`. Tidak ada perubahan pada `main`, deployment, GAS produksi, atau data Firebase. Pemeriksaan ini bersifat statis; belum menjalankan aplikasi, Firebase integration test, Google Apps Script runtime test, atau load test.
+
+## Temuan yang sudah terkonfirmasi
+
+### 1. Fondasi undangan sekolah sudah ada di backend
+`server/schoolTenantService.ts` sudah menyediakan:
+- `GET /api/school-tenant/me` untuk mengambil sekolah dan peran dari membership server.
+- `POST/GET /api/school-tenant/invites` untuk membuat dan melihat undangan.
+- `POST /api/school-tenant/invites/:inviteId/regenerate` dan `.../revoke`.
+- `POST /api/school-tenant/redeem` untuk menautkan akun Firebase terautentikasi ke sekolah.
+
+Token undangan dibuat acak 32 byte, yang disimpan adalah SHA-256 hash, dan operasi buat/regenerasi/cabut dicatat pada audit log sekolah. Pembuatan dan redeem menggunakan transaksi Firestore. Admin diverifikasi dari dokumen `schoolMemberships/{uid}`, bukan dari `schoolId` yang dikirim klien. Redeem memeriksa sekolah aktif, masa berlaku, status, batas penggunaan, dan mencegah akun aktif berpindah ke sekolah lain.
+
+**Batasan yang perlu dituntaskan:** fitur yang ada adalah tautan undangan per peran (teacher/student), bukan bukti bahwa sudah ada halaman publik onboarding lengkap atau halaman administrasi School Admin yang terhubung. Endpoint backend saja belum berarti siswa/guru dapat memakai link dari UI.
+
+### 2. Middleware tenant tersedia, tetapi migrasi semua fitur belum terbukti
+`server/tenantContext.ts` menyelesaikan schoolId/role dari membership server dan menyediakan `requireTenantContext` serta `requireTenantRole`. Komentarnya secara eksplisit menyatakan hanya route yang dimigrasikan memakai konteks sekolah; route workspace UID lama dipertahankan sampai rencana migrasi storage diuji. Jadi tidak boleh menganggap semua route operasional sudah school-tenant scoped.
+
+### 3. Ada jalur frontend GAS lama yang berisiko tidak cocok dengan protokol secure_v2
+`src/lib/gasSecureClient.ts` mengirim `action: secure_v2`, `secureAction`, dan token sebagai field tingkat atas. Namun `src/App.tsx` masih memiliki helper sendiri yang mengirim `action`, `operation`, `idToken`, dan objek `payload`; file itu juga memuat URL GAS produksi yang ditulis langsung. Kedua protokol tidak sama. Sebelum publikasi, entrypoint dan jalur UI aktif harus dipastikan menggunakan satu klien yang benar; URL produksi tidak boleh tertanam dalam jalur pengujian.
+
+### 4. Antrean penilaian belum dapat disebut antrean terdistribusi
+`server/jobQueueManager.ts` menyimpan state antrean aktif dalam `Map` proses Node.js (`workspaceQueues`), sedangkan snapshot pekerjaan juga ditulis ke Firestore. Penyimpanan snapshot membantu pemulihan, tetapi Map, pump/worker, dan koordinasi proses tetap bersifat lokal pada satu proses. Belum ada bukti mekanisme klaim job atomik lintas beberapa instance/worker yang mencegah dua instance mengerjakan job sama. Ini harus diperiksa dan diperkuat sebelum klaim ketahanan multi-instance.
+
+### 5. Rate limit dan lock juga bersifat process-local
+`server/authMiddleware.ts` menyimpan bucket IP/UID dan active grading lock dalam `Map`/`Set` lokal proses. Batas ini tidak otomatis konsisten antar-instance. `server/workspaceStore.ts` juga memakai antrean Promise lokal untuk lock penulisan per kelas; ini bukan distributed lock. Untuk skala multi-instance, perlu desain transaksi/claim/versi di Firestore atau layanan koordinasi terdistribusi yang sesuai.
+
+### 6. Firestore client rules saat ini default-deny
+`firestore.rules` menolak semua operasi baca/tulis langsung dari klien. Ini konsisten dengan akses melalui backend tepercaya, tetapi backend harus selalu menegakkan tenant scope dan role pada setiap endpoint. Jangan membuka aturan klien secara luas sebagai jalan pintas.
+
+### 7. Uji isolasi yang ada belum membuktikan isolasi sekolah
+`scripts/test-tenant-isolation.ts` menguji pemisahan rubric antara dua UID workspace. Itu bukan pengujian School A vs School B, membership, invite token, admin role, atau akses silang dokumen sekolah. Diperlukan test suite khusus sekolah yang menguji baca/tulis/daftar/ubah/cabut undangan lintas sekolah.
+
+## Prioritas implementasi berikutnya
+
+1. Petakan entrypoint UI yang benar dan seluruh endpoint yang masih menggunakan workspace UID lama.
+2. Lengkapi halaman publik `/join/:inviteId` dan panel School Admin; sambungkan ke endpoint undangan, tanpa mempercayai schoolId/role dari browser.
+3. Tentukan model data kanonis sekolah untuk roster, tugas, kiriman, nilai, file, dan antrean; rencanakan migrasi kompatibel tanpa reset data.
+4. Buat penyimpanan kiriman jawaban yang durable dan idempotent: request ID unik, transaksi/conditional write, retry aman, status diterima/tersimpan/gagal yang jelas. Kiriman jawaban harus dipisahkan dari proses AI grading.
+5. Ubah job queue, worker claim, rate limit, dan koordinasi penulisan menjadi aman untuk multi-instance; snapshot saja tidak cukup.
+6. Tambahkan test otomatis School A/B untuk seluruh endpoint serta replay, duplicate, retry, konflik versi, dan kegagalan jaringan.
+7. Jalankan load test bertahap dan ukur p50/p95/p99, RPS, error, accepted-vs-persisted answers, duplikasi/hilang, backlog, serta waktu drain. Target 5.000 serentak hanya boleh dinyatakan tercapai bila hasil pengujian nyata memenuhi ambang yang ditetapkan.
+8. Setelah lulus, audit keamanan/backup/monitoring, dokumentasi deployment, dan persiapan rilis. Deployment tetap memerlukan otorisasi pemilik akun.
+
+## Status
+Tahap audit statis masih berjalan. Tidak ada klaim bahwa 5.000 concurrent users sudah didukung atau bahwa aplikasi siap dibagikan. Semua perubahan lanjutan tetap di branch kerja dan GAS salinan sampai pengujian serta persetujuan rilis.
