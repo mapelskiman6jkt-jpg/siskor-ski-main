@@ -147,3 +147,15 @@ Undangan umum berbasis tautan hanya boleh menerbitkan keanggotaan **guru**. Endp
 Alasan: Google terverifikasi membuktikan kontrol atas akun Google, tetapi tidak membuktikan bahwa pemilik akun adalah siswa pada baris roster tertentu. Keanggotaan siswa harus menunggu proses pencocokan roster sekolah dan aktivasi satu kali yang terikat pada satu dokumen siswa. NIS unik saja juga belum cukup untuk menerbitkan kode aktivasi. Tidak ada akun siswa atau UID siswa yang otomatis dibuat oleh perubahan ini.
 
 Tes kebijakan generic invite ditambahkan pada `test-tenant-validation`. Aktivasi siswa tetap menjadi pekerjaan Tahap 3; pembatasan ini adalah pengamanan sementara agar tautan guru tidak dapat dipakai untuk mendaftarkan akun siswa secara keliru.
+
+
+## 12. Aktivasi siswa berbasis roster (server-side gate)
+
+Implementasi awal menyediakan dua endpoint terproteksi:
+- School Admin aktif pada tenant-nya menerbitkan kode untuk satu `studentId` kanonis dengan konfirmasi eksplisit `confirmRosterIdentity=true`.
+- Kode acak 24-byte ditampilkan satu kali; yang disimpan sebagai identitas kode adalah SHA-256 hash. Masa berlaku 24 jam.
+- Penebusan hanya menerima akun Firebase Google terverifikasi. Transaksi Firestore mengunci status kode, sekolah, baris siswa, dan UID; kemudian mengubah status kode menjadi redeemed, mengikat UID pada dokumen siswa, membuat membership role student, serta mencatat audit.
+- Kode salah, kedaluwarsa, sudah dipakai, baris siswa tidak cocok, UID sudah terikat, atau akun sudah memiliki catatan membership akan ditolak.
+- NIS unik tidak otomatis menerbitkan kode. Konfirmasi School Admin adalah pernyataan rekonsiliasi manual terhadap identitas siswa.
+
+Batas yang masih terbuka: antarmuka admin untuk memilih siswa dan menampilkan kode satu kali, antarmuka siswa untuk memasukkan kode, serta pengujian integrasi Firestore terhadap race/replay dan pemisahan sekolah belum selesai. Endpoint belum boleh diperlakukan sebagai alur siap produksi sampai tes dan UI tersebut selesai.
