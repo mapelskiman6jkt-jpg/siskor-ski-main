@@ -131,6 +131,17 @@ export async function getRosterImportDetail(schoolId: string, importId: string) 
     .collection('schools').doc(schoolId).collection('rosterImports').doc(importId).get();
   if (!snap.exists) throw new RosterImportRequestError('Paket impor tidak ditemukan pada sekolah ini.', 404);
   const data = snap.data()!;
+  const historySnap = await snap.ref.collection('correctionHistory').get();
+  const correctionHistory = historySnap.docs
+    .map((doc) => ({ id: doc.id, ...doc.data() }))
+    .filter((entry: any) => entry.kind === 'corrected_preview')
+    .map((entry: any) => ({
+      revision: entry.revision,
+      correctedByUid: entry.correctedByUid,
+      correctedAt: typeof entry.correctedAt?.toDate === 'function' ? entry.correctedAt.toDate().toISOString() : null,
+      payloadHash: entry.payloadHash,
+    }))
+    .sort((a: any, b: any) => a.revision - b.revision);
   return {
     importId: snap.id,
     status: data.status,
@@ -140,6 +151,7 @@ export async function getRosterImportDetail(schoolId: string, importId: string) 
     preview: data.preview,
     correctionRevision: Number.isSafeInteger(data.correctionRevision) ? data.correctionRevision : 0,
     sourcePreviewAvailable: true,
+    correctionHistory,
     approval: data.approval || null,
     rejection: data.rejection || null,
   };
