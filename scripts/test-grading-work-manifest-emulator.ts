@@ -43,7 +43,7 @@ async function main() {
       /Object key/
     );
     await assert.rejects(
-      () => createGradingWorkManifest({ ...input, manifestId: 'manifest-conflict-123', files: [{ ...input.files[0], sha256: 'f'.repeat(64) }] }),
+      () => createGradingWorkManifest({ ...input, manifestId, files: [{ ...input.files[0], sha256: 'f'.repeat(64) }] }),
       /Manifest ID sudah digunakan/
     );
     await assert.rejects(
@@ -53,7 +53,6 @@ async function main() {
     console.log('PASS: immutable manifest, duplicate replay, payload conflict, tenant-scoped read, object-key traversal guard, file-size validation.');
   } finally {
     await ref.delete().catch(() => {});
-    await getAdminFirestore().doc(`workspaces/${uid}/gradingWorkManifests/manifest-conflict-123`).delete().catch(() => {});
     await getAdminFirestore().doc(`workspaces/${uid}/gradingWorkManifests/manifest-oversize-123`).delete().catch(() => {});
   }
 }
