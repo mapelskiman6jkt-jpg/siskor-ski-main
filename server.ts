@@ -90,6 +90,7 @@ import { requireTenantContext, requireTenantRole } from './server/tenantContext.
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
+import { getAdminFirestore } from './server/firebaseAdmin.ts';
 import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, correctPendingRosterImport, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
@@ -295,7 +296,7 @@ app.post(
 
 app.get('/api/school-roster/students/activation-candidates', requireTenantContext, requireTenantRole('school_admin'), async (req, res) => {
   try {
-    const db = (await import('./server/firebaseAdmin.ts')).getAdminFirestore();
+    const db = getAdminFirestore();
     const snapshot = await db.collection('schools').doc(req.tenantContext!.schoolId)
       .collection('students').where('status', '==', 'active').limit(500).get();
     const data = snapshot.docs
