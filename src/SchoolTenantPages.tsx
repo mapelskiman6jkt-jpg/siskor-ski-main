@@ -173,26 +173,6 @@ export function SchoolAdminInvitesPage() {
     }
   };
 
-  const saveForReview = async () => {
-    if (!preview || working) return;
-    setWorking(true); setError('');
-    try {
-      const result = await apiPostJson<{ ok: boolean; data?: PendingRosterImport; error?: string }>(
-        '/api/school-roster/imports',
-        { rosters: preview.classes.map((item) => ({
-          className: item.className,
-          students: item.students.map((student) => ({
-            no: student.no, name: student.name, ...(student.nis ? { nis: student.nis } : {})
-          }))
-        })), idempotencyKey }
-      );
-      if (!result.ok || !result.data) throw new Error(result.error || 'Paket pemeriksaan gagal disimpan.');
-      setSavedImport(result.data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal menyimpan paket pemeriksaan roster.');
-    } finally { setWorking(false); }
-  };
-
   return <PageShell>
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -597,6 +577,26 @@ export function SchoolAdminRosterPreviewPage() {
       setFileName(file.name);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal membaca atau memeriksa file roster.');
+    } finally { setWorking(false); }
+  };
+
+  const saveForReview = async () => {
+    if (!preview || working) return;
+    setWorking(true); setError('');
+    try {
+      const result = await apiPostJson<{ ok: boolean; data?: PendingRosterImport; error?: string }>(
+        '/api/school-roster/imports',
+        { rosters: preview.classes.map((item) => ({
+          className: item.className,
+          students: item.students.map((student) => ({
+            no: student.no, name: student.name, ...(student.nis ? { nis: student.nis } : {})
+          }))
+        })), idempotencyKey }
+      );
+      if (!result.ok || !result.data) throw new Error(result.error || 'Paket pemeriksaan gagal disimpan.');
+      setSavedImport(result.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menyimpan paket pemeriksaan roster.');
     } finally { setWorking(false); }
   };
 
