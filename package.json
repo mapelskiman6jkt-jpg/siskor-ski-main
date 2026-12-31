@@ -22,7 +22,8 @@
     "test:student-activation-guards": "tsx scripts/test-student-activation-guards.ts",
     "test:student-activation-emulator": "tsx scripts/test-student-activation-emulator.ts",
     "test:durable-queue-emulator": "tsx scripts/test-durable-queue-emulator.ts",
-    "test:grading-work-manifest-emulator": "tsx scripts/test-grading-work-manifest-emulator.ts"
+    "test:grading-work-manifest-emulator": "tsx scripts/test-grading-work-manifest-emulator.ts",
+    "test:object-storage": "tsx scripts/test-object-storage.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
