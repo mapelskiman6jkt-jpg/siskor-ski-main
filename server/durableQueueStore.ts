@@ -72,9 +72,12 @@ export async function enqueueDurableJob(input: {
   return getAdminFirestore().runTransaction(async (tx) => {
     const [requestSnap, jobSnap] = await Promise.all([tx.get(request), tx.get(job)]);
     if (requestSnap.exists || jobSnap.exists) {
-      const prior = (jobSnap.data() || {}) as DurableQueueJob;
-      const priorHash = String(requestSnap.data()?.payloadHash || prior.payloadHash || '');
-      if (priorHash !== input.payloadHash) {
+      if (!requestSnap.exists || !jobSnap.exists) {
+        throw new DurableQueueError('Catatan idempotensi dan job tidak sinkron; perlu pemeriksaan operator.', 500);
+      }
+      const prior = jobSnap.data() as DurableQueueJob;
+      const priorHash = String(requestSnap.data()?.payloadHash || '');
+      if (priorHash !== input.payloadHash.toLowerCase() || prior.payloadHash !== input.payloadHash.toLowerCase()) {
         throw new DurableQueueError('Request ID sudah dipakai untuk payload berbeda.', 409);
       }
       return { job: prior, duplicate: true };
