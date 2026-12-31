@@ -18,3 +18,8 @@ export function isInviteId(value: unknown): value is string {
 export function isTenantRole(value: unknown): value is TenantRole {
   return typeof value === 'string' && VALID_ROLES.has(value as TenantRole);
 }
+
+/** Generic invite links are teacher-only; students require roster-bound activation. */
+export function isGenericInviteRole(value: unknown): value is 'teacher' {
+  return value === 'teacher';
+}
