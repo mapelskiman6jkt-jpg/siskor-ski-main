@@ -157,7 +157,7 @@ export async function verifyPrivateObject(input: {
   if (totalBytes !== input.expectedSizeBytes) throw new ObjectStorageError('Ukuran file yang tersimpan tidak cocok.', 409);
   const actualHash = sha256(Buffer.concat(chunks, totalBytes));
   if (actualHash !== input.expectedSha256.toLowerCase()) throw new ObjectStorageError('Hash file yang tersimpan tidak cocok.', 409);
-  return { sizeBytes: bytes.length, sha256: actualHash };
+  return { sizeBytes: totalBytes, sha256: actualHash };
 }
 
 export function createPrivateObjectDownloadUrl(input: { uid: string; objectKey: string }): string {
