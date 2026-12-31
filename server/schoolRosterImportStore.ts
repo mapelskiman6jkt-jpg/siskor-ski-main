@@ -155,6 +155,7 @@ export async function getRosterImportDetail(schoolId: string, importId: string) 
     correctionHistory,
     approval: data.approval || null,
     rejection: data.rejection || null,
+    published: data.published || null,
   };
 }
 
