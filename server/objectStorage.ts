@@ -30,7 +30,7 @@ function readConfig(): ObjectStorageConfig {
   }
   let parsed: URL;
   try { parsed = new URL(endpoint); } catch { throw new ObjectStorageError('Endpoint penyimpanan tidak valid.', 503); }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || (parsed.pathname !== '/' && parsed.pathname !== '')) {
     throw new ObjectStorageError('Endpoint penyimpanan harus URL HTTPS yang valid.', 503);
   }
   return { endpoint: parsed.origin, bucket, accessKeyId, secretAccessKey, region };
@@ -132,13 +132,30 @@ export async function verifyPrivateObject(input: {
   const response = await fetch(presign('GET', input.objectKey, 300, input.now));
   if (!response.ok) throw new ObjectStorageError('File belum tersedia atau tidak dapat dibaca dari penyimpanan.', 409);
   const declaredLength = Number(response.headers.get('content-length') || 0);
+  if (declaredLength > MAX_OBJECT_BYTES) {
+    await response.body?.cancel();
+    throw new ObjectStorageError('File tersimpan melewati batas 100 MiB.', 413);
+  }
   if (declaredLength && declaredLength !== input.expectedSizeBytes) {
     await response.body?.cancel();
     throw new ObjectStorageError('Ukuran file yang tersimpan tidak cocok.', 409);
   }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length !== input.expectedSizeBytes) throw new ObjectStorageError('Ukuran file yang tersimpan tidak cocok.', 409);
-  const actualHash = sha256(bytes);
+  if (!response.body) throw new ObjectStorageError('Penyimpanan tidak mengembalikan isi file.', 502);
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    totalBytes += part.value.byteLength;
+    if (totalBytes > MAX_OBJECT_BYTES || totalBytes > input.expectedSizeBytes) {
+      await reader.cancel();
+      throw new ObjectStorageError('Ukuran file yang tersimpan melewati batas atau tidak cocok.', 413);
+    }
+    chunks.push(Buffer.from(part.value));
+  }
+  if (totalBytes !== input.expectedSizeBytes) throw new ObjectStorageError('Ukuran file yang tersimpan tidak cocok.', 409);
+  const actualHash = sha256(Buffer.concat(chunks, totalBytes));
   if (actualHash !== input.expectedSha256.toLowerCase()) throw new ObjectStorageError('Hash file yang tersimpan tidak cocok.', 409);
   return { sizeBytes: bytes.length, sha256: actualHash };
 }
