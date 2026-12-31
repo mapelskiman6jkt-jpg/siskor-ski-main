@@ -64,6 +64,13 @@ async function main() {
     }
 
     assert.throws(() => createPrivateObjectKey(uid, '../escape'), ObjectStorageError);
+    const nestedObjectKey = intent.objectKey + '/nested';
+    assert.throws(() => createPrivateObjectDownloadUrl({
+      uid, objectKey: nestedObjectKey,
+    }), /ruang kerja pemilik/);
+    await assert.rejects(() => verifyPrivateObject({
+      uid, objectKey: nestedObjectKey, expectedSizeBytes: bytes.length, expectedSha256: hash, now,
+    }), /ruang kerja pemilik/);
     assert.throws(() => createPrivateObjectDownloadUrl({
       uid: 'another-user-123456', objectKey: intent.objectKey,
     }), /ruang kerja pemilik/);
