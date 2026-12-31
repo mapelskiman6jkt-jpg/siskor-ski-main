@@ -2,7 +2,6 @@ import { getAdminFirestore } from './firebaseAdmin.ts';
 import {
   createObjectUploadIntent,
   verifyPrivateObject,
-  type ObjectStorageError,
 } from './objectStorage.ts';
 
 export interface PrivateUploadIntentRecord {
