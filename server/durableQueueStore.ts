@@ -63,6 +63,10 @@ export async function enqueueDurableJob(input: {
   if (!input.payload || typeof input.payload !== 'object' || Array.isArray(input.payload)) {
     throw new DurableQueueError('Payload harus berupa objek.', 400);
   }
+  const computedPayloadHash = sha256QueuePayload(input.payload);
+  if (computedPayloadHash !== input.payloadHash.toLowerCase()) {
+    throw new DurableQueueError('Hash payload tidak cocok dengan isi payload.', 400);
+  }
   const maxAttempts = input.maxAttempts ?? 5;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) {
     throw new DurableQueueError('maxAttempts harus antara 1 dan 20.', 400);
@@ -194,6 +198,27 @@ export async function failDurableJob(input: {
   });
 }
 
+function canonicalJson(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new DurableQueueError('Payload hanya boleh berisi angka JSON yang valid.', 400);
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  if (typeof value === 'object') {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new DurableQueueError('Payload harus berupa objek JSON biasa.', 400);
+    }
+    const record = value as Record<string, unknown>;
+    return '{' + Object.keys(record).sort().map((key) =>
+      JSON.stringify(key) + ':' + canonicalJson(record[key])
+    ).join(',') + '}';
+  }
+  throw new DurableQueueError('Payload hanya boleh berisi nilai JSON.', 400);
+}
+
 export function sha256QueuePayload(value: unknown): string {
-  return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  return crypto.createHash('sha256').update(canonicalJson(value)).digest('hex');
 }
