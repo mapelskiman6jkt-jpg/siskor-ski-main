@@ -88,6 +88,7 @@ import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
 import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
+import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, correctPendingRosterImport, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
@@ -264,6 +265,29 @@ app.post(
     } catch (err: any) {
       const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
       res.status(status).json({ ok: false, error: err?.message || 'Gagal menyimpan koreksi roster.' });
+    }
+  }
+);
+
+
+
+// Publish the first approved roster into canonical school-scoped records.
+// This is deliberately separate from approval and never creates student accounts.
+app.post(
+  '/api/school-roster/imports/:importId/publish',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const result = await publishApprovedRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        importId: req.params.importId,
+      });
+      res.status(result.alreadyPublished ? 200 : 201).json({ ok: true, data: result });
+    } catch (err: any) {
+      const status = err instanceof RosterPublishError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menerbitkan roster sekolah.' });
     }
   }
 );
