@@ -352,6 +352,7 @@ type RosterImportDetail = RosterImportListItem & {
   approval: { approvedByUid: string; approvedAt: string } | null;
   rejection: { rejectedByUid: string; rejectedAt: string; reason: string } | null;
   correctionRevision?: number;
+  correctionHistory?: Array<{ revision: number; correctedByUid: string; correctedAt: string | null; payloadHash: string }>;
 };
 
 export function SchoolAdminRosterReviewPage() {
@@ -505,6 +506,13 @@ export function SchoolAdminRosterReviewPage() {
         <h2 className="text-lg font-bold">Detail dan koreksi paket</h2>
         <p className="mt-1 break-all text-xs text-slate-500">ID: {selected.importId}</p>
         <p className="mt-1 text-xs text-slate-500">Revisi koreksi tersimpan: {selected.correctionRevision || 0}</p>
+        {selected.correctionHistory && selected.correctionHistory.length > 0 && <div className="mt-3 rounded-lg border border-slate-200 p-3">
+          <h3 className="text-sm font-semibold">Riwayat koreksi</h3>
+          <ol className="mt-2 space-y-2">{selected.correctionHistory.map((entry) => <li key={entry.revision} className="border-l-2 border-teal-300 pl-3 text-xs">
+            <strong>Revisi {entry.revision}</strong> · {entry.correctedAt ? new Date(entry.correctedAt).toLocaleString('id-ID') : 'Waktu tidak tersedia'}
+            <span className="block break-all text-slate-500">Pemeriksa UID: {entry.correctedByUid}</span>
+          </li>)}</ol>
+        </div>}
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3 text-sm">Kelas<strong className="block text-xl">{selected.preview.summary.classCount}</strong></div>
           <div className="rounded-lg bg-slate-50 p-3 text-sm">Siswa<strong className="block text-xl">{selected.preview.summary.studentCount}</strong></div>
