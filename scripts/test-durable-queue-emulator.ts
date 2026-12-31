@@ -16,6 +16,11 @@ async function main() {
   const payload = { assignmentId: 'assignment-1', objectKey: 'private/test/file.pdf' };
   const hash = sha256QueuePayload(payload);
   const resultHash = 'a'.repeat(64);
+  assert.equal(
+    sha256QueuePayload({ beta: 2, alpha: 1 }),
+    sha256QueuePayload({ alpha: 1, beta: 2 }),
+    'hash payload harus stabil meskipun urutan properti objek berbeda'
+  );
   const jobRef = db.doc(`workspaces/${uid}/durableGradingQueue/${requestId}`);
   const requestRef = db.doc(`workspaces/${uid}/durableQueueRequests/${requestId}`);
   try {
@@ -23,6 +28,10 @@ async function main() {
     assert.equal(first.duplicate, false);
     const retry = await enqueueDurableJob({ uid, requestId, payloadHash: hash, payload, nowMs: 1_001 });
     assert.equal(retry.duplicate, true);
+    await assert.rejects(
+      () => enqueueDurableJob({ uid, requestId, payloadHash: hash, payload: { changed: true } }),
+      /Hash payload tidak cocok/
+    );
     await assert.rejects(
       () => enqueueDurableJob({ uid, requestId, payloadHash: sha256QueuePayload({ changed: true }), payload: { changed: true } }),
       /payload berbeda/
@@ -58,7 +67,7 @@ async function main() {
     assert.equal(await claimDurableJob({ uid, jobId: retryId, workerId: workerB, nowMs: 11_099 }), null);
     assert.ok(await claimDurableJob({ uid, jobId: retryId, workerId: workerB, nowMs: 11_100 }));
 
-    console.log('PASS: idempotent enqueue, payload conflict, single atomic claim, heartbeat ownership, expired lease recovery, stale worker rejection, idempotent completion, retry backoff.');
+    console.log('PASS: idempotent enqueue, canonical payload hash, hash integrity, payload conflict, single atomic claim, heartbeat ownership, expired lease recovery, stale worker rejection, idempotent completion, retry backoff.');
   } finally {
     await Promise.all([jobRef.delete().catch(() => {}), requestRef.delete().catch(() => {})]);
     const retrySnap = await db.collection(`workspaces/${uid}/durableGradingQueue`).get();
