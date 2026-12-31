@@ -112,15 +112,18 @@ The pending import API has not yet been exercised against a non-production Fireb
 The branch now includes:
 - A School Admin review page at `/school-admin/roster-review` with a list of pending imports and a detail view.
 - Tenant-scoped detail retrieval at `GET /api/school-roster/imports/:importId`; the school ID is resolved from the authenticated membership, never accepted from the browser.
+- Inline correction of class name, student number, student name, and NIS/NISN. Corrections are revalidated server-side through the same roster preview validator; approval remains blocked until all conflicts and invalid rows are resolved.
+- Correction endpoint `POST /api/school-roster/imports/:importId/corrections` is School Admin-only, school-scoped, pending-status-only, and requires the expected revision to prevent stale concurrent edits.
+- The original source preview and every corrected revision are retained in the import's `correctionHistory` subcollection as separate bounded documents; the active import document stores only the latest preview. Each correction also writes an audit event with actor UID, revision, and before/after payload hashes.
 - Transactional decision endpoint at `POST /api/school-roster/imports/:importId/decision`.
 - Approval is allowed only when every class and student is clean: no invalid rows, duplicate student numbers, duplicate NIS (including duplicates across different classes/sheets), or `needs_review` flags.
 - Rejection requires a reason (minimum five characters).
 - The decision and actor UID are recorded in the school's audit log. A second decision attempt is rejected as a conflict.
 - Approval changes only the import's review status. It does not create canonical classes/student profiles or issue activation codes.
 
-A unit-test gate now covers clean roster approval, duplicate NIS within/across classes, duplicate student numbers, invalid student rows, and missing preview data.
+Unit tests cover clean roster approval, duplicate NIS within/across classes, duplicate student numbers, invalid student rows, missing preview data, and a corrected roster passing the same approval gate.
 
-**Still outstanding in this phase:** editable correction workflow and end-to-end Firestore transaction tests against a non-production Firebase project. The current page can inspect and approve clean imports or reject with a reason; it does not yet edit problematic rows in place.
+**Still outstanding in this phase:** end-to-end Firestore transaction tests against a non-production Firebase project, plus runtime TypeScript/build validation. No canonical classes/student profiles, student accounts, activation codes, or student submission links are created by this correction workflow.
 
 ## 10. Explicit non-goals in this phase
 
