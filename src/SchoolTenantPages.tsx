@@ -211,14 +211,14 @@ export function SchoolAdminInvitesPage() {
         <div className="flex flex-wrap gap-3"><a href="/school-admin/roster-review" className="text-sm font-medium text-teal-700 underline">Periksa roster</a><a href="/school-admin/roster-preview" className="text-sm font-medium text-teal-700 underline">Pratinjau roster</a><a href="/" className="text-sm font-medium text-teal-700 underline">Halaman utama</a></div>
       </div>
       <h1 className="mt-4 text-2xl font-bold">Kelola tautan pendaftaran</h1>
-      <p className="mt-2 text-sm text-slate-600">Tautan hanya dapat dikelola oleh School Admin aktif. Setiap undangan memiliki peran, masa berlaku, dan batas penggunaan.</p>
+      <p className="mt-2 text-sm text-slate-600">Tautan undangan umum saat ini hanya untuk guru. Akun siswa akan diaktifkan melalui pencocokan roster agar tidak salah terikat ke data siswa lain.</p>
       {me && <div className="mt-5 rounded-xl bg-slate-50 p-4"><div className="text-xs font-medium uppercase tracking-wide text-slate-500">Sekolah aktif</div><div className="mt-1 font-semibold">{me.schoolName}</div><div className="text-xs text-slate-500">Peran: School Admin</div></div>}
       <ErrorText value={error} />
       {notice && <div role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
       <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-3">
         <label className="text-sm font-medium">Peran undangan
           <select value={role} onChange={e => setRole(e.target.value as 'teacher' | 'student')} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5">
-            <option value="teacher">Guru</option><option value="student">Siswa</option>
+            <option value="teacher">Guru</option><option value="student" disabled>Siswa — menunggu aktivasi berbasis roster</option>
           </select>
         </label>
         <label className="text-sm font-medium">Berlaku (hari)
