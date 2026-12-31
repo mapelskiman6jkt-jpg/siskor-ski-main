@@ -33,3 +33,21 @@ if (isRosterPreviewApprovable(invalid)) throw new Error('Invalid student rows mu
 
 if (isRosterPreviewApprovable(undefined)) throw new Error('Missing preview must never be approvable.');
 console.log('School roster review rule tests passed.');
+
+const needsCorrection = previewSchoolRosterImport([{
+  className: 'X IPA 1',
+  students: [
+    { no: 1, name: 'Siswa Satu', nis: '00123' },
+    { no: 2, name: 'Siswa Dua', nis: '00123' },
+  ],
+}]);
+if (isRosterPreviewApprovable(needsCorrection)) throw new Error('The original duplicate-NIS preview must not be approvable.');
+const corrected = previewSchoolRosterImport([{
+  className: 'X IPA 1',
+  students: [
+    { no: 1, name: 'Siswa Satu', nis: '00123' },
+    { no: 2, name: 'Siswa Dua', nis: '00456' },
+  ],
+}]);
+if (!isRosterPreviewApprovable(corrected)) throw new Error('A corrected clean roster should pass the approval gate.');
+if (corrected.classes[0]?.students[1]?.nis !== '00456') throw new Error('Corrected NIS value must be reflected in the revalidated preview.');
