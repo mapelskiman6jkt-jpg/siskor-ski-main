@@ -5,7 +5,7 @@ import { getAdminFirestore } from './firebaseAdmin.ts';
 import { isSafeSchoolId, isTenantRole, isInviteRole, isInviteId } from './tenantValidation.ts';
 
 type SchoolRole = 'school_admin' | 'teacher' | 'student';
-type ActorRequest = Request & { actorUid?: string; actorEmail?: string };
+type ActorRequest = Request & { actorUid?: string; actorEmail?: string; actorIsVerifiedHuman?: boolean };
 
 const db = () => getAdminFirestore();
 const tokenHash = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
@@ -168,6 +168,10 @@ export function registerSchoolTenantRoutes(app: Express) {
   router.post('/redeem', async (req: ActorRequest, res) => {
     try {
       const uid = req.actorUid!;
+      if (req.actorIsVerifiedHuman !== true) {
+        res.status(403).json({ ok: false, error: 'Untuk bergabung, hubungkan akun Google dengan email terverifikasi terlebih dahulu. Sesi anonim tidak dapat menjadi identitas anggota sekolah.' });
+        return;
+      }
       const inviteId = String(req.body?.inviteId || '').trim();
       const token = String(req.body?.token || '').trim();
       if (!inviteId || !token) { res.status(400).json({ ok: false, error: 'inviteId dan token wajib diisi.' }); return; }
