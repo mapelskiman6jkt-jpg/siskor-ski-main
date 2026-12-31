@@ -19,6 +19,8 @@ on:
       - "server/objectStorage.ts"
       - "scripts/test-object-storage.ts"
       - "scripts/test-grading-work-manifest-emulator.ts"
+      - "server/privateUploadIntentStore.ts"
+      - "scripts/test-private-upload-intent-emulator.ts"
       - "firebase.json"
       - "scripts/test-verified-human-identity.ts"
       - "scripts/test-school-roster-preview.ts"
@@ -57,6 +59,8 @@ jobs:
         run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:grading-work-manifest-emulator"
       - name: Private object storage signing and integrity tests
         run: npm run test:object-storage
+      - name: Private upload intent Firestore Emulator integration tests
+        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:private-upload-intent-emulator"
       - name: Verified human identity unit tests
         run: npm run test:verified-human-identity
       - name: School roster read-only preview unit tests
