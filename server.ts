@@ -88,7 +88,7 @@ import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
 import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
-import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
+import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, correctPendingRosterImport, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -243,6 +243,26 @@ app.get(
     } catch (err: any) {
       const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
       res.status(status).json({ ok: false, error: err?.message || 'Gagal memuat detail impor roster.' });
+    }
+  }
+);
+
+app.post(
+  '/api/school-roster/imports/:importId/corrections',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const data = await correctPendingRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        importId: req.params.importId,
+        rosters: req.body?.rosters,
+      });
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menyimpan koreksi roster.' });
     }
   }
 );
