@@ -99,6 +99,7 @@ import { createGradingAssignment, GradingAssignmentError } from './server/gradin
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
 import { getAdminFirestore } from './server/firebaseAdmin.ts';
+import { loadTenantStudentDetail, StudentAssessmentAccessError } from './server/studentAssessmentAccess.ts';
 import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, correctPendingRosterImport, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
@@ -488,23 +489,32 @@ app.get('/api/workspace/bootstrap', async (req, res) => {
   }
 });
 
-app.get('/api/workspace/assessments/:className/students/:studentKey', async (req, res) => {
-  try {
-    const uid = req.actorUid!;
-    const student = await loadSingleStudentDetail(
-      uid,
-      req.params.className,
-      req.params.studentKey
-    );
-    if (!student) {
-      res.status(404).json({ error: 'Data siswa tidak ditemukan di ruang kerja.' });
-      return;
+app.get(
+  '/api/workspace/assessments/:className/students/:studentKey',
+  requireTenantContext,
+  requireTenantRole('teacher', 'school_admin'),
+  async (req, res) => {
+    try {
+      const student = await loadTenantStudentDetail(
+        req.tenantContext!,
+        req.params.className,
+        req.params.studentKey,
+      );
+      if (!student) {
+        res.status(404).json({ error: 'Data siswa tidak ditemukan pada kelas sekolah ini.' });
+        return;
+      }
+      res.json({ student });
+    } catch (err: any) {
+      const status = err instanceof StudentAssessmentAccessError
+        ? err.statusCode
+        : Number(err?.statusCode) || 500;
+      res.status(status).json({
+        error: err?.message || 'Gagal memuat rincian siswa.',
+      });
     }
-    res.json({ student });
-  } catch (err: any) {
-    res.status(500).json({ error: err?.message || 'Gagal memuat rincian siswa.' });
-  }
-});
+  },
+);
 
 app.delete('/api/workspace/classes/:classId', async (req, res) => {
   try {
