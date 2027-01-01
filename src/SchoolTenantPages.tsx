@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
-import { apiGetJson } from './lib/apiClient';
 import { createGasSchoolInvite, createGasSchoolRosterImport, correctGasSchoolRosterImport, decideGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolRosterActivationCandidates, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, publishGasSchoolRosterImport, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
@@ -282,7 +281,7 @@ type PendingRosterImport = {
 
 function normalizeHeader(value: unknown): string {
   return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase('id-ID')
-    .replace(/[.\\s_-]+/g, '');
+    .replace(/[.\s_-]+/g, '');
 }
 
 function toPositiveInteger(value: unknown): number {
@@ -336,7 +335,7 @@ function workbookToRosterRows(workbook: XLSX.WorkBook): { rosters: unknown[]; wa
     }
 
     const className = sheetClassName || sheetName.trim();
-    if (!className || /^sheet\\d+$/i.test(className)) {
+    if (!className || /^sheet\d+$/i.test(className)) {
       warnings.push('Sheet "' + sheetName + '": nama kelas belum jelas; ubah nama sheet atau isi kolom Kelas.');
       return;
     }
@@ -615,7 +614,7 @@ export function SchoolAdminRosterPreviewPage() {
   const inspectFile = async (file?: File) => {
     setError(''); setPreview(null); setWarnings([]); setFileName(''); setSavedImport(null); setIdempotencyKey('');
     if (!file) return;
-    if (!/\\.(xlsx|xls)$/i.test(file.name)) { setError('Gunakan file Excel .xlsx atau .xls.'); return; }
+    if (!/\.(xlsx|xls)$/i.test(file.name)) { setError('Gunakan file Excel .xlsx atau .xls.'); return; }
     if (file.size > 10 * 1024 * 1024) { setError('Ukuran file maksimal 10 MB.'); return; }
     setWorking(true);
     try {
