@@ -134,6 +134,21 @@ function sksValidateRubricInput_(raw) {
   };
 }
 
+function sksRubricCanRead_(principal, fields) {
+  if (principal.role === 'school_admin') return true;
+  var ownerUid = String(fields.ownerUid || fields.createdByUid || '');
+  var visibility = String(fields.visibility || 'private').toLowerCase();
+  return ownerUid === principal.uid || visibility === 'shared';
+}
+
+function sksRubricRequireOwnerOrAdmin_(principal, fields) {
+  if (principal.role === 'school_admin') return;
+  var ownerUid = String(fields.ownerUid || fields.createdByUid || '');
+  if (ownerUid !== principal.uid) {
+    throw new Error('FORBIDDEN: Guru hanya dapat mengubah atau menghapus rubrik miliknya sendiri.');
+  }
+}
+
 function sksRubricDocToDto_(doc) {
   var f = (doc && doc.fields) || {};
   return {
@@ -161,7 +176,8 @@ function sksRubricList_(input) {
   var items = docs.filter(function(doc) {
     var f = doc.fields || {};
     return String(f.schoolId || '') === principal.schoolId &&
-           String(f.status || '').toLowerCase() === 'active';
+           String(f.status || '').toLowerCase() === 'active' &&
+           sksRubricCanRead_(principal, f);
   }).map(sksRubricDocToDto_);
 
   items.sort(function(a, b) {
@@ -181,7 +197,8 @@ function sksRubricGet_(input) {
 
   if (!doc || !doc.fields ||
       String(doc.fields.schoolId || '') !== principal.schoolId ||
-      String(doc.fields.status || '').toLowerCase() !== 'active') {
+      String(doc.fields.status || '').toLowerCase() !== 'active' ||
+      !sksRubricCanRead_(principal, doc.fields)) {
     throw new Error('NOT_FOUND: Rubrik tidak ditemukan.');
   }
 
@@ -195,6 +212,8 @@ function sksRubricCreate_(input) {
   var principal = requireVerifiedMember_(input, ['school_admin', 'teacher']);
   var requestId = sksStage4AssertSafeId_(input && input.requestId, 'requestId');
   var rawRubric = (input && input.rubric) || {};
+  var visibility = String(rawRubric.visibility || 'private').toLowerCase();
+  if (visibility !== 'private' && visibility !== 'shared') throw new Error('BAD_REQUEST: visibility harus private atau shared.');
   var rubricId = sksStage4AssertSafeId_(rawRubric.rubricId || ('rubric_' + Date.now()), 'rubricId');
   var validated = sksValidateRubricInput_(rawRubric);
   var nowIso = sksStage4NowIso_();
@@ -211,6 +230,8 @@ function sksRubricCreate_(input) {
     criteria: validated.criteria,
     version: 1,
     status: 'active',
+    ownerUid: principal.uid,
+    visibility: visibility,
     createdByUid: principal.uid,
     updatedByUid: principal.uid,
     createdAtWIB: nowIso,
@@ -279,6 +300,7 @@ function sksRubricUpdate_(input) {
         String(existing.fields.status || '').toLowerCase() !== 'active') {
       throw new Error('NOT_FOUND: Rubrik tidak ditemukan.');
     }
+    sksRubricRequireOwnerOrAdmin_(principal, existing.fields);
 
     var currentVersion = Number(existing.fields.version) || 1;
     if (currentVersion !== expectedVersion) {
@@ -349,6 +371,7 @@ function sksRubricDelete_(input) {
         String(existing.fields.status || '').toLowerCase() !== 'active') {
       throw new Error('NOT_FOUND: Rubrik tidak ditemukan.');
     }
+    sksRubricRequireOwnerOrAdmin_(principal, existing.fields);
 
     var currentVersion = Number(existing.fields.version) || 1;
     var nextVersion = currentVersion + 1;
