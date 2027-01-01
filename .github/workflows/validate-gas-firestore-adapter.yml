@@ -25,6 +25,7 @@ on:
       - "scripts/test-gas-firestore-rest-adapter.cjs"
       - "scripts/test-gas-firestore-transactions.cjs"
       - "scripts/test-gas-firestore-tenant-modules.cjs"
+      - "scripts/test-frontend-gas-safety.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
       - "src/App.tsx"
