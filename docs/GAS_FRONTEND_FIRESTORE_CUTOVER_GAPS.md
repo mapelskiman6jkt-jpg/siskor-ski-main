@@ -18,7 +18,7 @@ The root page also embeds a production GAS URL. It must not be used as a staging
 
 ## 2. The secondary React workspace is also not ready for the secure router
 
-`src/App.tsx` sends `operation` and nests request data under `payload`. The GAS dispatcher requires `secureAction` and top-level action payload fields.
+`src/App.tsx` no longer embeds or falls back to a production GAS URL. It now requires `VITE_GAS_WEB_APP_URL`, sends the `secureAction` envelope, and uses POST for the ping. This is a safety improvement only: the app still calls `bootstrap_workspace`, `create_assignment`, and `grade_submission`, which are not implemented by the staging dispatcher. Those requests must remain closed until their complete server-side handlers are ported and tested.
 
 It also calls `bootstrap_workspace`, `create_assignment`, and `grade_submission`. Those actions are not present in the supplied GAS dispatcher. They cannot safely be renamed to existing actions:
 - `tenant_tasks_submissions` requires a server-resolved school context.
