@@ -89,6 +89,7 @@ import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
 import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
 import { createPrivateUploadIntentRecord, finalizePrivateUploadIntent, PrivateUploadIntentError } from './server/privateUploadIntentStore.ts';
+import { enqueueFinalizedUploadForIntake, UploadIntakeQueueError } from './server/uploadIntakeQueue.ts';
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
 import { getAdminFirestore } from './server/firebaseAdmin.ts';
@@ -513,6 +514,25 @@ app.post('/api/uploads/finalize', async (req, res) => {
   } catch (err: any) {
     const status = err instanceof PrivateUploadIntentError ? err.statusCode : 500;
     res.status(status).json({ error: err?.message || 'Gagal memfinalisasi unggahan privat.' });
+  }
+});
+
+// Durable intake receipt for an already-finalized private file. This does not start AI grading.
+app.post('/api/uploads/submit', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const result = await enqueueFinalizedUploadForIntake({
+      uid: req.tenantContext!.uid,
+      schoolId: req.tenantContext!.schoolId,
+      assignmentId: req.body?.assignmentId,
+      requestId: req.body?.requestId,
+      objectKey: req.body?.objectKey,
+    });
+    res.status(result.duplicate ? 200 : 202).json({ ok: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof UploadIntakeQueueError
+      ? err.statusCode
+      : Number(err?.statusCode) || 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal memasukkan berkas ke antrean penerimaan permanen.' });
   }
 });
 
