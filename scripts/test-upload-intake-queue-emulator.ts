@@ -46,7 +46,7 @@ async function main() {
     const unfinalizedId = crypto.randomUUID();
     const unfinalizedKey = `workspaces/${uid}/incoming/${unfinalizedId}`;
     await db.doc(`workspaces/${uid}/uploadIntents/${unfinalizedId}`).create({
-      ...file, objectKey: unfinalizedKey, status: 'issued', finalizedAtMs: undefined,
+      ...file, objectKey: unfinalizedKey, status: 'issued',
     });
     await assert.rejects(
       () => enqueueFinalizedUploadForIntake({
