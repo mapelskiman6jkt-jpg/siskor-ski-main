@@ -145,4 +145,17 @@ Pemeriksaan lanjutan pada commit branch kerja setelah H-01 menunjukkan bahwa /ap
 - Jaga ID rubrik unik lintas scope, version check, audit trail, dan snapshot penilaian lama.
 - Tambahkan E2E: guru sekolah A tidak dapat membaca/mengubah/menghapus rubrik sekolah B; guru sekolah yang sama dapat melakukan operasi yang diizinkan; rubrik legacy personal tetap dapat dibaca dan grading lama tetap berjalan.
 
-**Status Tahap A:** pemetaan ketergantungan dan rancangan kompatibilitas selesai; belum ada perubahan pada route Rubrik, skema data, atau izin CRUD. Ini sengaja ditahan sampai kebijakan kepemilikan/izin rubrik sekolah ditetapkan agar tidak mengubah rubrik pribadi guru menjadi data bersama secara diam-diam.
+**Status Tahap A:** implementasi backend selesai pada branch kerja (commit `db6edebc`), dengan kebijakan izin yang telah disetujui:
+
+- Route `GET/POST/PUT/DELETE /api/rubrics/*` sekarang wajib melewati `requireTenantContext` dan role `teacher|school_admin`. SchoolId selalu berasal dari membership server-side, bukan body/query/headers.
+- Rubrik baru disimpan di `schools/{schoolId}/rubrics/{rubricId}` dengan `schoolId`, `ownerUid`, `visibility` (`private|school`), versi, dan metadata waktu.
+- Guru hanya membaca rubrik miliknya dan rubrik yang dibagikan ke sekolah; guru hanya dapat mengubah/menghapus rubrik dengan `ownerUid === actorUid`.
+- School Admin dapat membaca/mengelola seluruh rubrik sekolah, termasuk rubrik legacy milik guru aktif di sekolah yang sama, dan dapat menetapkan `visibility: "school"`.
+- Akses ke ID rubrik dari sekolah lain atau rubrik privat guru lain menghasilkan HTTP 403. Route update dengan ID yang tidak ada tidak boleh membuat salinan baru lintas sekolah.
+- Pembacaan dan grading memakai lookup sekolah terlebih dahulu, lalu fallback UID terbatas pada rubrik legacy pemilik. Job grading menyelesaikan membership dari data server-side; tidak mempercayai schoolId dari payload job.
+- Saat rubrik legacy diedit, rubrik disalin ke path sekolah dengan owner asli tetap dipertahankan. Dokumen legacy tidak dihapus selama migrasi. Snapshot penilaian historis tidak ditulis ulang.
+- Audit perubahan baru dicatat di `schools/{schoolId}/rubricAuditLogs`.
+
+Pengujian E2E emulator pada `tests/rubricTenantE2E.test.ts` mencakup owner-only mutation, shared read, School Admin full management, cross-school 403 untuk guru/admin, fallback grading legacy, dan migrasi legacy oleh admin tanpa mengubah owner. Validate workflow `53113370795` dan `53113365745`, serta Build workflow `53113370812`, semuanya lulus pada commit `db6edebc`.
+
+**Batas cakupan:** Tahap A Rubrik selesai di backend/CI branch. Tahap B Question Bank dan Tahap C Student Detail belum dimigrasikan. Antarmuka publikasi rubrik bersama belum diberi kontrol baru; API dan backend sudah mendukung tindakan School Admin. Jalur GAS `secure_v2` tetap audit terpisah dan tidak dianggap terlindungi oleh E2E Express.
