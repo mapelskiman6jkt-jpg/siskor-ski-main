@@ -30,7 +30,8 @@ function readConfig(): ObjectStorageConfig {
   }
   let parsed: URL;
   try { parsed = new URL(endpoint); } catch { throw new ObjectStorageError('Endpoint penyimpanan tidak valid.', 503); }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || (parsed.pathname !== '/' && parsed.pathname !== '')) {
+  const localTestHttp = process.env.NODE_ENV === 'test' && parsed.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(parsed.hostname);
+  if ((!localTestHttp && parsed.protocol !== 'https:') || parsed.username || parsed.password || parsed.search || parsed.hash || (parsed.pathname !== '/' && parsed.pathname !== '')) {
     throw new ObjectStorageError('Endpoint penyimpanan harus URL HTTPS yang valid.', 503);
   }
   return { endpoint: parsed.origin, bucket, accessKeyId, secretAccessKey, region };
