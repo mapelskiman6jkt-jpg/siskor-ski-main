@@ -83,7 +83,7 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
     setError('');
     try {
       const result = await redeemGasSchoolInvite(inviteId, token);
-      if (!result.ok) throw new Error(result.error || 'Undangan tidak dapat digunakan.');
+      if (!result.ok) throw new Error(result.error?.message || 'Undangan tidak dapat digunakan.');
       setDone(true);
       window.history.replaceState(null, '', window.location.pathname);
     } catch (e) {
@@ -155,7 +155,7 @@ export function SchoolAdminInvitesPage() {
     setWorkingId('create'); setError(''); setNotice(''); setLatestLink(null);
     try {
       const result = await createGasSchoolInvite({ role: 'teacher', expiresInDays: days, maxUses });
-      if (!result.ok) throw new Error(result.error || 'Gagal membuat undangan.');
+      if (!result.ok) throw new Error(result.error?.message || 'Gagal membuat undangan.');
       setLatestLink(result.data);
       setNotice('Tautan baru berhasil dibuat. Salin dan bagikan tautan ini; token tidak akan ditampilkan lagi setelah halaman ditutup.');
       await load();
@@ -168,7 +168,7 @@ export function SchoolAdminInvitesPage() {
     setWorkingId(id); setError(''); setNotice(''); setLatestLink(null);
     try {
       const result = await regenerateGasSchoolInvite(id);
-      if (!result.ok) throw new Error(result.error || 'Gagal membuat ulang tautan.');
+      if (!result.ok) throw new Error(result.error?.message || 'Gagal membuat ulang tautan.');
       setLatestLink(result.data);
       setNotice('Tautan lama langsung tidak berlaku. Bagikan tautan pengganti yang baru ditampilkan.');
       await load();
@@ -182,7 +182,7 @@ export function SchoolAdminInvitesPage() {
     setWorkingId(id); setError(''); setNotice('');
     try {
       const result = await revokeGasSchoolInvite(id);
-      if (!result.ok) throw new Error(result.error || 'Gagal mencabut undangan.');
+      if (!result.ok) throw new Error(result.error?.message || 'Gagal mencabut undangan.');
       setNotice('Undangan berhasil dicabut.');
       if (latestLink?.inviteId === id) setLatestLink(null);
       await load();
@@ -835,7 +835,7 @@ export function StudentActivationPage() {
     setBusy(true); setError('');
     try {
       const result = await redeemGasStudentActivationCode(code.trim());
-      if (!result.ok) throw new Error(result.error || 'Aktivasi siswa gagal.');
+      if (!result.ok) throw new Error(result.error?.message || 'Aktivasi siswa gagal.');
       setDone({ schoolName: result.data.schoolName, role: result.data.role });
       setCode('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Aktivasi siswa gagal.'); }
