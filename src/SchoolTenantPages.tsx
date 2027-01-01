@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
 import { apiGetJson, apiPostJson } from './lib/apiClient';
-import { createGasSchoolInvite, getGasSchoolMembershipSelf, issueGasStudentActivationCode, listGasSchoolInvites, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
+import { createGasSchoolInvite, createGasSchoolRosterImport, getGasSchoolImportDetail, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
@@ -377,9 +377,9 @@ export function SchoolAdminRosterReviewPage() {
     setBusy(true); setError('');
     try {
       await ensureAnonymousAuth();
-      const result = await apiGetJson<ApiEnvelope<RosterImportListItem[]>>('/api/school-roster/imports');
-      if (!result.ok) throw new Error(result.error || 'Gagal memuat daftar roster.');
-      setItems(result.data || []);
+      const result = await listGasSchoolRosterImports();
+      if (!result.ok) throw new Error(result.error?.message || 'Gagal memuat daftar roster melalui GAS.');
+      setItems((result.data || []) as RosterImportListItem[]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat daftar pemeriksaan roster.');
     } finally { setBusy(false); }
@@ -390,9 +390,9 @@ export function SchoolAdminRosterReviewPage() {
   const openDetail = async (importId: string) => {
     setWorking(true); setError(''); setNotice('');
     try {
-      const result = await apiGetJson<ApiEnvelope<RosterImportDetail>>('/api/school-roster/imports/' + encodeURIComponent(importId));
-      if (!result.ok) throw new Error(result.error || 'Gagal memuat detail roster.');
-      setSelected(result.data);
+      const result = await getGasSchoolRosterImport(importId);
+      if (!result.ok) throw new Error(result.error?.message || 'Gagal memuat detail roster melalui GAS.');
+      setSelected(result.data as RosterImportDetail);
       setReason('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat detail roster.');
@@ -610,9 +610,9 @@ export function SchoolAdminRosterPreviewPage() {
 
   useEffect(() => {
     let active = true;
-    void ensureAnonymousAuth().then(() => apiGetJson<ApiEnvelope<SchoolMe>>('/api/school-tenant/me'))
+    void ensureAnonymousAuth().then(() => getGasSchoolMembershipSelf())
       .then((result) => {
-        if (!result.ok || result.data.role !== 'school_admin') throw new Error('Halaman ini hanya untuk School Admin aktif.');
+        if (!result.ok || result.data.role !== 'school_admin') throw new Error(result.error?.message || 'Halaman ini hanya untuk School Admin aktif.');
         if (active) setSchoolName(result.data.schoolName);
       })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Gagal memverifikasi akun sekolah.'); })
@@ -631,9 +631,9 @@ export function SchoolAdminRosterPreviewPage() {
       const workbook = XLSX.read(bytes, { type: 'array', cellDates: false });
       const parsed = workbookToRosterRows(workbook);
       if (!parsed.rosters.length) throw new Error(parsed.warnings[0] || 'Tidak ada data kelas yang dapat dibaca.');
-      const response = await apiPostJson<RosterPreview>('/api/school-roster/preview', { rosters: parsed.rosters });
-      if (!response || response.mode !== 'read_only_preview') throw new Error('Respons pratinjau server tidak sesuai.');
-      setPreview(response);
+      const response = await previewGasSchoolRoster(parsed.rosters);
+      if (!response?.ok || response.data?.mode !== 'read_only_preview') throw new Error(response?.error?.message || 'Respons pratinjau GAS tidak sesuai.');
+      setPreview(response.data as RosterPreview);
       setIdempotencyKey(crypto.randomUUID());
       setWarnings(parsed.warnings);
       setFileName(file.name);
@@ -646,17 +646,14 @@ export function SchoolAdminRosterPreviewPage() {
     if (!preview || working) return;
     setWorking(true); setError('');
     try {
-      const result = await apiPostJson<{ ok: boolean; data?: PendingRosterImport; error?: string }>(
-        '/api/school-roster/imports',
-        { rosters: preview.classes.map((item) => ({
-          className: item.className,
-          students: item.students.map((student) => ({
-            no: student.no, name: student.name, ...(student.nis ? { nis: student.nis } : {})
-          }))
-        })), idempotencyKey }
-      );
-      if (!result.ok || !result.data) throw new Error(result.error || 'Paket pemeriksaan gagal disimpan.');
-      setSavedImport(result.data);
+      const result = await createGasSchoolRosterImport(preview.classes.map((item) => ({
+        className: item.className,
+        students: item.students.map((student) => ({
+          no: student.no, name: student.name, ...(student.nis ? { nis: student.nis } : {})
+        }))
+      })), idempotencyKey);
+      if (!result.ok || !result.data) throw new Error(result.error?.message || 'Paket pemeriksaan gagal disimpan melalui GAS.');
+      setSavedImport(result.data as PendingRosterImport);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyimpan paket pemeriksaan roster.');
     } finally { setWorking(false); }
