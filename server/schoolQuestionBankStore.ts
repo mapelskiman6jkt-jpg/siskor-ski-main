@@ -98,7 +98,7 @@ export async function getSchoolBankQuestion(ctx: TenantContext, rawId: string): 
   const old = await legacyCollection(owner).doc(id).get();
   return { ...old.data(), questionId:id, ownerUid:owner } as BankQuestion;
 }
-export async function createSchoolBankQuestion(ctx: TenantContext, input: Partial<BankQuestion>): Promise<BankQuestion> {
+export async function createSchoolBankQuestion(ctx: TenantContext, input: Partial<BankQuestion> & { visibility?: string }): Promise<BankQuestion> {
   const now = formatNowWIB(), id = 'q_' + crypto.randomUUID();
   const row = { ...normalize(input), questionId:id, schoolId:ctx.schoolId, ownerUid:ctx.uid, visibility:(ctx.role === 'school_admin' && input.visibility === 'shared' ? 'shared' : 'private') as 'private'|'shared', createdAtWIB:now, updatedAtWIB:now, version:1 };
   await schoolCollection(ctx.schoolId).doc(id).create(row);
