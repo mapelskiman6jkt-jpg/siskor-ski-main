@@ -118,6 +118,7 @@ function sksSecureErrorResponse_(err) {
     NOT_FOUND: 'Data yang diminta tidak ditemukan.',
     BAD_REQUEST: 'Parameter permintaan tidak valid.',
     CONFLICT: 'Terjadi konflik data atau status. Muat ulang halaman lalu coba kembali.',
+    VERSION_CONFLICT: 'Versi rubrik telah berubah di sesi lain. Muat ulang versi terbaru sebelum menyimpan.',
     PAYLOAD_TOO_LARGE: 'Ukuran atau jumlah data melebihi batas yang diizinkan.',
     BACKEND_NOT_CONFIGURED: 'Layanan belum dikonfigurasi oleh pengelola.',
     FIRESTORE_NOT_CONFIGURED: 'Database Firestore belum dikonfigurasi.',
