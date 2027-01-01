@@ -7,6 +7,8 @@ on:
       - "server/**"
       - "server.ts"
       - "tests/uploadGuardrails.test.ts"
+      - "tests/rubricTenantE2E.test.ts"
+      - "server/rubricStore.ts"
       - "scripts/test-durable-queue-emulator.ts"
       - "tests/tenantIsolationE2E.test.ts"
       - "tests/durableProcessorIsolated.test.ts"
@@ -102,6 +104,8 @@ jobs:
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:tenant-isolation-e2e"
       - name: Express API cross-school teacher isolation E2E (Firestore Emulator)
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:express-tenant-api-e2e"
+      - name: School rubric ownership and legacy grading E2E (Firestore Emulator)
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:rubric-tenant-e2e"
       - name: Staged Express tenant load smoke test (Firestore Emulator; 25/50/100/200 concurrent users)
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:express-tenant-load"
       - name: Private object storage signing and integrity tests
