@@ -28,12 +28,12 @@ export async function enqueueFinalizedUploadForIntake(input:{uid:string;schoolId
   const {objectKey,objectId}=resolveObjectId(input.uid,input.objectKey),assignment=await getGradingAssignment(input.uid,schoolId,assignmentId);
   let classId=assignment.classId;
   if(!classId){
-    const normalizedClassKey=assignment.className.trim().toLocaleLowerCase('id-ID').replace(/\\s+/g,' ');
+    const normalizedClassKey=assignment.className.trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ');
     const classSnap=await getAdminFirestore().collection(`schools/${schoolId}/classes`).where('normalizedClassKey','==',normalizedClassKey).limit(2).get();
     if(classSnap.size!==1||classSnap.docs[0].get('status')!=='active'||classSnap.docs[0].get('schoolId')!==schoolId)throw new UploadIntakeQueueError('Kelas kanonis tidak dapat dipastikan secara unik dan aktif.',409);
     classId=classSnap.docs[0].id;
   }
-  if(!/^[A-Za-z0-9_-]{8,128}$/.test(classId))throw new UploadIntakeQueueError('ID kelas kanonis tidak valid.',409);
+  if(typeof classId!=='string'||!/^[A-Za-z0-9_-]{8,128}$/.test(classId))throw new UploadIntakeQueueError('ID kelas kanonis tidak valid.',409);
   const ref=getAdminFirestore().doc(`workspaces/${input.uid}/uploadIntents/${objectId}`),snap=await ref.get();
   if(!snap.exists)throw new UploadIntakeQueueError('Upload intent tidak ditemukan.',404);
   const file=snap.data() as PrivateUploadIntentRecord;
