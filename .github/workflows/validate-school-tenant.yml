@@ -35,6 +35,8 @@ on:
     branches: ["main"]
     paths:
       - "server/**"
+      - "server.ts"
+      - "tests/uploadGuardrails.test.ts"
       - "src/**"
       - "shared/**"
       - "scripts/test-school-tenant-isolation.ts"
