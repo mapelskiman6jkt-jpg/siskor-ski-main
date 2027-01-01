@@ -207,8 +207,22 @@ export async function getGradingAssignment(uid: string, schoolId: string, assign
   if (record.uid !== uid || record.schoolId !== schoolId || record.assignmentId !== assignmentId) {
     throw new GradingAssignmentError('Tugas tidak dimiliki workspace dan sekolah aktif.', 403);
   }
-  if (!Array.isArray(record.snapshots) || record.snapshots.length < 3) {
+  if (!Array.isArray(record.snapshots) || record.snapshots.length < 3 || record.snapshots.length > 4) {
     throw new GradingAssignmentError('Snapshot tugas belum lengkap. Pengiriman ditahan.', 409);
+  }
+  const db = getAdminFirestore();
+  const snapshotDocs = await Promise.all(record.snapshots.map(snapshot => {
+    if (!snapshot || !SAFE_ID.test(snapshot.snapshotId) || !/^[a-f0-9]{64}$/i.test(snapshot.sha256)) {
+      throw new GradingAssignmentError('Referensi snapshot tugas tidak valid.', 409);
+    }
+    return db.doc(`workspaces/${uid}/gradingSnapshots/${snapshot.snapshotId}`).get();
+  }));
+  for (let index = 0; index < snapshotDocs.length; index++) {
+    const snapshotDoc = snapshotDocs[index];
+    const expected = record.snapshots[index];
+    if (!snapshotDoc.exists || snapshotDoc.get('kind') !== expected.kind || snapshotDoc.get('sha256') !== expected.sha256) {
+      throw new GradingAssignmentError('Snapshot tugas hilang atau integritas hash tidak cocok. Pengiriman ditahan.', 409);
+    }
   }
   return record;
 }
