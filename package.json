@@ -25,7 +25,8 @@
     "test:grading-work-manifest-emulator": "tsx scripts/test-grading-work-manifest-emulator.ts",
     "test:object-storage": "tsx scripts/test-object-storage.ts",
     "test:private-upload-intent-emulator": "tsx scripts/test-private-upload-intent-emulator.ts",
-    "test:upload-intake-queue-emulator": "tsx scripts/test-upload-intake-queue-emulator.ts"
+    "test:upload-intake-queue-emulator": "tsx scripts/test-upload-intake-queue-emulator.ts",
+    "test:class-write-lock": "tsx scripts/test-class-write-lock.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
