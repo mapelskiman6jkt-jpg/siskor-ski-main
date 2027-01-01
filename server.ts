@@ -95,6 +95,7 @@ import { createPrivateUploadIntentRecord, finalizePrivateUploadIntent, PrivateUp
 import { enqueueFinalizedUploadForIntake, UploadIntakeQueueError } from './server/uploadIntakeQueue.ts';
 import { getDurableJob, recoverExpiredDurableJobs } from './server/durableQueueStore.ts';
 import { runDurableWorkerCycle } from './server/durableGradingWorker.ts';
+import { dispatchDueDurableWork } from './server/durableWorkerDispatcher.ts';
 import { createGradingAssignment, GradingAssignmentError } from './server/gradingAssignmentStore.ts';
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
@@ -243,6 +244,33 @@ app.get('/api/integrations/google/callback', async (req, res) => {
   }
 });
 
+
+// Independent scheduler entry point. It is intentionally registered before Firebase
+// user authentication: only a high-entropy server-to-server bearer secret can call it.
+app.post('/api/internal/durable-worker', async (req, res) => {
+  const configuredSecret = process.env.DURABLE_WORKER_SECRET?.trim() || '';
+  if (configuredSecret.length < 32) {
+    res.status(503).json({ ok: false, error: 'Durable worker scheduler belum dikonfigurasi.' });
+    return;
+  }
+  const authorization = req.headers.authorization || '';
+  const supplied = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  const expectedBytes = Buffer.from(configuredSecret, 'utf8');
+  const suppliedBytes = Buffer.from(supplied, 'utf8');
+  const valid = suppliedBytes.length === expectedBytes.length &&
+    crypto.timingSafeEqual(suppliedBytes, expectedBytes);
+  if (!valid) {
+    res.status(401).json({ ok: false, error: 'Kredensial worker tidak sah.' });
+    return;
+  }
+  try {
+    const result = await dispatchDueDurableWork({ maxWorkspaces: 25, maxJobsPerWorkspace: 5 });
+    res.status(200).json({ ok: true, data: result });
+  } catch (err: any) {
+    console.error('Durable worker scheduled dispatch failed:', err);
+    res.status(500).json({ ok: false, error: 'Dispatcher worker gagal; antrean tetap tersimpan dan dapat dicoba kembali.' });
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Workspace Authentication & Isolation Middleware for all /api/* routes
