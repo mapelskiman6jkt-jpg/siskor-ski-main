@@ -16,7 +16,7 @@ import {
   StudentGradeRow,
   SubmissionItem,
 } from '../../shared/types.ts';
-import { apiGetJson } from '../lib/apiClient.ts';
+import { getGasStudentDetail } from '../lib/gasSecureClient.ts';
 
 interface StudentDetailDrawerProps {
   student: StudentGradeRow;
@@ -95,19 +95,18 @@ export function StudentDetailDrawer({
         setIsLoadingDetail(true);
         setLoadDetailError(null);
         const studentKey = `${student.no}_${student.name}`;
-        const data = await apiGetJson<{ student: StudentGradeRow }>(
-          `/api/workspace/assessments/${encodeURIComponent(className)}/students/${encodeURIComponent(studentKey)}`
-        );
-        if (active && data.student) {
-          if (Array.isArray(data.student.submissions)) {
-            setDraftSubs(data.student.submissions);
+        const res = await getGasStudentDetail(className, studentKey);
+        const freshStudent = res.data?.student;
+        if (active && freshStudent) {
+          if (Array.isArray(freshStudent.submissions)) {
+            setDraftSubs(freshStudent.submissions);
           }
-          if (data.student.asasScore !== undefined) {
-            setDraftAsas(data.student.asasScore !== null ? String(data.student.asasScore) : '');
+          if (freshStudent.asasScore !== undefined) {
+            setDraftAsas(freshStudent.asasScore !== null ? String(freshStudent.asasScore) : '');
           }
         }
       } catch (err: any) {
-        if (active && err?.status !== 404) {
+        if (active && err?.code !== 'NOT_FOUND') {
           setLoadDetailError(err?.message || 'Gagal memuat rincian terbaru dari server.');
         }
       } finally {

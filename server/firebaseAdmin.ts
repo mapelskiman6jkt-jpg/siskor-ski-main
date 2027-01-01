@@ -68,13 +68,20 @@ export function getFirebaseAdminApp(): App {
       return cachedApp;
     }
 
+    const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST?.trim() || '';
+    const isLocalFirestoreEmulator = /^(127\.0\.0\.1|localhost):8080$/.test(emulatorHost);
+    if (emulatorHost && !isLocalFirestoreEmulator) {
+      throw new Error('FIRESTORE_EMULATOR_HOST hanya boleh menunjuk emulator lokal pada port 8080.');
+    }
     const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
-    const credential = serviceAccountJson
-      ? cert(JSON.parse(serviceAccountJson))
-      : applicationDefault();
+    const credential = isLocalFirestoreEmulator
+      ? undefined
+      : serviceAccountJson
+        ? cert(JSON.parse(serviceAccountJson))
+        : applicationDefault();
 
     cachedApp = initializeApp({
-      credential,
+      ...(credential ? { credential } : {}),
       projectId,
     });
     return cachedApp;

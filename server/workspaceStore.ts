@@ -34,14 +34,15 @@ export async function withClassWriteLock<T>(
   const gate = new Promise<void>((res) => {
     resolveNext = res;
   });
-  classWriteQueues.set(lockKey, prev.then(() => gate));
+  const queued = prev.then(() => gate);
+  classWriteQueues.set(lockKey, queued);
 
   try {
     await prev;
     return await fn();
   } finally {
     resolveNext();
-    if (classWriteQueues.get(lockKey) === gate) {
+    if (classWriteQueues.get(lockKey) === queued) {
       classWriteQueues.delete(lockKey);
     }
   }

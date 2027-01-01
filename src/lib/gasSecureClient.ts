@@ -4,8 +4,39 @@ export type GasSecureAction =
   | 'ping'
   | 'identity_self'
   | 'tenant_context'
+  | 'school_membership_self'
+  | 'school_invite_create'
+  | 'school_invite_list'
+  | 'school_invite_regenerate'
+  | 'school_invite_revoke'
+  | 'school_invite_redeem'
+  | 'student_activation_issue'
+  | 'student_activation_redeem'
+  | 'school_roster_preview'
+  | 'school_roster_import_create'
+  | 'school_roster_import_list'
+  | 'school_roster_import_get'
+  | 'school_roster_import_correct'
+  | 'school_roster_import_decide'
+  | 'school_roster_import_publish'
+  | 'school_roster_activation_candidates'
   | 'tenant_tasks_submissions'
   | 'grade_update'
+  // --- Tahap 4: Rubrik, Detail Siswa, Bukti & Antrean Penilaian ---
+  | 'rubric_list'
+  | 'rubric_get'
+  | 'rubric_create'
+  | 'rubric_update'
+  | 'rubric_delete'
+  | 'student_detail_get'
+  | 'student_recalculate'
+  | 'submission_replace'
+  | 'submission_delete'
+  | 'submission_assign_unmatched'
+  | 'grading_job_enqueue'
+  | 'grading_job_status'
+  | 'class_ai_command'
+  | 'class_delete'
   | 'isolation_test_write'
   | 'isolation_test_read'
   | 'isolation_test_cleanup';
@@ -205,4 +236,238 @@ export function runGasIsolationTest<T = any>(
     );
   }
   return sendGasRequest<T>(operation, payload, true, false, gasUrl.trim());
+}
+
+export type GasSchoolMembership = { schoolId: string; schoolName: string; role: 'school_admin' | 'teacher' | 'student' };
+export type GasSchoolInvite = { inviteId: string; role: 'teacher' | 'student'; status: string; createdAt: string | null; expiresAt: string | null; maxUses: number; useCount: number; version: number };
+export type GasSchoolInviteLink = { inviteId: string; schoolId: string; schoolName: string; role: string; url: string; expiresAt: string; maxUses?: number };
+
+/** Resolve only the membership belonging to the verified caller. */
+export function getGasSchoolMembershipSelf(): Promise<{ ok: boolean; data: GasSchoolMembership; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('school_membership_self');
+}
+export function listGasSchoolInvites(): Promise<{ ok: boolean; data: GasSchoolInvite[]; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('school_invite_list');
+}
+export function createGasSchoolInvite(input: { role: 'teacher'; expiresInDays: number; maxUses: number }): Promise<{ ok: boolean; data: GasSchoolInviteLink; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('school_invite_create', input);
+}
+export function regenerateGasSchoolInvite(inviteId: string): Promise<{ ok: boolean; data: GasSchoolInviteLink; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('school_invite_regenerate', { inviteId });
+}
+export function revokeGasSchoolInvite(inviteId: string): Promise<{ ok: boolean; data: { inviteId: string; status: string }; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('school_invite_revoke', { inviteId });
+}
+export function redeemGasSchoolInvite(inviteId: string, token: string): Promise<{ ok: boolean; data: { schoolId: string; schoolName?: string; role: string; alreadyMember: boolean }; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('school_invite_redeem', { inviteId, token });
+}
+export function issueGasStudentActivationCode(studentId: string, confirmRosterIdentity: true): Promise<{ ok: boolean; data: { studentId: string; code: string; expiresAt: string; oneTimeDisplay: boolean }; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('student_activation_issue', { studentId, confirmRosterIdentity });
+}
+export function redeemGasStudentActivationCode(code: string): Promise<{ ok: boolean; data: { schoolId: string; schoolName: string; studentId: string; role: string }; error?: { code?: string; message?: string } }> {
+  return sendGasRequest('student_activation_redeem', { code });
+}
+
+
+export type GasRosterPreview = {
+  ok: boolean; mode: 'read_only_preview'; canWriteFirestore: false; canIssueActivationCodes: false;
+  requiresSchoolAdminApproval: true; classes: Array<{sourceIndex:number;className:string;normalizedClassKey:string;status:string;students:Array<{rowIndex:number;no:number;name:string;nis:string|null;normalizedNis:string|null;status:string;issues:string[]}>;issues:string[]}>;
+  errors: string[]; summary: {classCount:number;studentCount:number;invalidClassCount:number;invalidStudentCount:number;duplicateNisCount:number;duplicateStudentNumberCount:number};
+};
+export type GasRosterImportListItem = {importId:string;status:string;createdAt:string|null;createdByUid:string;classCount:number;rowCount:number;summary:GasRosterPreview['summary']|null};
+export type GasRosterImportDetail = {importId:string;status:string;createdAt:string|null;createdByUid:string;summary:GasRosterPreview['summary'];preview:GasRosterPreview;correctionRevision:number;sourcePreviewAvailable:boolean;correctionHistory:Array<{revision:number;correctedByUid:string;correctedAt:string|null;payloadHash:string}>;approval:any;rejection:any;published:any};
+export type GasRosterImportCreated = {importId:string;status:string;alreadyCreated:boolean;createdAt:string;summary:GasRosterPreview['summary']};
+export function previewGasSchoolRoster(rosters: unknown): Promise<{ok:boolean;data:GasRosterPreview;error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_preview',{rosters});
+}
+export function createGasSchoolRosterImport(rosters: unknown,idempotencyKey:string): Promise<{ok:boolean;data:GasRosterImportCreated;error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_create',{rosters,idempotencyKey});
+}
+export function listGasSchoolRosterImports(): Promise<{ok:boolean;data:GasRosterImportListItem[];error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_list');
+}
+export function getGasSchoolRosterImport(importId:string): Promise<{ok:boolean;data:GasRosterImportDetail;error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_get',{importId});
+}
+export function correctGasSchoolRosterImport(importId:string,expectedRevision:number,rosters:unknown): Promise<{ok:boolean;data:{importId:string;status:string;correctionRevision:number;summary:GasRosterPreview['summary']};error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_correct',{importId,expectedRevision,rosters});
+}
+export function decideGasSchoolRosterImport(importId:string,decision:'approved'|'rejected',reason=''): Promise<{ok:boolean;data:{importId:string;status:string;decidedAt:string};error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_decide',{importId,decision,reason});
+}
+
+export function publishGasSchoolRosterImport(importId:string): Promise<{ok:boolean;data:{importId:string;status:string;alreadyPublished:boolean;classCount:number;studentCount:number};error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_publish',{importId});
+}
+
+export type GasRosterActivationCandidate = {studentId:string;displayName:string;className:string;activationStatus:string;identityStatus:string};
+export function listGasSchoolRosterActivationCandidates(): Promise<{ok:boolean;data:GasRosterActivationCandidate[];error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_activation_candidates');
+}
+
+import type { RubricDefinition } from '../../shared/rubricTypes.ts';
+import type {
+  ClassAssessment,
+  GradingJobSummary,
+  ManualSubmissionTimestampPatch,
+  StudentGradeRow,
+} from '../../shared/types.ts';
+
+function requireRequestId(requestId: string): string {
+  const id = String(requestId || '').trim();
+  if (!id) {
+    throw new GasSecureError('REQUEST_ID_REQUIRED', 'requestId idempotensi wajib diisi.');
+  }
+  return id;
+}
+
+// ---------- RUBRIK (Bound to verified token schoolId on server) ----------
+export function listGasRubrics() {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition[] }>('rubric_list');
+}
+
+export function getGasRubric(rubricId: string) {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition }>('rubric_get', { rubricId });
+}
+
+export function createGasRubric(rubric: RubricDefinition, requestId: string) {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition }>('rubric_create', {
+    rubric,
+    requestId: requireRequestId(requestId),
+  });
+}
+
+export function updateGasRubric(
+  rubricId: string,
+  rubric: RubricDefinition,
+  expectedVersion: number,
+  requestId: string
+) {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition }>('rubric_update', {
+    rubricId,
+    rubric,
+    expectedVersion,
+    requestId: requireRequestId(requestId),
+  });
+}
+
+export function deleteGasRubric(rubricId: string, requestId: string) {
+  return sendGasRequest<{ ok: boolean; data: { rubricId: string; deleted: boolean } }>(
+    'rubric_delete',
+    { rubricId, requestId: requireRequestId(requestId) }
+  );
+}
+
+// ---------- DETAIL SISWA & REKAP ----------
+export function getGasStudentDetail(className: string, studentKey: string) {
+  return sendGasRequest<{ ok: boolean; data: { student: StudentGradeRow } }>(
+    'student_detail_get',
+    { className, studentKey }
+  );
+}
+
+export function recalculateGasStudent(input: {
+  className: string;
+  studentName: string;
+  submissionUpdates: ManualSubmissionTimestampPatch[];
+  updatedAsasScore: number | null;
+  verificationReason?: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { student: StudentGradeRow; assessment: ClassAssessment } }>(
+    'student_recalculate',
+    { ...input, requestId: requireRequestId(input.requestId) }
+  );
+}
+
+// ---------- BUKTI & PENGGANTIAN / HAPUS ITEM TUGAS ----------
+export function replaceGasSubmission(input: {
+  className: string;
+  studentNo: number;
+  studentName: string;
+  submissionId: string;
+  sourceUrl?: string;
+  filePayload?: {
+    fileName: string;
+    mimeType: string;
+    base64Data: string;
+    sizeBytes: number;
+  };
+  infographicIndex?: 1 | 2 | 3;
+  requestId: string;
+}) {
+  return sendGasRequest<{
+    ok: boolean;
+    data: {
+      submissionId: string;
+      evidenceVerified: boolean;
+      evidenceRef?: string;
+      job?: GradingJobSummary;
+      student?: StudentGradeRow;
+    };
+  }>('submission_replace', { ...input, requestId: requireRequestId(input.requestId) });
+}
+
+export function deleteGasSubmission(input: {
+  className: string;
+  studentNo: number;
+  studentName: string;
+  submissionId: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { deleted: boolean; student?: StudentGradeRow } }>(
+    'submission_delete',
+    { ...input, requestId: requireRequestId(input.requestId) }
+  );
+}
+
+export function assignGasUnmatchedSubmission(input: {
+  submissionId: string;
+  targetClass: string;
+  targetStudentName: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { assigned: boolean } }>(
+    'submission_assign_unmatched',
+    { ...input, requestId: requireRequestId(input.requestId) }
+  );
+}
+
+// ---------- ANTREAN PENILAIAN TAHAN LAMA & PERINTAH KELAS ----------
+export function enqueueGasGradingJob(input: {
+  className: string;
+  isSupplemental: boolean;
+  replaceExisting: boolean;
+  rubricId?: string;
+  files: Array<{ fileName: string; mimeType: string; base64Data: string; sizeBytes: number }>;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: GradingJobSummary }>('grading_job_enqueue', {
+    ...input,
+    requestId: requireRequestId(input.requestId),
+  });
+}
+
+export function getGasGradingJobStatus(jobId: string) {
+  return sendGasRequest<{ ok: boolean; data: GradingJobSummary }>('grading_job_status', {
+    jobId,
+  });
+}
+
+export function runGasClassAiCommand(input: {
+  className: string;
+  commandText: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { message: string } }>('class_ai_command', {
+    ...input,
+    requestId: requireRequestId(input.requestId),
+  });
+}
+
+export function deleteGasClass(className: string, requestId: string) {
+  return sendGasRequest<{ ok: boolean; data: { deleted: boolean } }>('class_delete', {
+    className,
+    requestId: requireRequestId(requestId),
+  });
 }

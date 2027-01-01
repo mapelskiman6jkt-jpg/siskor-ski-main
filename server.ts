@@ -31,20 +31,16 @@ import { auditAssessmentDesignSimilarity } from './server/designSimilarityEngine
 import { buildEnhancedExportPayload } from './server/customRubricExportEnhancer.ts';
 import { formatNowWIB } from './server/deadlineEngine.ts';
 import { processTeacherAiCommand } from './server/aiCommandEngine.ts';
-import {
-  AllKeysExhaustedError,
-  getConfiguredGeminiKeys,
-  getGeminiRotationStats,
-  hasConfiguredGeminiKeys,
-} from './server/geminiKeyManager.ts';
+import { AllKeysExhaustedError } from './server/geminiKeyManager.ts';
 import {
   BadRequestError as RubricBadRequestError,
   ConflictError,
+  ForbiddenError as RubricForbiddenError,
   NotFoundError,
-  deleteRubricMaster,
-  loadRubrics,
-  loadSingleRubric,
-  saveRubricWithVersionCheck,
+  deleteSchoolRubric,
+  loadRubricsForTenant,
+  loadSingleRubricForTenant,
+  saveSchoolRubricWithVersionCheck,
 } from './server/rubricStore.ts';
 import {
   BadRequestError,
@@ -74,14 +70,16 @@ import {
   runSingleSubmissionReplacement,
 } from './server/jobQueueManager.ts';
 import {
-  createBankQuestion,
-  deleteBankQuestion,
-  getBankQuestion,
-  listBankQuestions,
-  QuestionBankBadRequestError,
-  QuestionBankNotFoundError,
-  updateBankQuestion,
-} from './server/questionBankStore.ts';
+  createSchoolBankQuestion,
+  deleteSchoolBankQuestion,
+  getSchoolBankQuestion,
+  listSchoolBankQuestions,
+  SchoolQuestionBankBadRequestError,
+  SchoolQuestionBankConflictError,
+  SchoolQuestionBankForbiddenError,
+  SchoolQuestionBankNotFoundError,
+  updateSchoolBankQuestion,
+} from './server/schoolQuestionBankStore.ts';
 import { parseQuestionBankImport } from './server/questionBankImport.ts';
 import {
   beginGoogleOAuth,
@@ -90,6 +88,20 @@ import {
   getGoogleIntegrationStatus,
 } from './server/googleIntegrationStore.ts';
 import { getGoogleAccessToken } from './server/googleIntegrationStore.ts';
+import { registerSchoolTenantRoutes } from './server/schoolTenantService.ts';
+import { requireTenantContext, requireTenantRole } from './server/tenantContext.ts';
+import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
+import { createPrivateUploadIntentRecord, finalizePrivateUploadIntent, PrivateUploadIntentError } from './server/privateUploadIntentStore.ts';
+import { enqueueFinalizedUploadForIntake, UploadIntakeQueueError } from './server/uploadIntakeQueue.ts';
+import { getDurableJob, recoverExpiredDurableJobs } from './server/durableQueueStore.ts';
+import { runDurableWorkerCycle } from './server/durableGradingWorker.ts';
+import { dispatchDueDurableWork } from './server/durableWorkerDispatcher.ts';
+import { createGradingAssignment, GradingAssignmentError } from './server/gradingAssignmentStore.ts';
+import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
+import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
+import { getAdminFirestore } from './server/firebaseAdmin.ts';
+import { loadTenantStudentDetail, StudentAssessmentAccessError } from './server/studentAssessmentAccess.ts';
+import { createPendingRosterImport, listPendingRosterImports, getRosterImportDetail, correctPendingRosterImport, decideRosterImport, RosterImportRequestError } from './server/schoolRosterImportStore.ts';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -122,11 +134,71 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
+// Legacy multipart uploads remain available for the existing teacher UI, but are
+// bounded per file, per request, and by file count. Large/mass submissions must
+// use the private-upload intent -> signed object PUT -> /api/uploads/submit flow.
+const LEGACY_UPLOAD_MAX_FILE_BYTES = 25 * 1024 * 1024;
+const LEGACY_UPLOAD_MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+const LEGACY_UPLOAD_MAX_FILES = 10;
+const legacyUploadBytes = Symbol('siskorLegacyUploadBytes');
+
+type LegacyUploadRequest = Express.Request & { [legacyUploadBytes]?: number };
+
+const boundedMemoryStorage: multer.StorageEngine = {
+  _handleFile(req, file, callback) {
+    const uploadReq = req as LegacyUploadRequest;
+    const chunks: Buffer[] = [];
+    let fileBytes = 0;
+    let finished = false;
+    const finish = (error?: Error | null, info?: Partial<Express.Multer.File>) => {
+      if (finished) return;
+      finished = true;
+      callback(error || null, info);
+    };
+
+    file.stream.on('data', (chunk: Buffer | string) => {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      fileBytes += bytes.length;
+      const totalBytes = (uploadReq[legacyUploadBytes] || 0) + bytes.length;
+      if (fileBytes > LEGACY_UPLOAD_MAX_FILE_BYTES || totalBytes > LEGACY_UPLOAD_MAX_TOTAL_BYTES) {
+        const error = Object.assign(
+          new Error(
+            totalBytes > LEGACY_UPLOAD_MAX_TOTAL_BYTES
+              ? 'Total ukuran unggahan lama maksimal 100 MB per permintaan. Gunakan unggah privat untuk berkas yang lebih besar.'
+              : 'Ukuran setiap berkas unggahan lama maksimal 25 MB. Gunakan unggah privat untuk berkas yang lebih besar.'
+          ),
+          { code: 'LIMIT_FILE_SIZE' }
+        );
+        file.stream.destroy(error);
+        finish(error);
+        return;
+      }
+      uploadReq[legacyUploadBytes] = totalBytes;
+      chunks.push(bytes);
+    });
+    file.stream.on('error', (error) => finish(error));
+    file.stream.on('end', () => {
+      if (finished) return;
+      finish(null, { buffer: Buffer.concat(chunks, fileBytes), size: fileBytes });
+    });
+  },
+  _removeFile(req, file, callback) {
+    const uploadReq = req as LegacyUploadRequest;
+    const size = Number(file.size || 0);
+    uploadReq[legacyUploadBytes] = Math.max(0, (uploadReq[legacyUploadBytes] || 0) - size);
+    file.buffer = Buffer.alloc(0);
+    callback(null);
+  },
+};
+
 const upload = multer({
-  storage: multer.memoryStorage(),
+  storage: boundedMemoryStorage,
   limits: {
-    fileSize: 100 * 1024 * 1024, // 100MB
-    files: 100,
+    fileSize: LEGACY_UPLOAD_MAX_FILE_BYTES,
+    files: LEGACY_UPLOAD_MAX_FILES,
+    fields: 100,
+    parts: LEGACY_UPLOAD_MAX_FILES + 100,
+    fieldSize: 2 * 1024 * 1024,
   },
 });
 
@@ -134,15 +206,12 @@ const upload = multer({
 // Health & Public Status Endpoint
 // ---------------------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
-  const geminiRotation = getGeminiRotationStats();
+  // Public health response intentionally excludes provider-key configuration,
+  // quota/rotation counters, and claims about tenant authorization.
   res.json({
     ok: true,
     timezone: 'Asia/Jakarta (WIB / UTC+7)',
     serverTimeWIB: formatNowWIB(),
-    hasGeminiKey: hasConfiguredGeminiKeys(),
-    geminiKeyCount: getConfiguredGeminiKeys().length,
-    geminiRotation,
-    isolatedWorkspaceAuth: true,
   });
 });
 
@@ -176,10 +245,235 @@ app.get('/api/integrations/google/callback', async (req, res) => {
 });
 
 
+// Independent scheduler entry point. It is intentionally registered before Firebase
+// user authentication: only a high-entropy server-to-server bearer secret can call it.
+app.post('/api/internal/durable-worker', async (req, res) => {
+  const configuredSecret = process.env.DURABLE_WORKER_SECRET?.trim() || '';
+  if (configuredSecret.length < 32) {
+    res.status(503).json({ ok: false, error: 'Durable worker scheduler belum dikonfigurasi.' });
+    return;
+  }
+  const authorization = req.headers.authorization || '';
+  const supplied = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  const expectedBytes = Buffer.from(configuredSecret, 'utf8');
+  const suppliedBytes = Buffer.from(supplied, 'utf8');
+  const valid = suppliedBytes.length === expectedBytes.length &&
+    crypto.timingSafeEqual(suppliedBytes, expectedBytes);
+  if (!valid) {
+    res.status(401).json({ ok: false, error: 'Kredensial worker tidak sah.' });
+    return;
+  }
+  try {
+    const result = await dispatchDueDurableWork({ maxWorkspaces: 25, maxJobsPerWorkspace: 5 });
+    res.status(200).json({ ok: true, data: result });
+  } catch (err: any) {
+    console.error('Durable worker scheduled dispatch failed:', err);
+    res.status(500).json({ ok: false, error: 'Dispatcher worker gagal; antrean tetap tersimpan dan dapat dicoba kembali.' });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Workspace Authentication & Isolation Middleware for all /api/* routes
 // ---------------------------------------------------------------------------
 app.use('/api', requireAuth);
+
+// This route exists only in automated tests and exercises the exact production
+// Multer guardrail middleware without invoking grading, Drive, or persistence.
+if (process.env.NODE_ENV === 'test') {
+  app.post('/api/__test/legacy-upload-guardrails', upload.array('files'), (req, res) => {
+    const files = (req.files as Express.Multer.File[] | undefined) || [];
+    res.status(200).json({ ok: true, fileCount: files.length, totalBytes: files.reduce((sum, file) => sum + file.size, 0) });
+  });
+}
+registerSchoolTenantRoutes(app);
+
+// School roster import preview is deliberately read-only. It accepts roster
+// rows supplied by an authenticated School Admin, but never writes or migrates
+// data and never issues student activation codes.
+app.post(
+  '/api/school-roster/preview',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  (req, res) => {
+    const preview = previewSchoolRosterImport(req.body?.rosters);
+    res.status(200).json(preview);
+  }
+);
+
+// Persist a bounded, immutable review snapshot. This does not approve or
+// publish roster rows and cannot modify legacy teacher workspaces.
+app.post(
+  '/api/school-roster/imports',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const preview = previewSchoolRosterImport(req.body?.rosters);
+      if (!preview.classes.length || preview.errors.length) {
+        res.status(400).json({ ok: false, error: 'Roster kosong atau struktur berkas tidak dapat diproses.', preview });
+        return;
+      }
+      const result = await createPendingRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        idempotencyKey: String(req.body?.idempotencyKey || ''),
+        preview,
+      });
+      res.status(result.alreadyCreated ? 200 : 201).json({ ok: true, data: result });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menyimpan paket pemeriksaan roster.' });
+    }
+  }
+);
+
+app.get(
+  '/api/school-roster/imports',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const data = await listPendingRosterImports(req.tenantContext!.schoolId);
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || 'Gagal memuat daftar pemeriksaan roster.' });
+    }
+  }
+);
+
+app.get(
+  '/api/school-roster/imports/:importId',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const data = await getRosterImportDetail(req.tenantContext!.schoolId, req.params.importId);
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal memuat detail impor roster.' });
+    }
+  }
+);
+
+app.post(
+  '/api/school-roster/imports/:importId/corrections',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const data = await correctPendingRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        importId: req.params.importId,
+        expectedRevision: Number.isSafeInteger(req.body?.expectedRevision) ? req.body.expectedRevision : -1,
+        rosters: req.body?.rosters,
+      });
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menyimpan koreksi roster.' });
+    }
+  }
+);
+
+
+
+// Publish the first approved roster into canonical school-scoped records.
+// This is deliberately separate from approval and never creates student accounts.
+app.post(
+  '/api/school-roster/imports/:importId/publish',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const result = await publishApprovedRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        importId: req.params.importId,
+      });
+      res.status(result.alreadyPublished ? 200 : 201).json({ ok: true, data: result });
+    } catch (err: any) {
+      const status = err instanceof RosterPublishError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menerbitkan roster sekolah.' });
+    }
+  }
+);
+
+app.get('/api/school-roster/students/activation-candidates', requireTenantContext, requireTenantRole('school_admin'), async (req, res) => {
+  try {
+    const db = getAdminFirestore();
+    const snapshot = await db.collection('schools').doc(req.tenantContext!.schoolId)
+      .collection('students').where('status', '==', 'active').limit(500).get();
+    const data = snapshot.docs
+      .map((doc) => {
+        const row = doc.data();
+        return {
+          studentId: doc.id,
+          displayName: String(row.displayName || ''),
+          className: String(row.className || ''),
+          activationStatus: String(row.activationStatus || 'not_activated'),
+          identityStatus: String(row.identityStatus || 'manual_identity_verification_required'),
+        };
+      })
+      .filter((row) => row.activationStatus !== 'activated')
+      .sort((a, b) => a.className.localeCompare(b.className, 'id') || a.displayName.localeCompare(b.displayName, 'id'));
+    res.json({ ok: true, data });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err?.message || 'Gagal memuat daftar siswa untuk aktivasi.' });
+  }
+});
+
+app.post('/api/school-roster/students/:studentId/activation-code', requireTenantContext, requireTenantRole('school_admin'), async (req, res) => {
+  try {
+    const result = await issueStudentActivationCode({
+      schoolId: req.tenantContext!.schoolId, actorUid: req.tenantContext!.uid,
+      studentId: req.params.studentId, confirmRosterIdentity: req.body?.confirmRosterIdentity === true,
+    });
+    res.status(201).json({ ok: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof StudentActivationError ? err.statusCode : 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal menerbitkan kode aktivasi siswa.' });
+  }
+});
+app.post('/api/student-activation/redeem', async (req, res) => {
+  try {
+    if (req.actorIsVerifiedHuman !== true) {
+      res.status(403).json({ ok: false, error: 'Hubungkan akun Google dengan email terverifikasi sebelum aktivasi.' }); return;
+    }
+    const result = await redeemStudentActivationCode({ uid: req.actorUid!, code: String(req.body?.code || '') });
+    res.json({ ok: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof StudentActivationError ? err.statusCode : 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal mengaktifkan akun siswa.' });
+  }
+});
+
+app.post(
+  '/api/school-roster/imports/:importId/decision',
+  requireTenantContext,
+  requireTenantRole('school_admin'),
+  async (req, res) => {
+    try {
+      const decision = req.body?.decision;
+      if (decision !== 'approved' && decision !== 'rejected') {
+        res.status(400).json({ ok: false, error: 'Keputusan harus approved atau rejected.' });
+        return;
+      }
+      const data = await decideRosterImport({
+        schoolId: req.tenantContext!.schoolId,
+        actorUid: req.tenantContext!.uid,
+        importId: req.params.importId,
+        decision,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : '',
+      });
+      res.json({ ok: true, data });
+    } catch (err: any) {
+      const status = err instanceof RosterImportRequestError ? err.statusCode : 500;
+      res.status(status).json({ ok: false, error: err?.message || 'Gagal menyimpan keputusan pemeriksaan.' });
+    }
+  }
+);
 
 // Per-user Google OAuth connection management. Tokens are encrypted at rest
 // and scoped to the verified Firebase UID by googleIntegrationStore.
@@ -223,23 +517,32 @@ app.get('/api/workspace/bootstrap', async (req, res) => {
   }
 });
 
-app.get('/api/workspace/assessments/:className/students/:studentKey', async (req, res) => {
-  try {
-    const uid = req.actorUid!;
-    const student = await loadSingleStudentDetail(
-      uid,
-      req.params.className,
-      req.params.studentKey
-    );
-    if (!student) {
-      res.status(404).json({ error: 'Data siswa tidak ditemukan di ruang kerja.' });
-      return;
+app.get(
+  '/api/workspace/assessments/:className/students/:studentKey',
+  requireTenantContext,
+  requireTenantRole('teacher', 'school_admin'),
+  async (req, res) => {
+    try {
+      const student = await loadTenantStudentDetail(
+        req.tenantContext!,
+        req.params.className,
+        req.params.studentKey,
+      );
+      if (!student) {
+        res.status(404).json({ error: 'Data siswa tidak ditemukan pada kelas sekolah ini.' });
+        return;
+      }
+      res.json({ student });
+    } catch (err: any) {
+      const status = err instanceof StudentAssessmentAccessError
+        ? err.statusCode
+        : Number(err?.statusCode) || 500;
+      res.status(status).json({
+        error: err?.message || 'Gagal memuat rincian siswa.',
+      });
     }
-    res.json({ student });
-  } catch (err: any) {
-    res.status(500).json({ error: err?.message || 'Gagal memuat rincian siswa.' });
-  }
-});
+  },
+);
 
 app.delete('/api/workspace/classes/:classId', async (req, res) => {
   try {
@@ -280,6 +583,113 @@ app.get('/api/jobs', async (req, res) => {
     res.json(snapshot);
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat status antrean penilaian.' });
+  }
+});
+
+// Private object upload is a separate staged path. It does not yet enqueue grading.
+app.post('/api/uploads/intents', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    const intent = await createPrivateUploadIntentRecord({
+      uid,
+      originalName: req.body?.originalName,
+      contentType: req.body?.contentType,
+      sizeBytes: req.body?.sizeBytes,
+      sha256: req.body?.sha256,
+    });
+    res.status(201).json(intent);
+  } catch (err: any) {
+    const status = err instanceof PrivateUploadIntentError ? err.statusCode : 500;
+    res.status(status).json({ error: err?.message || 'Gagal membuat izin unggah privat.' });
+  }
+});
+
+app.post('/api/uploads/finalize', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const uid = req.actorUid!;
+    if (typeof req.body?.objectKey !== 'string') {
+      res.status(400).json({ error: 'Object key wajib diisi.' });
+      return;
+    }
+    const result = await finalizePrivateUploadIntent({ uid, objectKey: req.body.objectKey });
+    res.status(200).json({
+      status: 'finalized',
+      duplicate: result.duplicate,
+      file: {
+        objectKey: result.file.objectKey,
+        originalName: result.file.originalName,
+        contentType: result.file.contentType,
+        sizeBytes: result.file.sizeBytes,
+        sha256: result.file.sha256,
+        finalizedAtMs: result.file.finalizedAtMs,
+      },
+    });
+  } catch (err: any) {
+    const status = err instanceof PrivateUploadIntentError ? err.statusCode : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memfinalisasi unggahan privat.' });
+  }
+});
+
+// Creates a server-owned assignment definition and immutable grading input snapshots.
+app.post('/api/grading/assignments', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const record = await createGradingAssignment({
+      uid: req.tenantContext!.uid,
+      schoolId: req.tenantContext!.schoolId,
+      className: req.body?.className,
+      rubricId: req.body?.rubricId,
+      isSupplemental: req.body?.isSupplemental,
+      replaceExisting: req.body?.replaceExisting,
+    });
+    res.status(201).json({ ok: true, data: record });
+  } catch (err: any) {
+    const status = err instanceof GradingAssignmentError ? err.statusCode : Number(err?.statusCode) || 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal membuat definisi tugas kanonis.' });
+  }
+});
+
+// Durable intake receipt for an already-finalized private file. This does not start AI grading.
+app.post('/api/uploads/submit', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const result = await enqueueFinalizedUploadForIntake({
+      uid: req.tenantContext!.uid,
+      schoolId: req.tenantContext!.schoolId,
+      assignmentId: req.body?.assignmentId,
+      requestId: req.body?.requestId,
+      objectKey: req.body?.objectKey,
+    });
+    void runDurableWorkerCycle({ uid: req.tenantContext!.uid, maxJobs: 3 }).catch((err) => {
+      console.error('Durable worker cycle error:', err);
+    });
+    res.status(result.duplicate ? 200 : 202).json({ ok: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof UploadIntakeQueueError
+      ? err.statusCode
+      : Number(err?.statusCode) || 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal memasukkan berkas ke antrean penerimaan permanen.' });
+  }
+});
+
+app.get('/api/durable-queue/jobs/:jobId', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const job = await getDurableJob(req.tenantContext!.uid, req.params.jobId);
+    if (!job || job.schoolId !== req.tenantContext!.schoolId) {
+      res.status(404).json({ ok: false, error: 'Job antrean tidak ditemukan.' });
+      return;
+    }
+    res.json({ ok: true, data: job });
+  } catch (err: any) {
+    res.status(Number(err?.statusCode) || 500).json({ ok: false, error: err?.message || 'Gagal memuat job antrean.' });
+  }
+});
+
+app.post('/api/durable-queue/recover', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const recovered = await recoverExpiredDurableJobs({ uid: req.tenantContext!.uid });
+    const cycle = await runDurableWorkerCycle({ uid: req.tenantContext!.uid, maxJobs: 5 });
+    res.json({ ok: true, recovered: recovered + cycle.recovered, processed: cycle.processed });
+  } catch (err: any) {
+    res.status(Number(err?.statusCode) || 500).json({ ok: false, error: err?.message || 'Gagal memulihkan antrean.' });
   }
 });
 
@@ -360,129 +770,105 @@ app.delete('/api/jobs/completed', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Rubric Management Endpoints (Workspace-Scoped)
+// Rubric Management Endpoints (School-Scoped; legacy UID fallback is read-only
+// until an owner edits a legacy rubric, at which point it is migrated safely).
 // ---------------------------------------------------------------------------
-app.get('/api/rubrics', async (req, res) => {
+app.get('/api/rubrics', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const rubrics = await loadRubrics(uid);
-    res.json(rubrics);
+    res.json(await loadRubricsForTenant(req.tenantContext!));
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat daftar rubrik.' });
   }
 });
 
-app.get('/api/rubrics/:rubricId', async (req, res) => {
+app.get('/api/rubrics/:rubricId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const rubric = await loadSingleRubric(uid, req.params.rubricId);
-    res.json(rubric);
+    res.json(await loadSingleRubricForTenant(req.tenantContext!, req.params.rubricId));
   } catch (err: any) {
-    const status = err instanceof NotFoundError ? 404 : 500;
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof NotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal memuat rubrik.' });
   }
 });
 
-app.post('/api/rubrics', async (req, res) => {
+app.post('/api/rubrics', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const created = await saveRubricWithVersionCheck(uid, req.body || {});
+    const created = await saveSchoolRubricWithVersionCheck(req.tenantContext!, req.body || {});
     res.status(201).json(created);
   } catch (err: any) {
-    if (err instanceof ConflictError) {
-      res.status(409).json({ error: err.message });
-      return;
-    }
-    res.status(400).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof ConflictError ? 409 : err instanceof RubricBadRequestError ? 400 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
   }
 });
 
-app.put('/api/rubrics/:rubricId', async (req, res) => {
+app.put('/api/rubrics/:rubricId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const expectedVersion =
-      typeof req.body?.expectedVersion === 'number' ? req.body.expectedVersion : undefined;
-    const updated = await saveRubricWithVersionCheck(
-      uid,
+    const expectedVersion = typeof req.body?.expectedVersion === 'number' ? req.body.expectedVersion : undefined;
+    const updated = await saveSchoolRubricWithVersionCheck(
+      req.tenantContext!,
       { ...(req.body || {}), rubricId: req.params.rubricId },
       expectedVersion
     );
     res.json(updated);
   } catch (err: any) {
-    if (err instanceof ConflictError) {
-      res.status(409).json({ error: err.message });
-      return;
-    }
-    if (err instanceof NotFoundError) {
-      res.status(404).json({ error: err.message });
-      return;
-    }
-    res.status(400).json({ error: err?.message || 'Gagal memperbarui rubrik.' });
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof ConflictError ? 409 : err instanceof NotFoundError ? 404 : err instanceof RubricBadRequestError ? 400 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memperbarui rubrik.' });
   }
 });
 
-app.delete('/api/rubrics/:rubricId', async (req, res) => {
+app.delete('/api/rubrics/:rubricId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    await deleteRubricMaster(uid, req.params.rubricId);
+    await deleteSchoolRubric(req.tenantContext!, req.params.rubricId);
     res.json({ ok: true, deletedId: req.params.rubricId });
   } catch (err: any) {
-    const status = err instanceof NotFoundError ? 404 : 400;
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof NotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal menghapus rubrik.' });
   }
 });
 
 // ---------------------------------------------------------------------------
-// Central Question Bank (Workspace-Scoped)
+// Central Question Bank (School-Scoped; legacy UID fallback preserved).
 // ---------------------------------------------------------------------------
-app.get('/api/question-bank', async (req, res) => {
+app.get('/api/question-bank', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const filters: Record<string, string> = {};
-    for (const key of ['className', 'chapter', 'topic', 'semester', 'questionType', 'difficulty', 'year', 'creator', 'status']) {
+    const filters: Record<string,string> = {};
+    for (const key of ['className','chapter','topic','semester','questionType','difficulty','year','creator','status']) {
       const value = req.query[key];
       if (typeof value === 'string' && value.trim()) filters[key] = value.trim();
     }
-    res.json(await listBankQuestions(uid, filters));
+    res.json(await listSchoolBankQuestions(req.tenantContext!, filters));
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat Bank Soal.' });
   }
 });
-
-app.get('/api/question-bank/:questionId', async (req, res) => {
-  try {
-    res.json(await getBankQuestion(req.actorUid!, req.params.questionId));
-  } catch (err: any) {
-    const status = err instanceof QuestionBankNotFoundError ? 404 : 500;
+app.get('/api/question-bank/:questionId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
+  try { res.json(await getSchoolBankQuestion(req.tenantContext!, req.params.questionId)); }
+  catch (err: any) {
+    const status = err instanceof SchoolQuestionBankForbiddenError ? 403 : err instanceof SchoolQuestionBankNotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal memuat soal.' });
   }
 });
-
-app.post('/api/question-bank', async (req, res) => {
+app.post('/api/question-bank', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const created = await createBankQuestion(req.actorUid!, req.body || {});
+    const created = await createSchoolBankQuestion(req.tenantContext!, req.body || {});
     res.status(201).json(created);
   } catch (err: any) {
-    const status = err instanceof QuestionBankBadRequestError ? 400 : 500;
+    const status = err instanceof SchoolQuestionBankBadRequestError ? 400 : 500;
     res.status(status).json({ error: err?.message || 'Gagal menyimpan soal.' });
   }
 });
-
-app.put('/api/question-bank/:questionId', async (req, res) => {
-  try {
-    res.json(await updateBankQuestion(req.actorUid!, req.params.questionId, req.body || {}));
-  } catch (err: any) {
-    const status = err instanceof QuestionBankNotFoundError ? 404 : err instanceof QuestionBankBadRequestError ? 409 : 500;
+app.put('/api/question-bank/:questionId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
+  try { res.json(await updateSchoolBankQuestion(req.tenantContext!, req.params.questionId, req.body || {})); }
+  catch (err: any) {
+    const status = err instanceof SchoolQuestionBankForbiddenError ? 403 : err instanceof SchoolQuestionBankConflictError ? 409 : err instanceof SchoolQuestionBankBadRequestError ? 400 : 500;
     res.status(status).json({ error: err?.message || 'Gagal memperbarui soal.' });
   }
 });
-
-app.delete('/api/question-bank/:questionId', async (req, res) => {
+app.delete('/api/question-bank/:questionId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    await deleteBankQuestion(req.actorUid!, req.params.questionId);
+    await deleteSchoolBankQuestion(req.tenantContext!, req.params.questionId);
     res.json({ ok: true, deletedId: req.params.questionId });
   } catch (err: any) {
-    const status = err instanceof QuestionBankNotFoundError ? 404 : 500;
+    const status = err instanceof SchoolQuestionBankForbiddenError ? 403 : err instanceof SchoolQuestionBankNotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal menghapus soal.' });
   }
 });
@@ -542,9 +928,9 @@ async function fetchGoogleDriveFileForUser(uid: string, rawUrl: string): Promise
   return { buffer, fileName };
 }
 
-app.post('/api/question-bank/import', upload.single('file'), async (req, res) => {
+app.post('/api/question-bank/import', requireTenantContext, requireTenantRole('teacher', 'school_admin'), upload.single('file'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
+    const uid = req.tenantContext!.uid;
     let buffer: Buffer;
     let fileName: string;
     if (req.file) {
@@ -563,7 +949,7 @@ app.post('/api/question-bank/import', upload.single('file'), async (req, res) =>
     for (const item of parsed) {
       const { sourceRow, ...payload } = item;
       try {
-        const created = await createBankQuestion(uid, payload);
+        const created = await createSchoolBankQuestion(req.tenantContext!, payload);
         imported.push({ sourceRow, questionId: created.questionId });
       } catch (err: any) {
         rejected.push({ sourceRow, reason: err?.message || 'Data soal tidak valid.' });
@@ -1399,9 +1785,11 @@ app.post('/api/export/all-zip', async (req, res) => {
 app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('Unhandled /api route error:', err);
   const status =
-    typeof err?.status === 'number' && err.status >= 400 && err.status < 600
-      ? err.status
-      : 500;
+    typeof err?.code === 'string' && err.code.startsWith('LIMIT_')
+      ? 413
+      : typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+        ? err.status
+        : 500;
   res.status(status).json({
     error: err?.message || 'Terjadi kesalahan pemrosesan pada server.',
   });

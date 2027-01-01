@@ -1,0 +1,80 @@
+name: Validate GAS Firestore REST adapter
+
+on:
+  push:
+    branches: ["work/school-links-tenant-scale"]
+    paths:
+      - "gas/SISKOR_GAS_FirestoreRest.gs"
+      - "gas/SISKOR_GAS_FirestoreTransactions.gs"
+      - "gas/SISKOR_GAS_SecureDispatcher.gs"
+      - "gas/SISKOR_GAS_Stage4Modules.gs"
+      - "gas/SISKOR_GAS_SchoolInvitesActivation.gs"
+      - "gas/SISKOR_GAS_SchoolRoster.gs"
+      - "scripts/test-gas-school-invites-activation.cjs"
+      - "scripts/test-gas-school-roster.cjs"
+      - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "scripts/test-gas-firestore-transactions.cjs"
+      - "scripts/test-gas-secure-dispatcher.cjs"
+      - "scripts/test-gas-stage4-modules.cjs"
+      - "scripts/test-gas-firestore-tenant-modules.cjs"
+      - "scripts/test-frontend-gas-safety.cjs"
+      - "src/lib/gasSecureClient.ts"
+      - "src/SchoolTenantPages.tsx"
+      - "src/lib/firebaseClient.ts"
+      - "src/App.tsx"
+      - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
+      - "docs/GAS_SECURE_V2_DISPATCHER.md"
+      - ".github/workflows/validate-gas-firestore-adapter.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "gas/**"
+      - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "scripts/test-gas-firestore-transactions.cjs"
+      - "scripts/test-gas-firestore-tenant-modules.cjs"
+      - "scripts/test-frontend-gas-safety.cjs"
+      - "src/lib/gasSecureClient.ts"
+      - "src/lib/firebaseClient.ts"
+      - "src/App.tsx"
+      - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
+      - ".github/workflows/validate-gas-firestore-adapter.yml"
+
+concurrency:
+  group: gas-firestore-validation-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: GAS Firestore REST adapter contract tests
+        run: node scripts/test-gas-firestore-rest-adapter.cjs
+      - name: GAS Firestore transaction contract tests
+        run: node scripts/test-gas-firestore-transactions.cjs
+      - name: GAS secure_v2 dispatcher contract tests
+        run: node scripts/test-gas-secure-dispatcher.cjs
+      - name: GAS Stage 4 rubric and student detail contract tests
+        run: node scripts/test-gas-stage4-modules.cjs
+      - name: GAS Firestore tenant authorization tests
+        run: node scripts/test-gas-firestore-tenant-modules.cjs
+      - name: GAS school invite and student activation contract tests
+        run: node scripts/test-gas-school-invites-activation.cjs
+      - name: GAS school roster preview and review snapshot contract tests
+        run: node scripts/test-gas-school-roster.cjs
+      - name: Frontend GAS staging safety contract tests
+        run: node scripts/test-frontend-gas-safety.cjs
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Frontend build
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /siskor-ski-main/
