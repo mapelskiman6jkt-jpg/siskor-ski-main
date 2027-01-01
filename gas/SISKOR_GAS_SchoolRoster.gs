@@ -110,3 +110,65 @@ function sksRosterGetImport_(input) {
     correctionRevision:Number.isSafeInteger(v.correctionRevision)?v.correctionRevision:0,sourcePreviewAvailable:true,correctionHistory:correctionHistory,
     approval:v.approval||null,rejection:v.rejection||null,published:v.published||null}};
 }
+
+function sksRosterCorrectImport_(input) {
+  var admin=sksRosterAdmin_(input), id=sksRosterImportId_(input.importId);
+  var expected=Number(input.expectedRevision);
+  if(!Number.isSafeInteger(expected)||expected<0) throw new Error('BAD_REQUEST: Nomor revisi koreksi tidak valid.');
+  if(!Array.isArray(input.rosters)||input.rosters.length<1||input.rosters.length>100) throw new Error('BAD_REQUEST: Data koreksi harus berisi 1 sampai 100 kelas.');
+  var preview=sksRosterPreview_(input.rosters);
+  if(preview.errors.length) throw new Error('BAD_REQUEST: '+preview.errors.join(' '));
+  var serialized=JSON.stringify(preview);
+  if(Utilities.newBlob(serialized).getBytes().length>700*1024) throw new Error('BAD_REQUEST: Hasil koreksi terlalu besar. Pecah roster menjadi beberapa paket.');
+  var base='schools/'+admin.schoolId+'/rosterImports/'+id;
+  var history=base+'/correctionHistory', now=sksTenantNow_(), hash=sksTenantSha256_(serialized);
+  var tx=sksFirestoreBeginTransaction_();
+  try {
+    var doc=sksFirestoreGetDocumentInTransaction_(tx,base);
+    if(!doc) throw new Error('NOT_FOUND: Paket impor tidak ditemukan pada sekolah ini.');
+    var v=doc.fields||{};
+    if(v.status!=='pending_review') throw new Error('CONFLICT: Koreksi hanya dapat dilakukan selama paket masih menunggu pemeriksaan.');
+    var current=Number.isSafeInteger(v.correctionRevision)?v.correctionRevision:0;
+    if(expected!==current) throw new Error('CONFLICT: Paket telah dikoreksi pemeriksa lain. Muat ulang data terbaru.');
+    var revision=current+1, sourcePath=history+'/source';
+    var source=sksFirestoreGetDocumentInTransaction_(tx,sourcePath);
+    var revisionPath=history+'/revision_'+String(revision).padStart(6,'0');
+    var writes=[];
+    if(!source) writes.push({type:'create',path:sourcePath,data:{kind:'original_source_preview',preview:v.preview,payloadHash:v.payloadHash||null,capturedAt:now}});
+    writes.push({type:'create',path:revisionPath,data:{kind:'corrected_preview',revision:revision,preview:preview,summary:preview.summary,payloadHash:hash,correctedByUid:admin.uid,correctedAt:now}});
+    writes.push({type:'patch',path:base,data:{preview:preview,summary:preview.summary,payloadHash:hash,rowCount:preview.summary.studentCount,classCount:preview.summary.classCount,correctionRevision:revision,lastCorrection:{correctedByUid:admin.uid,correctedAt:now},updatedAt:now}});
+    writes.push({type:'create',path:'schools/'+admin.schoolId+'/auditLogs/'+Utilities.getUuid(),data:{eventType:'school_roster_import_corrected',actorUid:admin.uid,targetImportId:id,correctionRevision:revision,beforePayloadHash:v.payloadHash||null,afterPayloadHash:hash,createdAt:now,effect:'review_snapshot_only_no_canonical_roster_write'}});
+    sksFirestoreCommitTransaction_(tx,writes);
+    return {ok:true,data:{importId:id,status:'pending_review',correctionRevision:revision,summary:preview.summary}};
+  } catch(err) { if(tx.state==='ACTIVE')sksFirestoreRollbackTransaction_(tx);throw err; }
+}
+function sksRosterPreviewApprovable_(preview) {
+  if(!preview||preview.mode!=='read_only_preview'||preview.ok!==true||!Array.isArray(preview.classes)||!preview.classes.length) return false;
+  var s=preview.summary||{};
+  if(Number(s.invalidClassCount)||Number(s.invalidStudentCount)||Number(s.duplicateNisCount)||Number(s.duplicateStudentNumberCount)) return false;
+  return preview.classes.every(function(cls){return cls.status==='ready_for_admin_review'&&Array.isArray(cls.students)&&cls.students.every(function(student){return student.status==='candidate';});});
+}
+function sksRosterDecideImport_(input) {
+  var admin=sksRosterAdmin_(input), id=sksRosterImportId_(input.importId);
+  var decision=String(input.decision||'');
+  if(decision!=='approved'&&decision!=='rejected') throw new Error('BAD_REQUEST: Keputusan pemeriksaan tidak valid.');
+  var reason=String(input.reason||'').normalize('NFKC').trim().slice(0,500);
+  if(decision==='rejected'&&reason.length<5) throw new Error('BAD_REQUEST: Alasan penolakan wajib diisi minimal 5 karakter.');
+  var base='schools/'+admin.schoolId+'/rosterImports/'+id, now=sksTenantNow_();
+  var tx=sksFirestoreBeginTransaction_();
+  try {
+    var doc=sksFirestoreGetDocumentInTransaction_(tx,base);
+    if(!doc) throw new Error('NOT_FOUND: Paket impor tidak ditemukan pada sekolah ini.');
+    var v=doc.fields||{};
+    if(v.status!=='pending_review') throw new Error('CONFLICT: Paket ini sudah diproses; keputusan tidak dapat diubah.');
+    if(decision==='approved'&&!sksRosterPreviewApprovable_(v.preview)) throw new Error('CONFLICT: Roster masih memiliki data tidak valid atau perlu verifikasi manual.');
+    var data=decision==='approved'
+      ? {status:'approved',approval:{approvedByUid:admin.uid,approvedAt:now},rejection:null,updatedAt:now}
+      : {status:'rejected',rejection:{rejectedByUid:admin.uid,rejectedAt:now,reason:reason},approval:null,updatedAt:now};
+    sksFirestoreCommitTransaction_(tx,[
+      {type:'patch',path:base,data:data},
+      {type:'create',path:'schools/'+admin.schoolId+'/auditLogs/'+Utilities.getUuid(),data:{eventType:decision==='approved'?'school_roster_import_approved':'school_roster_import_rejected',actorUid:admin.uid,targetImportId:id,reason:decision==='rejected'?reason:null,createdAt:now,effect:'review_status_only_no_canonical_roster_write'}}
+    ]);
+    return {ok:true,data:{importId:id,status:decision,decidedAt:now.toISOString()}};
+  } catch(err) { if(tx.state==='ACTIVE')sksFirestoreRollbackTransaction_(tx);throw err; }
+}
