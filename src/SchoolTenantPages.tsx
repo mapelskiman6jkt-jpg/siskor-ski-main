@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
 import { apiGetJson } from './lib/apiClient';
-import { createGasSchoolInvite, createGasSchoolRosterImport, correctGasSchoolRosterImport, decideGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, publishGasSchoolRosterImport, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
+import { createGasSchoolInvite, createGasSchoolRosterImport, correctGasSchoolRosterImport, decideGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolRosterActivationCandidates, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, publishGasSchoolRosterImport, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
@@ -721,8 +721,8 @@ export function SchoolAdminStudentActivationPage() {
     setBusy(true); setError('');
     try {
       await ensureAnonymousAuth();
-      const result = await apiGetJson<ApiEnvelope<ActivationCandidate[]>>('/api/school-roster/students/activation-candidates');
-      if (!result.ok) throw new Error(result.error || 'Gagal memuat roster siswa.');
+      const result = await listGasSchoolRosterActivationCandidates();
+      if (!result.ok) throw new Error(result.error?.message || 'Gagal memuat roster siswa melalui GAS.');
       setStudents(result.data || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat daftar siswa.');
