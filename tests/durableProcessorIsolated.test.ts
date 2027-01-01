@@ -194,7 +194,8 @@ async function main() {
     const good = await createJob('good', original);
     const goodRun = await runDurableWorkerCycle({ uid, maxJobs: 1, processor: workerProcessor });
     assert.equal(goodRun.processed, 1);
-    assert.equal((await getDurableJob(uid, good.jobId))?.status, 'completed');
+    const goodJobAfterRun = await getDurableJob(uid, good.jobId);
+    assert.equal(goodJobAfterRun?.status, 'completed', `good job failed: ${goodJobAfterRun?.lastError ?? 'no lastError'}`);
     assert.equal(observedBuffers.at(-1)?.toString(), original.toString());
     const goodResult = await db.doc(`workspaces/${uid}/durableGradingResults/${good.jobId}`).get();
     assert.equal(goodResult.get('result').assessment.students[0].score, 73, 'nilai harus berasal dari engine stub, bukan fallback 80/85');
