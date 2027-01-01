@@ -33,9 +33,11 @@ Tindakan wajib: tetapkan batas total request dan jumlah file yang realistis untu
 
 ### H-02 — Pemicu worker setelah respons tidak menjamin antrean terkuras (tinggi)
 
-`POST /api/uploads/submit` menyimpan job durable lalu memanggil `void runDurableWorkerCycle(...)` setelah mengirim receipt. Penyimpanan job tahan lama, tetapi pemanggilan worker fire-and-forget dari request bukan jaminan eksekusi pada runtime serverless/instance yang dapat dihentikan setelah respons. Route recovery juga bergantung pada permintaan guru berikutnya.
+**Perbaikan kode di branch kerja:** tersedia entry point independen `POST /api/internal/durable-worker` yang dilindungi bearer secret server-to-server (minimum 32 karakter, perbandingan constant-time), dispatcher collection-group yang menemukan workspace dengan job due/lease kedaluwarsa, dan workflow scheduler GitHub Actions setiap lima menit. Dispatcher hanya mengambil UID dari parent path dokumen Firestore; pemanggil tidak dapat menentukan UID, sekolah, job, atau payload. Claim transaksi, heartbeat, fencing token, idempotent result, retry/backoff, dan dead-letter tetap memakai mekanisme queue yang ada.
 
-Tindakan wajib: sediakan worker terpisah atau scheduler/dispatcher yang dijamin berjalan, dengan claim transaksi dan fencing yang sudah tersedia. Buktikan job tetap diproses setelah request handler berakhir/restart, termasuk retry, dead-letter, dan drain backlog. Jangan menganggap durable queue otomatis berarti durable processing.
+Verifikasi emulator dispatcher ditambahkan di `scripts/test-durable-worker-dispatcher-emulator.ts`. Detail kontrak dan aktivasi ada di `docs/H02_DURABLE_WORKER.md`.
+
+**Batas aktivasi:** workflow schedule GitHub hanya berjalan dari default branch. Backend Express harus benar-benar dideploy dan tersedia melalui HTTPS; repository variable `SISKOR_DURABLE_WORKER_URL` dan secret `DURABLE_WORKER_SECRET` harus dikonfigurasi, serta secret yang sama harus tersedia pada runtime Express. Sampai H-08 menetapkan runtime dan konfigurasi tersebut dilakukan, H-02 belum boleh diklaim sebagai jaminan pemrosesan antrean produksi. Pemanggilan worker setelah respons tetap hanya optimasi latensi, bukan jaminan pemrosesan.
 
 ### H-03 — Belum semua endpoint memakai otorisasi tenant sekolah (inventaris selesai; migrasi belum selesai)
 
