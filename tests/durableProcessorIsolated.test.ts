@@ -22,7 +22,7 @@ function hmac(key: Buffer | string, value: string): Buffer {
   return crypto.createHmac('sha256', key).update(value).digest();
 }
 function encode(value: string): string {
-  return encodeURIComponent(value).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toString(16).toUpperCase());
+  return encodeURIComponent(value).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 }
 function canonicalQuery(url: URL): string {
   return [...url.searchParams.entries()]
@@ -138,6 +138,7 @@ async function main() {
     processCustom: async () => { throw new Error('custom rubric was not expected in this test'); },
   } as unknown as DurableGradingProcessorDependencies;
   const processor = createDurableGradingProcessor(dependencies);
+  const workerProcessor = async (job: Parameters<typeof processor>[0]) => ({ outcome: 'completed' as const, result: await processor(job) });
 
   async function createJob(label: string, bytes: Buffer, expectedBytes = bytes): Promise<{ jobId: string; objectKey: string; manifestId: string }> {
     const assignmentId = safeId('assignment-');
@@ -191,7 +192,7 @@ async function main() {
   try {
     const original = Buffer.from('SISKOR isolated processor payload');
     const good = await createJob('good', original);
-    const goodRun = await runDurableWorkerCycle({ uid, maxJobs: 1, processor });
+    const goodRun = await runDurableWorkerCycle({ uid, maxJobs: 1, workerProcessor });
     assert.equal(goodRun.processed, 1);
     assert.equal((await getDurableJob(uid, good.jobId))?.status, 'completed');
     assert.equal(observedBuffers.at(-1)?.toString(), original.toString());
