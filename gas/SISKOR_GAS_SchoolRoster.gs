@@ -231,7 +231,7 @@ function sksRosterPublishImport_(input) {
 }
 
 
-/** School-scoped activation candidates; never exposes NIS, hashes, or UID. */
+/** school-scoped activation candidates; never exposes NIS, hashes, or UID. */
 function sksRosterActivationCandidates_(input) {
   var admin=sksRosterAdmin_(input);
   var docs=sksFirestoreQueryCollection_('schools/'+admin.schoolId+'/students',[],1000);
