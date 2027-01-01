@@ -87,6 +87,8 @@ function sksHandleSecureAction_(action, input) {
     if (action === 'school_roster_import_create') return sksRosterCreateImport_(input || {});
     if (action === 'school_roster_import_list') return sksRosterListImports_(input || {});
     if (action === 'school_roster_import_get') return sksRosterGetImport_(input || {});
+    if (action === 'school_roster_import_correct') return sksRosterCorrectImport_(input || {});
+    if (action === 'school_roster_import_decide') return sksRosterDecideImport_(input || {});
 
     throw new Error('ACTION_NOT_MIGRATED: Aksi belum tersedia pada dispatcher GAS aman.');
   } catch (err) {
