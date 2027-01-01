@@ -106,7 +106,7 @@ export function StudentDetailDrawer({
           }
         }
       } catch (err: any) {
-        if (active && err?.status !== 404) {
+        if (active && err?.code !== 'NOT_FOUND') {
           setLoadDetailError(err?.message || 'Gagal memuat rincian terbaru dari server.');
         }
       } finally {
