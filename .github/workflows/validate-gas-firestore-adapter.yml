@@ -1,0 +1,43 @@
+name: Validate GAS Firestore REST adapter
+
+on:
+  push:
+    branches: ["work/school-links-tenant-scale"]
+    paths:
+      - "gas/SISKOR_GAS_FirestoreRest.gs"
+      - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "src/lib/gasSecureClient.ts"
+      - "src/lib/firebaseClient.ts"
+      - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
+      - ".github/workflows/validate-gas-firestore-adapter.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "gas/**"
+      - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "src/lib/gasSecureClient.ts"
+      - "src/lib/firebaseClient.ts"
+      - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
+      - ".github/workflows/validate-gas-firestore-adapter.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: GAS Firestore REST adapter contract tests
+        run: node scripts/test-gas-firestore-rest-adapter.cjs
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Frontend build
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /siskor-ski-main/
