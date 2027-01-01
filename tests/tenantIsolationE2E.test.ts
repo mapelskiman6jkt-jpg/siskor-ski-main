@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { createServer, type ServerResponse } from 'node:http';
 import {
   enqueueDurableJob, claimDurableJob, getDurableJob, saveIdempotentGradingResult,
   sha256QueuePayload,
@@ -153,54 +154,91 @@ async function testFirestoreIsolation() {
 
 async function testObjectStorageIsolation() {
   const saved = {
-    endpoint: process.env.OBJECT_STORAGE_ENDPOINT,
-    bucket: process.env.OBJECT_STORAGE_BUCKET,
-    access: process.env.OBJECT_STORAGE_ACCESS_KEY_ID,
-    secret: process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY,
-    region: process.env.OBJECT_STORAGE_REGION,
-    nodeEnv: process.env.NODE_ENV,
+    endpoint: process.env.OBJECT_STORAGE_ENDPOINT, bucket: process.env.OBJECT_STORAGE_BUCKET,
+    access: process.env.OBJECT_STORAGE_ACCESS_KEY_ID, secret: process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+    region: process.env.OBJECT_STORAGE_REGION, nodeEnv: process.env.NODE_ENV,
   };
+  const objects = new Map<string, Buffer>();
+  const server = createServer((req, res: ServerResponse) => {
+    const objectPath = new URL(req.url || '/', 'http://' + req.headers.host).pathname;
+    if (req.method === 'PUT') {
+      const chunks: Buffer[] = [];
+      req.on('data', chunk => chunks.push(Buffer.from(chunk)));
+      req.on('end', () => {
+        objects.set(objectPath, Buffer.concat(chunks));
+        res.writeHead(200);
+        res.end();
+      });
+      return;
+    }
+    if (req.method === 'GET') {
+      const bytes = objects.get(objectPath);
+      if (!bytes) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-length': String(bytes.length), 'content-type': 'application/octet-stream' });
+      res.end(bytes);
+      return;
+    }
+    res.writeHead(405);
+    res.end();
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Local object storage mock failed to bind.');
   process.env.NODE_ENV = 'test';
-  process.env.OBJECT_STORAGE_ENDPOINT = 'http://127.0.0.1:8765';
+  process.env.OBJECT_STORAGE_ENDPOINT = 'http://127.0.0.1:' + address.port;
   process.env.OBJECT_STORAGE_BUCKET = 'siskor-tenant-e2e';
   process.env.OBJECT_STORAGE_ACCESS_KEY_ID = 'tenant-e2e-access';
   process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY = 'tenant-e2e-secret';
   process.env.OBJECT_STORAGE_REGION = 'auto';
-  const bytesB = Buffer.from('private file belonging to school B');
-  const keyB = `workspaces/${UID_B}/incoming/${crypto.randomUUID()}`;
   const bytesA = Buffer.from('private file belonging to school A');
+  const bytesB = Buffer.from('private file belonging to school B');
   try {
     const intentA = createObjectUploadIntent({
       uid: UID_A, originalName: 'a.pdf', contentType: 'application/pdf',
       sizeBytes: bytesA.length, sha256: hash(bytesA),
     });
-    assert.ok(intentA.objectKey.startsWith(`workspaces/${UID_A}/incoming/`));
-    assert.notEqual(intentA.objectKey, keyB);
-    assert.throws(
-      () => createPrivateObjectDownloadUrl({ uid: UID_A, objectKey: keyB }),
-      (error: any) => error instanceof ObjectStorageError && error.statusCode === 403,
-      'A must not receive a presigned GET URL for B object.',
-    );
-    await assert.rejects(
-      () => downloadVerifiedPrivateObject({
-        uid: UID_A, objectKey: keyB, expectedSizeBytes: bytesB.length, expectedSha256: hash(bytesB),
-      }),
-      (error: any) => error instanceof ObjectStorageError && error.statusCode === 403,
-      'A worker must not download B object.',
-    );
-    assert.throws(
-      () => createPrivateObjectDownloadUrl({ uid: UID_A, objectKey: `workspaces/${UID_A}/incoming/../${crypto.randomUUID()}` }),
-      (error: any) => error instanceof ObjectStorageError && error.statusCode === 403,
-      'Path traversal must be rejected.',
-    );
     const intentB = createObjectUploadIntent({
       uid: UID_B, originalName: 'b.pdf', contentType: 'application/pdf',
       sizeBytes: bytesB.length, sha256: hash(bytesB),
     });
-    assert.ok(intentB.objectKey.startsWith(`workspaces/${UID_B}/incoming/`));
-    assert.notEqual(intentA.objectKey, intentB.objectKey);
-    console.log('PASS Object storage: tenant-bound presigned PUT/GET, cross-tenant download denial, and path traversal rejection.');
+    assert.ok(intentA.objectKey.startsWith('workspaces/' + UID_A + '/incoming/'));
+    assert.ok(intentB.objectKey.startsWith('workspaces/' + UID_B + '/incoming/'));
+    const putA = await fetch(intentA.uploadUrl, { method: 'PUT', headers: intentA.headers, body: bytesA });
+    const putB = await fetch(intentB.uploadUrl, { method: 'PUT', headers: intentB.headers, body: bytesB });
+    assert.equal(putA.status, 200);
+    assert.equal(putB.status, 200);
+    const keyPathB = '/' + process.env.OBJECT_STORAGE_BUCKET + '/' + intentB.objectKey;
+    assert.equal(objects.get(keyPathB)?.toString(), bytesB.toString());
+    assert.throws(
+      () => createPrivateObjectDownloadUrl({ uid: UID_A, objectKey: intentB.objectKey }),
+      (error: any) => error instanceof ObjectStorageError && error.statusCode === 403,
+    );
+    await assert.rejects(
+      () => downloadVerifiedPrivateObject({
+        uid: UID_A, objectKey: intentB.objectKey,
+        expectedSizeBytes: bytesB.length, expectedSha256: hash(bytesB),
+      }),
+      (error: any) => error instanceof ObjectStorageError && error.statusCode === 403,
+    );
+    assert.throws(
+      () => createPrivateObjectDownloadUrl({
+        uid: UID_A, objectKey: 'workspaces/' + UID_A + '/incoming/../' + crypto.randomUUID(),
+      }),
+      (error: any) => error instanceof ObjectStorageError && error.statusCode === 403,
+    );
+    const verifiedA = await downloadVerifiedPrivateObject({
+      uid: UID_A, objectKey: intentA.objectKey,
+      expectedSizeBytes: bytesA.length, expectedSha256: hash(bytesA),
+    });
+    assert.equal(verifiedA.sizeBytes, bytesA.length);
+    assert.equal(verifiedA.sha256, hash(bytesA));
+    assert.equal(objects.get(keyPathB)?.toString(), bytesB.toString(), 'A attempts must not overwrite B object.');
+    console.log('PASS Object storage: local HTTP mock, tenant-bound upload/download, cross-tenant denial, and path traversal rejection.');
   } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
     const restore = (key: string, value: string | undefined) => {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     };
