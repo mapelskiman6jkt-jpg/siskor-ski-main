@@ -27,6 +27,20 @@ async function main() {
   const createdPaths: string[] = [];
 
   try {
+    // Filename validation must accept ordinary Indonesian filenames and reject path/control characters.
+    for (const invalidName of ['../rahasia.pdf', 'folder\\\\file.pdf', 'baris\\nbaru.pdf', '']) {
+      await assert.rejects(
+        () => createPrivateUploadIntentRecord({
+          uid,
+          originalName: invalidName,
+          contentType: 'application/pdf',
+          sizeBytes: bytes.length,
+          sha256,
+        }),
+        (error: unknown) => error instanceof PrivateUploadIntentError && error.statusCode === 400
+      );
+    }
+
     const intent = await createPrivateUploadIntentRecord({
       uid,
       originalName: 'tugas-infografis.pdf',
