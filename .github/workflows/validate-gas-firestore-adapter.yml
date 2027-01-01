@@ -6,6 +6,7 @@ on:
     paths:
       - "gas/SISKOR_GAS_FirestoreRest.gs"
       - "gas/SISKOR_GAS_FirestoreTransactions.gs"
+      - "gas/SISKOR_GAS_SecureDispatcher.gs"
       - "scripts/test-gas-firestore-rest-adapter.cjs"
       - "scripts/test-gas-firestore-transactions.cjs"
       - "scripts/test-gas-secure-dispatcher.cjs"
@@ -13,6 +14,7 @@ on:
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
       - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
+      - "docs/GAS_SECURE_V2_DISPATCHER.md"
       - ".github/workflows/validate-gas-firestore-adapter.yml"
   pull_request:
     branches: ["main"]
