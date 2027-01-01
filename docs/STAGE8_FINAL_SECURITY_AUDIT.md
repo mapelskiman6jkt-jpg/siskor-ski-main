@@ -75,8 +75,8 @@ Tindakan wajib: dokumentasikan backend yang benar-benar menjadi target produksi,
 
 ## Kemajuan perbaikan pada branch kerja
 
-- H-01: guardrail multipart diterapkan pada commit `f30c174c`. Validate `53111476820` dan Build `53111476991` lulus. CI mencakup TypeScript, emulator E2E tenant, Express isolation, staged load, object-storage, dan frontend build. Namun belum ada test khusus untuk file ke-11 dan agregat >100 MiB; karena itu H-01 sudah lolos CI umum tetapi masih memerlukan uji batas upload terarah sebelum dinyatakan tertutup.
-- H-03: inventaris route dan pemanggil frontend aktif dibuat di `docs/STAGE8_ENDPOINT_TENANT_ROUTE_MAP.md`. Pemanggil aktif yang terkonfirmasi: Question Bank, Rubrik, Student Detail, School Tenant/Roster, dan jalur GAS secure_v2 yang terpisah. Belum ada migrasi endpoint legacy.
+- H-01: guardrail multipart (25 MiB/file, maks. 10 file, 100 MiB agregat/request) diterapkan. Pengujian HTTP terarah di `tests/uploadGuardrails.test.ts` memverifikasi file ke-11, agregat >100 MiB, dan satu file >25 MiB; ketiganya ditolak HTTP 413. TypeScript dan seluruh workflow Validate pada commit `a9d682b4` lulus (run `53112249038` dan `53112252970`); workflow Build juga lulus (run `53112252996`). **H-01 ditutup pada level kode dan CI branch**; belum merupakan bukti runtime produksi.
+- H-03: inventaris route dan pemanggil frontend aktif dibuat di `docs/STAGE8_ENDPOINT_TENANT_ROUTE_MAP.md`. Pemanggil aktif yang terkonfirmasi: Question Bank, Rubrik, Student Detail, School Tenant/Roster, dan jalur GAS secure_v2 yang terpisah. Tahap pencocokan pemanggil selesai; migrasi endpoint legacy belum dimulai.
 - H-02 dan H-08: belum diubah, sesuai urutan pengerjaan yang disepakati.
 
 ## Keputusan audit sementara
