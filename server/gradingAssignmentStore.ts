@@ -10,6 +10,7 @@ export interface GradingAssignmentRecord {
   assignmentId: string;
   uid: string;
   schoolId: string;
+  classId: string;
   className: string;
   isSupplemental: boolean;
   replaceExisting: boolean;
@@ -142,6 +143,7 @@ export async function createGradingAssignment(input: {
   const nowMs = input.nowMs ?? Date.now();
   const assignmentId = crypto.randomUUID();
   const rosterSnapshot = makeSnapshot('roster', {
+    classId: publishedClass.id,
     className: roster.className,
     homeroomTeacher: roster.homeroomTeacher ?? null,
     students: roster.students.map(student => ({ no: student.no, name: student.name })),
@@ -163,6 +165,7 @@ export async function createGradingAssignment(input: {
     assignmentId,
     uid: input.uid,
     schoolId: input.schoolId,
+    classId: publishedClass.id,
     className: roster.className,
     isSupplemental,
     replaceExisting,
