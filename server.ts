@@ -181,7 +181,7 @@ const boundedMemoryStorage: multer.StorageEngine = {
     const uploadReq = req as LegacyUploadRequest;
     const size = Number(file.size || 0);
     uploadReq[legacyUploadBytes] = Math.max(0, (uploadReq[legacyUploadBytes] || 0) - size);
-    delete file.buffer;
+    file.buffer = Buffer.alloc(0);
     callback(null);
   },
 };
