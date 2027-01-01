@@ -8,6 +8,7 @@ on:
       - "gas/SISKOR_GAS_FirestoreTransactions.gs"
       - "scripts/test-gas-firestore-rest-adapter.cjs"
       - "scripts/test-gas-firestore-transactions.cjs"
+      - "scripts/test-gas-secure-dispatcher.cjs"
       - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
@@ -42,6 +43,8 @@ jobs:
         run: node scripts/test-gas-firestore-rest-adapter.cjs
       - name: GAS Firestore transaction contract tests
         run: node scripts/test-gas-firestore-transactions.cjs
+      - name: GAS secure_v2 dispatcher contract tests
+        run: node scripts/test-gas-secure-dispatcher.cjs
       - name: GAS Firestore tenant authorization tests
         run: node scripts/test-gas-firestore-tenant-modules.cjs
       - name: TypeScript validation
