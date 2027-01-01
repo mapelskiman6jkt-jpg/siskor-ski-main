@@ -94,7 +94,9 @@ jobs:
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:durable-processor-isolated"
       - name: Cross-school tenant isolation E2E (Firestore Emulator + private object storage guards)
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:tenant-isolation-e2e"
-      - name: Express API cross-school teacher isolation E2E (Firestore Emulator)\n        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:express-tenant-api-e2e"\n      - name: Private object storage signing and integrity tests
+      - name: Express API cross-school teacher isolation E2E (Firestore Emulator)
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:express-tenant-api-e2e"
+      - name: Private object storage signing and integrity tests
         run: npm run test:object-storage
       - name: Private upload intent Firestore Emulator integration tests
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:private-upload-intent-emulator"
