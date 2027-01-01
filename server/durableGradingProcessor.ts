@@ -172,7 +172,7 @@ export function createDurableGradingProcessor(dependencies: DurableGradingProces
       isSupplemental: assignment.isSupplemental,
       targetClassName: assignment.className,
     });
-    const rubricAfter = await loadSingleRubric(job.uid, assignment.rubricId);
+    const rubricAfter = await dependencies.loadRubric(job.uid, assignment.rubricId);
     if (stable(rubricAfter) !== stable(rubricPayload)) {
       throw new Error('Rubrik berubah ketika penilaian berlangsung; hasil ditahan untuk verifikasi.');
     }
