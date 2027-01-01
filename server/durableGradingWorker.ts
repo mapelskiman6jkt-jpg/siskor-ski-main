@@ -5,17 +5,14 @@ import {
   saveIdempotentGradingResult, type DurableQueueJob,
 } from './durableQueueStore.ts';
 import { AllKeysExhaustedError, isRateLimitOrQuotaError } from './geminiKeyManager.ts';
-import { verifyPrivateObject } from './objectStorage.ts';
+import { processDurableGradingJob } from './durableGradingProcessor.ts';
 
 export type DurableWorkerProcessor=(job:DurableQueueJob)=>Promise<{outcome:'completed'|'needs_review';reason?:string;result?:Record<string,unknown>}>;
 const DEFAULT_LEASE_MS=90_000, HEARTBEAT_INTERVAL_MS=30_000, QUOTA_RETRY_DELAY_MS=60_000;
 export function makeWorkerId(prefix='worker'){return `${prefix}_${crypto.randomBytes(6).toString('hex')}`;}
 async function defaultProcessor(job:DurableQueueJob):Promise<{outcome:'completed'|'needs_review';reason?:string;result?:Record<string,unknown>}>{
-  const file=job.payload.file as {objectKey:string;sizeBytes:number;sha256:string;originalName:string;contentType:string}|undefined;
-  if(!file?.objectKey||!file.sha256||!Number.isSafeInteger(file.sizeBytes))return {outcome:'needs_review',reason:'Metadata file pada job tidak lengkap untuk diverifikasi.'};
-  try{await verifyPrivateObject({uid:job.uid,objectKey:file.objectKey,expectedSizeBytes:file.sizeBytes,expectedSha256:file.sha256});}
-  catch(err){return {outcome:'needs_review',reason:err instanceof Error?err.message:'Verifikasi checksum file gagal.'};}
-  return {outcome:'needs_review',reason:'File terverifikasi dan tersimpan permanen. Menunggu integrasi mesin penilaian; tidak ada nilai otomatis yang dibuat.'};
+  const result=await processDurableGradingJob(job);
+  return {outcome:'completed',result};
 }
 export async function processSingleDurableJob(input:{uid:string;jobId:string;workerId:string;leaseMs?:number;nowMs?:number;processor?:DurableWorkerProcessor}):Promise<'skipped'|'completed'|'needs_review'|'retry_wait'|'dead_letter'>{
   const leaseMs=input.leaseMs??DEFAULT_LEASE_MS,claimed=await claimDurableJob({uid:input.uid,jobId:input.jobId,workerId:input.workerId,leaseMs,nowMs:input.nowMs});
