@@ -35,6 +35,18 @@ export async function loadTenantStudentDetail(
   classNameOrId: string,
   studentKey: string,
 ) {
+  if (
+    typeof classNameOrId !== 'string' ||
+    !classNameOrId.trim() ||
+    classNameOrId.length > 180 ||
+    classNameOrId.includes('/') ||
+    typeof studentKey !== 'string' ||
+    !studentKey.trim() ||
+    studentKey.length > 180
+  ) {
+    throw new StudentAssessmentAccessError('Parameter kelas atau identitas siswa tidak valid.', 400);
+  }
+
   const db = getAdminFirestore();
   const classSnap = await resolveCanonicalClass(context, classNameOrId);
   if (!classSnap) {
