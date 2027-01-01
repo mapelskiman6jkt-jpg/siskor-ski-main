@@ -47,6 +47,26 @@ async function readSnapshot(uid: string, ref: GradingAssignmentRecord['snapshots
   if (sha256(stable(payload)) !== ref.sha256) throw new Error('Isi snapshot ' + ref.kind + ' tidak lolos verifikasi hash.');
   return payload;
 }
+
+export interface DurableGradingProcessorDependencies {
+  getManifest: typeof getGradingWorkManifest;
+  getAssignment: typeof getGradingAssignment;
+  readSnapshot: (uid: string, ref: GradingAssignmentRecord['snapshots'][number]) => Promise<any>;
+  download: typeof downloadVerifiedPrivateObject;
+  loadRubric: typeof loadSingleRubric;
+  processStandard: typeof processAndGradeAssignments;
+  processCustom: typeof processAssignmentsWithCustomRubric;
+}
+const defaultDependencies: DurableGradingProcessorDependencies = {
+  getManifest: getGradingWorkManifest,
+  getAssignment: getGradingAssignment,
+  readSnapshot,
+  download: downloadVerifiedPrivateObject,
+  loadRubric: loadSingleRubric,
+  processStandard: processAndGradeAssignments,
+  processCustom: processAssignmentsWithCustomRubric,
+};
+
 function validateRosterSnapshot(payload: any, assignment: GradingAssignmentRecord): ClassRoster {
   if (!payload || payload.classId !== assignment.classId || payload.className !== assignment.className ||
       !Array.isArray(payload.students) || payload.students.length < 1) {
@@ -96,14 +116,14 @@ function verifyManifestFiles(job: DurableQueueJob, files: GradingManifestFile[])
   }
 }
 
-export async function processDurableGradingJob(job: DurableQueueJob): Promise<Record<string, unknown>> {
+export function createDurableGradingProcessor(dependencies: DurableGradingProcessorDependencies = defaultDependencies) { return async function processDurableGradingJob(job: DurableQueueJob): Promise<Record<string, unknown>> {
   const payload = job.payload as Record<string, any>;
   const manifestId = requireString(payload.manifestId, 'Manifest ID');
   const assignmentId = requireString(payload.assignmentId, 'Assignment ID');
-  const manifest = await getGradingWorkManifest(job.uid, manifestId);
+  const manifest = await dependencies.getManifest(job.uid, manifestId);
   if (!manifest) throw new Error('Manifest tugas tidak ditemukan.');
   verifyManifestHash(manifest);
-  const assignment = await getGradingAssignment(job.uid, job.schoolId, assignmentId);
+  const assignment = await dependencies.getAssignment(job.uid, job.schoolId, assignmentId);
   verifyJobAssignment(job, assignment, manifest);
   verifyManifestFiles(job, manifest.files);
 
@@ -114,7 +134,7 @@ export async function processDurableGradingJob(job: DurableQueueJob): Promise<Re
   const assignmentRef = snapshotRefs.find(item => item.kind === 'assignment');
   if (!rosterRef || !deadlineRef || !assignmentRef) throw new Error('Snapshot roster, deadline, atau assignment tidak lengkap.');
   const [rosterPayload, deadlinePayload, assignmentPayload] = await Promise.all([
-    readSnapshot(job.uid, rosterRef), readSnapshot(job.uid, deadlineRef), readSnapshot(job.uid, assignmentRef),
+    dependencies.readSnapshot(job.uid, rosterRef), dependencies.readSnapshot(job.uid, deadlineRef), dependencies.readSnapshot(job.uid, assignmentRef),
   ]);
   if (assignmentPayload?.uid !== assignment.uid || assignmentPayload?.schoolId !== assignment.schoolId ||
       assignmentPayload?.assignmentId !== assignment.assignmentId || assignmentPayload?.classId !== assignment.classId) {
@@ -125,7 +145,7 @@ export async function processDurableGradingJob(job: DurableQueueJob): Promise<Re
 
   const files = await Promise.all(manifest.files.map(async file => ({
     originalname: file.originalName,
-    buffer: await downloadVerifiedPrivateObject({
+    buffer: await dependencies.download({
       uid: job.uid, objectKey: file.objectKey, expectedSizeBytes: file.sizeBytes, expectedSha256: file.sha256,
     }),
     mimetype: file.contentType,
@@ -138,12 +158,12 @@ export async function processDurableGradingJob(job: DurableQueueJob): Promise<Re
   };
   if (assignment.rubricId) {
     if (!rubricRef) throw new Error('Snapshot rubrik tugas tidak tersedia.');
-    const rubricPayload = await readSnapshot(job.uid, rubricRef);
-    const currentRubric = await loadSingleRubric(job.uid, assignment.rubricId);
+    const rubricPayload = await dependencies.readSnapshot(job.uid, rubricRef);
+    const currentRubric = await dependencies.loadRubric(job.uid, assignment.rubricId);
     if (stable(currentRubric) !== stable(rubricPayload)) {
       throw new Error('Rubrik master sudah berubah dari snapshot tugas; penilaian ditahan agar versi rubrik tidak tertukar.');
     }
-    result = await processAssignmentsWithCustomRubric({
+    result = await dependencies.processCustom({
       actorUid: job.uid,
       rubricId: assignment.rubricId,
       files,
@@ -157,7 +177,7 @@ export async function processDurableGradingJob(job: DurableQueueJob): Promise<Re
       throw new Error('Rubrik berubah ketika penilaian berlangsung; hasil ditahan untuk verifikasi.');
     }
   } else {
-    result = await processAndGradeAssignments({
+    result = await dependencies.processStandard({
       files,
       rosters: [roster],
       templateMeta: roster.templateMeta ?? null,
@@ -191,4 +211,7 @@ export async function processDurableGradingJob(job: DurableQueueJob): Promise<Re
     throw new Error('Hasil penilaian terlalu besar untuk disimpan aman sebagai satu dokumen; perlu jalur penyimpanan hasil terpisah.');
   }
   return safeResult;
+  };
 }
+
+export const processDurableGradingJob = createDurableGradingProcessor();
