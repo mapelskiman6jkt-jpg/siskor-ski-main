@@ -20,12 +20,12 @@ import {
 /**
  * SISKOR-SKI — App.tsx (Versi Produksi Utuh, Terhubung ke GAS secure_v2)
  *
- * URL GAS Produksi:
+ * URL GAS staging:
  * https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec
  */
 
-export const GAS_SECURE_V2_URL =
-  'https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec';
+export // No production endpoint is embedded. Configure only a dedicated GAS COPY/STAGING Web App.
+const GAS_SECURE_V2_URL = String(import.meta.env.VITE_GAS_WEB_APP_URL || '').trim();
 
 export type SubmissionStatus = 'PENDING' | 'GRADED' | 'BELUM_DINILAI' | 'ERROR';
 
@@ -75,18 +75,22 @@ interface GasSecureResponse<T = Record<string, unknown>> {
 }
 
 /**
- * Helper utama untuk memanggil GAS Produksi menggunakan protokol secure_v2.
+ * Helper utama untuk memanggil GAS staging menggunakan protokol secure_v2.
  */
 export async function callGasSecureV2<T = Record<string, unknown>>(
   operation: string,
   payload: Record<string, unknown> = {},
   idToken?: string
 ): Promise<GasSecureResponse<T>> {
+  if (!GAS_SECURE_V2_URL) {
+    throw new Error('URL GAS salinan/staging belum dikonfigurasi. Endpoint produksi tidak digunakan.');
+  }
+
   const body = JSON.stringify({
     action: 'secure_v2',
-    operation,
+    secureAction: operation,
     idToken: idToken || '',
-    payload
+    ...payload
   });
 
   const response = await fetch(GAS_SECURE_V2_URL, {
@@ -98,25 +102,29 @@ export async function callGasSecureV2<T = Record<string, unknown>>(
   });
 
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status} dari GAS Produksi`);
+    throw new Error(`HTTP ${response.status} dari GAS staging`);
   }
 
   return (await response.json()) as GasSecureResponse<T>;
 }
 
 /**
- * Ping ringan ke GAS Produksi untuk memastikan endpoint aktif.
+ * Ping ringan ke GAS staging untuk memastikan endpoint aktif.
  */
 export async function pingGasBackend(): Promise<GasSecureResponse> {
-  const response = await fetch(`${GAS_SECURE_V2_URL}?action=ping`, {
-    method: 'GET'
+  if (!GAS_SECURE_V2_URL) {
+    throw new Error('URL GAS salinan/staging belum dikonfigurasi. Endpoint produksi tidak digunakan.');
+  }
+  const response = await fetch(GAS_SECURE_V2_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'secure_v2', secureAction: 'ping' })
   });
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status} saat ping GAS Produksi`);
+    throw new Error('HTTP ' + response.status + ' saat ping GAS staging');
   }
   return (await response.json()) as GasSecureResponse;
 }
-
 /**
  * Penilaian klien yang jujur: TIDAK PERNAH membuat nilai tebakan otomatis.
  * Jika backend/AI gagal atau token belum tersedia, hasil dikembalikan null
@@ -185,7 +193,7 @@ export async function runClientGradingNow(
     const message = err instanceof Error ? err.message : String(err);
     return {
       score: null,
-      feedback: `Belum dinilai (gagal terhubung ke GAS Produksi): ${message}`,
+      feedback: `Belum dinilai (gagal terhubung ke GAS staging): ${message}`,
       status: 'BELUM_DINILAI'
     };
   }
@@ -194,7 +202,7 @@ export async function runClientGradingNow(
 export default function App() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'assignments' | 'submissions' | 'settings'>('dashboard');
   const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
-  const [backendMessage, setBackendMessage] = useState<string>('Memeriksa koneksi GAS Produksi...');
+  const [backendMessage, setBackendMessage] = useState<string>('Memeriksa koneksi GAS staging...');
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   const [user, setUser] = useState<WorkspaceUser | null>(() => {
@@ -239,16 +247,16 @@ export default function App() {
         if (!mounted) return;
         if (res.ok) {
           setBackendStatus('online');
-          setBackendMessage(res.message || 'GAS Produksi aktif (secure_v2 only)');
+          setBackendMessage(res.message || 'GAS staging aktif (secure_v2 only)');
         } else {
           setBackendStatus('offline');
-          setBackendMessage('GAS Produksi merespons dengan status tidak aktif.');
+          setBackendMessage('GAS staging merespons dengan status tidak aktif.');
         }
       } catch (err) {
         if (!mounted) return;
         setBackendStatus('offline');
         setBackendMessage(
-          err instanceof Error ? err.message : 'Tidak dapat menghubungi GAS Produksi.'
+          err instanceof Error ? err.message : 'Tidak dapat menghubungi GAS staging.'
         );
       }
     };
@@ -260,7 +268,7 @@ export default function App() {
 
   const loadWorkspace = async () => {
     if (!user?.idToken) {
-      showToast('info', 'Masukkan token Firebase di menu Pengaturan untuk memuat data dari GAS Produksi.');
+      showToast('info', 'Masukkan token Firebase di menu Pengaturan untuk memuat data dari GAS staging.');
       return;
     }
     setIsLoadingWorkspace(true);
@@ -273,7 +281,7 @@ export default function App() {
       if (res.ok && res.data) {
         setAssignments(Array.isArray(res.data.assignments) ? res.data.assignments : []);
         setSubmissions(Array.isArray(res.data.submissions) ? res.data.submissions : []);
-        showToast('success', 'Data workspace berhasil dimuat dari GAS Produksi.');
+        showToast('success', 'Data workspace berhasil dimuat dari GAS staging.');
       } else {
         const msg =
           typeof res.error === 'string'
@@ -282,7 +290,7 @@ export default function App() {
         showToast('error', msg);
       }
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Gagal menghubungi GAS Produksi.');
+      showToast('error', err instanceof Error ? err.message : 'Gagal menghubungi GAS staging.');
     } finally {
       setIsLoadingWorkspace(false);
     }
@@ -415,7 +423,7 @@ export default function App() {
                 SISKOR-SKI
               </h1>
               <p className="text-xs text-slate-500">
-                Produksi — GAS secure_v2
+                Staging — GAS secure_v2
               </p>
             </div>
           </div>
@@ -546,7 +554,7 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900">
-                    Koneksi Backend GAS Produksi
+                    Koneksi Backend GAS staging
                   </h2>
                   <p className="mt-1 text-xs text-slate-500 break-all">
                     {GAS_SECURE_V2_URL}
@@ -634,7 +642,7 @@ export default function App() {
             <div className="space-y-3 lg:col-span-3">
               {assignments.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                  Belum ada tugas. Tambahkan di formulir kiri atau muat dari GAS Produksi.
+                  Belum ada tugas. Tambahkan di formulir kiri atau muat dari GAS staging.
                 </div>
               ) : (
                 assignments.map((a) => (
@@ -755,10 +763,10 @@ export default function App() {
             className="max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
           >
             <h2 className="text-base font-semibold text-slate-900">
-              Sesi Firebase & Koneksi GAS Produksi
+              Sesi Firebase & Koneksi GAS staging
             </h2>
             <p className="text-xs text-slate-500">
-              Karena semua legacy action di GAS Produksi sudah dikunci, setiap permintaan{' '}
+              Karena semua legacy action di GAS staging sudah dikunci, setiap permintaan{' '}
               <code>secure_v2</code> wajib membawa <code>idToken</code> dari Firebase Auth.
             </p>
             <div>
