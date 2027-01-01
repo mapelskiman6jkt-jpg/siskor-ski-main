@@ -89,13 +89,13 @@ test('allows school admin only within the active school class', () => {
 });
 
 test('allows student only for the class bound to their activated roster identity', () => {
-  put('schools/school-a/students/student-1234567890123456789012345678901234567890',
-    'student-1234567890123456789012345678901234567890', {
+  put('schools/school-a/students/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
       uid: 'student-a', classId: 'class-a', status: 'active', activationStatus: 'activated',
     });
   const student = {
     uid: 'student-a', schoolId: 'school-a', role: 'student',
-    studentId: 'student-1234567890123456789012345678901234567890',
+    studentId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   };
   assert.equal(context.sksFirestoreRequireClassAccess_(student, 'class-a'), true);
   assert.throws(
