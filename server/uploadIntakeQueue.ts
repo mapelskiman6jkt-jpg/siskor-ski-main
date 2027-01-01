@@ -1,5 +1,8 @@
+import crypto from 'node:crypto';
 import { getAdminFirestore } from './firebaseAdmin.ts';
 import { enqueueDurableJob, sha256QueuePayload } from './durableQueueStore.ts';
+import { createGradingWorkManifest } from './gradingWorkManifestStore.ts';
+import { getGradingAssignment } from './gradingAssignmentStore.ts';
 import type { PrivateUploadIntentRecord } from './privateUploadIntentStore.ts';
 
 export class UploadIntakeQueueError extends Error {
@@ -29,9 +32,9 @@ function resolveObjectId(uid: string, objectKey: unknown): { objectKey: string; 
 }
 
 /**
- * Adds one already-finalized private upload to the durable intake queue.
- * This is not a grading job: the worker must still bind canonical roster,
- * rubric, deadline and assignment snapshots before grading can be scheduled.
+ * Creates a durable intake receipt only after resolving a server-owned
+ * assignment definition and its immutable roster/rubric/deadline snapshots.
+ * It still does not start AI grading; the durable worker integration is separate.
  */
 export async function enqueueFinalizedUploadForIntake(input: {
   uid: string;
@@ -45,6 +48,7 @@ export async function enqueueFinalizedUploadForIntake(input: {
   const assignmentId = validateId(input.assignmentId, 'Assignment ID');
   const requestId = validateId(input.requestId, 'Request ID');
   const { objectKey, objectId } = resolveObjectId(input.uid, input.objectKey);
+  const assignment = await getGradingAssignment(input.uid, schoolId, assignmentId);
   const ref = getAdminFirestore().doc(`workspaces/${input.uid}/uploadIntents/${objectId}`);
   const snap = await ref.get();
   if (!snap.exists) throw new UploadIntakeQueueError('Upload intent tidak ditemukan.', 404);
@@ -56,13 +60,36 @@ export async function enqueueFinalizedUploadForIntake(input: {
     throw new UploadIntakeQueueError('Berkas harus lolos finalisasi dan verifikasi checksum terlebih dahulu.', 409);
   }
 
+  const manifestId = 'manifest_' + crypto.createHash('sha256')
+    .update(input.uid + ':' + requestId)
+    .digest('hex')
+    .slice(0, 32);
+  const manifestResult = await createGradingWorkManifest({
+    uid: input.uid,
+    manifestId,
+    schoolId,
+    assignmentId,
+    requestId,
+    files: [{
+      objectKey: file.objectKey,
+      originalName: file.originalName,
+      contentType: file.contentType,
+      sizeBytes: file.sizeBytes,
+      sha256: file.sha256,
+    }],
+    snapshots: assignment.snapshots,
+    nowMs: input.nowMs,
+  });
+
   const payload = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: 'finalized_upload_intake',
     uid: input.uid,
     schoolId,
     assignmentId,
     requestId,
+    manifestId,
+    manifestHash: manifestResult.manifest.manifestHash,
     file: {
       objectKey: file.objectKey,
       originalName: file.originalName,
@@ -85,7 +112,9 @@ export async function enqueueFinalizedUploadForIntake(input: {
     status: queued.job.status,
     duplicate: queued.duplicate,
     payloadHash: queued.job.payloadHash,
-    manifestRequired: true,
+    manifestId,
+    manifestHash: manifestResult.manifest.manifestHash,
+    manifestDuplicate: manifestResult.duplicate,
     gradingScheduled: false,
   };
 }
