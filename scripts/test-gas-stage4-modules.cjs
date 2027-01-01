@@ -127,7 +127,7 @@ test('rubric_update enforces optimistic locking and writes audit log', () => {
   assert.equal(updated.data.version, 2);
   assert.equal(updated.data.title, 'Versi 2');
   assert.throws(() => context.sksRubricUpdate_(input({ rubricId: createdRubricId, expectedVersion: 1, requestId: 'req-stale', rubric })), /VERSION_CONFLICT/);
-  assert.equal(audits.length, 2);
+  assert.equal(audits.length, 3);
 });
 
 test('rubric_delete soft-deletes master and retains its record for historical references', () => {
@@ -136,7 +136,7 @@ test('rubric_delete soft-deletes master and retains its record for historical re
   const retained = doc('schools/school-a/rubrics/' + createdRubricId);
   assert.equal(retained.fields.status, 'deleted');
   assert.equal(retained.fields.version, 3);
-  assert.equal(audits.length, 3);
+  assert.equal(audits.length, 4);
 });
 
 test('student_detail_get enforces class access and student actorUid ownership', () => {
