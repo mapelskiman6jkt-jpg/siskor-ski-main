@@ -2,6 +2,7 @@ import { getAdminFirestore } from './firebaseAdmin.ts';
 import type { QueryDocumentSnapshot, Transaction } from 'firebase-admin/firestore';
 import type { RubricDefinition, RubricCriterion, RubricLevel } from '../shared/rubricTypes.ts';
 import type { TenantContext } from './tenantContext.ts';
+import { resolveTenantContext } from './tenantContext.ts';
 import { formatNowWIB } from './deadlineEngine.ts';
 
 export class ConflictError extends Error {
@@ -160,6 +161,24 @@ export async function saveSchoolRubricWithVersionCheck(
     });
     return finalPayload;
   });
+}
+
+export async function loadRubricForGrading(actorUid: string, rubricId: string): Promise<RubricDefinition> {
+  const id = sanitizeId(rubricId);
+  // Resolve school membership from server-owned records, never from job/request payload.
+  const context = await resolveTenantContext(actorUid);
+  if (context) {
+    const schoolSnap = await schoolRubrics(context).doc(id).get();
+    if (schoolSnap.exists) {
+      const data = schoolSnap.data() || {};
+      if (data.ownerUid !== actorUid && data.visibility !== 'school') {
+        throw new ForbiddenError('Rubrik sekolah ini tidak dibagikan kepada guru tersebut.');
+      }
+      return { ...data, rubricId: id } as RubricDefinition;
+    }
+  }
+  // Backward compatibility for jobs created before school membership/rubric migration.
+  return loadSingleRubric(actorUid, id);
 }
 
 export async function deleteSchoolRubric(context: TenantContext, rubricId: string): Promise<void> {
