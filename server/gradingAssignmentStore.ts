@@ -10,7 +10,7 @@ export interface GradingAssignmentRecord {
   assignmentId: string;
   uid: string;
   schoolId: string;
-  classId: string;
+  classId?: string;
   className: string;
   isSupplemental: boolean;
   replaceExisting: boolean;
