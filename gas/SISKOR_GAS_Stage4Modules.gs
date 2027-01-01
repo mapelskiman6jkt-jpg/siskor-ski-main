@@ -440,59 +440,124 @@ function sksStage4ResolveClassId_(principal, classIdOrName) {
  * - Resolves classId/className only inside the verified school tenant.
  * - Requires active class and teacher assignment access.
  */
+function sksStage4StudentKeyMatches_(student, studentDocId, studentKey) {
+  var no = String(student.no || '');
+  var name = String(student.name || '');
+  var canonical = String(no + '_' + name);
+  var normalized = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 80);
+  var padded = String(no || '0').padStart(3, '0') + '_' + normalized;
+  return studentDocId === studentKey ||
+    studentDocId === String(studentKey).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') ||
+    canonical === studentKey || padded === studentKey ||
+    name.toLowerCase() === String(studentKey).toLowerCase();
+}
+
+function sksStage4LoadWorkspaceStudentDetail_(workspaceUid, classNameOrId, studentKey) {
+  var safeUid = String(workspaceUid || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,150}$/.test(safeUid)) return null;
+  var classId = String(classNameOrId || '').trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!classId) return null;
+  var classPath = 'workspaces/' + safeUid + '/assessments/' + classId;
+  var classDoc = sksFirestoreGetDocument_(classPath);
+  if (!classDoc) {
+    var allClasses = sksFirestoreQueryCollection_('workspaces/' + safeUid + '/assessments', [], 500);
+    classDoc = allClasses.filter(function(doc) {
+      return doc.id === classNameOrId ||
+        String((doc.fields || {}).className || '').toLowerCase() === String(classNameOrId || '').toLowerCase();
+    })[0] || null;
+    if (!classDoc) return null;
+    classPath = 'workspaces/' + safeUid + '/assessments/' + classDoc.id;
+  }
+
+  var students = sksFirestoreQueryCollection_(classPath + '/students', [], 1000);
+  for (var i = 0; i < students.length; i++) {
+    var stDoc = students[i];
+    var st = stDoc.fields || {};
+    if (!sksStage4StudentKeyMatches_(st, stDoc.id, studentKey)) continue;
+
+    var subs = sksFirestoreQueryCollection_(classPath + '/students/' + stDoc.id + '/submissions', [], 1000);
+    var submissions = subs.map(function(subDoc) {
+      var sub = Object.assign({}, subDoc.fields || {});
+      sub.id = String(sub.id || subDoc.id);
+      var candidates = sksFirestoreQueryCollection_(
+        classPath + '/students/' + stDoc.id + '/submissions/' + subDoc.id + '/timestampCandidates', [], 500
+      );
+      if (candidates.length) {
+        sub.timestampCandidates = candidates.map(function(candidate) {
+          return candidate.fields || {};
+        }).sort(function(a, b) { return Number(a.orderIndex || 0) - Number(b.orderIndex || 0); });
+      }
+      return sub;
+    });
+    var result = Object.assign({}, st, { submissions: submissions });
+    return result;
+  }
+  return null;
+}
+
+/**
+ * 3. student_detail_get (school_admin, teacher)
+ * Reads the canonical legacy UID workspace only after tenant class resolution
+ * and active class-assignment validation. No client-supplied workspace UID is used.
+ */
 function sksStudentDetailGet_(input) {
   var principal = requireVerifiedMember_(input, ['school_admin', 'teacher']);
-  var classId = sksStage4ResolveClassId_(principal, input && (input.classId || input.className));
+  var requestedClass = input && (input.classId || input.className);
+  var classId = sksStage4ResolveClassId_(principal, requestedClass);
+  var classDoc = sksFirestoreGetDocument_('schools/' + principal.schoolId + '/classes/' + classId);
+  if (!classDoc || String((classDoc.fields || {}).status || '').toLowerCase() !== 'active') {
+    throw new Error('NOT_FOUND: Kelas aktif tidak ditemukan.');
+  }
+  var className = String((classDoc.fields || {}).className || classId);
   var studentKey = String((input && input.studentKey) || '').trim();
-  if (!studentKey || studentKey.length > 200) {
+  if (!studentKey || studentKey.length > 180) {
     throw new Error('BAD_REQUEST: studentKey wajib diisi.');
   }
 
-  // Enforce school class access (handles school_admin, assigned teacher, or enrolled student)
-  sksFirestoreRequireClassAccess_(principal, classId);
-
-  var assessmentDoc = sksFirestoreGetDocument_(
-    'schools/' + principal.schoolId + '/assessments/' + classId
-  );
-  if (!assessmentDoc || !assessmentDoc.fields ||
-      String(assessmentDoc.fields.schoolId || '') !== principal.schoolId) {
-    throw new Error('NOT_FOUND: Data penilaian kelas tidak ditemukan.');
-  }
-
-  var students = Array.isArray(assessmentDoc.fields.students) ? assessmentDoc.fields.students : [];
-  var targetStudent = null;
-  for (var i = 0; i < students.length; i++) {
-    var st = students[i];
-    if (!st) continue;
-    var candidateKey = String(st.no) + '_' + String(st.name || '');
-    if (candidateKey === studentKey ||
-        String(st.studentId || '') === studentKey ||
-        String(st.name || '') === studentKey) {
-      targetStudent = st;
-      break;
+  var assignmentsPath = 'schools/' + principal.schoolId + '/classAssignments';
+  var assignmentId = classId + '_' + principal.uid;
+  if (principal.role === 'teacher') {
+    var assignment = sksFirestoreGetDocument_(assignmentsPath + '/' + assignmentId);
+    if (assignment) {
+      var row = assignment.fields || {};
+      if (String(row.schoolId || '') !== principal.schoolId ||
+          String(row.classId || '') !== classId ||
+          String(row.teacherUid || '') !== principal.uid ||
+          String(row.role || '') !== 'teacher' ||
+          String(row.status || '').toLowerCase() !== 'active') {
+        throw new Error('FORBIDDEN: Penugasan guru tidak aktif atau tidak valid.');
+      }
     }
+    // Transitional compatibility: if no assignment exists, only the teacher's
+    // own legacy workspace may be read, and only when its class assessment exists.
+    var ownDetail = sksStage4LoadWorkspaceStudentDetail_(principal.uid, className, studentKey) ||
+      sksStage4LoadWorkspaceStudentDetail_(principal.uid, classId, studentKey);
+    if (!ownDetail) throw new Error('NOT_FOUND: Rincian siswa tidak ditemukan pada workspace guru ini.');
+    return { ok: true, data: { student: ownDetail } };
   }
 
-  if (!targetStudent) {
-    throw new Error('NOT_FOUND: Data siswa tidak ditemukan di kelas ini.');
-  }
-
-  // Strict actorUid ownership check for student role
-  if (principal.role === 'student') {
-    var ownerUid = String(targetStudent.actorUid || targetStudent.uid || '').trim();
-    var ownerStudentId = String(targetStudent.studentId || '').trim();
-    var matchesUid = ownerUid && ownerUid === principal.uid;
-    var matchesStudentId = ownerStudentId && principal.studentId && ownerStudentId === principal.studentId;
-
-    if (!matchesUid && !matchesStudentId) {
-      throw new Error('FORBIDDEN: Siswa hanya dapat melihat rincian tugas dan nilainya sendiri.');
+  var assignments = sksFirestoreQueryCollection_(assignmentsPath, [
+    { field: 'classId', op: 'EQUAL', value: classId },
+    { field: 'status', op: 'EQUAL', value: 'active' }
+  ], 500);
+  var teacherUids = [];
+  assignments.forEach(function(doc) {
+    var row = doc.fields || {};
+    var uid = String(row.teacherUid || '');
+    if (String(row.schoolId || '') === principal.schoolId &&
+        String(row.classId || '') === classId &&
+        String(row.role || '') === 'teacher' &&
+        String(row.status || '').toLowerCase() === 'active' &&
+        /^[A-Za-z0-9_-]{1,150}$/.test(uid) && teacherUids.indexOf(uid) < 0) {
+      teacherUids.push(uid);
     }
-  }
+  });
+  if (!teacherUids.length) throw new Error('FORBIDDEN: Tidak ada penugasan guru aktif untuk kelas ini.');
 
-  return {
-    ok: true,
-    data: {
-      student: targetStudent
-    }
-  };
+  for (var i = 0; i < teacherUids.length; i++) {
+    var detail = sksStage4LoadWorkspaceStudentDetail_(teacherUids[i], className, studentKey) ||
+      sksStage4LoadWorkspaceStudentDetail_(teacherUids[i], classId, studentKey);
+    if (detail) return { ok: true, data: { student: detail } };
+  }
+  throw new Error('NOT_FOUND: Rincian siswa tidak ditemukan pada workspace guru yang ditugaskan.');
 }
