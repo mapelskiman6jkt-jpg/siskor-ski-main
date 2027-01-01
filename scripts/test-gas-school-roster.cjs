@@ -2,10 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const roster = fs.readFileSync('gas/SISKOR_GAS_SchoolRoster.gs','utf8');
 const dispatcher = fs.readFileSync('gas/SISKOR_GAS_SecureDispatcher.gs','utf8');
-for (const fn of ['sksRosterPreviewAction_','sksRosterCreateImport_','sksRosterListImports_','sksRosterGetImport_','sksRosterCorrectImport_','sksRosterDecideImport_','sksRosterPreview_']) {
+for (const fn of ['sksRosterPreviewAction_','sksRosterCreateImport_','sksRosterListImports_','sksRosterGetImport_','sksRosterCorrectImport_','sksRosterDecideImport_','sksRosterPublishImport_','sksRosterPreview_']) {
   assert.match(roster,new RegExp('function\\s+'+fn+'\\s*\\('),fn+' must exist');
 }
-for (const action of ['school_roster_preview','school_roster_import_create','school_roster_import_list','school_roster_import_get','school_roster_import_correct','school_roster_import_decide']) {
+for (const action of ['school_roster_preview','school_roster_import_create','school_roster_import_list','school_roster_import_get','school_roster_import_correct','school_roster_import_decide','school_roster_import_publish']) {
   assert.match(dispatcher,new RegExp("action === '"+action+"'"),action+' must be wired');
 }
 assert.match(roster,/sksTenantRequireAdmin_/, 'all roster reads and writes require server-derived school-admin membership');
@@ -24,3 +24,9 @@ assert.match(roster,/sksRosterPreviewApprovable_/, 'approval requires a clean re
 assert.match(roster,/school_roster_import_approved/, 'decisions are audited');
 
 console.log('GAS school roster preview and review snapshot contract tests passed');
+
+assert.match(roster,/SISKOR_STUDENT_IDENTITY_PEPPER/, 'publication requires a configured secret');
+assert.match(roster,/sksFirestoreQueryCollectionInTransaction_/, 'publication checks canonical collections in transaction');
+assert.match(roster,/rosterPublicationGuards/, 'publication is first-publication-only');
+assert.match(roster,/school_roster_published/, 'publication is audited');
+assert.match(roster,/nisHash/, 'raw NIS is not stored in canonical student records');
