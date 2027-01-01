@@ -47,8 +47,8 @@ function verifyPresignedGet(req: IncomingMessage): boolean {
     if (region !== REGION || service !== 's3' || terminal !== 'aws4_request' || date.slice(0, 8) !== day) return false;
     const canonicalRequest = [
       'GET', url.pathname, canonicalQuery(url),
-      'host:' + req.headers.host + '\\n', 'host', 'UNSIGNED-PAYLOAD',
-    ].join('\\n');
+      'host:' + req.headers.host + '\n', 'host', 'UNSIGNED-PAYLOAD',
+    ].join('\n');
     const hash = crypto.createHash('sha256').update(canonicalRequest).digest('hex');
     const stringToSign = ['AWS4-HMAC-SHA256', date, scope, hash].join('\\n');
     const dateKey = hmac('AWS4' + SECRET_KEY, day);
