@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { getAdminFirestore } from '../server/firebaseAdmin.ts';
 import { enqueueFinalizedUploadForIntake, UploadIntakeQueueError } from '../server/uploadIntakeQueue.ts';
-import { createGradingAssignment } from '../server/gradingAssignmentStore.ts';
+import { createGradingAssignment, GradingAssignmentError } from '../server/gradingAssignmentStore.ts';
 import { getGradingWorkManifest } from '../server/gradingWorkManifestStore.ts';
 
 async function main() {
@@ -69,7 +69,7 @@ async function main() {
       () => enqueueFinalizedUploadForIntake({
         uid, schoolId: 'another-school-123456', assignmentId, requestId, objectKey, nowMs: 5000,
       }),
-      (error: unknown) => error instanceof UploadIntakeQueueError && error.statusCode === 403
+      (error: unknown) => error instanceof GradingAssignmentError && error.statusCode === 403
     );
 
     const unfinalizedId = crypto.randomUUID();
