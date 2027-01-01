@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
 import { apiGetJson, apiPostJson } from './lib/apiClient';
-import { createGasSchoolInvite, createGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
+import { createGasSchoolInvite, createGasSchoolRosterImport, correctGasSchoolRosterImport, decideGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
@@ -435,13 +435,10 @@ export function SchoolAdminRosterReviewPage() {
     }));
     setWorking(true); setError(''); setNotice('');
     try {
-      const result = await apiPostJson<ApiEnvelope<{ correctionRevision: number }>>(
-        '/api/school-roster/imports/' + encodeURIComponent(selected.importId) + '/corrections',
-        { rosters, expectedRevision: selected.correctionRevision || 0 }
-      );
-      if (!result.ok) throw new Error(result.error || 'Koreksi roster gagal disimpan.');
+      const result = await correctGasSchoolRosterImport(selected.importId, selected.correctionRevision || 0, rosters);
+      if (!result.ok) throw new Error(result.error?.message || 'Koreksi roster gagal disimpan melalui GAS.');
       await openDetail(selected.importId);
-      setNotice('Koreksi tersimpan dan diperiksa ulang oleh server. Riwayat revisi: ' + result.data.correctionRevision + '.');
+      setNotice('Koreksi tersimpan dan diperiksa ulang oleh GAS. Riwayat revisi: ' + result.data.correctionRevision + '.');
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyimpan koreksi roster.');
@@ -490,11 +487,8 @@ export function SchoolAdminRosterReviewPage() {
     if (!confirmation) return;
     setWorking(true); setError(''); setNotice('');
     try {
-      const result = await apiPostJson<ApiEnvelope<{ importId: string; status: string }>>(
-        '/api/school-roster/imports/' + encodeURIComponent(selected.importId) + '/decision',
-        { decision, reason: reason.trim() }
-      );
-      if (!result.ok) throw new Error(result.error || 'Keputusan gagal disimpan.');
+      const result = await decideGasSchoolRosterImport(selected.importId, decision, reason.trim());
+      if (!result.ok) throw new Error(result.error?.message || 'Keputusan gagal disimpan melalui GAS.');
       if (decision === 'approved') {
         setNotice('Pemeriksaan disetujui. Periksa kembali paket ini, lalu gunakan tombol publikasi untuk membuat data kelas/siswa kanonis.');
         await openDetail(selected.importId);
