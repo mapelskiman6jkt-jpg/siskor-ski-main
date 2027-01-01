@@ -88,16 +88,39 @@ function auditRef(context: TenantContext) {
   return getAdminFirestore().collection('schools').doc(context.schoolId).collection('rubricAuditLogs');
 }
 
+async function findLegacyRubricOwner(context: TenantContext, rubricId: string): Promise<string | null> {
+  if (context.role !== 'school_admin') {
+    const own = await legacyRubricRef(context.uid, rubricId).get();
+    return own.exists ? context.uid : null;
+  }
+  const members = await getAdminFirestore().collection('schoolMemberships')
+    .where('schoolId', '==', context.schoolId).where('status', '==', 'active').limit(1000).get();
+  for (const member of members.docs) {
+    const uid = member.id;
+    const legacy = await legacyRubricRef(uid, rubricId).get();
+    if (legacy.exists) return uid;
+  }
+  return null;
+}
+
 export async function loadRubricsForTenant(context: TenantContext): Promise<RubricDefinition[]> {
   const snap = await schoolRubrics(context).get();
-  const rows = snap.docs
-    .map(doc => ({ ...doc.data(), rubricId: doc.id } as any))
-    .filter(data => canRead(context, data));
-  // Legacy workspace rubrics remain visible to their original owner during transition.
-  const legacy = await getAdminFirestore().collection(`workspaces/${context.uid}/rubrics`).get();
   const byId = new Map<string, RubricDefinition>();
-  for (const row of legacy.docs) byId.set(row.id, { ...row.data(), rubricId: row.id } as RubricDefinition);
-  for (const row of rows) byId.set(row.rubricId, row as RubricDefinition);
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    if (canRead(context, data)) byId.set(doc.id, { ...data, rubricId: doc.id } as RubricDefinition);
+  }
+  // During transition, legacy UID rubrics are read-only until their owner/admin edits them.
+  const ownerUids = context.role === 'school_admin'
+    ? (await getAdminFirestore().collection('schoolMemberships')
+        .where('schoolId', '==', context.schoolId).where('status', '==', 'active').limit(1000).get()).docs.map(doc => doc.id)
+    : [context.uid];
+  for (const uid of ownerUids) {
+    const legacy = await getAdminFirestore().collection(`workspaces/${uid}/rubrics`).get();
+    for (const doc of legacy.docs) {
+      if (!byId.has(doc.id)) byId.set(doc.id, { ...doc.data(), rubricId: doc.id } as RubricDefinition);
+    }
+  }
   return [...byId.values()];
 }
 
@@ -110,9 +133,10 @@ export async function loadSingleRubricForTenant(context: TenantContext, rubricId
     return { ...data, rubricId: id } as RubricDefinition;
   }
   // Compatibility fallback is deliberately limited to the authenticated UID.
-  const legacySnap = await legacyRubricRef(context.uid, id).get();
-  if (!legacySnap.exists) throw new ForbiddenError('Rubrik tidak tersedia dalam ruang lingkup sekolah Anda.');
-  return { ...legacySnap.data(), rubricId: id } as RubricDefinition;
+  const legacyOwnerUid = await findLegacyRubricOwner(context, id);
+  if (!legacyOwnerUid) throw new ForbiddenError('Rubrik tidak tersedia dalam ruang lingkup sekolah Anda.');
+  const legacySnap = await legacyRubricRef(legacyOwnerUid, id).get();
+  return { ...legacySnap.data(), rubricId: id, ownerUid: legacyOwnerUid } as RubricDefinition;
 }
 
 export async function saveSchoolRubricWithVersionCheck(
@@ -123,12 +147,13 @@ export async function saveSchoolRubricWithVersionCheck(
   const db = getAdminFirestore();
   const validated = validateRubricInput(input);
   const rubricRef = schoolRubrics(context).doc(validated.rubricId);
-  const legacyRef = legacyRubricRef(context.uid, validated.rubricId);
+  const legacyOwnerUid = await findLegacyRubricOwner(context, validated.rubricId);
+  const legacyRef = legacyOwnerUid ? legacyRubricRef(legacyOwnerUid, validated.rubricId) : null;
   const now = formatNowWIB();
 
   return db.runTransaction(async (tx: Transaction) => {
     const schoolSnap = await tx.get(rubricRef);
-    const legacySnap = schoolSnap.exists ? null : await tx.get(legacyRef);
+    const legacySnap = schoolSnap.exists || !legacyRef ? null : await tx.get(legacyRef);
     const existing = schoolSnap.exists ? schoolSnap.data() : legacySnap?.data();
     if (!existing && expectedVersion !== undefined) throw new ForbiddenError('Rubrik tidak ditemukan dalam sekolah aktif Anda.');
     if (schoolSnap.exists && !canManage(context, existing)) throw new ForbiddenError();
@@ -138,7 +163,7 @@ export async function saveSchoolRubricWithVersionCheck(
     if (existing && expectedVersion !== undefined && currentVersion !== expectedVersion) {
       throw new ConflictError(`Konflik versi rubrik: versi server ${currentVersion}, versi diminta ${expectedVersion}. Silakan muat ulang.`);
     }
-    const ownerUid = schoolSnap.exists ? String(existing?.ownerUid || context.uid) : context.uid;
+    const ownerUid = schoolSnap.exists ? String(existing?.ownerUid || context.uid) : (legacyOwnerUid || context.uid);
     const visibility = context.role === 'school_admin' && input?.visibility === 'school' ? 'school' : 'private';
     const nextVersion = existing ? currentVersion + 1 : 1;
     const finalPayload = JSON.parse(JSON.stringify({
@@ -200,12 +225,14 @@ export async function deleteSchoolRubric(context: TenantContext, rubricId: strin
       return;
     }
     // A legacy rubric can only be deleted by its original UID owner.
-    const legacyRef = legacyRubricRef(context.uid, id);
+    const legacyOwnerUid = await findLegacyRubricOwner(context, id);
+    if (!legacyOwnerUid) throw new ForbiddenError('Rubrik tidak tersedia dalam ruang lingkup sekolah Anda.');
+    const legacyRef = legacyRubricRef(legacyOwnerUid, id);
     const legacySnap = await tx.get(legacyRef);
     if (!legacySnap.exists) throw new ForbiddenError('Rubrik tidak tersedia dalam ruang lingkup sekolah Anda.');
     tx.delete(legacyRef);
     tx.set(auditRef(context).doc('rubric_legacy_delete_' + Date.now()), {
-      actionType: 'legacy_rubric_deleted', rubricId: id, ownerUid: context.uid,
+      actionType: 'legacy_rubric_deleted', rubricId: id, ownerUid: legacyOwnerUid,
       actorUid: context.uid, schoolId: context.schoolId, deletedAtWIB: formatNowWIB(),
     });
   });
