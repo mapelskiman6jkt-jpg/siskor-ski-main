@@ -114,7 +114,7 @@ export async function createGradingAssignment(input: {
   const snapshots = [rosterSnapshot, deadlineSnapshot];
   if (rubric !== null) snapshots.push(makeSnapshot('rubric', rubric));
   const assignmentPayload = {
-    schemaVersion: 1,
+    schemaVersion: 1 as const,
     assignmentId,
     uid: input.uid,
     schoolId: input.schoolId,
