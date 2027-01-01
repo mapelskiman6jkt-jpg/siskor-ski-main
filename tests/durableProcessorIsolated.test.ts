@@ -215,7 +215,7 @@ async function main() {
     assert.equal((await getDurableJob(uid, transient.jobId))?.status, 'retry_wait');
     objectStates.set(transientPath, { status: 200, bytes: Buffer.from('retry-safe-content') });
     await db.doc(`workspaces/${uid}/durableGradingQueue/${transient.jobId}`).update({ availableAtMs: Date.now() - 1 });
-    const retrySecond = await runDurableWorkerCycle({ uid, maxJobs: 1, processor });
+    const retrySecond = await runDurableWorkerCycle({ uid, maxJobs: 1, processor: workerProcessor });
     assert.equal(retrySecond.processed, 1);
     assert.equal((await getDurableJob(uid, transient.jobId))?.status, 'completed');
     const retryResult = await db.doc(`workspaces/${uid}/durableGradingResults/${transient.jobId}`).get();
