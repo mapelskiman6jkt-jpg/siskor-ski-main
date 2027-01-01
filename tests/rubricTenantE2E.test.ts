@@ -132,15 +132,22 @@ async function main() {
     assert.equal(crossSchoolDoc.get('schoolId'), SCHOOL_A);
     assert.equal(crossSchoolDoc.get('title'), 'Admin updated A1');
 
-    // Legacy owner can update a legacy rubric; it is copied into school scope and stays intact.
-    const migrated = await request('/api/rubrics/' + legacyId, 'rubric_a1_token', {
-      method: 'PUT', body: JSON.stringify({ ...payload('Migrated legacy rubric'), expectedVersion: 1 }),
+    // School Admin can see and migrate a legacy rubric owned by another active teacher in the same school.
+    assert.equal((await request('/api/rubrics/' + legacyId, 'rubric_admin_a_token')).status, 200);
+    const migrated = await request('/api/rubrics/' + legacyId, 'rubric_admin_a_token', {
+      method: 'PUT', body: JSON.stringify({ ...payload('Admin migrated legacy rubric'), expectedVersion: 1 }),
     });
     assert.equal(migrated.status, 200);
-    assert.equal(migrated.body.ownerUid, UID_A1);
+    assert.equal(migrated.body.ownerUid, UID_A1, 'Admin must preserve the original teacher owner during migration.');
     assert.equal(migrated.body.schoolId, SCHOOL_A);
     assert.equal((await legacyRef.get()).exists, true, 'Migration must retain the legacy UID record during transition.');
-    assert.equal((await loadRubricForGrading(UID_A1, legacyId)).title, 'Migrated legacy rubric');
+    assert.equal((await request('/api/rubrics/' + legacyId, 'rubric_a1_token')).status, 200);
+    assert.equal((await loadRubricForGrading(UID_A1, legacyId)).title, 'Admin migrated legacy rubric');
+    const ownerUpdate = await request('/api/rubrics/' + legacyId, 'rubric_a1_token', {
+      method: 'PUT', body: JSON.stringify({ ...payload('Owner updated migrated rubric'), expectedVersion: 2 }),
+    });
+    assert.equal(ownerUpdate.status, 200);
+    assert.equal(ownerUpdate.body.version, 3);
 
     const adminDeletesA1 = await request('/api/rubrics/' + rubricId, 'rubric_admin_a_token', { method: 'DELETE' });
     assert.equal(adminDeletesA1.status, 200);
