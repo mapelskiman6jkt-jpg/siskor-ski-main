@@ -139,18 +139,20 @@ test('rubric_delete soft-deletes master and retains its record for historical re
   assert.equal(audits.length, 4);
 });
 
-test('student_detail_get enforces class access and student actorUid ownership', () => {
+test('student_detail_get is limited to authorized teachers/admins and resolves class within tenant', () => {
+  docs.set('schools/school-a/classes/class-a', {
+    id: 'class-a', fields: { schoolId: 'school-a', classId: 'class-a', className: 'X-A', status: 'active' }
+  });
   docs.set('schools/school-a/assessments/class-a', {
     id: 'class-a', fields: { schoolId: 'school-a', students: [
-      { no: 1, name: 'Siswa A', actorUid: 'student-a', studentId: 'student-id-a', score: 90 },
-      { no: 2, name: 'Siswa B', actorUid: 'student-b', studentId: 'student-id-b', score: 80 }
+      { no: 1, name: 'Siswa A', score: 90 }
     ] }
   });
   principal = { uid: 'student-a', schoolId: 'school-a', role: 'student', studentId: 'student-id-a' };
-  assert.equal(context.sksStudentDetailGet_(input({ classId: 'class-a', studentKey: '1_Siswa A' })).data.student.score, 90);
-  assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-a', studentKey: '2_Siswa B' })), /FORBIDDEN/);
+  assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-a', studentKey: '1_Siswa A' })), /FORBIDDEN/);
   principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
-  assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-b', studentKey: '1_Siswa A' })), /FORBIDDEN/);
+  assert.equal(context.sksStudentDetailGet_(input({ className: 'X-A', studentKey: '1_Siswa A' })).data.student.score, 90);
+  assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-b', studentKey: '1_Siswa A' })), /NOT_FOUND|FORBIDDEN/);
 });
 
 if (process.exitCode) process.exit(process.exitCode);
