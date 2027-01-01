@@ -16,6 +16,8 @@ export type GasSecureAction =
   | 'school_roster_import_create'
   | 'school_roster_import_list'
   | 'school_roster_import_get'
+  | 'school_roster_import_correct'
+  | 'school_roster_import_decide'
   | 'tenant_tasks_submissions'
   | 'grade_update'
   | 'isolation_test_write'
