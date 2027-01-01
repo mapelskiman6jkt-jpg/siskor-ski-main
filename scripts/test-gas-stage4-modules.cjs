@@ -24,8 +24,10 @@ const context = {
     assert.equal(requestedSchoolId, '');
     return clone(principal);
   },
-  sksFirestoreQueryCollection_(path) {
-    return [...docs.entries()].filter(([key]) => key.startsWith(path + '/'))
+  sksFirestoreQueryCollection_(path, filters = [], limit = 500) {
+    return [...docs.entries()].filter(([key, value]) => key.startsWith(path + '/') &&
+      filters.every(filter => String(value.fields?.[filter.field] ?? '') === String(filter.value)))
+      .slice(0, limit)
       .map(([key, value]) => ({ id: key.slice(path.length + 1), fields: clone(value.fields) }));
   },
   sksFirestoreGetDocument_(path) { return doc(path); },
