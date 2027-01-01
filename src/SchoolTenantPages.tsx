@@ -752,7 +752,7 @@ export function SchoolAdminStudentActivationPage() {
     setWorking(true); setError(''); setNotice(''); setIssuedCode('');
     try {
       const result = await issueGasStudentActivationCode(student.studentId, true);
-      if (!result.ok || !result.data?.code) throw new Error(result.error || 'Kode aktivasi tidak diterbitkan.');
+      if (!result.ok || !result.data?.code) throw new Error(result.error?.message || 'Kode aktivasi tidak diterbitkan.');
       setIssuedCode(result.data.code);
       setExpiresAt(result.data.expiresAt);
       setNotice('Kode berhasil diterbitkan. Kode hanya ditampilkan pada sesi ini; serahkan langsung kepada siswa yang identitasnya sudah Anda cocokkan.');
@@ -852,9 +852,9 @@ export function StudentActivationPage() {
         <ErrorText value={error} />
         {!verifiedIdentity && <button onClick={() => void connectGoogle()} disabled={busy || linkingGoogle} className="mt-4 w-full rounded-xl border border-teal-700 px-4 py-3 font-semibold text-teal-800 disabled:opacity-50">{linkingGoogle ? 'Menghubungkan Google...' : 'Hubungkan akun Google terverifikasi'}</button>}
         <label className="mt-5 block text-sm font-semibold">Kode aktivasi
-          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} autoComplete="one-time-code" maxLength={32} className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono tracking-wider" placeholder="Masukkan 32 karakter kode" />
+          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} autoComplete="one-time-code" maxLength={64} className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono tracking-wider" placeholder="Masukkan kode aktivasi" />
         </label>
-        <button onClick={() => void redeem()} disabled={busy || !verifiedIdentity || code.length !== 32} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Memproses...' : 'Aktifkan akun siswa'}</button>
+        <button onClick={() => void redeem()} disabled={busy || !verifiedIdentity || code.length < 32 || code.length > 64} className="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Memproses...' : 'Aktifkan akun siswa'}</button>
       </>}
     </section>
   </PageShell>;
