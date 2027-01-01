@@ -159,3 +159,22 @@ Pemeriksaan lanjutan pada commit branch kerja setelah H-01 menunjukkan bahwa /ap
 Pengujian E2E emulator pada `tests/rubricTenantE2E.test.ts` mencakup owner-only mutation, shared read, School Admin full management, cross-school 403 untuk guru/admin, fallback grading legacy, dan migrasi legacy oleh admin tanpa mengubah owner. Validate workflow `53113370795` dan `53113365745`, serta Build workflow `53113370812`, semuanya lulus pada commit `db6edebc`.
 
 **Batas cakupan:** Tahap A Rubrik selesai di backend/CI branch. Tahap B Question Bank dan Tahap C Student Detail belum dimigrasikan. Antarmuka publikasi rubrik bersama belum diberi kontrol baru; API dan backend sudah mendukung tindakan School Admin. Jalur GAS `secure_v2` tetap audit terpisah dan tidak dianggap terlindungi oleh E2E Express.
+
+
+## H-03 Tahap B — Question Bank (implementasi backend)
+
+Pemetaan sebelum perubahan menemukan bahwa `/api/question-bank/*` masih menyimpan data pada `workspaces/{uid}/questionBank/{questionId}`. Endpoint list/detail/create/update/delete dan impor file/Google Drive sebelumnya hanya melewati autentikasi UID; belum memeriksa membership sekolah. UI aktif `src/components/QuestionBankModal.tsx` menggunakan endpoint list/create/update/delete/import tersebut.
+
+Implementasi pada branch kerja:
+
+- Penyimpanan baru: `schools/{schoolId}/questionBanks/{questionId}`, dengan `schoolId`, `ownerUid`, `visibility` (`private|shared`), versi, dan timestamp.
+- Audit perubahan: `schools/{schoolId}/questionBankAuditLogs`, mencatat aksi, pemilik, aktor, role, schoolId, versi, dan waktu.
+- Seluruh endpoint `GET/POST/PUT/DELETE /api/question-bank/*` dan `POST /api/question-bank/import` mewajibkan `requireTenantContext` serta role `teacher|school_admin`. SchoolId dan ownerUid berasal dari konteks membership server-side.
+- Guru dapat membaca soal miliknya dan soal `shared` dalam sekolah yang sama; hanya pemilik dapat mengubah/menghapus. School Admin dapat membaca/mengelola semua bank soal sekolahnya dan mengatur visibility shared.
+- Permintaan lintas sekolah dan PUT ke ID yang tidak ada di sekolah pemanggil ditolak HTTP 403; tidak dibuat salinan lokal.
+- Legacy UID collection tetap dibaca sebagai fallback. Edit legacy membuat salinan school-scoped dengan owner asli dipertahankan dan dokumen UID lama tetap ada. Penghapusan legacy menggunakan tombstone school-scoped, bukan menghapus dokumen sumber.
+- Impor XLSX/XLS/CSV/DOCX dan Google Drive tetap menggunakan parser, template, akses Drive per pengguna, batas 20 MB/1.000 soal, serta laporan baris ditolak yang sudah ada; hasil impor kini disimpan lewat fungsi tenant-scoped.
+
+Pengujian E2E Firestore Emulator ditambahkan di `tests/questionBankTenantE2E.test.ts` dan workflow Validate menjalankannya setelah tes Rubrik. Cakupan: owner-only mutation, shared read, School Admin management, cross-school 403, PUT lintas sekolah tidak membuat dokumen, fallback legacy, migrasi legacy tanpa menghapus sumber, tombstone, dan audit log.
+
+**Status:** kode dan pengujian ditambahkan pada branch kerja; status kelulusan CI dicatat setelah workflow selesai. Tahap C Student Detail belum dimulai. UI belum memiliki kontrol untuk School Admin mengubah visibility private/shared; backend/API sudah mendukungnya.
