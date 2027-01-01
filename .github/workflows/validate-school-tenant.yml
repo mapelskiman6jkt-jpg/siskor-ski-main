@@ -78,6 +78,8 @@ jobs:
       - run: npm install --legacy-peer-deps
       - name: TypeScript validation
         run: npm run lint
+      - name: Legacy multipart upload guardrail HTTP 413 tests
+        run: npm run test:upload-guardrails
       - name: Workspace class write lock concurrency tests
         run: npm run test:class-write-lock
       - name: Tenant storage path unit tests
