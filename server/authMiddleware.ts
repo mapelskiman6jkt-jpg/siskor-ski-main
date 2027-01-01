@@ -22,6 +22,17 @@ const ipBuckets = new Map<string, RateLimitBucket>();
 const uidBuckets = new Map<string, RateLimitBucket>();
 const activeGradingByUid = new Set<string>();
 
+// Explicit test seam for route-level authorization tests. Production always uses
+// Firebase Admin token verification; the override is rejected outside NODE_ENV=test.
+let testTokenVerifier: ((token: string) => Promise<any>) | null = null;
+export function setAuthTokenVerifierForTests(verifier: ((token: string) => Promise<any>) | null): void {
+  if (process.env.NODE_ENV !== 'test') {
+    throw new Error('Test token verifier may only be configured in NODE_ENV=test.');
+  }
+  testTokenVerifier = verifier;
+}
+
+
 const GENERAL_WINDOW_MS = 60 * 1000; // 1 minute
 const MAX_GENERAL_REQ_PER_IP = 600;   // 600 req/min per IP (supports live job polling)
 const MAX_GENERAL_REQ_PER_UID = 600;  // 600 req/min per UID
@@ -95,7 +106,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
-    const decoded = await getAdminAuth().verifyIdToken(token, false);
+    const decoded = testTokenVerifier\n      ? await testTokenVerifier(token)\n      : await getAdminAuth().verifyIdToken(token, false);
     if (!decoded?.uid || decoded.aud !== 'siskor-ski') {
       res.status(401).json({ error: 'Identitas akun tidak valid untuk aplikasi SISKOR-SKI.' });
       return;
