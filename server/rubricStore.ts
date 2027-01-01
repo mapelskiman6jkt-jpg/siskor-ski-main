@@ -201,7 +201,7 @@ export async function deleteSchoolRubric(context: TenantContext, rubricId: strin
     // A legacy rubric can only be deleted by its original UID owner.
     const legacyRef = legacyRubricRef(context.uid, id);
     const legacySnap = await tx.get(legacyRef);
-    if (!legacySnap.exists) throw new NotFoundError(`Rubrik dengan ID '${id}' tidak ditemukan.`);
+    if (!legacySnap.exists) throw new ForbiddenError('Rubrik tidak tersedia dalam ruang lingkup sekolah Anda.');
     tx.delete(legacyRef);
     tx.set(auditRef(context).doc('rubric_legacy_delete_' + Date.now()), {
       actionType: 'legacy_rubric_deleted', rubricId: id, ownerUid: context.uid,
