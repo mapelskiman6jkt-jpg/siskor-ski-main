@@ -5,6 +5,8 @@ on:
     branches: ["work/school-links-tenant-scale"]
     paths:
       - "server/**"
+      - "server.ts"
+      - "tests/uploadGuardrails.test.ts"
       - "scripts/test-durable-queue-emulator.ts"
       - "tests/tenantIsolationE2E.test.ts"
       - "tests/durableProcessorIsolated.test.ts"
