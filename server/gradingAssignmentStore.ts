@@ -172,13 +172,13 @@ export async function createGradingAssignment(input: {
   const assignmentSnapshot = makeSnapshot('assignment', assignmentPayload);
   snapshots.push(assignmentSnapshot);
   const record: GradingAssignmentRecord = { ...assignmentPayload, snapshots: snapshots.map(item => item.ref) };
-  const db = getAdminFirestore();
-  const assignmentRef = db.doc(`workspaces/${input.uid}/gradingAssignments/${assignmentId}`);
+  const assignmentDb = getAdminFirestore();
+  const assignmentRef = assignmentDb.doc(`workspaces/${input.uid}/gradingAssignments/${assignmentId}`);
   const snapshotRefs = snapshots.map(item => ({
-    ref: db.doc(`workspaces/${input.uid}/gradingSnapshots/${item.ref.snapshotId}`),
+    ref: assignmentDb.doc(`workspaces/${input.uid}/gradingSnapshots/${item.ref.snapshotId}`),
     item,
   }));
-  await db.runTransaction(async tx => {
+  await assignmentDb.runTransaction(async tx => {
     const assignmentExisting = await tx.get(assignmentRef);
     if (assignmentExisting.exists) throw new GradingAssignmentError('ID tugas sudah digunakan.', 409);
     const existingSnapshots = await Promise.all(snapshotRefs.map(item => tx.get(item.ref)));
@@ -222,6 +222,11 @@ export async function getGradingAssignment(uid: string, schoolId: string, assign
     const expected = record.snapshots[index];
     if (!snapshotDoc.exists || snapshotDoc.get('kind') !== expected.kind || snapshotDoc.get('sha256') !== expected.sha256) {
       throw new GradingAssignmentError('Snapshot tugas hilang atau integritas hash tidak cocok. Pengiriman ditahan.', 409);
+    }
+    const payloadHash = crypto.createHash('sha256').update(stable(snapshotDoc.get('payload'))).digest('hex');
+    const expectedSnapshotId = expected.kind + '_' + payloadHash.slice(0, 40);
+    if (payloadHash !== expected.sha256 || expectedSnapshotId !== expected.snapshotId) {
+      throw new GradingAssignmentError('Isi snapshot tugas berubah atau tidak sesuai hash kanonis. Pengiriman ditahan.', 409);
     }
   }
   return record;
