@@ -35,11 +35,12 @@ import { AllKeysExhaustedError } from './server/geminiKeyManager.ts';
 import {
   BadRequestError as RubricBadRequestError,
   ConflictError,
+  ForbiddenError as RubricForbiddenError,
   NotFoundError,
-  deleteRubricMaster,
-  loadRubrics,
-  loadSingleRubric,
-  saveRubricWithVersionCheck,
+  deleteSchoolRubric,
+  loadRubricsForTenant,
+  loadSingleRubricForTenant,
+  saveSchoolRubricWithVersionCheck,
 } from './server/rubricStore.ts';
 import {
   BadRequestError,
@@ -729,74 +730,57 @@ app.delete('/api/jobs/completed', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Rubric Management Endpoints (Workspace-Scoped)
+// Rubric Management Endpoints (School-Scoped; legacy UID fallback is read-only
+// until an owner edits a legacy rubric, at which point it is migrated safely).
 // ---------------------------------------------------------------------------
-app.get('/api/rubrics', async (req, res) => {
+app.get('/api/rubrics', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const rubrics = await loadRubrics(uid);
-    res.json(rubrics);
+    res.json(await loadRubricsForTenant(req.tenantContext!));
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat daftar rubrik.' });
   }
 });
 
-app.get('/api/rubrics/:rubricId', async (req, res) => {
+app.get('/api/rubrics/:rubricId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const rubric = await loadSingleRubric(uid, req.params.rubricId);
-    res.json(rubric);
+    res.json(await loadSingleRubricForTenant(req.tenantContext!, req.params.rubricId));
   } catch (err: any) {
-    const status = err instanceof NotFoundError ? 404 : 500;
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof NotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal memuat rubrik.' });
   }
 });
 
-app.post('/api/rubrics', async (req, res) => {
+app.post('/api/rubrics', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const created = await saveRubricWithVersionCheck(uid, req.body || {});
+    const created = await saveSchoolRubricWithVersionCheck(req.tenantContext!, req.body || {});
     res.status(201).json(created);
   } catch (err: any) {
-    if (err instanceof ConflictError) {
-      res.status(409).json({ error: err.message });
-      return;
-    }
-    res.status(400).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof ConflictError ? 409 : err instanceof RubricBadRequestError ? 400 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal menyimpan rubrik baru.' });
   }
 });
 
-app.put('/api/rubrics/:rubricId', async (req, res) => {
+app.put('/api/rubrics/:rubricId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const expectedVersion =
-      typeof req.body?.expectedVersion === 'number' ? req.body.expectedVersion : undefined;
-    const updated = await saveRubricWithVersionCheck(
-      uid,
+    const expectedVersion = typeof req.body?.expectedVersion === 'number' ? req.body.expectedVersion : undefined;
+    const updated = await saveSchoolRubricWithVersionCheck(
+      req.tenantContext!,
       { ...(req.body || {}), rubricId: req.params.rubricId },
       expectedVersion
     );
     res.json(updated);
   } catch (err: any) {
-    if (err instanceof ConflictError) {
-      res.status(409).json({ error: err.message });
-      return;
-    }
-    if (err instanceof NotFoundError) {
-      res.status(404).json({ error: err.message });
-      return;
-    }
-    res.status(400).json({ error: err?.message || 'Gagal memperbarui rubrik.' });
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof ConflictError ? 409 : err instanceof NotFoundError ? 404 : err instanceof RubricBadRequestError ? 400 : 500;
+    res.status(status).json({ error: err?.message || 'Gagal memperbarui rubrik.' });
   }
 });
 
-app.delete('/api/rubrics/:rubricId', async (req, res) => {
+app.delete('/api/rubrics/:rubricId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    await deleteRubricMaster(uid, req.params.rubricId);
+    await deleteSchoolRubric(req.tenantContext!, req.params.rubricId);
     res.json({ ok: true, deletedId: req.params.rubricId });
   } catch (err: any) {
-    const status = err instanceof NotFoundError ? 404 : 400;
+    const status = err instanceof RubricForbiddenError ? 403 : err instanceof NotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal menghapus rubrik.' });
   }
 });
