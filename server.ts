@@ -1759,9 +1759,11 @@ app.post('/api/export/all-zip', async (req, res) => {
 app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('Unhandled /api route error:', err);
   const status =
-    typeof err?.status === 'number' && err.status >= 400 && err.status < 600
-      ? err.status
-      : 500;
+    typeof err?.code === 'string' && err.code.startsWith('LIMIT_')
+      ? 413
+      : typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+        ? err.status
+        : 500;
   res.status(status).json({
     error: err?.message || 'Terjadi kesalahan pemrosesan pada server.',
   });
