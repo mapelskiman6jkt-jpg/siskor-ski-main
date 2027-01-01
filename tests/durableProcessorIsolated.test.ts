@@ -210,7 +210,7 @@ async function main() {
     const transient = await createJob('transient', Buffer.from('retry-safe-content'));
     const transientPath = '/isolated-test-bucket/' + transient.objectKey;
     objectStates.set(transientPath, { status: 503, bytes: Buffer.from('temporarily unavailable') });
-    const retryFirst = await runDurableWorkerCycle({ uid, maxJobs: 1, processor });
+    const retryFirst = await runDurableWorkerCycle({ uid, maxJobs: 1, processor: workerProcessor });
     assert.equal(retryFirst.processed, 1);
     assert.equal((await getDurableJob(uid, transient.jobId))?.status, 'retry_wait');
     objectStates.set(transientPath, { status: 200, bytes: Buffer.from('retry-safe-content') });
