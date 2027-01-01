@@ -36,7 +36,7 @@ function objectIdFromKey(uid: string, objectKey: string): string {
 function validateOriginalName(value: unknown): string {
   if (typeof value !== 'string') throw new PrivateUploadIntentError('Nama file wajib diisi.', 400);
   const name = value.trim();
-  if (!name || name.length > 255 || /[\\r\\n\\0/\\\\]/.test(name) || name === '.' || name === '..') {
+  if (!name || name.length > 255 || /[\r\n\0/\\]/.test(name) || name === '.' || name === '..') {
     throw new PrivateUploadIntentError('Nama file tidak valid.', 400);
   }
   return name;
