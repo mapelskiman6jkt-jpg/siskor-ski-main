@@ -229,3 +229,16 @@ function sksRosterPublishImport_(input) {
     return {ok:true,data:{importId:id,status:'published',alreadyPublished:false,classCount:classes.length,studentCount:studentCount}};
   } catch(err) { if(tx.state==='ACTIVE')sksFirestoreRollbackTransaction_(tx);throw err; }
 }
+
+
+/** School-scoped activation candidates; never exposes NIS, hashes, or UID. */
+function sksRosterActivationCandidates_(input) {
+  var admin=sksRosterAdmin_(input);
+  var docs=sksFirestoreQueryCollection_('schools/'+admin.schoolId+'/students',[],1000);
+  var rows=docs.map(function(doc){
+    var v=sksTenantDocFields_(doc);
+    return {studentId:doc.id,displayName:String(v.displayName||''),className:String(v.className||''),activationStatus:String(v.activationStatus||''),identityStatus:String(v.identityStatus||'')};
+  }).filter(function(v){return v.activationStatus!=='activated';});
+  rows.sort(function(a,b){return (a.className+' '+a.displayName).localeCompare(b.className+' '+b.displayName,'id');});
+  return {ok:true,data:rows.slice(0,500)};
+}
