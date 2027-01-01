@@ -197,11 +197,11 @@ async function testObjectStorageIsolation() {
   const bytesB = Buffer.from('private file belonging to school B');
   try {
     const intentA = createObjectUploadIntent({
-      uid: UID_A, originalName: 'a.pdf', contentType: 'application/pdf',
+      uid: UID_A, contentType: 'application/pdf',
       sizeBytes: bytesA.length, sha256: hash(bytesA),
     });
     const intentB = createObjectUploadIntent({
-      uid: UID_B, originalName: 'b.pdf', contentType: 'application/pdf',
+      uid: UID_B, contentType: 'application/pdf',
       sizeBytes: bytesB.length, sha256: hash(bytesB),
     });
     assert.ok(intentA.objectKey.startsWith('workspaces/' + UID_A + '/incoming/'));
