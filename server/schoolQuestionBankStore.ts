@@ -100,7 +100,7 @@ export async function getSchoolBankQuestion(ctx: TenantContext, rawId: string): 
 }
 export async function createSchoolBankQuestion(ctx: TenantContext, input: Partial<BankQuestion>): Promise<BankQuestion> {
   const now = formatNowWIB(), id = 'q_' + crypto.randomUUID();
-  const row = { ...normalize(input), questionId:id, schoolId:ctx.schoolId, ownerUid:ctx.uid, visibility:'private' as const, createdAtWIB:now, updatedAtWIB:now, version:1 };
+  const row = { ...normalize(input), questionId:id, schoolId:ctx.schoolId, ownerUid:ctx.uid, visibility:(ctx.role === 'school_admin' && input.visibility === 'shared' ? 'shared' : 'private') as 'private'|'shared', createdAtWIB:now, updatedAtWIB:now, version:1 };
   await schoolCollection(ctx.schoolId).doc(id).create(row);
   await audit(ctx,id,'question_created',ctx.uid,1);
   return row;
@@ -120,8 +120,9 @@ export async function updateSchoolBankQuestion(ctx: TenantContext, rawId: string
     const row: StoredQuestion = {
       ...normalize(input, existing as BankQuestion), questionId:id, schoolId:ctx.schoolId,
       ownerUid:String(existing.ownerUid || owner || ctx.uid),
-      visibility: ctx.role === 'school_admin' && input.visibility === 'shared' ? 'shared' :
-        (schoolSnap.exists ? (existing.visibility || 'private') : 'private'),
+      visibility: ctx.role === 'school_admin' && input.visibility !== undefined
+        ? (input.visibility === 'shared' ? 'shared' : 'private')
+        : (existing.visibility || 'private'),
       createdAtWIB:String(existing.createdAtWIB || formatNowWIB()), updatedAtWIB:formatNowWIB(), version:currentVersion+1,
     };
     tx.set(schoolRef,row);
