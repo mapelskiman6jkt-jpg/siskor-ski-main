@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
-import { apiGetJson, apiPostJson } from './lib/apiClient';
-import { createGasSchoolInvite, createGasSchoolRosterImport, correctGasSchoolRosterImport, decideGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
+import { apiGetJson } from './lib/apiClient';
+import { createGasSchoolInvite, createGasSchoolRosterImport, correctGasSchoolRosterImport, decideGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, publishGasSchoolRosterImport, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
@@ -459,10 +459,8 @@ export function SchoolAdminRosterReviewPage() {
     if (!confirmed) return;
     setWorking(true); setError(''); setNotice('');
     try {
-      const result = await apiPostJson<ApiEnvelope<{ classCount: number; studentCount: number; alreadyPublished: boolean }>>(
-        '/api/school-roster/imports/' + encodeURIComponent(selected.importId) + '/publish', {}
-      );
-      if (!result.ok) throw new Error(result.error || 'Publikasi roster gagal.');
+      const result = await publishGasSchoolRosterImport(selected.importId);
+      if (!result.ok || !result.data) throw new Error(result.error?.message || 'Publikasi roster melalui GAS gagal.');
       setNotice('Roster kanonis berhasil diterbitkan: ' + result.data.classCount + ' kelas dan ' + result.data.studentCount + ' siswa. Akun siswa belum diaktifkan.');
       await openDetail(selected.importId);
       await load();
