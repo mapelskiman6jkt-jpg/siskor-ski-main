@@ -30,7 +30,7 @@ function stable(value: unknown): string {
     const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
     return '{' + entries.map(([k, v]) => JSON.stringify(k) + ':' + stable(v)).join(',') + '}';
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? 'null';
 }
 function makeSnapshot(kind: GradingSnapshotRef['kind'], payload: unknown) {
   const serialized = stable(payload);
