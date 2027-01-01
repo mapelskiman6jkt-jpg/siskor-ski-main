@@ -43,6 +43,66 @@ function sksFirestoreGetDocumentInTransaction_(transaction, documentPath) {
   return result ? sksFirestoreDecodeDocument_(result) : null;
 }
 
+/**
+ * Run a collection query inside the same transaction snapshot.
+ * Filters are equality-only, matching the non-transactional adapter contract.
+ * The caller must still validate every returned document's tenant ownership.
+ */
+function sksFirestoreQueryCollectionInTransaction_(transaction, collectionPath, filters, limit) {
+  if (!transaction || transaction.state !== 'ACTIVE' || !transaction.token) {
+    throw new Error('FIRESTORE_TRANSACTION_STATE: Transaksi tidak aktif.');
+  }
+
+  var config = sksFirestoreConfig_();
+  var parts = sksFirestorePathSegments_(collectionPath, 1);
+  var collectionId = parts[parts.length - 1];
+  var parentParts = parts.slice(0, -1);
+  var url = SKS_FIRESTORE_API_ROOT_ + '/projects/' +
+    encodeURIComponent(config.projectId) + '/databases/' +
+    encodeURIComponent(config.databaseId) + '/documents' +
+    (parentParts.length ? '/' + parentParts.map(encodeURIComponent).join('/') : '') +
+    ':runQuery';
+
+  var safeFilters = Array.isArray(filters) ? filters : [];
+  var fieldFilters = safeFilters.map(function(filter) {
+    var field = String(filter && filter.field || '').trim();
+    var op = String(filter && filter.op || 'EQUAL').trim().toUpperCase();
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,99}$/.test(field) || op !== 'EQUAL') {
+      throw new Error('FIRESTORE_QUERY_INVALID: Filter transaksi hanya mendukung equality.');
+    }
+    return {
+      fieldFilter: {
+        field: { fieldPath: field },
+        op: 'EQUAL',
+        value: sksFirestoreValueEncode_(filter.value)
+      }
+    };
+  });
+
+  var where = null;
+  if (fieldFilters.length === 1) where = fieldFilters[0];
+  if (fieldFilters.length > 1) {
+    where = { compositeFilter: { op: 'AND', filters: fieldFilters } };
+  }
+
+  var structuredQuery = {
+    from: [{ collectionId: collectionId }],
+    limit: Math.min(1000, Math.max(1, Math.floor(Number(limit) || 100)))
+  };
+  if (where) structuredQuery.where = where;
+
+  var result = sksFirestoreRequest_('post', url, {
+    structuredQuery: structuredQuery,
+    transaction: transaction.token
+  }, false);
+
+  return (Array.isArray(result) ? result : []).filter(function(row) {
+    return row && row.document;
+  }).map(function(row) {
+    return sksFirestoreDecodeDocument_(row.document);
+  });
+}
+
 function sksFirestoreBuildTransactionWrite_(descriptor) {
   var item = descriptor && typeof descriptor === 'object' ? descriptor : {};
   var path = String(item.path || '');
