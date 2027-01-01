@@ -90,6 +90,7 @@ import { requireTenantContext, requireTenantRole } from './server/tenantContext.
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
 import { createPrivateUploadIntentRecord, finalizePrivateUploadIntent, PrivateUploadIntentError } from './server/privateUploadIntentStore.ts';
 import { enqueueFinalizedUploadForIntake, UploadIntakeQueueError } from './server/uploadIntakeQueue.ts';
+import { createGradingAssignment, GradingAssignmentError } from './server/gradingAssignmentStore.ts';
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
 import { getAdminFirestore } from './server/firebaseAdmin.ts';
@@ -514,6 +515,24 @@ app.post('/api/uploads/finalize', requireTenantContext, requireTenantRole('teach
   } catch (err: any) {
     const status = err instanceof PrivateUploadIntentError ? err.statusCode : 500;
     res.status(status).json({ error: err?.message || 'Gagal memfinalisasi unggahan privat.' });
+  }
+});
+
+// Creates a server-owned assignment definition and immutable grading input snapshots.
+app.post('/api/grading/assignments', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const record = await createGradingAssignment({
+      uid: req.tenantContext!.uid,
+      schoolId: req.tenantContext!.schoolId,
+      className: req.body?.className,
+      rubricId: req.body?.rubricId,
+      isSupplemental: req.body?.isSupplemental,
+      replaceExisting: req.body?.replaceExisting,
+    });
+    res.status(201).json({ ok: true, data: record });
+  } catch (err: any) {
+    const status = err instanceof GradingAssignmentError ? err.statusCode : Number(err?.statusCode) || 500;
+    res.status(status).json({ ok: false, error: err?.message || 'Gagal membuat definisi tugas kanonis.' });
   }
 });
 
