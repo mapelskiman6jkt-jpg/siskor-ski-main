@@ -7,7 +7,7 @@ for (const fn of [
   'sksTenantCreateInvite_', 'sksTenantListInvites_', 'sksTenantRegenerateInvite_',
   'sksTenantRevokeInvite_', 'sksTenantRedeemInvite_', 'sksTenantIssueStudentCode_',
   'sksTenantRedeemStudentCode_'
-]) assert.match(service, new RegExp('function\\\\s+' + fn + '\\\\s*\\\\('), fn + ' must exist');
+]) assert.match(service, new RegExp('function\\s+' + fn + '\\s*\\('), fn + ' must exist');
 
 for (const action of [
   'school_invite_create', 'school_invite_list', 'school_invite_regenerate',
