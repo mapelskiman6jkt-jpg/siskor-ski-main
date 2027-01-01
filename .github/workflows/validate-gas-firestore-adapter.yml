@@ -6,6 +6,7 @@ on:
     paths:
       - "gas/SISKOR_GAS_FirestoreRest.gs"
       - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
       - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
@@ -15,6 +16,7 @@ on:
     paths:
       - "gas/**"
       - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
       - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
@@ -35,6 +37,8 @@ jobs:
         run: npm install --legacy-peer-deps
       - name: GAS Firestore REST adapter contract tests
         run: node scripts/test-gas-firestore-rest-adapter.cjs
+      - name: GAS Firestore tenant authorization tests
+        run: node scripts/test-gas-firestore-tenant-modules.cjs
       - name: TypeScript validation
         run: npm run lint
       - name: Frontend build
