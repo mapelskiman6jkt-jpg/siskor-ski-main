@@ -1,5 +1,5 @@
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import { runDurableWorkerCycle } from './durableGradingWorker.ts';
+import { runDurableWorkerCycle, type DurableWorkerProcessor } from './durableGradingWorker.ts';
 
 export interface DurableWorkerDispatchResult {
   discoveredWorkspaces: number;
@@ -17,6 +17,7 @@ export async function dispatchDueDurableWork(input: {
   maxWorkspaces?: number;
   maxJobsPerWorkspace?: number;
   nowMs?: number;
+  processor?: DurableWorkerProcessor;
 } = {}): Promise<DurableWorkerDispatchResult> {
   const maxWorkspaces = Math.min(100, Math.max(1, Math.trunc(input.maxWorkspaces ?? 25)));
   const maxJobsPerWorkspace = Math.min(20, Math.max(1, Math.trunc(input.maxJobsPerWorkspace ?? 5)));
@@ -46,6 +47,7 @@ export async function dispatchDueDurableWork(input: {
     const result = await runDurableWorkerCycle({
       uid,
       maxJobs: maxJobsPerWorkspace,
+      processor: input.processor,
     });
     recovered += result.recovered;
     processed += result.processed;
