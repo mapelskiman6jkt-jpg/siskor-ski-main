@@ -6,7 +6,9 @@ on:
     paths:
       - "server/**"
       - "scripts/test-durable-queue-emulator.ts"
+      - "tests/tenantIsolationE2E.test.ts"
       - "tests/durableProcessorIsolated.test.ts"
+      - "tests/tenantIsolationE2E.test.ts"
       - "scripts/test-school-tenant-isolation.ts"
       - "scripts/test-tenant-storage-paths.ts"
       - "scripts/test-tenant-validation.ts"
@@ -90,6 +92,8 @@ jobs:
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:grading-work-manifest-emulator"
       - name: Durable grading processor and worker isolated emulator integration tests
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:durable-processor-isolated"
+      - name: Cross-school tenant isolation E2E (Firestore Emulator + private object storage guards)
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:tenant-isolation-e2e"
       - name: Private object storage signing and integrity tests
         run: npm run test:object-storage
       - name: Private upload intent Firestore Emulator integration tests
