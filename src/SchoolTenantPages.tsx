@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
 import { apiGetJson, apiPostJson } from './lib/apiClient';
-import { createGasSchoolInvite, getGasSchoolMembershipSelf, listGasSchoolInvites, redeemGasSchoolInvite, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
+import { createGasSchoolInvite, getGasSchoolMembershipSelf, issueGasStudentActivationCode, listGasSchoolInvites, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
@@ -751,10 +751,7 @@ export function SchoolAdminStudentActivationPage() {
     if (!confirmed) return;
     setWorking(true); setError(''); setNotice(''); setIssuedCode('');
     try {
-      const result = await apiPostJson<ApiEnvelope<{ studentId: string; code: string; expiresAt: string; oneTimeDisplay: boolean }>>(
-        '/api/school-roster/students/' + encodeURIComponent(student.studentId) + '/activation-code',
-        { confirmRosterIdentity: true }
-      );
+      const result = await issueGasStudentActivationCode(student.studentId, true);
       if (!result.ok || !result.data?.code) throw new Error(result.error || 'Kode aktivasi tidak diterbitkan.');
       setIssuedCode(result.data.code);
       setExpiresAt(result.data.expiresAt);
@@ -837,7 +834,7 @@ export function StudentActivationPage() {
     if (!verifiedIdentity || !code.trim()) return;
     setBusy(true); setError('');
     try {
-      const result = await apiPostJson<ApiEnvelope<{ schoolId: string; schoolName: string; role: string }>>('/api/student-activation/redeem', { code: code.trim() });
+      const result = await redeemGasStudentActivationCode(code.trim());
       if (!result.ok) throw new Error(result.error || 'Aktivasi siswa gagal.');
       setDone({ schoolName: result.data.schoolName, role: result.data.role });
       setCode('');
