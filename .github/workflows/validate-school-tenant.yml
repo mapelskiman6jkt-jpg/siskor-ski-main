@@ -22,6 +22,7 @@ on:
       - "server/privateUploadIntentStore.ts"
       - "scripts/test-private-upload-intent-emulator.ts"
       - "scripts/test-upload-intake-queue-emulator.ts"
+      - "scripts/test-class-write-lock.ts"
       - "server/uploadIntakeQueue.ts"
       - "firebase.json"
       - "scripts/test-verified-human-identity.ts"
@@ -45,6 +46,8 @@ jobs:
       - run: npm install --legacy-peer-deps
       - name: TypeScript validation
         run: npm run lint
+      - name: Workspace class write lock concurrency tests
+        run: npm run test:class-write-lock
       - name: Tenant storage path unit tests
         run: npm run test:tenant-storage-paths
       - name: Tenant identity validation unit tests
