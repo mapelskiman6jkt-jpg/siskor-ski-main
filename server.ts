@@ -70,14 +70,14 @@ import {
   runSingleSubmissionReplacement,
 } from './server/jobQueueManager.ts';
 import {
-  createBankQuestion,
-  deleteBankQuestion,
-  getBankQuestion,
-  listBankQuestions,
-  QuestionBankBadRequestError,
-  QuestionBankNotFoundError,
-  updateBankQuestion,
-} from './server/questionBankStore.ts';
+  createSchoolBankQuestion,
+  deleteSchoolBankQuestion,
+  getSchoolBankQuestion,
+  listSchoolBankQuestions,
+  SchoolQuestionBankBadRequestError,
+  SchoolQuestionBankConflictError,
+  SchoolQuestionBankForbiddenError,
+} from './server/schoolQuestionBankStore.ts';
 import { parseQuestionBankImport } from './server/questionBankImport.ts';
 import {
   beginGoogleOAuth,
@@ -786,56 +786,49 @@ app.delete('/api/rubrics/:rubricId', requireTenantContext, requireTenantRole('te
 });
 
 // ---------------------------------------------------------------------------
-// Central Question Bank (Workspace-Scoped)
+// Central Question Bank (School-Scoped; legacy UID fallback preserved).
 // ---------------------------------------------------------------------------
-app.get('/api/question-bank', async (req, res) => {
+app.get('/api/question-bank', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
-    const filters: Record<string, string> = {};
-    for (const key of ['className', 'chapter', 'topic', 'semester', 'questionType', 'difficulty', 'year', 'creator', 'status']) {
+    const filters: Record<string,string> = {};
+    for (const key of ['className','chapter','topic','semester','questionType','difficulty','year','creator','status']) {
       const value = req.query[key];
       if (typeof value === 'string' && value.trim()) filters[key] = value.trim();
     }
-    res.json(await listBankQuestions(uid, filters));
+    res.json(await listSchoolBankQuestions(req.tenantContext!, filters));
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Gagal memuat Bank Soal.' });
   }
 });
-
-app.get('/api/question-bank/:questionId', async (req, res) => {
-  try {
-    res.json(await getBankQuestion(req.actorUid!, req.params.questionId));
-  } catch (err: any) {
-    const status = err instanceof QuestionBankNotFoundError ? 404 : 500;
+app.get('/api/question-bank/:questionId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
+  try { res.json(await getSchoolBankQuestion(req.tenantContext!, req.params.questionId)); }
+  catch (err: any) {
+    const status = err instanceof SchoolQuestionBankForbiddenError ? 403 : err instanceof SchoolQuestionBankNotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal memuat soal.' });
   }
 });
-
-app.post('/api/question-bank', async (req, res) => {
+app.post('/api/question-bank', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    const created = await createBankQuestion(req.actorUid!, req.body || {});
+    const created = await createSchoolBankQuestion(req.tenantContext!, req.body || {});
     res.status(201).json(created);
   } catch (err: any) {
-    const status = err instanceof QuestionBankBadRequestError ? 400 : 500;
+    const status = err instanceof SchoolQuestionBankBadRequestError ? 400 : 500;
     res.status(status).json({ error: err?.message || 'Gagal menyimpan soal.' });
   }
 });
-
-app.put('/api/question-bank/:questionId', async (req, res) => {
-  try {
-    res.json(await updateBankQuestion(req.actorUid!, req.params.questionId, req.body || {}));
-  } catch (err: any) {
-    const status = err instanceof QuestionBankNotFoundError ? 404 : err instanceof QuestionBankBadRequestError ? 409 : 500;
+app.put('/api/question-bank/:questionId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
+  try { res.json(await updateSchoolBankQuestion(req.tenantContext!, req.params.questionId, req.body || {})); }
+  catch (err: any) {
+    const status = err instanceof SchoolQuestionBankForbiddenError ? 403 : err instanceof SchoolQuestionBankConflictError ? 409 : err instanceof SchoolQuestionBankBadRequestError ? 400 : 500;
     res.status(status).json({ error: err?.message || 'Gagal memperbarui soal.' });
   }
 });
-
-app.delete('/api/question-bank/:questionId', async (req, res) => {
+app.delete('/api/question-bank/:questionId', requireTenantContext, requireTenantRole('teacher', 'school_admin'), async (req, res) => {
   try {
-    await deleteBankQuestion(req.actorUid!, req.params.questionId);
+    await deleteSchoolBankQuestion(req.tenantContext!, req.params.questionId);
     res.json({ ok: true, deletedId: req.params.questionId });
   } catch (err: any) {
-    const status = err instanceof QuestionBankNotFoundError ? 404 : 500;
+    const status = err instanceof SchoolQuestionBankForbiddenError ? 403 : err instanceof SchoolQuestionBankNotFoundError ? 404 : 500;
     res.status(status).json({ error: err?.message || 'Gagal menghapus soal.' });
   }
 });
@@ -895,9 +888,9 @@ async function fetchGoogleDriveFileForUser(uid: string, rawUrl: string): Promise
   return { buffer, fileName };
 }
 
-app.post('/api/question-bank/import', upload.single('file'), async (req, res) => {
+app.post('/api/question-bank/import', requireTenantContext, requireTenantRole('teacher', 'school_admin'), upload.single('file'), async (req, res) => {
   try {
-    const uid = req.actorUid!;
+    const uid = req.tenantContext!.uid;
     let buffer: Buffer;
     let fileName: string;
     if (req.file) {
@@ -916,7 +909,7 @@ app.post('/api/question-bank/import', upload.single('file'), async (req, res) =>
     for (const item of parsed) {
       const { sourceRow, ...payload } = item;
       try {
-        const created = await createBankQuestion(uid, payload);
+        const created = await createSchoolBankQuestion(req.tenantContext!, payload);
         imported.push({ sourceRow, questionId: created.questionId });
       } catch (err: any) {
         rejected.push({ sourceRow, reason: err?.message || 'Data soal tidak valid.' });
