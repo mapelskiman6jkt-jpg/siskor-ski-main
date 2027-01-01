@@ -10,6 +10,11 @@ const context = {
     if (input.idToken !== 'valid-token') throw new Error('UNAUTHENTICATED: bad token');
     return { uid: 'uid-1', email: 'teacher@example.test', emailVerified: true, providerIds: ['google.com'] };
   },
+  sksFirestoreResolveTenantPrincipal_: (verified, requested) => {
+    calls.push({ type: 'membership', verified, requested });
+    return { uid: verified.uid, schoolId: 'school-a', role: 'school_admin' };
+  },
+  sksFirestoreGetDocument_: (path) => ({ fields: { name: 'Sekolah Uji' } }),
   sksFirestoreBuildTenantContext_: (input) => {
     calls.push({ type: 'tenant', input });
     if (input.idToken !== 'valid-token') throw new Error('UNAUTHENTICATED: bad token');
@@ -37,6 +42,12 @@ const tenant = send({
   idToken: 'valid-token', schoolId: 'school-a'
 });
 assert.equal(tenant.data.school.schoolId, 'school-a');
+
+const membership = send({ action: 'secure_v2', secureAction: 'school_membership_self', idToken: 'valid-token' });
+assert.equal(membership.ok, true);
+assert.equal(membership.data.schoolId, 'school-a');
+assert.equal(membership.data.schoolName, 'Sekolah Uji');
+assert.equal(membership.data.role, 'school_admin');
 
 assert.equal(send({
   action: 'secure_v2', secureAction: 'identity_self', idToken: 'bad'
