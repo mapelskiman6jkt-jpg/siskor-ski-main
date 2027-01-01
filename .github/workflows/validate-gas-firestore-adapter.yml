@@ -11,6 +11,7 @@ on:
       - "scripts/test-gas-firestore-transactions.cjs"
       - "scripts/test-gas-secure-dispatcher.cjs"
       - "scripts/test-gas-firestore-tenant-modules.cjs"
+      - "scripts/test-frontend-gas-safety.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
       - "src/App.tsx"
@@ -55,6 +56,8 @@ jobs:
         run: node scripts/test-gas-secure-dispatcher.cjs
       - name: GAS Firestore tenant authorization tests
         run: node scripts/test-gas-firestore-tenant-modules.cjs
+      - name: Frontend GAS staging safety contract tests
+        run: node scripts/test-frontend-gas-safety.cjs
       - name: TypeScript validation
         run: npm run lint
       - name: Frontend build
