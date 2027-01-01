@@ -29,7 +29,8 @@
     "test:class-write-lock": "tsx scripts/test-class-write-lock.ts",
     "test:durable-processor-isolated": "tsx tests/durableProcessorIsolated.test.ts",
     "test:tenant-isolation-e2e": "npx tsx tests/tenantIsolationE2E.test.ts",
-    "test:express-tenant-api-e2e": "tsx tests/expressTenantApiE2E.test.ts"
+    "test:express-tenant-api-e2e": "tsx tests/expressTenantApiE2E.test.ts",
+    "test:express-tenant-load": "tsx tests/expressTenantLoad.test.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
