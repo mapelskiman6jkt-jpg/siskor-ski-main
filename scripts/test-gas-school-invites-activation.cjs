@@ -15,7 +15,7 @@ for (const action of [
   'student_activation_redeem'
 ]) assert.match(dispatcher, new RegExp("action === '" + action + "'"), action + ' must be wired');
 
-assert.match(service, /providerIds\.indexOf\('google\.com'\)/, 'Google provider required for human account');
+assert.match(service, /providers\.indexOf\('google\.com'\)/, 'Google provider required for human account');
 assert.match(service, /emailVerified !== true/, 'verified email required');
 assert.match(service, /confirmRosterIdentity !== true/, 'manual roster confirmation required');
 assert.match(service, /expiresAt = new Date\(now\.getTime\(\) \+ 86400000\)/, 'student code must expire in 24 hours');
