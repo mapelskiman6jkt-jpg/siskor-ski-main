@@ -1,0 +1,40 @@
+name: Dispatch durable grading worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: siskor-durable-worker-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate scheduler configuration
+        env:
+          WORKER_URL: ${{ vars.SISKOR_DURABLE_WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.DURABLE_WORKER_SECRET }}
+        run: |
+          test -n "$WORKER_URL" || { echo "Missing repository variable SISKOR_DURABLE_WORKER_URL"; exit 1; }
+          test -n "$WORKER_SECRET" || { echo "Missing repository secret DURABLE_WORKER_SECRET"; exit 1; }
+          case "$WORKER_URL" in
+            https://*) ;;
+            *) echo "Worker URL must use HTTPS"; exit 1 ;;
+          esac
+          test "${#WORKER_SECRET}" -ge 32 || { echo "Worker secret must contain at least 32 characters"; exit 1; }
+      - name: Invoke independent durable worker dispatcher
+        env:
+          WORKER_URL: ${{ vars.SISKOR_DURABLE_WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.DURABLE_WORKER_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 270 \
+            -X POST "${WORKER_URL%/}/api/internal/durable-worker" \
+            -H "Authorization: Bearer $WORKER_SECRET" \
+            -H "Accept: application/json"
