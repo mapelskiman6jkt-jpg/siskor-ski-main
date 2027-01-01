@@ -26,7 +26,8 @@
     "test:object-storage": "tsx scripts/test-object-storage.ts",
     "test:private-upload-intent-emulator": "tsx scripts/test-private-upload-intent-emulator.ts",
     "test:upload-intake-queue-emulator": "tsx scripts/test-upload-intake-queue-emulator.ts",
-    "test:class-write-lock": "tsx scripts/test-class-write-lock.ts"
+    "test:class-write-lock": "tsx scripts/test-class-write-lock.ts",
+    "test:durable-processor-isolated": "tsx tests/durableProcessorIsolated.test.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
