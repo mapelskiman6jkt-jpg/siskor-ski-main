@@ -77,7 +77,7 @@ const queried = context.sksFirestoreQueryCollectionInTransaction_(
   25,
 );
 assert.equal(queried.length, 1);
-assert.equal(queried[0].id, 'u1');
+assert.equal(queried[0].fields.role.stringValue, 'teacher');
 const queryCall = calls.find((call) => call.url.endsWith(':runQuery'));
 assert.ok(queryCall, 'transaction query must call Firestore runQuery');
 assert.equal(queryCall.payload.transaction, txQuery.token);
