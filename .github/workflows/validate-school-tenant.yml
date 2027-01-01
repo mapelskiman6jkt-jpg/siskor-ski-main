@@ -34,6 +34,7 @@ on:
       - "scripts/test-class-write-lock.ts"
       - "server/uploadIntakeQueue.ts"
       - "firebase.json"
+      - "firestore.indexes.json"
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/validate-school-tenant.yml"
