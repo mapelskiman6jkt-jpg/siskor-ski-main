@@ -76,7 +76,7 @@ Tindakan wajib: dokumentasikan backend yang benar-benar menjadi target produksi,
 ## Kemajuan perbaikan pada branch kerja
 
 - H-01: guardrail multipart (25 MiB/file, maks. 10 file, 100 MiB agregat/request) diterapkan. Pengujian HTTP terarah di `tests/uploadGuardrails.test.ts` memverifikasi file ke-11, agregat >100 MiB, dan satu file >25 MiB; ketiganya ditolak HTTP 413. TypeScript dan seluruh workflow Validate pada commit `a9d682b4` lulus (run `53112249038` dan `53112252970`); workflow Build juga lulus (run `53112252996`). **H-01 ditutup pada level kode dan CI branch**; belum merupakan bukti runtime produksi.
-- H-03 Tahap A Rubrik: backend school-scoped selesai pada commit `db6edebc`; Validate `53113370795` dan `53113365745` serta Build `53113370812` lulus. H-03 Tahap B Question Bank: implementasi school-scoped, route tenant-gated, audit log, legacy fallback/migration/tombstone, dan E2E baru ditambahkan pada branch kerja. Hasil CI Tahap B masih menunggu verifikasi akhir. Tahap C Student Detail dan audit GAS `secure_v2` tetap belum dikerjakan.
+- H-03 Tahap A Rubrik: backend school-scoped selesai pada commit `db6edebc`; Validate `53113370795` dan `53113365745` serta Build `53113370812` lulus. H-03 Tahap B Question Bank: implementasi school-scoped, route tenant-gated, audit log, legacy fallback/migration/tombstone, dan E2E baru ditambahkan pada branch kerja. Validate run `53114482197` (run #320) lulus seluruh job, termasuk TypeScript validation, Question Bank E2E, staged load smoke, dan frontend build. Tahap C Student Detail dan audit GAS `secure_v2` tetap belum dikerjakan.
 - H-02 dan H-08: belum diubah, sesuai urutan pengerjaan yang disepakati.
 
 ## Keputusan audit sementara
