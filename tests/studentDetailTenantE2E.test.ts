@@ -117,9 +117,13 @@ async function main() {
       ...schools.map(ref => ref.delete().catch(() => {})),
       ...[CLASS_A, CLASS_LEGACY, CLASS_UNASSIGNED].map(id => classes.doc(id).delete().catch(() => {})),
       ...createdAssignmentIds.map(id => assignments.doc(id).delete().catch(() => {})),
-      ...[A1, A2].flatMap(uid => [CLASS_A, CLASS_LEGACY].map(id =>
-        db.doc('workspaces/' + uid + '/assessments/' + id).delete().catch(() => {}),
-      )),
+      ...[A1, A2].flatMap(uid => [CLASS_A, CLASS_LEGACY].map(id => {
+        const classRef = db.doc('workspaces/' + uid + '/assessments/' + id);
+        return Promise.all([
+          classRef.collection('students').doc('001_student_one').delete().catch(() => {}),
+          classRef.delete().catch(() => {}),
+        ]);
+      })),
     ]);
     await new Promise<void>(resolve => server.close(() => resolve()));
     setAuthTokenVerifierForTests(null);
