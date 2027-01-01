@@ -12,6 +12,10 @@ export type GasSecureAction =
   | 'school_invite_redeem'
   | 'student_activation_issue'
   | 'student_activation_redeem'
+  | 'school_roster_preview'
+  | 'school_roster_import_create'
+  | 'school_roster_import_list'
+  | 'school_roster_import_get'
   | 'tenant_tasks_submissions'
   | 'grade_update'
   | 'isolation_test_write'
@@ -243,4 +247,26 @@ export function issueGasStudentActivationCode(studentId: string, confirmRosterId
 }
 export function redeemGasStudentActivationCode(code: string): Promise<{ ok: boolean; data: { schoolId: string; schoolName: string; studentId: string; role: string }; error?: { code?: string; message?: string } }> {
   return sendGasRequest('student_activation_redeem', { code });
+}
+
+
+export type GasRosterPreview = {
+  ok: boolean; mode: 'read_only_preview'; canWriteFirestore: false; canIssueActivationCodes: false;
+  requiresSchoolAdminApproval: true; classes: Array<{sourceIndex:number;className:string;normalizedClassKey:string;status:string;students:Array<{rowIndex:number;no:number;name:string;nis:string|null;normalizedNis:string|null;status:string;issues:string[]}>;issues:string[]}>;
+  errors: string[]; summary: {classCount:number;studentCount:number;invalidClassCount:number;invalidStudentCount:number;duplicateNisCount:number;duplicateStudentNumberCount:number};
+};
+export type GasRosterImportListItem = {importId:string;status:string;createdAt:string|null;createdByUid:string;classCount:number;rowCount:number;summary:GasRosterPreview['summary']|null};
+export type GasRosterImportDetail = {importId:string;status:string;createdAt:string|null;createdByUid:string;summary:GasRosterPreview['summary'];preview:GasRosterPreview;correctionRevision:number;sourcePreviewAvailable:boolean;correctionHistory:Array<{revision:number;correctedByUid:string;correctedAt:string|null;payloadHash:string}>;approval:any;rejection:any;published:any};
+export type GasRosterImportCreated = {importId:string;status:string;alreadyCreated:boolean;createdAt:string;summary:GasRosterPreview['summary']};
+export function previewGasSchoolRoster(rosters: unknown): Promise<{ok:boolean;data:GasRosterPreview;error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_preview',{rosters});
+}
+export function createGasSchoolRosterImport(rosters: unknown,idempotencyKey:string): Promise<{ok:boolean;data:GasRosterImportCreated;error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_create',{rosters,idempotencyKey});
+}
+export function listGasSchoolRosterImports(): Promise<{ok:boolean;data:GasRosterImportListItem[];error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_list');
+}
+export function getGasSchoolRosterImport(importId:string): Promise<{ok:boolean;data:GasRosterImportDetail;error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_get',{importId});
 }
