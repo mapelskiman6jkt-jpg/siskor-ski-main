@@ -88,6 +88,8 @@ test('rubric_create validates weights and atomically writes rubric plus audit lo
   createdRubricId = result.data.rubricId;
   assert.equal(result.ok, true);
   assert.equal(result.data.version, 1);
+  assert.equal(doc('schools/school-a/rubrics/' + createdRubricId).fields.ownerUid, 'teacher-a');
+  assert.equal(doc('schools/school-a/rubrics/' + createdRubricId).fields.visibility, 'private');
   assert.ok(docs.has('schools/school-a/rubrics/' + createdRubricId));
   assert.equal(audits.length, 1);
   assert.throws(() => context.sksRubricCreate_(input({ requestId: 'req-bad', rubric: { ...rubric, criteria: [{ ...rubric.criteria[0], weight: 80 }] } })), /BAD_REQUEST/);
@@ -98,6 +100,25 @@ test('rubric_list and rubric_get are tenant-scoped', () => {
   assert.equal(context.sksRubricGet_(input({ rubricId: createdRubricId })).data.rubricId, createdRubricId);
   principal = { uid: 'teacher-b', schoolId: 'school-b', role: 'teacher', studentId: '' };
   assert.throws(() => context.sksRubricGet_(input({ rubricId: createdRubricId })), /NOT_FOUND/);
+  principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
+});
+
+test('private/shared visibility and owner-only teacher mutations are enforced', () => {
+  const privatePath = 'schools/school-a/rubrics/' + createdRubricId;
+  principal = { uid: 'teacher-b', schoolId: 'school-a', role: 'teacher', studentId: '' };
+  assert.equal(context.sksRubricList_(input()).data.length, 0);
+  assert.throws(() => context.sksRubricGet_(input({ rubricId: createdRubricId })), /NOT_FOUND/);
+  assert.throws(() => context.sksRubricUpdate_(input({ rubricId: createdRubricId, expectedVersion: 1, requestId: 'foreign-private-update', rubric })), /FORBIDDEN/);
+  assert.throws(() => context.sksRubricDelete_(input({ rubricId: createdRubricId, requestId: 'foreign-private-delete' })), /FORBIDDEN/);
+  principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
+  const shared = context.sksRubricCreate_(input({ requestId: 'req-shared', rubric: { ...rubric, rubricId: 'rubric-shared', visibility: 'shared' } }));
+  assert.equal(shared.data.rubricId, 'rubric-shared');
+  principal = { uid: 'teacher-b', schoolId: 'school-a', role: 'teacher', studentId: '' };
+  assert.equal(context.sksRubricGet_(input({ rubricId: 'rubric-shared' })).data.rubricId, 'rubric-shared');
+  assert.throws(() => context.sksRubricUpdate_(input({ rubricId: 'rubric-shared', expectedVersion: 1, requestId: 'foreign-shared-update', rubric })), /FORBIDDEN/);
+  assert.throws(() => context.sksRubricDelete_(input({ rubricId: 'rubric-shared', requestId: 'foreign-shared-delete' })), /FORBIDDEN/);
+  principal = { uid: 'admin-a', schoolId: 'school-a', role: 'school_admin', studentId: '' };
+  assert.equal(context.sksRubricGet_(input({ rubricId: 'rubric-shared' })).data.rubricId, 'rubric-shared');
   principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
 });
 
