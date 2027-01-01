@@ -6,6 +6,7 @@ import {
 } from './durableQueueStore.ts';
 import { AllKeysExhaustedError, isRateLimitOrQuotaError } from './geminiKeyManager.ts';
 import { processDurableGradingJob } from './durableGradingProcessor.ts';
+import { ObjectStorageError } from './objectStorage.ts';
 
 export type DurableWorkerProcessor=(job:DurableQueueJob)=>Promise<{outcome:'completed'|'needs_review';reason?:string;result?:Record<string,unknown>}>;
 const DEFAULT_LEASE_MS=90_000, HEARTBEAT_INTERVAL_MS=30_000, QUOTA_RETRY_DELAY_MS=60_000;
@@ -25,6 +26,10 @@ export async function processSingleDurableJob(input:{uid:string;jobId:string;wor
     const done=await completeDurableJob({uid:input.uid,jobId:claimed.jobId,workerId:input.workerId,fencingToken:claimed.fencingToken,resultHash:saved.resultHash,resultRef:saved.resultRef,nowMs:input.nowMs});
     return done?'completed':'skipped';
   }catch(err){const msg=err instanceof Error?err.message:'Kesalahan worker.',quota=err instanceof AllKeysExhaustedError||isRateLimitOrQuotaError(err);
+    if(err instanceof ObjectStorageError && (err.statusCode===403 || err.statusCode===409 || err.statusCode===413)){
+      const reviewed=await markDurableJobNeedsReview({uid:input.uid,jobId:claimed.jobId,workerId:input.workerId,fencingToken:claimed.fencingToken,reason:msg,nowMs:input.nowMs});
+      return reviewed?'needs_review':'skipped';
+    }
     const status=await failDurableJob({uid:input.uid,jobId:claimed.jobId,workerId:input.workerId,fencingToken:claimed.fencingToken,error:msg,retryAfterMs:quota?QUOTA_RETRY_DELAY_MS:undefined,nowMs:input.nowMs});
     return status==='dead_letter'?'dead_letter':status==='retry_wait'?'retry_wait':'skipped';
   }finally{clearInterval(timer);}
