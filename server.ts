@@ -90,6 +90,8 @@ import { requireTenantContext, requireTenantRole } from './server/tenantContext.
 import { previewSchoolRosterImport } from './server/schoolRosterImportPreview.ts';
 import { createPrivateUploadIntentRecord, finalizePrivateUploadIntent, PrivateUploadIntentError } from './server/privateUploadIntentStore.ts';
 import { enqueueFinalizedUploadForIntake, UploadIntakeQueueError } from './server/uploadIntakeQueue.ts';
+import { getDurableJob, recoverExpiredDurableJobs } from './server/durableQueueStore.ts';
+import { runDurableWorkerCycle } from './server/durableGradingWorker.ts';
 import { createGradingAssignment, GradingAssignmentError } from './server/gradingAssignmentStore.ts';
 import { publishApprovedRosterImport, RosterPublishError } from './server/schoolRosterPublish.ts';
 import { issueStudentActivationCode, redeemStudentActivationCode, StudentActivationError } from './server/studentActivationService.ts';
@@ -546,12 +548,38 @@ app.post('/api/uploads/submit', requireTenantContext, requireTenantRole('teacher
       requestId: req.body?.requestId,
       objectKey: req.body?.objectKey,
     });
+    void runDurableWorkerCycle({ uid: req.tenantContext!.uid, maxJobs: 3 }).catch((err) => {
+      console.error('Durable worker cycle error:', err);
+    });
     res.status(result.duplicate ? 200 : 202).json({ ok: true, data: result });
   } catch (err: any) {
     const status = err instanceof UploadIntakeQueueError
       ? err.statusCode
       : Number(err?.statusCode) || 500;
     res.status(status).json({ ok: false, error: err?.message || 'Gagal memasukkan berkas ke antrean penerimaan permanen.' });
+  }
+});
+
+app.get('/api/durable-queue/jobs/:jobId', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const job = await getDurableJob(req.tenantContext!.uid, req.params.jobId);
+    if (!job || job.schoolId !== req.tenantContext!.schoolId) {
+      res.status(404).json({ ok: false, error: 'Job antrean tidak ditemukan.' });
+      return;
+    }
+    res.json({ ok: true, data: job });
+  } catch (err: any) {
+    res.status(Number(err?.statusCode) || 500).json({ ok: false, error: err?.message || 'Gagal memuat job antrean.' });
+  }
+});
+
+app.post('/api/durable-queue/recover', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
+  try {
+    const recovered = await recoverExpiredDurableJobs({ uid: req.tenantContext!.uid });
+    const cycle = await runDurableWorkerCycle({ uid: req.tenantContext!.uid, maxJobs: 5 });
+    res.json({ ok: true, recovered: recovered + cycle.recovered, processed: cycle.processed });
+  } catch (err: any) {
+    res.status(Number(err?.statusCode) || 500).json({ ok: false, error: err?.message || 'Gagal memulihkan antrean.' });
   }
 });
 
