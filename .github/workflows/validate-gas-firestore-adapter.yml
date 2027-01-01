@@ -30,6 +30,10 @@ on:
       - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
       - ".github/workflows/validate-gas-firestore-adapter.yml"
 
+concurrency:
+  group: gas-firestore-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
