@@ -28,9 +28,19 @@ async function main() {
   const assignmentCollection = db.collection(`workspaces/${uid}/gradingAssignments`);
   const rubricId = 'rubric_test_1234';
   const rubricRef = db.doc(`workspaces/${uid}/rubrics/${rubricId}`);
+  const publishedClassRef = db.doc(`schools/${schoolId}/classes/class-test-123456`);
+  const publishedStudentRef = db.doc(`schools/${schoolId}/students/student-test-123456`);
   try {
     await rosterRef.create({ className: 'X-A', studentCount: 1 });
     await rosterStudentRef.create({ no: 1, name: 'Andi' });
+    await publishedClassRef.create({
+      schoolId, classId: 'class-test-123456', className: 'X-A',
+      normalizedClassKey: 'x-a', status: 'active',
+    });
+    await publishedStudentRef.create({
+      schoolId, studentId: 'student-test-123456', classId: 'class-test-123456',
+      className: 'X-A', rosterNumber: 1, displayName: 'Andi', status: 'active',
+    });
     await rubricRef.create({
       rubricId, title: 'Rubrik Uji', description: 'Uji integritas snapshot',
       createdAtWIB: '2027-01-01 00:00:00 WIB', updatedAtWIB: '2027-01-01 00:00:00 WIB',
@@ -94,7 +104,7 @@ async function main() {
 
     console.log('PASS: finalized-only intake, tenant-scoped object ownership, durable queue receipt, idempotent retry, and payload conflict.');
   } finally {
-    await Promise.all([intentRef.delete().catch(() => {}), queueRef.delete().catch(() => {}), requestRef.delete().catch(() => {}), rosterStudentRef.delete().catch(() => {}), rosterRef.delete().catch(() => {}), rubricRef.delete().catch(() => {})]);
+    await Promise.all([intentRef.delete().catch(() => {}), queueRef.delete().catch(() => {}), requestRef.delete().catch(() => {}), rosterStudentRef.delete().catch(() => {}), rosterRef.delete().catch(() => {}), rubricRef.delete().catch(() => {}), publishedClassRef.delete().catch(() => {}), publishedStudentRef.delete().catch(() => {})]);
     const assignments = await assignmentCollection.get();
     await Promise.all(assignments.docs.map(doc => doc.ref.delete()));
     const manifests = await db.collection(`workspaces/${uid}/gradingWorkManifests`).get();
