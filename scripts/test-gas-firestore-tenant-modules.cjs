@@ -6,7 +6,7 @@ const path = require('node:path');
 const sourcePath = path.resolve(__dirname, '../gas/SISKOR_GAS_FirestoreTenantModules.gs');
 const source = fs.readFileSync(sourcePath, 'utf8');
 const docs = new Map();
-let queryRows = [];
+const queryRowsByPath = new Map();
 let verifiedPrincipal = { uid: 'teacher-a', email: 'a@example.test' };
 
 const context = {
@@ -15,8 +15,8 @@ const context = {
     const value = docs.get(documentPath);
     return value ? JSON.parse(JSON.stringify(value)) : null;
   },
-  sksFirestoreQueryCollection_() {
-    return JSON.parse(JSON.stringify(queryRows));
+  sksFirestoreQueryCollection_(collectionPath) {
+    return JSON.parse(JSON.stringify(queryRowsByPath.get(collectionPath) || []));
   },
 };
 vm.runInNewContext(source, context, { filename: sourcePath });
@@ -105,10 +105,13 @@ test('allows student only for the class bound to their activated roster identity
 });
 
 test('builds a read-only tenant context containing only assigned classes', () => {
-  queryRows = [
+  queryRowsByPath.set('schools/school-a/classes', [
     { id: 'class-a', fields: { schoolId: 'school-a', className: 'X-1', status: 'active' } },
     { id: 'class-b', fields: { schoolId: 'school-a', className: 'X-2', status: 'active' } },
-  ];
+  ]);
+  queryRowsByPath.set('schools/school-a/classAssignments', [
+    { id: 'class-a_teacher-a', fields: { schoolId: 'school-a', classId: 'class-a', teacherUid: 'teacher-a', role: 'teacher', status: 'active' } },
+  ]);
   verifiedPrincipal = { uid: 'teacher-a', email: 'a@example.test' };
   const result = context.sksFirestoreBuildTenantContext_({ schoolId: 'school-a', idToken: 'mock' });
   assert.equal(result.ok, true);
