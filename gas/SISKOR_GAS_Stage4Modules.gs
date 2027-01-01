@@ -415,14 +415,34 @@ function sksRubricDelete_(input) {
   return { ok: true, data: { rubricId: rubricId, deleted: true } };
 }
 
+function sksStage4ResolveClassId_(principal, classIdOrName) {
+  var requested = String(classIdOrName || '').trim();
+  if (!requested || requested.length > 180 || requested.indexOf('/') >= 0) {
+    throw new Error('BAD_REQUEST: classId/className tidak valid.');
+  }
+  // Prefer canonical document ID. If the caller has only a display name,
+  // resolve it inside the verified tenant and reject ambiguous names.
+  var direct = sksFirestoreGetDocument_('schools/' + principal.schoolId + '/classes/' + requested);
+  if (direct) return String(direct.id || requested);
+  var matches = sksFirestoreQueryCollection_(
+    'schools/' + principal.schoolId + '/classes',
+    [{ field: 'className', op: 'EQUAL', value: requested }],
+    2
+  );
+  if (matches.length > 1) throw new Error('CONFLICT: Nama kelas tidak unik pada sekolah ini.');
+  if (matches.length === 0) throw new Error('NOT_FOUND: Kelas tidak ditemukan pada sekolah ini.');
+  return String(matches[0].id || '');
+}
+
 /**
  * 3. student_detail_get (school_admin, teacher)
  * - Enforces tenant schoolId from verified token.
- * - Requires canonical classId and active class/teacher assignment access.
+ * - Resolves classId/className only inside the verified school tenant.
+ * - Requires active class and teacher assignment access.
  */
 function sksStudentDetailGet_(input) {
   var principal = requireVerifiedMember_(input, ['school_admin', 'teacher']);
-  var classId = sksStage4AssertSafeId_(input && input.classId, 'classId');
+  var classId = sksStage4ResolveClassId_(principal, input && (input.classId || input.className));
   var studentKey = String((input && input.studentKey) || '').trim();
   if (!studentKey || studentKey.length > 200) {
     throw new Error('BAD_REQUEST: studentKey wajib diisi.');
