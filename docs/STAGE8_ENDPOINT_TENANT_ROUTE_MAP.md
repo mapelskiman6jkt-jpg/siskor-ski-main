@@ -79,3 +79,48 @@ Branch: `work/school-links-tenant-scale`
 - Tahap E: route legacy yang belum dimigrasikan tetap diberi label dan tidak dijadikan jalur sekolah baru.
 
 **Status:** inventaris statis selesai; H-03 belum tertutup. Tidak ada perubahan pada route legacy dalam dokumen ini.
+
+## Pencocokan pemanggil frontend aktif (commit `f30c174`)
+
+Pemeriksaan dilakukan pada seluruh file TypeScript/TSX di `src/` yang memanggil helper API atau URL `/api/*`.
+
+| File frontend | Endpoint yang dipanggil | Status pemanggil | Kategori keamanan |
+|---|---|---|---|
+| `src/SchoolTenantPages.tsx` | `GET /api/school-tenant/me` | Aktif | UID auth + membership sekolah aktif |
+| `src/SchoolTenantPages.tsx` | `GET/POST /api/school-tenant/invites` | Aktif | School Admin diperiksa oleh `requireSchoolAdmin` |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-tenant/invites/:id/regenerate` | Aktif | School Admin + kepemilikan schoolId diverifikasi |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-tenant/invites/:id/revoke` | Aktif | School Admin + kepemilikan schoolId diverifikasi |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-tenant/redeem` | Aktif | Email verified + transaksi invite/membership |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-roster/preview` | Aktif | Tenant school + School Admin |
+| `src/SchoolTenantPages.tsx` | `GET/POST /api/school-roster/imports` | Aktif | Tenant school + School Admin |
+| `src/SchoolTenantPages.tsx` | `GET /api/school-roster/imports/:id` | Aktif | Tenant school + School Admin |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-roster/imports/:id/corrections` | Aktif | Tenant school + School Admin |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-roster/imports/:id/publish` | Aktif | Tenant school + School Admin |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-roster/imports/:id/decision` | Aktif | Tenant school + School Admin |
+| `src/SchoolTenantPages.tsx` | `GET /api/school-roster/students/activation-candidates` | Aktif | Tenant school + School Admin |
+| `src/SchoolTenantPages.tsx` | `POST /api/school-roster/students/:id/activation-code` | Aktif | Tenant school + School Admin |
+| `src/components/QuestionBankModal.tsx` | `GET/POST /api/question-bank`, `PUT/DELETE /api/question-bank/:id`, `POST /api/question-bank/import` | Aktif | UID workspace saja; H-03 untuk data sekolah |
+| `src/components/RubricManagerModal.tsx` | `GET/POST /api/rubrics`, `GET/PUT /api/rubrics/:id` | Aktif | UID workspace saja; H-03 untuk rubrik bersama sekolah |
+| `src/components/StudentDetailDrawer.tsx` | `GET /api/workspace/assessments/:className/students/:studentKey` | Aktif | UID workspace saja; belum school/class membership |
+| `src/App.tsx` | GAS `secure_v2` request langsung ke URL GAS | Aktif pada komponen App legacy | Bukan Express; perlu audit terpisah terhadap GAS secure_v2 |
+| `src/lib/apiClient.ts` | Helper umum untuk GET/POST/PUT/DELETE/multipart/download | Infrastruktur | Mengirim Firebase bearer token; tidak menambahkan tenant policy sendiri |
+
+### Router school-tenant yang sebelumnya perlu dicatat
+
+Route `/api/school-tenant/*` didaftarkan melalui `registerSchoolTenantRoutes(app)` di `server.ts`, implementasinya berada di `server/schoolTenantService.ts`, dan dipanggil oleh `SchoolTenantPages.tsx`. Seluruhnya berada di bawah middleware `app.use('/api', requireAuth)`.
+
+Pemeriksaan spesifik:
+- `GET /me`: membaca membership UID, memvalidasi schoolId/role dan status sekolah.
+- Invite create/list/regenerate/revoke: `requireSchoolAdmin(uid)` memvalidasi membership aktif, role admin, schoolId, dan status sekolah; operasi invite juga memeriksa kepemilikan schoolId.
+- Invite redeem: mensyaratkan verified-human, teacher-only, token undangan, sekolah aktif, batas penggunaan, dan transaksi membership/audit.
+- Route invite tidak memakai middleware `requireTenantContext` secara langsung; otorisasi sekolah dilakukan di `requireSchoolAdmin` atau transaksi redeem. Klasifikasinya tetap tenant-aware setelah validasi server-side.
+
+### Prioritas tindak lanjut H-03 berdasarkan pemakaian frontend
+
+1. **Question Bank** — pemanggil UI aktif; tentukan apakah bank soal dimaksudkan personal per guru atau dibagikan dalam sekolah. Jika sekolah, migrasikan storage key/ownership dan tambahkan role/class policy sebelum UI dipakai sebagai data bersama.
+2. **Rubrik** — pemanggil UI aktif; tentukan kepemilikan personal vs sekolah. Rubrik penilaian sekolah harus memiliki schoolId canonical dan izin baca/tulis yang sesuai.
+3. **Student detail drawer** — pemanggil UI aktif tetapi endpoint UID-workspace. Sebelum digunakan untuk daftar siswa sekolah, tambahkan verifikasi class membership dan schoolId yang diambil dari membership/roster server-side.
+4. **App.tsx GAS secure_v2** — ini bukan route Express. Jangan menyamakan hasil E2E Express dengan pengamanan GAS; audit terpisah diperlukan jika jalur ini masih menjadi frontend produksi.
+5. **Private upload-intent / durable queue** — route sudah tenant-gated, tetapi pemanggil frontend yang ditemukan dalam pemeriksaan ini belum menunjukkan pemakaian langsung pada komponen upload utama. Perlu pemeriksaan integrasi dan keputusan migrasi UI; jangan menganggap alur lama otomatis telah beralih.
+
+**Kesimpulan pemetaan:** route sekolah dan roster punya pemanggil UI aktif serta kontrol tenant. Tiga kelompok endpoint Express legacy yang terkonfirmasi masih dipakai frontend adalah Question Bank, Rubrik, dan Student Detail. Belum ada perubahan pada endpoint tersebut dalam tahap pemetaan ini.
