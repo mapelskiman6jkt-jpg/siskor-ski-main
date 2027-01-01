@@ -92,6 +92,16 @@ function sksHandleSecureAction_(action, input) {
     if (action === 'school_roster_import_publish') return sksRosterPublishImport_(input || {});
     if (action === 'school_roster_activation_candidates') return sksRosterActivationCandidates_(input || {});
 
+    // --- Stage 4A: Rubric CRUD (optimistic locking + audit log) ---
+    if (action === 'rubric_list') return sksRubricList_(input || {});
+    if (action === 'rubric_get') return sksRubricGet_(input || {});
+    if (action === 'rubric_create') return sksRubricCreate_(input || {});
+    if (action === 'rubric_update') return sksRubricUpdate_(input || {});
+    if (action === 'rubric_delete') return sksRubricDelete_(input || {});
+
+    // --- Stage 4B: Student Detail (class access + actorUid ownership) ---
+    if (action === 'student_detail_get') return sksStudentDetailGet_(input || {});
+
     throw new Error('ACTION_NOT_MIGRATED: Aksi belum tersedia pada dispatcher GAS aman.');
   } catch (err) {
     return sksSecureErrorResponse_(err);
