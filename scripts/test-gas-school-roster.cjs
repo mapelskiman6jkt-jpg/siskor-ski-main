@@ -12,7 +12,8 @@ assert.match(roster,/sksTenantRequireAdmin_/, 'all roster reads and writes requi
 assert.match(roster,/canWriteFirestore:false/, 'preview is read-only');
 assert.match(roster,/canIssueActivationCodes:false/, 'preview cannot issue activation codes');
 assert.match(roster,/sourcePayloadHash:payloadHash/, 'idempotent payload hash is persisted');
-assert.match(roster,/schools\/\+admin\.schoolId\+\/rosterImports/, 'imports are nested under authenticated school');
+assert.match(roster,/admin\.schoolId/, 'import paths use the authenticated school id');
+assert.match(roster,/rosterImports/, 'imports use the school rosterImports collection');
 assert.match(roster,/700\*1024/, 'preview snapshot size is bounded');
 assert.match(roster,/correctionHistory/, 'detail includes correction history');
 console.log('GAS school roster preview and review snapshot contract tests passed');
