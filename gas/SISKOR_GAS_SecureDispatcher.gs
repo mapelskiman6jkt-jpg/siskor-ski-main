@@ -69,6 +69,13 @@ function sksHandleSecureAction_(action, input) {
       return sksFirestoreBuildTenantContext_(input || {});
     }
 
+    if (action === 'school_membership_self') {
+      var selfVerified = requireFirebasePrincipal_(input || {});
+      var selfPrincipal = sksFirestoreResolveTenantPrincipal_(selfVerified, '');
+      var selfSchool = sksFirestoreGetDocument_('schools/' + selfPrincipal.schoolId);
+      return { ok: true, data: { schoolId: selfPrincipal.schoolId, schoolName: String((selfSchool && selfSchool.fields && selfSchool.fields.name) || ''), role: selfPrincipal.role } };
+    }
+
     if (action === 'school_invite_create') return sksTenantCreateInvite_(input || {});
     if (action === 'school_invite_list') return sksTenantListInvites_(input || {});
     if (action === 'school_invite_regenerate') return sksTenantRegenerateInvite_(input || {});
