@@ -129,11 +129,71 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
+// Legacy multipart uploads remain available for the existing teacher UI, but are
+// bounded per file, per request, and by file count. Large/mass submissions must
+// use the private-upload intent -> signed object PUT -> /api/uploads/submit flow.
+const LEGACY_UPLOAD_MAX_FILE_BYTES = 25 * 1024 * 1024;
+const LEGACY_UPLOAD_MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+const LEGACY_UPLOAD_MAX_FILES = 10;
+const legacyUploadBytes = Symbol('siskorLegacyUploadBytes');
+
+type LegacyUploadRequest = Express.Request & { [legacyUploadBytes]?: number };
+
+const boundedMemoryStorage: multer.StorageEngine = {
+  _handleFile(req, file, callback) {
+    const uploadReq = req as LegacyUploadRequest;
+    const chunks: Buffer[] = [];
+    let fileBytes = 0;
+    let finished = false;
+    const finish = (error?: Error | null, info?: Partial<Express.Multer.File>) => {
+      if (finished) return;
+      finished = true;
+      callback(error || null, info);
+    };
+
+    file.stream.on('data', (chunk: Buffer | string) => {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      fileBytes += bytes.length;
+      const totalBytes = (uploadReq[legacyUploadBytes] || 0) + bytes.length;
+      if (fileBytes > LEGACY_UPLOAD_MAX_FILE_BYTES || totalBytes > LEGACY_UPLOAD_MAX_TOTAL_BYTES) {
+        const error = Object.assign(
+          new Error(
+            totalBytes > LEGACY_UPLOAD_MAX_TOTAL_BYTES
+              ? 'Total ukuran unggahan lama maksimal 100 MB per permintaan. Gunakan unggah privat untuk berkas yang lebih besar.'
+              : 'Ukuran setiap berkas unggahan lama maksimal 25 MB. Gunakan unggah privat untuk berkas yang lebih besar.'
+          ),
+          { code: 'LIMIT_FILE_SIZE' }
+        );
+        file.stream.destroy(error);
+        finish(error);
+        return;
+      }
+      uploadReq[legacyUploadBytes] = totalBytes;
+      chunks.push(bytes);
+    });
+    file.stream.on('error', (error) => finish(error));
+    file.stream.on('end', () => {
+      if (finished) return;
+      finish(null, { buffer: Buffer.concat(chunks, fileBytes), size: fileBytes });
+    });
+  },
+  _removeFile(req, file, callback) {
+    const uploadReq = req as LegacyUploadRequest;
+    const size = Number(file.size || 0);
+    uploadReq[legacyUploadBytes] = Math.max(0, (uploadReq[legacyUploadBytes] || 0) - size);
+    delete file.buffer;
+    callback(null);
+  },
+};
+
 const upload = multer({
-  storage: multer.memoryStorage(),
+  storage: boundedMemoryStorage,
   limits: {
-    fileSize: 100 * 1024 * 1024, // 100MB
-    files: 100,
+    fileSize: LEGACY_UPLOAD_MAX_FILE_BYTES,
+    files: LEGACY_UPLOAD_MAX_FILES,
+    fields: 100,
+    parts: LEGACY_UPLOAD_MAX_FILES + 100,
+    fieldSize: 2 * 1024 * 1024,
   },
 });
 
