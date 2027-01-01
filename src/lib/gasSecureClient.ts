@@ -270,3 +270,9 @@ export function listGasSchoolRosterImports(): Promise<{ok:boolean;data:GasRoster
 export function getGasSchoolRosterImport(importId:string): Promise<{ok:boolean;data:GasRosterImportDetail;error?:{code?:string;message?:string}}> {
   return sendGasRequest('school_roster_import_get',{importId});
 }
+export function correctGasSchoolRosterImport(importId:string,expectedRevision:number,rosters:unknown): Promise<{ok:boolean;data:{importId:string;status:string;correctionRevision:number;summary:GasRosterPreview['summary']};error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_correct',{importId,expectedRevision,rosters});
+}
+export function decideGasSchoolRosterImport(importId:string,decision:'approved'|'rejected',reason=''): Promise<{ok:boolean;data:{importId:string;status:string;decidedAt:string};error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_import_decide',{importId,decision,reason});
+}
