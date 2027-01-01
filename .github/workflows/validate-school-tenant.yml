@@ -21,6 +21,8 @@ on:
       - "scripts/test-grading-work-manifest-emulator.ts"
       - "server/privateUploadIntentStore.ts"
       - "scripts/test-private-upload-intent-emulator.ts"
+      - "scripts/test-upload-intake-queue-emulator.ts"
+      - "server/uploadIntakeQueue.ts"
       - "firebase.json"
       - "scripts/test-verified-human-identity.ts"
       - "scripts/test-school-roster-preview.ts"
@@ -61,6 +63,8 @@ jobs:
         run: npm run test:object-storage
       - name: Private upload intent Firestore Emulator integration tests
         run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:private-upload-intent-emulator"
+      - name: Finalized upload durable intake queue Firestore Emulator integration tests
+        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:upload-intake-queue-emulator"
       - name: Verified human identity unit tests
         run: npm run test:verified-human-identity
       - name: School roster read-only preview unit tests
