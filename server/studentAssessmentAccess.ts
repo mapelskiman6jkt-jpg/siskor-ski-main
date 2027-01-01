@@ -1,6 +1,6 @@
 import type { TenantContext } from './tenantContext.ts';
 import { getAdminFirestore } from './firebaseAdmin.ts';
-import { loadSingleStudentDetail } from './workspaceStore.ts';
+import { loadSingleClassAssessment, loadSingleStudentDetail } from './workspaceStore.ts';
 
 export class StudentAssessmentAccessError extends Error {
   constructor(message: string, public readonly statusCode: number) {
@@ -37,7 +37,9 @@ export async function loadTenantStudentDetail(
 ) {
   const db = getAdminFirestore();
   const classSnap = await resolveCanonicalClass(context, classNameOrId);
-  if (!classSnap) return null;
+  if (!classSnap) {
+    throw new StudentAssessmentAccessError('Kelas tidak terdaftar pada sekolah aktif akun ini.', 403);
+  }
 
   const classId = classSnap.id;
   const canonicalClassName = String(classSnap.get('className') || classId);
@@ -63,10 +65,15 @@ export async function loadTenantStudentDetail(
 
     // Transition-only fallback: a teacher may read their own legacy workspace,
     // never another UID's workspace, when no assignment record exists yet.
-    const legacy = await loadSingleStudentDetail(context.uid, classNameOrId, studentKey);
-    if (legacy) return legacy;
-    return loadSingleStudentDetail(context.uid, canonicalClassName, studentKey)
-      .then(result => result ?? loadSingleStudentDetail(context.uid, classId, studentKey));
+    const ownAssessment = await loadSingleClassAssessment(context.uid, classNameOrId)
+      ?? await loadSingleClassAssessment(context.uid, canonicalClassName)
+      ?? await loadSingleClassAssessment(context.uid, classId);
+    if (!ownAssessment) {
+      throw new StudentAssessmentAccessError('Guru belum ditugaskan pada kelas ini.', 403);
+    }
+    return loadSingleStudentDetail(context.uid, classNameOrId, studentKey)
+      ?? await loadSingleStudentDetail(context.uid, canonicalClassName, studentKey)
+      ?? await loadSingleStudentDetail(context.uid, classId, studentKey);
   }
 
   if (context.role !== 'school_admin') {
@@ -78,6 +85,10 @@ export async function loadTenantStudentDetail(
     .where('status', '==', 'active')
     .limit(500)
     .get();
+
+  if (activeAssignments.empty) {
+    throw new StudentAssessmentAccessError('Belum ada penugasan guru aktif untuk kelas ini.', 403);
+  }
 
   for (const doc of activeAssignments.docs) {
     const row = doc.data();
