@@ -12,7 +12,6 @@ on:
       - "scripts/test-gas-secure-dispatcher.cjs"
       - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "src/lib/gasSecureClient.ts"
-      - "src/App.tsx"
       - "src/lib/firebaseClient.ts"
       - "src/App.tsx"
       - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
@@ -27,6 +26,7 @@ on:
       - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
+      - "src/App.tsx"
       - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
       - ".github/workflows/validate-gas-firestore-adapter.yml"
 
