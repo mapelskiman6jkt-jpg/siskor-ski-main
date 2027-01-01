@@ -172,3 +172,60 @@ function sksRosterDecideImport_(input) {
     return {ok:true,data:{importId:id,status:decision,decidedAt:now.toISOString()}};
   } catch(err) { if(tx.state==='ACTIVE')sksFirestoreRollbackTransaction_(tx);throw err; }
 }
+
+
+/** First publication only. Canonical records and the one-time guard are committed atomically. */
+function sksRosterHmac_(value, secret) {
+  var bytes=Utilities.computeHmacSha256Signature(String(value),secret,Utilities.Charset.UTF_8);
+  return bytes.map(function(b){var n=(b+256)%256;return ('0'+n.toString(16)).slice(-2);}).join('');
+}
+function sksRosterPublishImport_(input) {
+  var admin=sksRosterAdmin_(input), id=sksRosterImportId_(input.importId);
+  var pepper=String(PropertiesService.getScriptProperties().getProperty('SISKOR_STUDENT_IDENTITY_PEPPER')||'');
+  if(pepper.length<32) throw new Error('BACKEND_NOT_CONFIGURED: Secret identitas siswa belum tersedia pada properti GAS staging. Publikasi ditahan; jangan membuat secret otomatis.');
+  var base='schools/'+admin.schoolId, importPath=base+'/rosterImports/'+id;
+  var classesPath=base+'/classes', studentsPath=base+'/students';
+  var guardPath=base+'/rosterPublicationGuards/initial';
+  var tx=sksFirestoreBeginTransaction_();
+  try {
+    var school=sksFirestoreGetDocumentInTransaction_(tx,base);
+    var imp=sksFirestoreGetDocumentInTransaction_(tx,importPath);
+    var guard=sksFirestoreGetDocumentInTransaction_(tx,guardPath);
+    var v=sksTenantDocFields_(imp), schoolFields=sksTenantDocFields_(school);
+    if(!school||schoolFields.status!=='active') throw new Error('FORBIDDEN: Sekolah tidak aktif.');
+    if(!imp) throw new Error('NOT_FOUND: Paket impor tidak ditemukan pada sekolah ini.');
+    if(v.status==='published'&&v.published&&v.published.importId===id) {
+      sksFirestoreRollbackTransaction_(tx);
+      return {ok:true,data:{importId:id,status:'published',alreadyPublished:true,classCount:Number(v.published.classCount||0),studentCount:Number(v.published.studentCount||0)}};
+    }
+    if(v.status!=='approved') throw new Error('CONFLICT: Roster harus disetujui sebelum diterbitkan.');
+    if(guard) throw new Error('CONFLICT: Publikasi awal roster sekolah sudah pernah dilakukan.');
+    var existingClasses=sksFirestoreQueryCollectionInTransaction_(tx,classesPath,[],1);
+    var existingStudents=sksFirestoreQueryCollectionInTransaction_(tx,studentsPath,[],1);
+    if(existingClasses.length||existingStudents.length) throw new Error('CONFLICT: Sekolah sudah memiliki roster kanonis. Impor baru memerlukan rekonsiliasi khusus.');
+    var preview=v.preview;
+    if(!sksRosterPreviewApprovable_(preview)) throw new Error('CONFLICT: Roster tidak lagi memenuhi syarat publikasi.');
+    var classes=preview.classes, studentCount=classes.reduce(function(n,cls){return n+cls.students.length;},0);
+    var recordCount=classes.length+studentCount;
+    if(!recordCount||recordCount>350) throw new Error('PAYLOAD_TOO_LARGE: Publikasi awal dibatasi maksimal 350 data kelas dan siswa.');
+    var classIds={},studentIds={},writes=[{type:'create',path:guardPath,data:{importId:id,publishedByUid:admin.uid,createdAt:sksTenantNow_(),classCount:classes.length,studentCount:studentCount}}];
+    classes.forEach(function(cls){
+      var classId=sksTenantSha256_(cls.normalizedClassKey).slice(0,40);
+      if(classIds[classId]) throw new Error('CONFLICT: Kelas duplikat terdeteksi saat publikasi.');
+      classIds[classId]=true;
+      writes.push({type:'create',path:classesPath+'/'+classId,data:{schoolId:admin.schoolId,classId:classId,className:cls.className,normalizedClassKey:cls.normalizedClassKey,status:'active',sourceImportId:id,sourceIndex:cls.sourceIndex,createdAt:sksTenantNow_(),createdByUid:admin.uid,schemaVersion:1}});
+      cls.students.forEach(function(student){
+        var identityKey=student.normalizedNis?'nis:'+sksRosterHmac_(student.normalizedNis,pepper):'row:'+id+':'+classId+':'+student.rowIndex;
+        var studentId=sksTenantSha256_(identityKey).slice(0,40);
+        if(studentIds[studentId]) throw new Error('CONFLICT: Identitas siswa duplikat terdeteksi saat publikasi.');
+        studentIds[studentId]=true;
+        writes.push({type:'create',path:studentsPath+'/'+studentId,data:{schoolId:admin.schoolId,studentId:studentId,classId:classId,className:cls.className,rosterNumber:student.no,displayName:student.name,nisHash:student.normalizedNis?sksRosterHmac_(student.normalizedNis,pepper):null,identityStatus:student.normalizedNis?'roster_candidate_unverified':'manual_identity_verification_required',activationStatus:'not_activated',status:'active',sourceImportId:id,sourceClassIndex:cls.sourceIndex,sourceRowIndex:student.rowIndex,createdAt:sksTenantNow_(),createdByUid:admin.uid,schemaVersion:1}});
+      });
+    });
+    var now=sksTenantNow_();
+    writes.push({type:'patch',path:importPath,data:{status:'published',published:{importId:id,publishedByUid:admin.uid,publishedAt:now,classCount:classes.length,studentCount:studentCount},updatedAt:now}});
+    writes.push({type:'create',path:sksTenantAuditPath_(admin.schoolId,sksTenantNewId_()),data:{eventType:'school_roster_published',actorUid:admin.uid,targetImportId:id,classCount:classes.length,studentCount:studentCount,createdAt:now,effect:'created_initial_canonical_roster_no_activation_codes_or_uid_bindings'}});
+    sksFirestoreCommitTransaction_(tx,writes);
+    return {ok:true,data:{importId:id,status:'published',alreadyPublished:false,classCount:classes.length,studentCount:studentCount}};
+  } catch(err) { if(tx.state==='ACTIVE')sksFirestoreRollbackTransaction_(tx);throw err; }
+}
