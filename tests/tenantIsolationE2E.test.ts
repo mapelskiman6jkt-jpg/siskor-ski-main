@@ -8,7 +8,7 @@ import {
   createGradingWorkManifest, getGradingWorkManifest,
 } from '../server/gradingWorkManifestStore.ts';
 import { getGradingAssignment } from '../server/gradingAssignmentStore.ts';
-import { createPrivateObjectDownloadUrl, createObjectUploadIntent, ObjectStorageError } from '../server/objectStorage.ts';
+import { createPrivateObjectDownloadUrl, createObjectUploadIntent, downloadVerifiedPrivateObject, ObjectStorageError } from '../server/objectStorage.ts';
 import { createPrivateUploadIntentRecord, finalizePrivateUploadIntent, PrivateUploadIntentError } from '../server/privateUploadIntentStore.ts';
 import { loadSingleRubric, NotFoundError } from '../server/rubricStore.ts';
 import { getBankQuestion, QuestionBankNotFoundError } from '../server/questionBankStore.ts';
@@ -32,6 +32,8 @@ async function testFirestoreIsolation() {
   const rubricB = id('rubric_beta');
   const questionB = id('question_beta');
   const workerB = id('worker_beta');
+  const idempotencyA = id('idem_alpha');
+  const idempotencyB = id('idem_beta');
   const payload = { kind: 'tenant_isolation_test' };
   const payloadHash = sha256QueuePayload(payload);
   const refs = [
@@ -44,12 +46,12 @@ async function testFirestoreIsolation() {
   ];
   try {
     await enqueueDurableJob({
-      uid: UID_A, requestId: jobA, idempotencyKey: id('idem_alpha'),
+      uid: UID_A, requestId: jobA, idempotencyKey: idempotencyA,
       identity: { schoolId: SCHOOL_A, teacherWorkspaceId: UID_A, classId: 'class_alpha_01', studentId: null },
       payloadHash, payload,
     });
     await enqueueDurableJob({
-      uid: UID_B, requestId: jobB, idempotencyKey: id('idem_beta'),
+      uid: UID_B, requestId: jobB, idempotencyKey: idempotencyB,
       identity: { schoolId: SCHOOL_B, teacherWorkspaceId: UID_B, classId: 'class_beta_02', studentId: null },
       payloadHash, payload,
     });
@@ -141,9 +143,9 @@ async function testFirestoreIsolation() {
     await Promise.all(refs.map(ref => ref.delete().catch(() => {})));
     await db.doc(`workspaces/${UID_B}/durableGradingResults/${jobB}`).delete().catch(() => {});
     await db.doc(`workspaces/${UID_A}/durableGradingResults/${jobA}`).delete().catch(() => {});
-    const aReceipts = await db.collection(`workspaces/${UID_A}/durableQueueRequests`).get();
-    const bReceipts = await db.collection(`workspaces/${UID_B}/durableQueueRequests`).get();
-    await Promise.all([...aReceipts.docs, ...bReceipts.docs].map(doc => doc.ref.delete().catch(() => {})));
+    const receiptA = db.doc(`workspaces/${UID_A}/durableQueueRequests/${hash(idempotencyA)}`);
+    const receiptB = db.doc(`workspaces/${UID_B}/durableQueueRequests/${hash(idempotencyB)}`);
+    await Promise.all([receiptA.delete().catch(() => {}), receiptB.delete().catch(() => {})]);
     const snapshots = await db.collection(`workspaces/${UID_B}/gradingSnapshots`).get();
     await Promise.all(snapshots.docs.filter(doc => doc.id.startsWith('roster_beta_') || doc.id.startsWith('deadline_beta_') || doc.id.startsWith('assignment_snapshot_beta_')).map(doc => doc.ref.delete().catch(() => {})));
   }
@@ -180,9 +182,9 @@ async function testObjectStorageIsolation() {
       'A must not receive a presigned GET URL for B object.',
     );
     await assert.rejects(
-      () => import('../server/objectStorage.ts').then(module => module.downloadVerifiedPrivateObject({
+      () => downloadVerifiedPrivateObject({
         uid: UID_A, objectKey: keyB, expectedSizeBytes: bytesB.length, expectedSha256: hash(bytesB),
-      })),
+      }),
       (error: any) => error instanceof ObjectStorageError && error.statusCode === 403,
       'A worker must not download B object.',
     );
