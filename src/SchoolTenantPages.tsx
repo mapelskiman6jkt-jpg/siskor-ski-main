@@ -392,7 +392,7 @@ export function SchoolAdminRosterReviewPage() {
     try {
       const result = await getGasSchoolRosterImport(importId);
       if (!result.ok) throw new Error(result.error?.message || 'Gagal memuat detail roster melalui GAS.');
-      setSelected(result.data as RosterImportDetail);
+      setSelected({ ...result.data, classCount: result.data.summary.classCount, rowCount: result.data.summary.studentCount } as RosterImportDetail);
       setReason('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat detail roster.');
