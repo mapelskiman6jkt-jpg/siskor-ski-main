@@ -34,7 +34,8 @@
     "test:upload-guardrails": "tsx tests/uploadGuardrails.test.ts",
     "test:rubric-tenant-e2e": "tsx tests/rubricTenantE2E.test.ts",
     "test:question-bank-tenant-e2e": "tsx tests/questionBankTenantE2E.test.ts",
-    "test:student-detail-tenant-e2e": "tsx tests/studentDetailTenantE2E.test.ts"
+    "test:student-detail-tenant-e2e": "tsx tests/studentDetailTenantE2E.test.ts",
+    "test:durable-worker-dispatcher-emulator": "tsx scripts/test-durable-worker-dispatcher-emulator.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
