@@ -94,8 +94,9 @@ async function findLegacyRubricOwner(context: TenantContext, rubricId: string): 
     return own.exists ? context.uid : null;
   }
   const members = await getAdminFirestore().collection('schoolMemberships')
-    .where('schoolId', '==', context.schoolId).where('status', '==', 'active').limit(1000).get();
+    .where('schoolId', '==', context.schoolId).limit(1000).get();
   for (const member of members.docs) {
+    if (member.get('status') !== 'active') continue;
     const uid = member.id;
     const legacy = await legacyRubricRef(uid, rubricId).get();
     if (legacy.exists) return uid;
@@ -113,7 +114,7 @@ export async function loadRubricsForTenant(context: TenantContext): Promise<Rubr
   // During transition, legacy UID rubrics are read-only until their owner/admin edits them.
   const ownerUids = context.role === 'school_admin'
     ? (await getAdminFirestore().collection('schoolMemberships')
-        .where('schoolId', '==', context.schoolId).where('status', '==', 'active').limit(1000).get()).docs.map(doc => doc.id)
+        .where('schoolId', '==', context.schoolId).limit(1000).get()).docs.filter(doc => doc.get('status') === 'active').map(doc => doc.id)
     : [context.uid];
   for (const uid of ownerUids) {
     const legacy = await getAdminFirestore().collection(`workspaces/${uid}/rubrics`).get();
