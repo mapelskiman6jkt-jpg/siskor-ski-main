@@ -50,7 +50,7 @@ function verifyPresignedGet(req: IncomingMessage): boolean {
       'host:' + req.headers.host + '\n', 'host', 'UNSIGNED-PAYLOAD',
     ].join('\n');
     const hash = crypto.createHash('sha256').update(canonicalRequest).digest('hex');
-    const stringToSign = ['AWS4-HMAC-SHA256', date, scope, hash].join('\\n');
+    const stringToSign = ['AWS4-HMAC-SHA256', date, scope, hash].join('\n');
     const dateKey = hmac('AWS4' + SECRET_KEY, day);
     const regionKey = hmac(dateKey, region);
     const serviceKey = hmac(regionKey, 's3');
