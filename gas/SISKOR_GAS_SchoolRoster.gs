@@ -3,10 +3,10 @@
  * Mirrors the server-side read-only preview contract. No canonical roster writes.
  */
 function sksRosterCleanText_(v) { return typeof v === 'string' ? v.normalize('NFKC').trim() : ''; }
-function sksRosterClassKey_(v) { return String(v || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('id-ID'); }
+function sksRosterClassKey_(v) { return String(v || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID'); }
 function sksRosterNis_(v) {
   if (typeof v !== 'string' && typeof v !== 'number') return null;
-  var s = String(v).normalize('NFKC').trim().replace(/\\s+/g, '').toUpperCase();
+  var s = String(v).normalize('NFKC').trim().replace(/\s+/g, '').toUpperCase();
   return s || null;
 }
 function sksRosterPreview_(input) {
