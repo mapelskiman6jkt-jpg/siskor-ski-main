@@ -107,6 +107,8 @@ function sksSecureErrorResponse_(err) {
     FORBIDDEN: 'Akses tidak diizinkan untuk akun ini.',
     NOT_FOUND: 'Data yang diminta tidak ditemukan.',
     BAD_REQUEST: 'Parameter permintaan tidak valid.',
+    CONFLICT: 'Terjadi konflik data atau status. Muat ulang halaman lalu coba kembali.',
+    PAYLOAD_TOO_LARGE: 'Ukuran atau jumlah data melebihi batas yang diizinkan.',
     BACKEND_NOT_CONFIGURED: 'Layanan belum dikonfigurasi oleh pengelola.',
     FIRESTORE_NOT_CONFIGURED: 'Database Firestore belum dikonfigurasi.',
     FIRESTORE_PERMISSION_DENIED: 'Akses layanan database ditolak.',
