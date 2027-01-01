@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
 import { apiGetJson, apiPostJson } from './lib/apiClient';
-import { createGasSchoolInvite, createGasSchoolRosterImport, getGasSchoolImportDetail, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
+import { createGasSchoolInvite, createGasSchoolRosterImport, getGasSchoolMembershipSelf, getGasSchoolRosterImport, issueGasStudentActivationCode, listGasSchoolInvites, listGasSchoolRosterImports, previewGasSchoolRoster, redeemGasSchoolInvite, redeemGasStudentActivationCode, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
