@@ -69,6 +69,14 @@ function sksHandleSecureAction_(action, input) {
       return sksFirestoreBuildTenantContext_(input || {});
     }
 
+    if (action === 'school_invite_create') return sksTenantCreateInvite_(input || {});
+    if (action === 'school_invite_list') return sksTenantListInvites_(input || {});
+    if (action === 'school_invite_regenerate') return sksTenantRegenerateInvite_(input || {});
+    if (action === 'school_invite_revoke') return sksTenantRevokeInvite_(input || {});
+    if (action === 'school_invite_redeem') return sksTenantRedeemInvite_(input || {});
+    if (action === 'student_activation_issue') return sksTenantIssueStudentCode_(input || {});
+    if (action === 'student_activation_redeem') return sksTenantRedeemStudentCode_(input || {});
+
     throw new Error('ACTION_NOT_MIGRATED: Aksi belum tersedia pada dispatcher GAS aman.');
   } catch (err) {
     return sksSecureErrorResponse_(err);
