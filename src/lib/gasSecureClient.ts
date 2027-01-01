@@ -4,6 +4,14 @@ export type GasSecureAction =
   | 'ping'
   | 'identity_self'
   | 'tenant_context'
+  | 'school_membership_self'
+  | 'school_invite_create'
+  | 'school_invite_list'
+  | 'school_invite_regenerate'
+  | 'school_invite_revoke'
+  | 'school_invite_redeem'
+  | 'student_activation_issue'
+  | 'student_activation_redeem'
   | 'tenant_tasks_submissions'
   | 'grade_update'
   | 'isolation_test_write'
@@ -205,4 +213,34 @@ export function runGasIsolationTest<T = any>(
     );
   }
   return sendGasRequest<T>(operation, payload, true, false, gasUrl.trim());
+}
+
+export type GasSchoolMembership = { schoolId: string; schoolName: string; role: 'school_admin' | 'teacher' | 'student' };
+export type GasSchoolInvite = { inviteId: string; role: string; status: string; createdAt: string | null; expiresAt: string | null; maxUses: number; useCount: number; version: number };
+export type GasSchoolInviteLink = { inviteId: string; schoolId: string; schoolName: string; role: string; url: string; expiresAt: string; maxUses?: number };
+
+/** Resolve only the membership belonging to the verified caller. */
+export function getGasSchoolMembershipSelf(): Promise<{ ok: boolean; data: GasSchoolMembership }> {
+  return sendGasRequest('school_membership_self');
+}
+export function listGasSchoolInvites(): Promise<{ ok: boolean; data: GasSchoolInvite[] }> {
+  return sendGasRequest('school_invite_list');
+}
+export function createGasSchoolInvite(input: { role: 'teacher'; expiresInDays: number; maxUses: number }): Promise<{ ok: boolean; data: GasSchoolInviteLink }> {
+  return sendGasRequest('school_invite_create', input);
+}
+export function regenerateGasSchoolInvite(inviteId: string): Promise<{ ok: boolean; data: GasSchoolInviteLink }> {
+  return sendGasRequest('school_invite_regenerate', { inviteId });
+}
+export function revokeGasSchoolInvite(inviteId: string): Promise<{ ok: boolean; data: { inviteId: string; status: string } }> {
+  return sendGasRequest('school_invite_revoke', { inviteId });
+}
+export function redeemGasSchoolInvite(inviteId: string, token: string): Promise<{ ok: boolean; data: { schoolId: string; schoolName?: string; role: string; alreadyMember: boolean } }> {
+  return sendGasRequest('school_invite_redeem', { inviteId, token });
+}
+export function issueGasStudentActivationCode(studentId: string, confirmRosterIdentity: true): Promise<{ ok: boolean; data: { studentId: string; code: string; expiresAt: string; oneTimeDisplay: boolean } }> {
+  return sendGasRequest('student_activation_issue', { studentId, confirmRosterIdentity });
+}
+export function redeemGasStudentActivationCode(code: string): Promise<{ ok: boolean; data: { schoolId: string; schoolName: string; studentId: string; role: string } }> {
+  return sendGasRequest('student_activation_redeem', { code });
 }
