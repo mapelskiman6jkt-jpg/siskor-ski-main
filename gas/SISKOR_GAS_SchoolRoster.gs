@@ -143,10 +143,10 @@ function sksRosterCorrectImport_(input) {
   } catch(err) { if(tx.state==='ACTIVE')sksFirestoreRollbackTransaction_(tx);throw err; }
 }
 function sksRosterPreviewApprovable_(preview) {
-  if(!preview||preview.mode!=='read_only_preview'||preview.ok!==true||!Array.isArray(preview.classes)||!preview.classes.length) return false;
-  var s=preview.summary||{};
-  if(Number(s.invalidClassCount)||Number(s.invalidStudentCount)||Number(s.duplicateNisCount)||Number(s.duplicateStudentNumberCount)) return false;
-  return preview.classes.every(function(cls){return cls.status==='ready_for_admin_review'&&Array.isArray(cls.students)&&cls.students.every(function(student){return student.status==='candidate';});});
+  if(!preview||preview.mode!=='read_only_preview'||preview.ok!==true||!Array.isArray(preview.errors)||preview.errors.length||!Array.isArray(preview.classes)||!preview.classes.length||!preview.summary) return false;
+  var s=preview.summary;
+  if(s.invalidClassCount!==0||s.invalidStudentCount!==0||s.duplicateNisCount!==0||s.duplicateStudentNumberCount!==0) return false;
+  return preview.classes.every(function(cls){return !!cls&&cls.status==='ready_for_admin_review'&&Array.isArray(cls.issues)&&cls.issues.length===0&&Array.isArray(cls.students)&&cls.students.every(function(student){return !!student&&student.status==='candidate'&&Array.isArray(student.issues)&&student.issues.length===0;});});
 }
 function sksRosterDecideImport_(input) {
   var admin=sksRosterAdmin_(input), id=sksRosterImportId_(input.importId);
