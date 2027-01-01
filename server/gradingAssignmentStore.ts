@@ -1,0 +1,169 @@
+import crypto from 'node:crypto';
+import { getAdminFirestore } from './firebaseAdmin.ts';
+import { loadAllRosters } from './workspaceStore.ts';
+import { loadSingleRubric } from './rubricStore.ts';
+import { INF1_DEADLINE_MS, INF23_DEADLINE_MS } from './deadlineEngine.ts';
+import type { GradingSnapshotRef } from './gradingWorkManifestStore.ts';
+
+export interface GradingAssignmentRecord {
+  schemaVersion: 1;
+  assignmentId: string;
+  uid: string;
+  schoolId: string;
+  className: string;
+  isSupplemental: boolean;
+  replaceExisting: boolean;
+  rubricId: string | null;
+  snapshots: GradingSnapshotRef[];
+  createdAtMs: number;
+}
+export class GradingAssignmentError extends Error {
+  constructor(message: string, readonly statusCode: number) {
+    super(message);
+    this.name = 'GradingAssignmentError';
+  }
+}
+const SAFE_ID = /^[A-Za-z0-9_-]{8,128}$/;
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+    return '{' + entries.map(([k, v]) => JSON.stringify(k) + ':' + stable(v)).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+function makeSnapshot(kind: GradingSnapshotRef['kind'], payload: unknown) {
+  const serialized = stable(payload);
+  const sha256 = crypto.createHash('sha256').update(serialized).digest('hex');
+  const snapshotId = kind + '_' + sha256.slice(0, 40);
+  return { ref: { kind, snapshotId, sha256 } as GradingSnapshotRef, document: { schemaVersion: 1, kind, sha256, payload } };
+}
+function normalizeClassName(value: string) {
+  return value.trim().toLocaleLowerCase('id-ID').replace(/\\s+/g, ' ');
+}
+
+/**
+ * Creates an immutable, server-authored assignment definition and the roster,
+ * rubric (when selected), and deadline snapshots it will use for later grading.
+ * Client-provided roster/rubric/deadline snapshots are never accepted.
+ */
+export async function createGradingAssignment(input: {
+  uid: string;
+  schoolId: string;
+  className: unknown;
+  rubricId?: unknown;
+  isSupplemental?: unknown;
+  replaceExisting?: unknown;
+  nowMs?: number;
+}): Promise<GradingAssignmentRecord> {
+  if (!SAFE_ID.test(input.uid) || !SAFE_ID.test(input.schoolId)) {
+    throw new GradingAssignmentError('Identitas workspace atau sekolah tidak valid.', 400);
+  }
+  if (typeof input.className !== 'string' || !input.className.trim() || input.className.trim().length > 120) {
+    throw new GradingAssignmentError('Nama kelas wajib diisi.', 400);
+  }
+  if (input.isSupplemental !== undefined && typeof input.isSupplemental !== 'boolean') {
+    throw new GradingAssignmentError('Status tugas tambahan tidak valid.', 400);
+  }
+  if (input.replaceExisting !== undefined && typeof input.replaceExisting !== 'boolean') {
+    throw new GradingAssignmentError('Opsi penggantian tugas tidak valid.', 400);
+  }
+  const isSupplemental = input.isSupplemental === true;
+  const replaceExisting = input.replaceExisting === true;
+  if (replaceExisting && !isSupplemental) {
+    throw new GradingAssignmentError('Penggantian tugas utama belum didukung demi melindungi nilai yang sudah ada.', 409);
+  }
+  const className = input.className.trim();
+  const rosters = await loadAllRosters(input.uid);
+  const roster = rosters.find(item => normalizeClassName(item.className) === normalizeClassName(className));
+  if (!roster || roster.students.length === 0) {
+    throw new GradingAssignmentError('Roster kelas tidak ditemukan atau belum memiliki siswa pada workspace guru.', 409);
+  }
+
+  let rubric: unknown = null;
+  let rubricId: string | null = null;
+  if (input.rubricId !== undefined && input.rubricId !== null && input.rubricId !== '') {
+    if (typeof input.rubricId !== 'string' || !SAFE_ID.test(input.rubricId)) {
+      throw new GradingAssignmentError('ID rubrik tidak valid.', 400);
+    }
+    try {
+      rubric = await loadSingleRubric(input.uid, input.rubricId);
+    } catch {
+      throw new GradingAssignmentError('Rubrik yang dipilih tidak ditemukan pada workspace guru.', 404);
+    }
+    rubricId = input.rubricId;
+  }
+
+  const nowMs = input.nowMs ?? Date.now();
+  const assignmentId = crypto.randomUUID();
+  const rosterSnapshot = makeSnapshot('roster', {
+    className: roster.className,
+    homeroomTeacher: roster.homeroomTeacher ?? null,
+    students: roster.students.map(student => ({ no: student.no, name: student.name })),
+    templateMeta: roster.templateMeta ?? null,
+  });
+  const deadlineSnapshot = makeSnapshot('deadline', {
+    timezone: 'Asia/Jakarta',
+    infographic1Deadline: new Date(INF1_DEADLINE_MS).toISOString(),
+    infographic2And3Deadline: new Date(INF23_DEADLINE_MS).toISOString(),
+    verifiedLateSubmissionScore: 0,
+    ambiguousOrDateOnlyTimestamp: 'PERLU_VERIFIKASI_NULL',
+    fileCreatedOrModifiedTimeIsNotSubmissionTime: true,
+    policyVersion: 1,
+  });
+  const snapshots = [rosterSnapshot, deadlineSnapshot];
+  if (rubric !== null) snapshots.push(makeSnapshot('rubric', rubric));
+  const assignmentPayload = {
+    schemaVersion: 1,
+    assignmentId,
+    uid: input.uid,
+    schoolId: input.schoolId,
+    className: roster.className,
+    isSupplemental,
+    replaceExisting,
+    rubricId,
+    createdAtMs: nowMs,
+  };
+  const assignmentSnapshot = makeSnapshot('assignment', assignmentPayload);
+  snapshots.push(assignmentSnapshot);
+  const record: GradingAssignmentRecord = { ...assignmentPayload, snapshots: snapshots.map(item => item.ref) };
+  const db = getAdminFirestore();
+  const assignmentRef = db.doc(`workspaces/${input.uid}/gradingAssignments/${assignmentId}`);
+  const snapshotRefs = snapshots.map(item => ({
+    ref: db.doc(`workspaces/${input.uid}/gradingSnapshots/${item.ref.snapshotId}`),
+    item,
+  }));
+  await db.runTransaction(async tx => {
+    const assignmentExisting = await tx.get(assignmentRef);
+    if (assignmentExisting.exists) throw new GradingAssignmentError('ID tugas sudah digunakan.', 409);
+    const existingSnapshots = await Promise.all(snapshotRefs.map(item => tx.get(item.ref)));
+    for (let index = 0; index < existingSnapshots.length; index++) {
+      const existing = existingSnapshots[index];
+      const item = snapshotRefs[index].item;
+      if (existing.exists && existing.get('sha256') !== item.ref.sha256) {
+        throw new GradingAssignmentError('Terjadi konflik hash snapshot. Pembuatan tugas dibatalkan.', 409);
+      }
+    }
+    snapshotRefs.forEach((item, index) => {
+      if (!existingSnapshots[index].exists) tx.create(item.ref, item.item.document);
+    });
+    tx.create(assignmentRef, record);
+  });
+  return record;
+}
+
+export async function getGradingAssignment(uid: string, schoolId: string, assignmentId: string): Promise<GradingAssignmentRecord> {
+  if (!SAFE_ID.test(uid) || !SAFE_ID.test(schoolId) || !SAFE_ID.test(assignmentId)) {
+    throw new GradingAssignmentError('Identitas tugas tidak valid.', 400);
+  }
+  const snap = await getAdminFirestore().doc(`workspaces/${uid}/gradingAssignments/${assignmentId}`).get();
+  if (!snap.exists) throw new GradingAssignmentError('Tugas kanonis tidak ditemukan. Buat definisi tugas terlebih dahulu.', 404);
+  const record = snap.data() as GradingAssignmentRecord;
+  if (record.uid !== uid || record.schoolId !== schoolId || record.assignmentId !== assignmentId) {
+    throw new GradingAssignmentError('Tugas tidak dimiliki workspace dan sekolah aktif.', 403);
+  }
+  if (!Array.isArray(record.snapshots) || record.snapshots.length < 3) {
+    throw new GradingAssignmentError('Snapshot tugas belum lengkap. Pengiriman ditahan.', 409);
+  }
+  return record;
+}
