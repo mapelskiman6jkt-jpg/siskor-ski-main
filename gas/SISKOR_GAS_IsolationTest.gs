@@ -26,8 +26,16 @@ function sksIsolationTestSpreadsheet_() {
   }
   var testId = String(props.getProperty('SISKOR_ISOLATION_TEST_SPREADSHEET_ID') || '').trim();
   var productionId = String(props.getProperty('SISKOR_SPREADSHEET_ID') || '').trim();
+  // Fail closed: both IDs must be configured. An unset production ID is not proof
+  // that the test target is separate from production.
+  if (!productionId) {
+    throw new Error('PRODUCTION_DATABASE_ID_REQUIRED: ID spreadsheet SISKOR utama harus ditetapkan sebelum pengujian isolasi.');
+  }
   if (!testId || testId === productionId) {
     throw new Error('TEST_DATABASE_NOT_SAFE: Spreadsheet uji wajib terpisah dari database produksi.');
+  }
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(testId) || !/^[A-Za-z0-9_-]{20,}$/.test(productionId)) {
+    throw new Error('TEST_DATABASE_ID_INVALID: ID spreadsheet uji atau utama tidak valid.');
   }
   try {
     return SpreadsheetApp.openById(testId);
