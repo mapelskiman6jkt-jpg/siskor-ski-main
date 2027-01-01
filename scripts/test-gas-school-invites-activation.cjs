@@ -18,7 +18,7 @@ for (const action of [
 assert.match(service, /providers\.indexOf\('google\.com'\)/, 'Google provider required for human account');
 assert.match(service, /emailVerified !== true/, 'verified email required');
 assert.match(service, /confirmRosterIdentity !== true/, 'manual roster confirmation required');
-assert.match(service, /expiresAt = new Date\(now\.getTime\(\) \+ 86400000\)/, 'student code must expire in 24 hours');
+assert.match(service, /expires = new Date\(now\.getTime\(\) \+ 86400000\)/, 'student code must expire in 24 hours');
 assert.match(service, /schoolMemberships\/\' \+ uid/, 'membership is UID-bound');
 assert.match(service, /tokenHash: sksTenantSha256_\(token\)/, 'invite token stored as hash');
 assert.match(service, /sksFirestoreCommitTransaction_/, 'business mutations use Firestore transactions');
