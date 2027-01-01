@@ -59,7 +59,14 @@ The new adapter can read these paths, but the current GAS TenantModules file sti
 - `sksFirestoreQueryCollection_(collectionPath, filters, limit)`: query a collection using equality/comparison filters.
 - `sksFirestoreConnectionCheck_(documentPath)`: read-only connectivity check for a known document path.
 
-The adapter has no automatic retry for writes, no transaction abstraction, and no batch-write implementation. Do not use it for idempotent grade mutations, multi-document invite redemption, or durable queue claims until transaction/batch support is added. The current Node/Firestore invitation implementation uses transactions; replacing it with multiple independent REST requests would weaken its guarantees.
+`gas/SISKOR_GAS_FirestoreTransactions.gs` adds explicit transaction primitives:
+- begin a read/write transaction;
+- read a document in the transaction snapshot;
+- query a collection in the same transaction snapshot (equality filters only);
+- commit create/patch/delete writes with existence preconditions;
+- rollback an active transaction.
+
+These are low-level primitives only. They are not yet wired to invitation redemption, class activation, grade idempotency, queue claims, or any public `secure_v2` action. There is no automatic retry or transaction callback/re-evaluation framework. A caller must re-read and re-check every business invariant after a transaction conflict; never retry a failed commit blindly. The current Node/Firestore invitation implementation uses transactions, so replacing it with multiple independent REST requests would weaken its guarantees.
 
 ## Required verification before wiring
 
