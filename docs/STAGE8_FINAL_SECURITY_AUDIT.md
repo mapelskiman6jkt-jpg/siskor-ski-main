@@ -37,11 +37,11 @@ Tindakan wajib: tetapkan batas total request dan jumlah file yang realistis untu
 
 Tindakan wajib: sediakan worker terpisah atau scheduler/dispatcher yang dijamin berjalan, dengan claim transaksi dan fencing yang sudah tersedia. Buktikan job tetap diproses setelah request handler berakhir/restart, termasuk retry, dead-letter, dan drain backlog. Jangan menganggap durable queue otomatis berarti durable processing.
 
-### H-03 — Belum semua endpoint memakai otorisasi tenant sekolah (tinggi untuk fitur sekolah)
+### H-03 — Belum semua endpoint memakai otorisasi tenant sekolah (inventaris selesai; migrasi belum selesai)
 
-Route sekolah/roster/upload-intent/assignment/intake tertentu memakai `requireTenantContext` dan role. Banyak route workspace lama tetap memakai UID workspace tanpa konteks sekolah/role. UID scoping mengurangi akses antar-UID, tetapi belum menegakkan kebijakan school/class pada semua fitur dan tidak menjadikan seluruh alur lama school-tenant-aware.
+Inventaris route lengkap disimpan di `docs/STAGE8_ENDPOINT_TENANT_ROUTE_MAP.md`. Pemetaan membedakan route school-tenant yang memakai `requireTenantContext`/role dari route legacy yang hanya memakai Firebase UID/workspace. Semua route API tetap melalui `requireAuth` global, tetapi autentikasi UID tidak sama dengan otorisasi tenant sekolah dan kelas.
 
-Tindakan wajib: petakan route aktif yang dipakai UI; tandai route yang memang personal/legacy; untuk data sekolah bersama, migrasikan dan uji seluruh operasi baca/tulis/ekspor/hapus berdasarkan schoolId dan class assignment. Jangan aktifkan alur siswa massal sebelum route siswa self-only dan otorisasi kelas tersedia.
+Tindakan wajib: cocokkan route dengan pemanggil frontend aktif; tentukan jalur legacy yang masih dipakai; migrasikan operasi data sekolah bersama ke pemeriksaan schoolId/class membership server-side; uji read/write/delete/export lintas sekolah dan role. Jangan menambahkan middleware tenant secara massal tanpa migrasi data dan uji kompatibilitas.
 
 ### H-04 — Rate limit bersifat lokal proses dan sumber IP dapat dipalsukan (sedang–tinggi)
 
@@ -72,6 +72,12 @@ Tindakan: tambahkan timeout dan batas waktu total, batalkan stream saat timeout,
 Workflow `.github/workflows/deploy.yml` hanya membangun frontend dan menerbitkan GitHub Pages. Repository juga berisi adapter Netlify untuk Express, tetapi workflow tersebut tidak menerbitkan backend Express. Uji CI Express berjalan lokal dengan emulator; tidak membuktikan backend Express yang aktif di internet memakai commit ini. Jalur GAS lama juga masih ada.
 
 Tindakan wajib: dokumentasikan backend yang benar-benar menjadi target produksi, versi/commit yang aktif, URL API yang digunakan frontend, dan jalur rollback. Jangan menganggap commit branch ini sudah live atau mengganti backend GAS/produksi tanpa persetujuan eksplisit.
+
+## Kemajuan perbaikan pada branch kerja
+
+- H-01: guardrail multipart diterapkan di commit branch kerja; batas 25 MiB/file, 10 file, 100 MiB total file/request. Menunggu CI dan uji limit khusus.
+- H-03: inventaris route dibuat di `docs/STAGE8_ENDPOINT_TENANT_ROUTE_MAP.md`; belum ada migrasi endpoint legacy.
+- H-02 dan H-08: belum diubah, sesuai urutan pengerjaan yang disepakati.
 
 ## Keputusan audit sementara
 
