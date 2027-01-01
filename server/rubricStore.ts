@@ -111,7 +111,7 @@ export async function loadSingleRubricForTenant(context: TenantContext, rubricId
   }
   // Compatibility fallback is deliberately limited to the authenticated UID.
   const legacySnap = await legacyRubricRef(context.uid, id).get();
-  if (!legacySnap.exists) throw new NotFoundError(`Rubrik dengan ID '${id}' tidak ditemukan.`);
+  if (!legacySnap.exists) throw new ForbiddenError('Rubrik tidak tersedia dalam ruang lingkup sekolah Anda.');
   return { ...legacySnap.data(), rubricId: id } as RubricDefinition;
 }
 
