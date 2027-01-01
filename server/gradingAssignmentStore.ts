@@ -39,7 +39,7 @@ function makeSnapshot(kind: GradingSnapshotRef['kind'], payload: unknown) {
   return { ref: { kind, snapshotId, sha256 } as GradingSnapshotRef, document: { schemaVersion: 1, kind, sha256, payload } };
 }
 function normalizeClassName(value: string) {
-  return value.trim().toLocaleLowerCase('id-ID').replace(/\\s+/g, ' ');
+  return value.trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
 }
 
 /**
@@ -108,7 +108,7 @@ export async function createGradingAssignment(input: {
   const workspaceStudents = workspaceRoster.students
     .map(student => ({ no: Number(student.no), name: String(student.name).trim() }))
     .sort((a, b) => a.no - b.no);
-  const normalizePersonName = (value: string) => value.normalize('NFKC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('id-ID');
+  const normalizePersonName = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
   const rosterMatches = publishedStudents.length > 0 &&
     publishedStudents.length === workspaceStudents.length &&
     publishedStudents.every((student, index) =>
