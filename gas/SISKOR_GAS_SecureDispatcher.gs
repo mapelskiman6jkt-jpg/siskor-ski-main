@@ -83,6 +83,10 @@ function sksHandleSecureAction_(action, input) {
     if (action === 'school_invite_redeem') return sksTenantRedeemInvite_(input || {});
     if (action === 'student_activation_issue') return sksTenantIssueStudentCode_(input || {});
     if (action === 'student_activation_redeem') return sksTenantRedeemStudentCode_(input || {});
+    if (action === 'school_roster_preview') return sksRosterPreviewAction_(input || {});
+    if (action === 'school_roster_import_create') return sksRosterCreateImport_(input || {});
+    if (action === 'school_roster_import_list') return sksRosterListImports_(input || {});
+    if (action === 'school_roster_import_get') return sksRosterGetImport_(input || {});
 
     throw new Error('ACTION_NOT_MIGRATED: Aksi belum tersedia pada dispatcher GAS aman.');
   } catch (err) {
