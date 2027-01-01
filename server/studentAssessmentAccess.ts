@@ -71,7 +71,7 @@ export async function loadTenantStudentDetail(
     if (!ownAssessment) {
       throw new StudentAssessmentAccessError('Guru belum ditugaskan pada kelas ini.', 403);
     }
-    return loadSingleStudentDetail(context.uid, classNameOrId, studentKey)
+    return await loadSingleStudentDetail(context.uid, classNameOrId, studentKey)
       ?? await loadSingleStudentDetail(context.uid, canonicalClassName, studentKey)
       ?? await loadSingleStudentDetail(context.uid, classId, studentKey);
   }
