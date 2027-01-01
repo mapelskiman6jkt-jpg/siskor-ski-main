@@ -13,7 +13,14 @@ import {
   X,
 } from 'lucide-react';
 import { RubricCriterion, RubricDefinition, RubricLevel } from '../../shared/rubricTypes.ts';
-import { ApiError, apiFetch, apiGetJson, apiPostJson, apiPutJson } from '../lib/apiClient.ts';
+import {
+  GasSecureError,
+  createGasRubric,
+  deleteGasRubric,
+  getGasRubric,
+  listGasRubrics,
+  updateGasRubric,
+} from '../lib/gasSecureClient.ts';
 
 interface RubricManagerModalProps {
   isOpen: boolean;
@@ -69,8 +76,8 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const data = await apiGetJson<RubricDefinition[]>('/api/rubrics');
-      setRubrics(Array.isArray(data) ? data : []);
+      const res = await listGasRubrics();
+      setRubrics(Array.isArray(res.data) ? res.data : []);
     } catch (err: any) {
       setError(err?.message || 'Gagal memuat daftar rubrik.');
     } finally {
@@ -154,13 +161,7 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
     setSuccessMsg(null);
     setDeletingId(rubricId);
     try {
-      const res = await apiFetch(`/api/rubrics/${encodeURIComponent(rubricId)}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || 'Gagal menghapus rubrik.');
-      }
+      await deleteGasRubric(rubricId, `rubric-del-${rubricId}-${Date.now()}`);
       setConfirmDeleteId(null);
       setSuccessMsg(`Rubrik "${title}" berhasil dihapus.`);
       await fetchRubrics();
@@ -287,13 +288,11 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
     if (!versionConflictId) return;
     setError(null);
     try {
-      const latest = await apiGetJson<RubricDefinition>(
-        `/api/rubrics/${encodeURIComponent(versionConflictId)}`
-      );
-      setEditingRubric(latest);
+      const res = await getGasRubric(versionConflictId);
+      setEditingRubric(res.data);
       setVersionConflictId(null);
       await fetchRubrics();
-      setSuccessMsg(`Rubrik dimuat ulang ke versi terbaru (v${latest.version}).`);
+      setSuccessMsg(`Rubrik dimuat ulang ke versi terbaru (v${res.data.version}).`);
     } catch (err: any) {
       setError(err?.message || 'Gagal memuat ulang versi terbaru rubrik.');
     }
@@ -369,14 +368,18 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
       const isExisting = rubrics.some((r) => r.rubricId === editingRubric.rubricId);
       let resData: RubricDefinition;
 
+      const requestId = `rubric-save-${editingRubric.rubricId}-${Date.now()}`;
       if (isExisting) {
         try {
-          resData = await apiPutJson<RubricDefinition>(
-            `/api/rubrics/${encodeURIComponent(editingRubric.rubricId)}`,
-            { ...editingRubric, expectedVersion: editingRubric.version }
+          const res = await updateGasRubric(
+            editingRubric.rubricId,
+            editingRubric,
+            editingRubric.version,
+            requestId
           );
+          resData = res.data;
         } catch (err: any) {
-          if (err instanceof ApiError && err.status === 409) {
+          if (err instanceof GasSecureError && err.code === 'VERSION_CONFLICT') {
             setVersionConflictId(editingRubric.rubricId);
             setError(
               'Konflik Versi (409): Rubrik ini telah diperbarui di sesi lain. Klik "Muat Ulang Versi Terbaru" untuk menyinkronkan sebelum menyimpan ulang.'
@@ -387,7 +390,8 @@ export const RubricManagerModal: React.FC<RubricManagerModalProps> = ({
           throw err;
         }
       } else {
-        resData = await apiPostJson<RubricDefinition>('/api/rubrics', editingRubric);
+        const res = await createGasRubric(editingRubric, requestId);
+        resData = res.data;
       }
 
       setSuccessMsg(`Rubrik "${resData.title}" (v${resData.version}) berhasil disimpan.`);
