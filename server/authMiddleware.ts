@@ -106,7 +106,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
-    const decoded = testTokenVerifier\n      ? await testTokenVerifier(token)\n      : await getAdminAuth().verifyIdToken(token, false);
+    const decoded = testTokenVerifier
+      ? await testTokenVerifier(token)
+      : await getAdminAuth().verifyIdToken(token, false);
     if (!decoded?.uid || decoded.aud !== 'siskor-ski') {
       res.status(401).json({ error: 'Identitas akun tidak valid untuk aplikasi SISKOR-SKI.' });
       return;
