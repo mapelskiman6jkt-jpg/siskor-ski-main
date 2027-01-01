@@ -101,7 +101,7 @@ Pemeriksaan dilakukan pada seluruh file TypeScript/TSX di `src/` yang memanggil 
 | `src/SchoolTenantPages.tsx` | `POST /api/school-roster/students/:id/activation-code` | Aktif | Tenant school + School Admin |
 | `src/components/QuestionBankModal.tsx` | `GET/POST /api/question-bank`, `PUT/DELETE /api/question-bank/:id`, `POST /api/question-bank/import` | Aktif | UID workspace saja; H-03 untuk data sekolah |
 | `src/components/RubricManagerModal.tsx` | `GET/POST /api/rubrics`, `GET/PUT /api/rubrics/:id` | Aktif | UID workspace saja; H-03 untuk rubrik bersama sekolah |
-| `src/components/StudentDetailDrawer.tsx` | `GET /api/workspace/assessments/:className/students/:studentKey` | Aktif | UID workspace saja; belum school/class membership |
+| `src/components/StudentDetailDrawer.tsx` | `GET /api/workspace/assessments/:className/students/:studentKey` | Aktif | H-03 Tahap C: tenant membership + classAssignments aktif; School Admin sekolah sendiri; legacy fallback hanya workspace UID sendiri |
 | `src/App.tsx` | GAS `secure_v2` request langsung ke URL GAS | Aktif pada komponen App legacy | Bukan Express; perlu audit terpisah terhadap GAS secure_v2 |
 | `src/lib/apiClient.ts` | Helper umum untuk GET/POST/PUT/DELETE/multipart/download | Infrastruktur | Mengirim Firebase bearer token; tidak menambahkan tenant policy sendiri |
 
@@ -178,3 +178,16 @@ Implementasi pada branch kerja:
 Pengujian E2E Firestore Emulator ditambahkan di `tests/questionBankTenantE2E.test.ts` dan workflow Validate menjalankannya setelah tes Rubrik. Cakupan: owner-only mutation, shared read, School Admin management, cross-school 403, PUT lintas sekolah tidak membuat dokumen, fallback legacy, migrasi legacy tanpa menghapus sumber, tombstone, dan audit log.
 
 **Status:** implementasi backend dan E2E lulus pada Validate workflow run `53114482197` (run #320), termasuk TypeScript validation dan frontend build. E2E Question Bank secara eksplisit lulus dengan cakupan owner, shared read, admin, cross-school 403, PUT non-creation, legacy fallback/migration/tombstone, dan audit. Tahap C Student Detail belum dimulai. Tahap C Student Detail belum dimulai. UI belum memiliki kontrol untuk School Admin mengubah visibility private/shared; backend/API sudah mendukungnya.
+
+
+## H-03 Tahap C — Student Detail
+
+Implementasi backend ditambahkan pada branch kerja `work/school-links-tenant-scale`:
+
+- Route Student Detail kini mewajibkan `requireTenantContext` dan role `teacher|school_admin`.
+- Kontrak assignment: `schools/{schoolId}/classAssignments/{classId}_{teacherUid}`, dengan validasi server-side terhadap schoolId, classId, teacherUid, role, dan status.
+- Guru hanya dapat membaca kelas yang memiliki assignment aktif. School Admin dapat membaca kelas sekolahnya melalui assignment guru aktif. Permintaan kelas tenant lain atau guru yang tidak ditugaskan ditolak HTTP 403.
+- Fallback legacy dibatasi pada `workspaces/{actorUid}/assessments` milik guru itu sendiri dan hanya saat dokumen assignment belum tersedia; assignment inactive tidak memperoleh fallback.
+- Snapshot nilai historis dan subkoleksi siswa/tugas tidak dipindahkan, dihapus, atau ditimpa.
+
+Rincian kontrak dan batas tahap ada di `docs/H03_STAGE_C_STUDENT_DETAIL.md`. E2E emulator ditambahkan di `tests/studentDetailTenantE2E.test.ts` dan didaftarkan pada workflow `.github/workflows/validate-school-tenant.yml`. Status kelulusan CI masih menunggu hasil workflow pada commit final.
