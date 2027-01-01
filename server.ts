@@ -244,6 +244,15 @@ app.get('/api/integrations/google/callback', async (req, res) => {
 // Workspace Authentication & Isolation Middleware for all /api/* routes
 // ---------------------------------------------------------------------------
 app.use('/api', requireAuth);
+
+// This route exists only in automated tests and exercises the exact production
+// Multer guardrail middleware without invoking grading, Drive, or persistence.
+if (process.env.NODE_ENV === 'test') {
+  app.post('/api/__test/legacy-upload-guardrails', upload.array('files'), (req, res) => {
+    const files = (req.files as Express.Multer.File[] | undefined) || [];
+    res.status(200).json({ ok: true, fileCount: files.length, totalBytes: files.reduce((sum, file) => sum + file.size, 0) });
+  });
+}
 registerSchoolTenantRoutes(app);
 
 // School roster import preview is deliberately read-only. It accepts roster
