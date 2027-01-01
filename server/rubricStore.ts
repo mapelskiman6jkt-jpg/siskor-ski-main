@@ -130,6 +130,7 @@ export async function saveSchoolRubricWithVersionCheck(
     const schoolSnap = await tx.get(rubricRef);
     const legacySnap = schoolSnap.exists ? null : await tx.get(legacyRef);
     const existing = schoolSnap.exists ? schoolSnap.data() : legacySnap?.data();
+    if (!existing && expectedVersion !== undefined) throw new ForbiddenError('Rubrik tidak ditemukan dalam sekolah aktif Anda.');
     if (schoolSnap.exists && !canManage(context, existing)) throw new ForbiddenError();
     if (schoolSnap.exists && !existing?.ownerUid && context.role !== 'school_admin') throw new ForbiddenError();
 
