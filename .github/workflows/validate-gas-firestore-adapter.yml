@@ -15,6 +15,7 @@ on:
       - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "scripts/test-frontend-gas-safety.cjs"
       - "src/lib/gasSecureClient.ts"
+      - "src/SchoolTenantPages.tsx"
       - "src/lib/firebaseClient.ts"
       - "src/App.tsx"
       - "docs/GAS_FIRESTORE_REST_ADAPTER.md"
