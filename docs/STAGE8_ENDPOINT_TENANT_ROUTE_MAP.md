@@ -177,4 +177,4 @@ Implementasi pada branch kerja:
 
 Pengujian E2E Firestore Emulator ditambahkan di `tests/questionBankTenantE2E.test.ts` dan workflow Validate menjalankannya setelah tes Rubrik. Cakupan: owner-only mutation, shared read, School Admin management, cross-school 403, PUT lintas sekolah tidak membuat dokumen, fallback legacy, migrasi legacy tanpa menghapus sumber, tombstone, dan audit log.
 
-**Status:** kode dan pengujian ditambahkan pada branch kerja; status kelulusan CI dicatat setelah workflow selesai. Tahap C Student Detail belum dimulai. UI belum memiliki kontrol untuk School Admin mengubah visibility private/shared; backend/API sudah mendukungnya.
+**Status:** implementasi backend dan E2E lulus pada Validate workflow run `53114482197` (run #320), termasuk TypeScript validation dan frontend build. E2E Question Bank secara eksplisit lulus dengan cakupan owner, shared read, admin, cross-school 403, PUT non-creation, legacy fallback/migration/tombstone, dan audit. Tahap C Student Detail belum dimulai. Tahap C Student Detail belum dimulai. UI belum memiliki kontrol untuk School Admin mengubah visibility private/shared; backend/API sudah mendukungnya.
