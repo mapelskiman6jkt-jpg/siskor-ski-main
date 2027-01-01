@@ -26,7 +26,14 @@ function safeIdFromText(prefix:string,raw:string){return prefix+'_'+crypto.creat
 export async function enqueueFinalizedUploadForIntake(input:{uid:string;schoolId:string;assignmentId:unknown;requestId:unknown;objectKey:unknown;nowMs?:number}){
   const schoolId=validateId(input.schoolId,'School ID'),assignmentId=validateId(input.assignmentId,'Assignment ID'),requestId=validateId(input.requestId,'Request ID');
   const {objectKey,objectId}=resolveObjectId(input.uid,input.objectKey),assignment=await getGradingAssignment(input.uid,schoolId,assignmentId);
-  if(!assignment.classId||!/^[A-Za-z0-9_-]{8,128}$/.test(assignment.classId))throw new UploadIntakeQueueError('ID kelas kanonis tidak tersedia pada definisi tugas. Buat ulang definisi tugas setelah sinkronisasi roster.',409);
+  let classId=assignment.classId;
+  if(!classId){
+    const normalizedClassKey=assignment.className.trim().toLocaleLowerCase('id-ID').replace(/\\s+/g,' ');
+    const classSnap=await getAdminFirestore().collection(`schools/${schoolId}/classes`).where('normalizedClassKey','==',normalizedClassKey).limit(2).get();
+    if(classSnap.size!==1||classSnap.docs[0].get('status')!=='active'||classSnap.docs[0].get('schoolId')!==schoolId)throw new UploadIntakeQueueError('Kelas kanonis tidak dapat dipastikan secara unik dan aktif.',409);
+    classId=classSnap.docs[0].id;
+  }
+  if(!/^[A-Za-z0-9_-]{8,128}$/.test(classId))throw new UploadIntakeQueueError('ID kelas kanonis tidak valid.',409);
   const ref=getAdminFirestore().doc(`workspaces/${input.uid}/uploadIntents/${objectId}`),snap=await ref.get();
   if(!snap.exists)throw new UploadIntakeQueueError('Upload intent tidak ditemukan.',404);
   const file=snap.data() as PrivateUploadIntentRecord;
@@ -35,8 +42,8 @@ export async function enqueueFinalizedUploadForIntake(input:{uid:string;schoolId
   const manifestId='manifest_'+crypto.createHash('sha256').update(input.uid+':'+requestId).digest('hex').slice(0,32);
   const manifestResult=await createGradingWorkManifest({uid:input.uid,manifestId,schoolId,assignmentId,requestId,files:[{objectKey:file.objectKey,originalName:file.originalName,contentType:file.contentType,sizeBytes:file.sizeBytes,sha256:file.sha256}],snapshots:assignment.snapshots,nowMs:input.nowMs});
   const idempotencyKey=safeIdFromText('idemp',`${input.uid}:${schoolId}:${assignmentId}:${requestId}`);
-  const payload={schemaVersion:2,kind:'finalized_upload_intake',uid:input.uid,schoolId,teacherWorkspaceId:input.uid,classId:assignment.classId,studentId:null,className:assignment.className,assignmentId,rubricId:assignment.rubricId??null,isSupplemental:assignment.isSupplemental,replaceExisting:assignment.replaceExisting,requestId,manifestId,manifestHash:manifestResult.manifest.manifestHash,file:{objectKey:file.objectKey,originalName:file.originalName,contentType:file.contentType,sizeBytes:file.sizeBytes,sha256:file.sha256,finalizedAtMs:file.finalizedAtMs}};
+  const payload={schemaVersion:2,kind:'finalized_upload_intake',uid:input.uid,schoolId,teacherWorkspaceId:input.uid,classId,studentId:null,className:assignment.className,assignmentId,rubricId:assignment.rubricId??null,isSupplemental:assignment.isSupplemental,replaceExisting:assignment.replaceExisting,requestId,manifestId,manifestHash:manifestResult.manifest.manifestHash,file:{objectKey:file.objectKey,originalName:file.originalName,contentType:file.contentType,sizeBytes:file.sizeBytes,sha256:file.sha256,finalizedAtMs:file.finalizedAtMs}};
   const payloadHash=sha256QueuePayload(payload);
-  const queued=await enqueueDurableJob({uid:input.uid,requestId,idempotencyKey,identity:{schoolId,teacherWorkspaceId:input.uid,classId:assignment.classId,studentId:null},payloadHash,payload,nowMs:input.nowMs});
+  const queued=await enqueueDurableJob({uid:input.uid,requestId,idempotencyKey,identity:{schoolId,teacherWorkspaceId:input.uid,classId,studentId:null},payloadHash,payload,nowMs:input.nowMs});
   return {jobId:queued.job.jobId,status:queued.job.status,duplicate:queued.duplicate,payloadHash:queued.job.payloadHash,manifestId,manifestHash:manifestResult.manifest.manifestHash,manifestDuplicate:manifestResult.duplicate,gradingScheduled:false};
 }
