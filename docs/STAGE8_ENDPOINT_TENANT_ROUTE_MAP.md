@@ -190,4 +190,4 @@ Implementasi backend ditambahkan pada branch kerja `work/school-links-tenant-sca
 - Fallback legacy dibatasi pada `workspaces/{actorUid}/assessments` milik guru itu sendiri dan hanya saat dokumen assignment belum tersedia; assignment inactive tidak memperoleh fallback.
 - Snapshot nilai historis dan subkoleksi siswa/tugas tidak dipindahkan, dihapus, atau ditimpa.
 
-Rincian kontrak dan batas tahap ada di `docs/H03_STAGE_C_STUDENT_DETAIL.md`. E2E emulator ditambahkan di `tests/studentDetailTenantE2E.test.ts` dan didaftarkan pada workflow `.github/workflows/validate-school-tenant.yml`. Status kelulusan CI masih menunggu hasil workflow pada commit final.
+Rincian kontrak dan batas tahap ada di `docs/H03_STAGE_C_STUDENT_DETAIL.md`. E2E emulator ditambahkan di `tests/studentDetailTenantE2E.test.ts` dan didaftarkan pada workflow `.github/workflows/validate-school-tenant.yml`. GitHub Actions Validate School Tenant Isolation lulus pada commit `269a86c1684f3631e54a232f82fa8d8f09fbd137` (run #349, `53117607068`), termasuk TypeScript, Student Detail E2E Firestore Emulator, staged load smoke test, dan frontend build.
