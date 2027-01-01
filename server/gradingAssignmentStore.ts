@@ -75,10 +75,55 @@ export async function createGradingAssignment(input: {
   }
   const className = input.className.trim();
   const rosters = await loadAllRosters(input.uid);
-  const roster = rosters.find(item => normalizeClassName(item.className) === normalizeClassName(className));
-  if (!roster || roster.students.length === 0) {
+  const workspaceRoster = rosters.find(item => normalizeClassName(item.className) === normalizeClassName(className));
+  if (!workspaceRoster || workspaceRoster.students.length === 0) {
     throw new GradingAssignmentError('Roster kelas tidak ditemukan atau belum memiliki siswa pada workspace guru.', 409);
   }
+
+  // The school-published roster is the tenant-level identity source. The
+  // teacher workspace roster must match it before it can seed a grading job.
+  const db = getAdminFirestore();
+  const publishedClassSnap = await db.collection(`schools/${input.schoolId}/classes`)
+    .where('normalizedClassKey', '==', normalizeClassName(className))
+    .limit(2)
+    .get();
+  if (publishedClassSnap.size !== 1) {
+    throw new GradingAssignmentError('Kelas belum diterbitkan pada roster kanonis sekolah atau nama kelasnya tidak unik.', 409);
+  }
+  const publishedClass = publishedClassSnap.docs[0];
+  if (publishedClass.get('status') !== 'active' || publishedClass.get('schoolId') !== input.schoolId) {
+    throw new GradingAssignmentError('Kelas pada roster kanonis sekolah tidak aktif atau tidak cocok dengan sekolah.', 403);
+  }
+  const publishedStudentsSnap = await db.collection(`schools/${input.schoolId}/students`)
+    .where('classId', '==', publishedClass.id)
+    .get();
+  const publishedStudents = publishedStudentsSnap.docs
+    .filter(student => student.get('status') === 'active')
+    .map(student => ({
+      no: Number(student.get('rosterNumber') ?? 0),
+      name: String(student.get('displayName') ?? '').trim(),
+    }))
+    .filter(student => Number.isSafeInteger(student.no) && student.no > 0 && student.name.length > 0)
+    .sort((a, b) => a.no - b.no);
+  const workspaceStudents = workspaceRoster.students
+    .map(student => ({ no: Number(student.no), name: String(student.name).trim() }))
+    .sort((a, b) => a.no - b.no);
+  const normalizePersonName = (value: string) => value.normalize('NFKC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('id-ID');
+  const rosterMatches = publishedStudents.length > 0 &&
+    publishedStudents.length === workspaceStudents.length &&
+    publishedStudents.every((student, index) =>
+      student.no === workspaceStudents[index].no &&
+      normalizePersonName(student.name) === normalizePersonName(workspaceStudents[index].name)
+    );
+  if (!rosterMatches) {
+    throw new GradingAssignmentError('Roster workspace guru belum sama dengan roster kanonis sekolah. Sinkronkan dan verifikasi roster sebelum membuat tugas.', 409);
+  }
+  const roster = {
+    className: String(publishedClass.get('className') || workspaceRoster.className),
+    homeroomTeacher: workspaceRoster.homeroomTeacher,
+    students: publishedStudents,
+    templateMeta: workspaceRoster.templateMeta,
+  };
 
   let rubric: unknown = null;
   let rubricId: string | null = null;
