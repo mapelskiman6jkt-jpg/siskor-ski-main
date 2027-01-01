@@ -7,6 +7,8 @@ on:
       - "gas/SISKOR_GAS_FirestoreRest.gs"
       - "gas/SISKOR_GAS_FirestoreTransactions.gs"
       - "gas/SISKOR_GAS_SecureDispatcher.gs"
+      - "gas/SISKOR_GAS_SchoolInvitesActivation.gs"
+      - "scripts/test-gas-school-invites-activation.cjs"
       - "scripts/test-gas-firestore-rest-adapter.cjs"
       - "scripts/test-gas-firestore-transactions.cjs"
       - "scripts/test-gas-secure-dispatcher.cjs"
@@ -57,6 +59,8 @@ jobs:
         run: node scripts/test-gas-secure-dispatcher.cjs
       - name: GAS Firestore tenant authorization tests
         run: node scripts/test-gas-firestore-tenant-modules.cjs
+      - name: GAS school invite and student activation contract tests
+        run: node scripts/test-gas-school-invites-activation.cjs
       - name: Frontend GAS staging safety contract tests
         run: node scripts/test-frontend-gas-safety.cjs
       - name: TypeScript validation
