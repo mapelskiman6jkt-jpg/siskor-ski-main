@@ -26,14 +26,23 @@ async function main() {
   const rosterRef = db.doc(`workspaces/${uid}/rosters/${rosterId}`);
   const rosterStudentRef = rosterRef.collection('students').doc('001_andi');
   const assignmentCollection = db.collection(`workspaces/${uid}/gradingAssignments`);
+  const rubricId = 'rubric_test_1234';
+  const rubricRef = db.doc(`workspaces/${uid}/rubrics/${rubricId}`);
   try {
     await rosterRef.create({ className: 'X-A', studentCount: 1 });
     await rosterStudentRef.create({ no: 1, name: 'Andi' });
+    await rubricRef.create({
+      rubricId, title: 'Rubrik Uji', description: 'Uji integritas snapshot',
+      createdAtWIB: '2027-01-01 00:00:00 WIB', updatedAtWIB: '2027-01-01 00:00:00 WIB',
+      version: 1, criteria: [{ id: 'originality', name: 'Orisinalitas', description: '', weight: 50, scaleMin: 0, scaleMax: 100 },
+        { id: 'theme', name: 'Kesesuaian Tema', description: '', weight: 50, scaleMin: 0, scaleMax: 100 }],
+    });
     const assignment = await createGradingAssignment({
-      uid, schoolId, className: 'X-A', nowMs: 1500,
+      uid, schoolId, className: 'X-A', rubricId, nowMs: 1500,
     });
     assignmentId = assignment.assignmentId;
-    assert.equal(assignment.snapshots.length, 3, 'roster, deadline and assignment snapshots are mandatory');
+    assert.equal(assignment.snapshots.length, 4, 'roster, deadline, rubric and assignment snapshots are mandatory');
+    assert.ok(assignment.snapshots.some(snapshot => snapshot.kind === 'rubric'));
     await intentRef.create(file);
     const first = await enqueueFinalizedUploadForIntake({
       uid, schoolId, assignmentId, requestId, objectKey, nowMs: 3000,
@@ -46,7 +55,7 @@ async function main() {
     const manifest = await getGradingWorkManifest(uid, first.manifestId);
     assert.ok(manifest);
     assert.equal(manifest.assignmentId, assignmentId);
-    assert.equal(manifest.snapshots.length, 3);
+    assert.equal(manifest.snapshots.length, 4);
 
     const replay = await enqueueFinalizedUploadForIntake({
       uid, schoolId, assignmentId, requestId, objectKey, nowMs: 4000,
@@ -85,7 +94,7 @@ async function main() {
 
     console.log('PASS: finalized-only intake, tenant-scoped object ownership, durable queue receipt, idempotent retry, and payload conflict.');
   } finally {
-    await Promise.all([intentRef.delete().catch(() => {}), queueRef.delete().catch(() => {}), requestRef.delete().catch(() => {}), rosterStudentRef.delete().catch(() => {}), rosterRef.delete().catch(() => {})]);
+    await Promise.all([intentRef.delete().catch(() => {}), queueRef.delete().catch(() => {}), requestRef.delete().catch(() => {}), rosterStudentRef.delete().catch(() => {}), rosterRef.delete().catch(() => {}), rubricRef.delete().catch(() => {})]);
     const assignments = await assignmentCollection.get();
     await Promise.all(assignments.docs.map(doc => doc.ref.delete()));
     const manifests = await db.collection(`workspaces/${uid}/gradingWorkManifests`).get();
