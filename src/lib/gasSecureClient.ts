@@ -229,7 +229,7 @@ export function listGasSchoolInvites(): Promise<{ ok: boolean; data: GasSchoolIn
 export function createGasSchoolInvite(input: { role: 'teacher'; expiresInDays: number; maxUses: number }): Promise<{ ok: boolean; data: GasSchoolInviteLink; error?: { code?: string; message?: string } }> {
   return sendGasRequest('school_invite_create', input);
 }
-export function regenerateGasSchoolInvite(inviteId: string): Promise<{ ok: boolean; data: GasSchoolInviteLink }> {
+export function regenerateGasSchoolInvite(inviteId: string): Promise<{ ok: boolean; data: GasSchoolInviteLink; error?: { code?: string; message?: string } }> {
   return sendGasRequest('school_invite_regenerate', { inviteId });
 }
 export function revokeGasSchoolInvite(inviteId: string): Promise<{ ok: boolean; data: { inviteId: string; status: string }; error?: { code?: string; message?: string } }> {
