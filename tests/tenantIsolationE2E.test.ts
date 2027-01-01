@@ -233,8 +233,8 @@ async function testObjectStorageIsolation() {
       uid: UID_A, objectKey: intentA.objectKey,
       expectedSizeBytes: bytesA.length, expectedSha256: hash(bytesA),
     });
-    assert.equal(verifiedA.sizeBytes, bytesA.length);
-    assert.equal(verifiedA.sha256, hash(bytesA));
+    assert.equal(verifiedA.length, bytesA.length);
+    assert.equal(hash(verifiedA), hash(bytesA));
     assert.equal(objects.get(keyPathB)?.toString(), bytesB.toString(), 'A attempts must not overwrite B object.');
     console.log('PASS Object storage: local HTTP mock, tenant-bound upload/download, cross-tenant denial, and path traversal rejection.');
   } finally {
