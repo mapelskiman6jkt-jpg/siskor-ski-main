@@ -90,17 +90,24 @@ export async function loadTenantStudentDetail(
     throw new StudentAssessmentAccessError('Belum ada penugasan guru aktif untuk kelas ini.', 403);
   }
 
-  for (const doc of activeAssignments.docs) {
-    const row = doc.data();
-    if (
-      row.schoolId !== context.schoolId ||
-      row.classId !== classId ||
-      row.role !== 'teacher' ||
-      typeof row.teacherUid !== 'string' ||
-      !row.teacherUid
-    ) continue;
-    const detail = await loadSingleStudentDetail(row.teacherUid, canonicalClassName, studentKey)
-      ?? await loadSingleStudentDetail(row.teacherUid, classId, studentKey);
+  const assignedTeacherUids = activeAssignments.docs
+    .map(doc => doc.data())
+    .filter(row =>
+      row.schoolId === context.schoolId &&
+      row.classId === classId &&
+      row.role === 'teacher' &&
+      typeof row.teacherUid === 'string' &&
+      row.teacherUid.length > 0,
+    )
+    .map(row => String(row.teacherUid));
+
+  if (assignedTeacherUids.length === 0) {
+    throw new StudentAssessmentAccessError('Penugasan guru aktif untuk kelas ini tidak valid.', 403);
+  }
+
+  for (const teacherUid of assignedTeacherUids) {
+    const detail = await loadSingleStudentDetail(teacherUid, canonicalClassName, studentKey)
+      ?? await loadSingleStudentDetail(teacherUid, classId, studentKey);
     if (detail) return detail;
   }
 
