@@ -124,3 +124,25 @@ Pemeriksaan spesifik:
 5. **Private upload-intent / durable queue** — route sudah tenant-gated, tetapi pemanggil frontend yang ditemukan dalam pemeriksaan ini belum menunjukkan pemakaian langsung pada komponen upload utama. Perlu pemeriksaan integrasi dan keputusan migrasi UI; jangan menganggap alur lama otomatis telah beralih.
 
 **Kesimpulan pemetaan:** route sekolah dan roster punya pemanggil UI aktif serta kontrol tenant. Tiga kelompok endpoint Express legacy yang terkonfirmasi masih dipakai frontend adalah Question Bank, Rubrik, dan Student Detail. Belum ada perubahan pada endpoint tersebut dalam tahap pemetaan ini.
+
+
+## H-03 Tahap A — pemeriksaan kompatibilitas Rubrik sebelum migrasi
+
+Pemeriksaan lanjutan pada commit branch kerja setelah H-01 menunjukkan bahwa /api/rubrics/* tidak aman dimigrasikan hanya dengan menambahkan requireTenantContext:
+
+1. **Lokasi data saat ini personal per UID.** server/rubricStore.ts menyimpan rubrik di workspaces/{actorUid}/rubrics/{rubricId}; tidak ada schoolId pada dokumen rubrik saat ini.
+2. **Log audit juga personal per UID.** Pembuatan, perubahan, dan penghapusan menulis ke workspaces/{actorUid}/assessments/global_audit/verificationAuditLogs. Migrasi harus mempertahankan jejak ini dan menambahkan audit sekolah tanpa menghapus log lama.
+3. **Jalur grading bergantung pada penyimpanan personal.** server/customRubricAssignmentRouter.ts memanggil loadSingleRubric(actorUid, rubricId) pada proses penilaian. Mengalihkan hanya route CRUD ke koleksi sekolah dapat membuat proses grading gagal menemukan rubrik.
+4. **Frontend memakai ID rubrik untuk seleksi dan permintaan grading.** src/components/RubricManagerModal.tsx melakukan CRUD melalui /api/rubrics; src/components/RubricSelectorPanel.tsx mengirim rubricId; jalur grading juga perlu menyelesaikan ID tersebut dengan konteks sekolah yang tervalidasi.
+5. **Snapshot penilaian dan ekspor memiliki ketergantungan historis.** server/customRubricExportEnhancer.ts membaca snapshot rubrik dari data penilaian. Snapshot lama harus tetap menjadi sumber historis dan tidak boleh ditulis ulang ketika rubrik master dipindahkan atau dibagikan.
+
+### Rencana migrasi aman Tahap A
+
+- Pertahankan pembacaan rubrik lama pada path workspace UID sebagai kompatibilitas; jangan melakukan migrasi massal atau menghapus dokumen lama.
+- Tambahkan penyimpanan sekolah yang eksplisit pada schools/{schoolId}/rubrics/{rubricId}, dengan schoolId yang hanya berasal dari req.tenantContext hasil membership server-side.
+- Tentukan kebijakan izin CRUD dan kepemilikan rubrik (guru pembuat, guru lain di sekolah yang sama, dan School Admin) sebelum membuka operasi tulis bersama.
+- Perbarui resolver grading agar dapat menemukan rubrik sekolah melalui konteks sekolah terverifikasi, sambil tetap dapat membaca rubrik personal lama yang belum dimigrasikan.
+- Jaga ID rubrik unik lintas scope, version check, audit trail, dan snapshot penilaian lama.
+- Tambahkan E2E: guru sekolah A tidak dapat membaca/mengubah/menghapus rubrik sekolah B; guru sekolah yang sama dapat melakukan operasi yang diizinkan; rubrik legacy personal tetap dapat dibaca dan grading lama tetap berjalan.
+
+**Status Tahap A:** pemetaan ketergantungan dan rancangan kompatibilitas selesai; belum ada perubahan pada route Rubrik, skema data, atau izin CRUD. Ini sengaja ditahan sampai kebijakan kepemilikan/izin rubrik sekolah ditetapkan agar tidak mengubah rubrik pribadi guru menjadi data bersama secara diam-diam.
