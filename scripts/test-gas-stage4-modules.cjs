@@ -26,6 +26,7 @@ const context = {
   },
   sksFirestoreQueryCollection_(path, filters = [], limit = 500) {
     return [...docs.entries()].filter(([key, value]) => key.startsWith(path + '/') &&
+      key.slice(path.length + 1).indexOf('/') < 0 &&
       filters.every(filter => String(value.fields?.[filter.field] ?? '') === String(filter.value)))
       .slice(0, limit)
       .map(([key, value]) => ({ id: key.slice(path.length + 1), fields: clone(value.fields) }));
@@ -141,19 +142,35 @@ test('rubric_delete soft-deletes master and retains its record for historical re
   assert.equal(audits.length, 4);
 });
 
-test('student_detail_get is limited to authorized teachers/admins and resolves class within tenant', () => {
+test('student_detail_get reads assigned teacher workspace hierarchy and rejects student actor', () => {
   docs.set('schools/school-a/classes/class-a', {
     id: 'class-a', fields: { schoolId: 'school-a', classId: 'class-a', className: 'X-A', status: 'active' }
   });
-  docs.set('schools/school-a/assessments/class-a', {
-    id: 'class-a', fields: { schoolId: 'school-a', students: [
-      { no: 1, name: 'Siswa A', score: 90 }
-    ] }
+  docs.set('schools/school-a/classAssignments/class-a_teacher-a', {
+    id: 'class-a_teacher-a', fields: { schoolId: 'school-a', classId: 'class-a', teacherUid: 'teacher-a', role: 'teacher', status: 'active' }
+  });
+  docs.set('workspaces/teacher-a/assessments/X-A', {
+    id: 'X-A', fields: { className: 'X-A', version: 2 }
+  });
+  docs.set('workspaces/teacher-a/assessments/X-A/students/1_Siswa_A', {
+    id: '1_Siswa_A', fields: { no: 1, name: 'Siswa A', score: 90 }
+  });
+  docs.set('workspaces/teacher-a/assessments/X-A/students/1_Siswa_A/submissions/sub-1', {
+    id: 'sub-1', fields: { id: 'sub-1', sourceFileName: 'Infografis.pdf', score: 90 }
+  });
+  docs.set('workspaces/teacher-a/assessments/X-A/students/1_Siswa_A/submissions/sub-1/timestampCandidates/cand-1', {
+    id: 'cand-1', fields: { orderIndex: 0, source: 'document_text', normalizedWib: '2026-09-01T10:00:00+07:00' }
   });
   principal = { uid: 'student-a', schoolId: 'school-a', role: 'student', studentId: 'student-id-a' };
   assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-a', studentKey: '1_Siswa A' })), /FORBIDDEN/);
   principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
-  assert.equal(context.sksStudentDetailGet_(input({ className: 'X-A', studentKey: '1_Siswa A' })).data.student.score, 90);
+  const detail = context.sksStudentDetailGet_(input({ className: 'X-A', studentKey: '1_Siswa A' })).data.student;
+  assert.equal(detail.score, 90);
+  assert.equal(detail.submissions.length, 1);
+  assert.equal(detail.submissions[0].id, 'sub-1');
+  assert.equal(detail.submissions[0].timestampCandidates[0].orderIndex, 0);
+  principal = { uid: 'admin-a', schoolId: 'school-a', role: 'school_admin', studentId: '' };
+  assert.equal(context.sksStudentDetailGet_(input({ classId: 'class-a', studentKey: '1_Siswa A' })).data.student.name, 'Siswa A');
   assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-b', studentKey: '1_Siswa A' })), /NOT_FOUND|FORBIDDEN/);
 });
 
