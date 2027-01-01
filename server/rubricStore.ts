@@ -136,7 +136,7 @@ export async function loadSingleRubricForTenant(context: TenantContext, rubricId
   const legacyOwnerUid = await findLegacyRubricOwner(context, id);
   if (!legacyOwnerUid) throw new ForbiddenError('Rubrik tidak tersedia dalam ruang lingkup sekolah Anda.');
   const legacySnap = await legacyRubricRef(legacyOwnerUid, id).get();
-  return { ...legacySnap.data(), rubricId: id, ownerUid: legacyOwnerUid } as RubricDefinition;
+  return { ...legacySnap.data(), rubricId: id, ownerUid: legacyOwnerUid } as unknown as RubricDefinition;
 }
 
 export async function saveSchoolRubricWithVersionCheck(
