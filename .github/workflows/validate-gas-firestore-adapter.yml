@@ -5,7 +5,9 @@ on:
     branches: ["work/school-links-tenant-scale"]
     paths:
       - "gas/SISKOR_GAS_FirestoreRest.gs"
+      - "gas/SISKOR_GAS_FirestoreTransactions.gs"
       - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "scripts/test-gas-firestore-transactions.cjs"
       - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
@@ -16,6 +18,7 @@ on:
     paths:
       - "gas/**"
       - "scripts/test-gas-firestore-rest-adapter.cjs"
+      - "scripts/test-gas-firestore-transactions.cjs"
       - "scripts/test-gas-firestore-tenant-modules.cjs"
       - "src/lib/gasSecureClient.ts"
       - "src/lib/firebaseClient.ts"
@@ -37,6 +40,8 @@ jobs:
         run: npm install --legacy-peer-deps
       - name: GAS Firestore REST adapter contract tests
         run: node scripts/test-gas-firestore-rest-adapter.cjs
+      - name: GAS Firestore transaction contract tests
+        run: node scripts/test-gas-firestore-transactions.cjs
       - name: GAS Firestore tenant authorization tests
         run: node scripts/test-gas-firestore-tenant-modules.cjs
       - name: TypeScript validation
