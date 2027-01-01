@@ -305,113 +305,169 @@ export function listGasSchoolRosterActivationCandidates(): Promise<{ok:boolean;d
   return sendGasRequest('school_roster_activation_candidates');
 }
 
-/**
- * Tahap 4 secure_v2 contracts.
- * schoolId sengaja tidak tersedia pada argumen frontend: tenant ditentukan
- * oleh GAS dari Firebase ID token + membership terverifikasi.
- */
-export type GasMutationRequest = {
-  /** Wajib unik per operasi logis untuk idempotensi dan audit. */
-  requestId: string;
-};
+import type { RubricDefinition } from '../../shared/rubricTypes.ts';
+import type {
+  ClassAssessment,
+  GradingJobSummary,
+  ManualSubmissionTimestampPatch,
+  StudentGradeRow,
+} from '../../shared/types.ts';
 
-function requireRequestId(input: { requestId: string }): void {
-  if (!String(input?.requestId || '').trim()) {
+function requireRequestId(requestId: string): string {
+  const id = String(requestId || '').trim();
+  if (!id) {
     throw new GasSecureError('REQUEST_ID_REQUIRED', 'requestId idempotensi wajib diisi.');
   }
+  return id;
 }
 
-export type GasRubricRecord = {
-  rubricId: string;
-  name: string;
-  description?: string;
-  criteria: Array<{ criterionId: string; name: string; description?: string; weight: number; [key: string]: unknown }>;
-  visibility?: 'private' | 'school';
-  version?: number;
-  [key: string]: unknown;
-};
-
-export function listGasRubrics<T = GasRubricRecord[]>(): Promise<T> {
-  return sendGasRequest<T>('rubric_list');
-}
-export function getGasRubric<T = GasRubricRecord>(rubricId: string): Promise<T> {
-  return sendGasRequest<T>('rubric_get', { rubricId });
-}
-export function createGasRubric<T = GasRubricRecord>(
-  input: GasMutationRequest & Omit<GasRubricRecord, 'rubricId' | 'version'>
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('rubric_create', input as Record<string, unknown>);
-}
-export function updateGasRubric<T = GasRubricRecord>(
-  input: GasMutationRequest & GasRubricRecord
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('rubric_update', input as Record<string, unknown>);
-}
-export function deleteGasRubric<T = { rubricId: string; deleted: boolean }>(
-  input: GasMutationRequest & { rubricId: string; expectedVersion?: number }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('rubric_delete', input);
+// ---------- RUBRIK (Bound to verified token schoolId on server) ----------
+export function listGasRubrics() {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition[] }>('rubric_list');
 }
 
-export function getGasStudentDetail<T = unknown>(studentId: string): Promise<T> {
-  return sendGasRequest<T>('student_detail_get', { studentId });
-}
-export function recalculateGasStudent<T = unknown>(
-  input: GasMutationRequest & { studentId: string; reason?: string }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('student_recalculate', input);
+export function getGasRubric(rubricId: string) {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition }>('rubric_get', { rubricId });
 }
 
-export type GasSubmissionEvidence = {
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
-  contentBase64?: string;
-  driveFileId?: string;
+export function createGasRubric(rubric: RubricDefinition, requestId: string) {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition }>('rubric_create', {
+    rubric,
+    requestId: requireRequestId(requestId),
+  });
+}
+
+export function updateGasRubric(
+  rubricId: string,
+  rubric: RubricDefinition,
+  expectedVersion: number,
+  requestId: string
+) {
+  return sendGasRequest<{ ok: boolean; data: RubricDefinition }>('rubric_update', {
+    rubricId,
+    rubric,
+    expectedVersion,
+    requestId: requireRequestId(requestId),
+  });
+}
+
+export function deleteGasRubric(rubricId: string, requestId: string) {
+  return sendGasRequest<{ ok: boolean; data: { rubricId: string; deleted: boolean } }>(
+    'rubric_delete',
+    { rubricId, requestId: requireRequestId(requestId) }
+  );
+}
+
+// ---------- DETAIL SISWA & REKAP ----------
+export function getGasStudentDetail(className: string, studentKey: string) {
+  return sendGasRequest<{ ok: boolean; data: { student: StudentGradeRow } }>(
+    'student_detail_get',
+    { className, studentKey }
+  );
+}
+
+export function recalculateGasStudent(input: {
+  className: string;
+  studentName: string;
+  submissionUpdates: ManualSubmissionTimestampPatch[];
+  updatedAsasScore: number | null;
+  verificationReason?: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { student: StudentGradeRow; assessment: ClassAssessment } }>(
+    'student_recalculate',
+    { ...input, requestId: requireRequestId(input.requestId) }
+  );
+}
+
+// ---------- BUKTI & PENGGANTIAN / HAPUS ITEM TUGAS ----------
+export function replaceGasSubmission(input: {
+  className: string;
+  studentNo: number;
+  studentName: string;
+  submissionId: string;
   sourceUrl?: string;
-  [key: string]: unknown;
-};
-export function replaceGasSubmission<T = unknown>(
-  input: GasMutationRequest & { submissionId: string; evidence: GasSubmissionEvidence; note?: string }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('submission_replace', input);
-}
-export function deleteGasSubmission<T = unknown>(
-  input: GasMutationRequest & { submissionId: string; reason?: string }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('submission_delete', input);
-}
-export function assignGasUnmatchedSubmission<T = unknown>(
-  input: GasMutationRequest & { submissionId: string; studentId: string; assignmentId?: string; reason: string }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('submission_assign_unmatched', input);
+  filePayload?: {
+    fileName: string;
+    mimeType: string;
+    base64Data: string;
+    sizeBytes: number;
+  };
+  infographicIndex?: 1 | 2 | 3;
+  requestId: string;
+}) {
+  return sendGasRequest<{
+    ok: boolean;
+    data: {
+      submissionId: string;
+      evidenceVerified: boolean;
+      evidenceRef?: string;
+      job?: GradingJobSummary;
+      student?: StudentGradeRow;
+    };
+  }>('submission_replace', { ...input, requestId: requireRequestId(input.requestId) });
 }
 
-export function enqueueGasGradingJob<T = unknown>(
-  input: GasMutationRequest & { submissionIds: string[]; rubricId?: string; forceRegrade?: boolean }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('grading_job_enqueue', input);
+export function deleteGasSubmission(input: {
+  className: string;
+  studentNo: number;
+  studentName: string;
+  submissionId: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { deleted: boolean; student?: StudentGradeRow } }>(
+    'submission_delete',
+    { ...input, requestId: requireRequestId(input.requestId) }
+  );
 }
-export function getGasGradingJobStatus<T = unknown>(jobId: string): Promise<T> {
-  return sendGasRequest<T>('grading_job_status', { jobId });
+
+export function assignGasUnmatchedSubmission(input: {
+  submissionId: string;
+  targetClass: string;
+  targetStudentName: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { assigned: boolean } }>(
+    'submission_assign_unmatched',
+    { ...input, requestId: requireRequestId(input.requestId) }
+  );
 }
-export function runGasClassAiCommand<T = unknown>(
-  input: GasMutationRequest & { classId: string; command: string; parameters?: Record<string, unknown> }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('class_ai_command', input);
+
+// ---------- ANTREAN PENILAIAN TAHAN LAMA & PERINTAH KELAS ----------
+export function enqueueGasGradingJob(input: {
+  className: string;
+  isSupplemental: boolean;
+  replaceExisting: boolean;
+  rubricId?: string;
+  files: Array<{ fileName: string; mimeType: string; base64Data: string; sizeBytes: number }>;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: GradingJobSummary }>('grading_job_enqueue', {
+    ...input,
+    requestId: requireRequestId(input.requestId),
+  });
 }
-export function deleteGasClass<T = unknown>(
-  input: GasMutationRequest & { classId: string; confirmation: string }
-): Promise<T> {
-  requireRequestId(input);
-  return sendGasRequest<T>('class_delete', input);
+
+export function getGasGradingJobStatus(jobId: string) {
+  return sendGasRequest<{ ok: boolean; data: GradingJobSummary }>('grading_job_status', {
+    jobId,
+  });
+}
+
+export function runGasClassAiCommand(input: {
+  className: string;
+  commandText: string;
+  requestId: string;
+}) {
+  return sendGasRequest<{ ok: boolean; data: { message: string } }>('class_ai_command', {
+    ...input,
+    requestId: requireRequestId(input.requestId),
+  });
+}
+
+export function deleteGasClass(className: string, requestId: string) {
+  return sendGasRequest<{ ok: boolean; data: { deleted: boolean } }>('class_delete', {
+    className,
+    requestId: requireRequestId(requestId),
+  });
 }
