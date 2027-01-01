@@ -77,6 +77,8 @@ import {
   SchoolQuestionBankBadRequestError,
   SchoolQuestionBankConflictError,
   SchoolQuestionBankForbiddenError,
+  SchoolQuestionBankNotFoundError,
+  updateSchoolBankQuestion,
 } from './server/schoolQuestionBankStore.ts';
 import { parseQuestionBankImport } from './server/questionBankImport.ts';
 import {
