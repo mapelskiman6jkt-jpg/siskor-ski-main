@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ensureAnonymousAuth, linkCurrentWorkspaceToGoogle } from './lib/firebaseClient';
 import { apiGetJson, apiPostJson } from './lib/apiClient';
+import { createGasSchoolInvite, getGasSchoolMembershipSelf, listGasSchoolInvites, redeemGasSchoolInvite, regenerateGasSchoolInvite, revokeGasSchoolInvite } from './lib/gasSecureClient';
 import * as XLSX from 'xlsx';
 
 type ApiEnvelope<T> = { ok: boolean; data: T; error?: string };
@@ -81,9 +82,7 @@ export function SchoolJoinPage({ inviteId }: { inviteId: string }) {
     setBusy(true);
     setError('');
     try {
-      const result = await apiPostJson<ApiEnvelope<{ schoolName?: string; role: string; alreadyMember: boolean }>>(
-        '/api/school-tenant/redeem', { inviteId, token }
-      );
+      const result = await redeemGasSchoolInvite(inviteId, token);
       if (!result.ok) throw new Error(result.error || 'Undangan tidak dapat digunakan.');
       setDone(true);
       window.history.replaceState(null, '', window.location.pathname);
@@ -137,8 +136,8 @@ export function SchoolAdminInvitesPage() {
     try {
       await ensureAnonymousAuth();
       const [meResult, inviteResult] = await Promise.all([
-        apiGetJson<ApiEnvelope<SchoolMe>>('/api/school-tenant/me'),
-        apiGetJson<ApiEnvelope<Invite[]>>('/api/school-tenant/invites')
+        getGasSchoolMembershipSelf(),
+        listGasSchoolInvites()
       ]);
       if (!meResult.ok || meResult.data.role !== 'school_admin') throw new Error('Akun ini bukan School Admin aktif.');
       setMe(meResult.data);
@@ -155,9 +154,7 @@ export function SchoolAdminInvitesPage() {
   const createInvite = async () => {
     setWorkingId('create'); setError(''); setNotice(''); setLatestLink(null);
     try {
-      const result = await apiPostJson<ApiEnvelope<InviteLink>>('/api/school-tenant/invites', {
-        role, expiresInDays: days, maxUses
-      });
+      const result = await createGasSchoolInvite({ role: 'teacher', expiresInDays: days, maxUses });
       if (!result.ok) throw new Error(result.error || 'Gagal membuat undangan.');
       setLatestLink(result.data);
       setNotice('Tautan baru berhasil dibuat. Salin dan bagikan tautan ini; token tidak akan ditampilkan lagi setelah halaman ditutup.');
@@ -170,7 +167,7 @@ export function SchoolAdminInvitesPage() {
   const regenerate = async (id: string) => {
     setWorkingId(id); setError(''); setNotice(''); setLatestLink(null);
     try {
-      const result = await apiPostJson<ApiEnvelope<InviteLink>>(`/api/school-tenant/invites/${encodeURIComponent(id)}/regenerate`, {});
+      const result = await regenerateGasSchoolInvite(id);
       if (!result.ok) throw new Error(result.error || 'Gagal membuat ulang tautan.');
       setLatestLink(result.data);
       setNotice('Tautan lama langsung tidak berlaku. Bagikan tautan pengganti yang baru ditampilkan.');
@@ -184,7 +181,7 @@ export function SchoolAdminInvitesPage() {
     if (!window.confirm('Cabut undangan ini? Tautan tidak akan dapat digunakan lagi.')) return;
     setWorkingId(id); setError(''); setNotice('');
     try {
-      const result = await apiPostJson<ApiEnvelope<{ status: string }>>(`/api/school-tenant/invites/${encodeURIComponent(id)}/revoke`, {});
+      const result = await revokeGasSchoolInvite(id);
       if (!result.ok) throw new Error(result.error || 'Gagal mencabut undangan.');
       setNotice('Undangan berhasil dicabut.');
       if (latestLink?.inviteId === id) setLatestLink(null);
