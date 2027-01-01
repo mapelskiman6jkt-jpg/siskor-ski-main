@@ -9,6 +9,10 @@ on:
       - "tests/uploadGuardrails.test.ts"
       - "tests/rubricTenantE2E.test.ts"
       - "tests/questionBankTenantE2E.test.ts"
+      - "tests/studentDetailTenantE2E.test.ts"
+      - "server/studentAssessmentAccess.ts"
+      - "tests/studentDetailTenantE2E.test.ts"
+      - "server/studentAssessmentAccess.ts"
       - "server/schoolQuestionBankStore.ts"
       - "server/rubricStore.ts"
       - "scripts/test-durable-queue-emulator.ts"
@@ -110,6 +114,8 @@ jobs:
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:rubric-tenant-e2e"
       - name: School Question Bank ownership and legacy compatibility E2E (Firestore Emulator)
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:question-bank-tenant-e2e"
+      - name: Student detail class assignment and legacy workspace isolation E2E (Firestore Emulator)
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:student-detail-tenant-e2e"
       - name: Staged Express tenant load smoke test (Firestore Emulator; 25/50/100/200 concurrent users)
         run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:express-tenant-load"
       - name: Private object storage signing and integrity tests
