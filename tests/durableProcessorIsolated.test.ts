@@ -192,7 +192,7 @@ async function main() {
   try {
     const original = Buffer.from('SISKOR isolated processor payload');
     const good = await createJob('good', original);
-    const goodRun = await runDurableWorkerCycle({ uid, maxJobs: 1, workerProcessor });
+    const goodRun = await runDurableWorkerCycle({ uid, maxJobs: 1, processor: workerProcessor });
     assert.equal(goodRun.processed, 1);
     assert.equal((await getDurableJob(uid, good.jobId))?.status, 'completed');
     assert.equal(observedBuffers.at(-1)?.toString(), original.toString());
@@ -202,7 +202,7 @@ async function main() {
     const corruptExpected = Buffer.from('integrity-original');
     const corruptActual = Buffer.from('integrity-tampered');
     const corrupt = await createJob('corrupt', corruptActual, corruptExpected);
-    const corruptRun = await runDurableWorkerCycle({ uid, maxJobs: 1, processor });
+    const corruptRun = await runDurableWorkerCycle({ uid, maxJobs: 1, processor: workerProcessor });
     assert.equal(corruptRun.processed, 1);
     assert.equal((await getDurableJob(uid, corrupt.jobId))?.status, 'needs_review');
     assert.equal((await db.doc(`workspaces/${uid}/durableGradingResults/${corrupt.jobId}`).get()).exists, false);
