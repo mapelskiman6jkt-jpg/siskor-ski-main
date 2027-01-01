@@ -474,7 +474,7 @@ app.get('/api/jobs', async (req, res) => {
 });
 
 // Private object upload is a separate staged path. It does not yet enqueue grading.
-app.post('/api/uploads/intents', async (req, res) => {
+app.post('/api/uploads/intents', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
   try {
     const uid = req.actorUid!;
     const intent = await createPrivateUploadIntentRecord({
@@ -491,7 +491,7 @@ app.post('/api/uploads/intents', async (req, res) => {
   }
 });
 
-app.post('/api/uploads/finalize', async (req, res) => {
+app.post('/api/uploads/finalize', requireTenantContext, requireTenantRole('teacher'), async (req, res) => {
   try {
     const uid = req.actorUid!;
     if (typeof req.body?.objectKey !== 'string') {
