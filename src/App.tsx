@@ -18,13 +18,10 @@ import {
 } from 'lucide-react';
 
 /**
- * SISKOR-SKI — App.tsx (Versi Produksi Utuh, Terhubung ke GAS secure_v2)
- *
- * URL GAS staging:
- * https://script.google.com/macros/s/AKfycbxIEjxo03jcNrBwCU2xaMHaqJzhkUxV0LDI54agC8mgNdIgKIEtS3_VsCpy0jNLcVk2_w/exec
+ * SISKOR-SKI — App.tsx staging workspace.
+ * The GAS endpoint is supplied only through VITE_GAS_WEB_APP_URL.
+ * Never embed or fall back to a production Web App URL here.
  */
-
-export // No production endpoint is embedded. Configure only a dedicated GAS COPY/STAGING Web App.
 const GAS_SECURE_V2_URL = String(import.meta.env.VITE_GAS_WEB_APP_URL || '').trim();
 
 export type SubmissionStatus = 'PENDING' | 'GRADED' | 'BELUM_DINILAI' | 'ERROR';
