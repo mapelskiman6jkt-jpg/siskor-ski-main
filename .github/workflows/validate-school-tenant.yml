@@ -1,6 +1,31 @@
 name: Validate School Tenant Isolation
 
 on:
+  push:
+    branches: ["work/school-links-tenant-scale"]
+    paths:
+      - "server/**"
+      - "scripts/test-durable-queue-emulator.ts"
+      - "scripts/test-school-tenant-isolation.ts"
+      - "scripts/test-tenant-storage-paths.ts"
+      - "scripts/test-tenant-validation.ts"
+      - "scripts/test-student-identity-candidate.ts"
+      - "scripts/test-student-activation-guards.ts"
+      - "scripts/test-student-activation-emulator.ts"
+      - "server/durableQueueStore.ts"
+      - "server/gradingWorkManifestStore.ts"
+      - "server/objectStorage.ts"
+      - "scripts/test-object-storage.ts"
+      - "scripts/test-grading-work-manifest-emulator.ts"
+      - "server/privateUploadIntentStore.ts"
+      - "scripts/test-private-upload-intent-emulator.ts"
+      - "scripts/test-upload-intake-queue-emulator.ts"
+      - "scripts/test-class-write-lock.ts"
+      - "server/uploadIntakeQueue.ts"
+      - "firebase.json"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/validate-school-tenant.yml"
   pull_request:
     branches: ["main"]
     paths:
@@ -57,17 +82,17 @@ jobs:
       - name: Student activation code and expiry guard tests
         run: npm run test:student-activation-guards
       - name: Student activation Firestore transaction integration tests
-        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:student-activation-emulator"
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:student-activation-emulator"
       - name: Durable queue Firestore Emulator integration tests
-        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:durable-queue-emulator"
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:durable-queue-emulator"
       - name: Grading work manifest Firestore Emulator integration tests
-        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:grading-work-manifest-emulator"
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:grading-work-manifest-emulator"
       - name: Private object storage signing and integrity tests
         run: npm run test:object-storage
       - name: Private upload intent Firestore Emulator integration tests
-        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:private-upload-intent-emulator"
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:private-upload-intent-emulator"
       - name: Finalized upload durable intake queue Firestore Emulator integration tests
-        run: npx --yes firebase-tools@15 emulators:exec --project siskor-ski --only firestore "npm run test:upload-intake-queue-emulator"
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-siskor-ski --only firestore "npm run test:upload-intake-queue-emulator"
       - name: Verified human identity unit tests
         run: npm run test:verified-human-identity
       - name: School roster read-only preview unit tests
