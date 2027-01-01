@@ -17,7 +17,7 @@ export type GasSecureAction =
   | 'school_roster_import_list'
   | 'school_roster_import_get'
   | 'school_roster_import_correct'
-  | 'school_roster_import_decide'\n  | 'school_roster_import_publish'
+  | 'school_roster_import_decide'\n  | 'school_roster_import_publish'\n  | 'school_roster_activation_candidates'
   | 'tenant_tasks_submissions'
   | 'grade_update'
   | 'isolation_test_write'
@@ -281,4 +281,9 @@ export function decideGasSchoolRosterImport(importId:string,decision:'approved'|
 
 export function publishGasSchoolRosterImport(importId:string): Promise<{ok:boolean;data:{importId:string;status:string;alreadyPublished:boolean;classCount:number;studentCount:number};error?:{code?:string;message?:string}}> {
   return sendGasRequest('school_roster_import_publish',{importId});
+}
+
+export type GasRosterActivationCandidate = {studentId:string;displayName:string;className:string;activationStatus:string;identityStatus:string};
+export function listGasSchoolRosterActivationCandidates(): Promise<{ok:boolean;data:GasRosterActivationCandidate[];error?:{code?:string;message?:string}}> {
+  return sendGasRequest('school_roster_activation_candidates');
 }
