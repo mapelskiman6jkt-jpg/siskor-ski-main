@@ -171,7 +171,7 @@ export async function loadRubricForGrading(actorUid: string, rubricId: string): 
     const schoolSnap = await schoolRubrics(context).doc(id).get();
     if (schoolSnap.exists) {
       const data = schoolSnap.data() || {};
-      if (data.ownerUid !== actorUid && data.visibility !== 'school') {
+      if (context.role !== 'school_admin' && data.ownerUid !== actorUid && data.visibility !== 'school') {
         throw new ForbiddenError('Rubrik sekolah ini tidak dibagikan kepada guru tersebut.');
       }
       return { ...data, rubricId: id } as RubricDefinition;
