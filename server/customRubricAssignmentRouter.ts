@@ -40,7 +40,7 @@ import {
 } from './parsers.ts';
 import { gradeSubmissionWithCustomRubric } from './customRubricGrader.ts';
 import { AllKeysExhaustedError } from './geminiKeyManager.ts';
-import { loadSingleRubric, validateRubricInput } from './rubricStore.ts';
+import { loadRubricForGrading, validateRubricInput } from './rubricStore.ts';
 import type { BatchProgressInfo } from './assessmentEngine.ts';
 
 function toDataUrl(buf: Buffer, mime: string): string | undefined {
@@ -137,7 +137,7 @@ export async function processSubmissionWithOptionalCustomRubric(params: {
     return await params.defaultFallbackGradeFn();
   }
 
-  const rawRubric = await loadSingleRubric(params.actorUid, params.rubricId);
+  const rawRubric = await loadRubricForGrading(params.actorUid, params.rubricId);
   const validatedRubric = validateRubricInput(rawRubric);
   const snapshot = buildSnapshot(validatedRubric);
   const gradedAt = formatNowWIB();
@@ -211,7 +211,7 @@ export async function processAssignmentsWithCustomRubric(params: {
   unmatchedSubmissions: SubmissionItem[];
 }> {
   // 1. Load & validate authoritative rubric strictly from verified actorUid workspace
-  const rawRubric = await loadSingleRubric(params.actorUid, params.rubricId);
+  const rawRubric = await loadRubricForGrading(params.actorUid, params.rubricId);
   const validatedRubric = validateRubricInput(rawRubric);
   const rubricSnapshot = buildSnapshot(validatedRubric);
 
