@@ -175,7 +175,7 @@ export async function downloadVerifiedPrivateObject(input: {
   assertPrivateObjectKey(input.uid, input.objectKey);
   if (!Number.isSafeInteger(input.expectedSizeBytes) || input.expectedSizeBytes < 1 || input.expectedSizeBytes > MAX_OBJECT_BYTES || !SHA256.test(input.expectedSha256)) throw new ObjectStorageError('Metadata unduhan file tidak valid.');
   const response = await fetch(presign('GET', input.objectKey, 300, input.now), { signal: AbortSignal.timeout(60_000) });
-  if (!response.ok) throw new ObjectStorageError('File tidak dapat diunduh dari penyimpanan privat.', 409);
+  if (!response.ok) throw new ObjectStorageError('File tidak dapat diunduh dari penyimpanan privat.', response.status >= 500 ? 503 : 409);
   const declaredLength = Number(response.headers.get('content-length') || 0);
   if (declaredLength && declaredLength !== input.expectedSizeBytes) { await response.body?.cancel(); throw new ObjectStorageError('Ukuran file yang diunduh tidak cocok dengan manifest.', 409); }
   if (!response.body) throw new ObjectStorageError('Penyimpanan tidak mengembalikan isi file.', 502);
