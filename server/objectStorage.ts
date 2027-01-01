@@ -167,6 +167,32 @@ export async function verifyPrivateObject(input: {
   return { sizeBytes: totalBytes, sha256: actualHash };
 }
 
+/** Downloads a private object into a bounded Buffer and verifies the actual bytes. */
+export async function downloadVerifiedPrivateObject(input: {
+  uid: string; objectKey: string; expectedSizeBytes: number; expectedSha256: string; now?: Date;
+}): Promise<Buffer> {
+  assertPrivateObjectKey(input.uid, input.objectKey);
+  if (!Number.isSafeInteger(input.expectedSizeBytes) || input.expectedSizeBytes < 1 || input.expectedSizeBytes > MAX_OBJECT_BYTES || !SHA256.test(input.expectedSha256)) throw new ObjectStorageError('Metadata unduhan file tidak valid.');
+  const response = await fetch(presign('GET', input.objectKey, 300, input.now), { signal: AbortSignal.timeout(60_000) });
+  if (!response.ok) throw new ObjectStorageError('File tidak dapat diunduh dari penyimpanan privat.', 409);
+  const declaredLength = Number(response.headers.get('content-length') || 0);
+  if (declaredLength && declaredLength !== input.expectedSizeBytes) { await response.body?.cancel(); throw new ObjectStorageError('Ukuran file yang diunduh tidak cocok dengan manifest.', 409); }
+  if (!response.body) throw new ObjectStorageError('Penyimpanan tidak mengembalikan isi file.', 502);
+  const reader = response.body.getReader(), chunks: Buffer[] = [], digest = crypto.createHash('sha256');
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      totalBytes += part.value.byteLength;
+      if (totalBytes > MAX_OBJECT_BYTES || totalBytes > input.expectedSizeBytes) { await reader.cancel(); throw new ObjectStorageError('File yang diunduh melewati batas ukuran atau metadata.', 413); }
+      const chunk = Buffer.from(part.value); chunks.push(chunk); digest.update(chunk);
+    }
+  } finally { reader.releaseLock(); }
+  if (totalBytes !== input.expectedSizeBytes) throw new ObjectStorageError('Ukuran file yang diunduh tidak cocok dengan manifest.', 409);
+  if (digest.digest('hex') !== input.expectedSha256.toLowerCase()) throw new ObjectStorageError('Hash file yang diunduh tidak cocok dengan manifest.', 409);
+  return Buffer.concat(chunks, totalBytes);
+}
 export function createPrivateObjectDownloadUrl(input: { uid: string; objectKey: string }): string {
   assertPrivateObjectKey(input.uid, input.objectKey);
   return presign('GET', input.objectKey, 300);
