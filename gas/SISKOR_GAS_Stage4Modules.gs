@@ -416,14 +416,13 @@ function sksRubricDelete_(input) {
 }
 
 /**
- * 3. student_detail_get (school_admin, teacher, student)
+ * 3. student_detail_get (school_admin, teacher)
  * - Enforces tenant schoolId from verified token.
- * - Enforces class access via sksFirestoreRequireClassAccess_.
- * - For students: enforces strict ownership (actorUid / student.uid === principal.uid).
+ * - Requires canonical classId and active class/teacher assignment access.
  */
 function sksStudentDetailGet_(input) {
-  var principal = requireVerifiedMember_(input, ['school_admin', 'teacher', 'student']);
-  var classId = sksStage4AssertSafeId_(input && (input.classId || input.className), 'className');
+  var principal = requireVerifiedMember_(input, ['school_admin', 'teacher']);
+  var classId = sksStage4AssertSafeId_(input && input.classId, 'classId');
   var studentKey = String((input && input.studentKey) || '').trim();
   if (!studentKey || studentKey.length > 200) {
     throw new Error('BAD_REQUEST: studentKey wajib diisi.');
