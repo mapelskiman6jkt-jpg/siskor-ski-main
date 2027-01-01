@@ -16,8 +16,7 @@ async function main() {
   const objectKey = `workspaces/${uid}/incoming/${objectId}`;
   const intentRef = db.doc(`workspaces/${uid}/uploadIntents/${objectId}`);
   const queueRef = db.doc(`workspaces/${uid}/durableGradingQueue/${requestId}`);
-  const receiptId = crypto.createHash('sha256').update('idemp_' + crypto.createHash('sha256').update(`${uid}:${schoolId}:${assignmentId}:${requestId}`).digest('hex').slice(0, 24)).digest('hex');
-  const requestRef = db.doc(`workspaces/${uid}/durableQueueRequests/${receiptId}`);
+
   const file = {
     uid, objectKey, originalName: 'tugas-infografis.pdf',
     contentType: 'application/pdf', sizeBytes: 4096, sha256: 'a'.repeat(64),
@@ -105,7 +104,8 @@ async function main() {
 
     console.log('PASS: finalized-only intake, tenant-scoped object ownership, durable queue receipt, idempotent retry, and payload conflict.');
   } finally {
-    await Promise.all([intentRef.delete().catch(() => {}), queueRef.delete().catch(() => {}), requestRef.delete().catch(() => {}), rosterStudentRef.delete().catch(() => {}), rosterRef.delete().catch(() => {}), rubricRef.delete().catch(() => {}), publishedClassRef.delete().catch(() => {}), publishedStudentRef.delete().catch(() => {})]);
+    const receipts = await db.collection(`workspaces/${uid}/durableQueueRequests`).get();
+    await Promise.all([intentRef.delete().catch(() => {}), queueRef.delete().catch(() => {}), ...receipts.docs.map(doc => doc.ref.delete().catch(() => {})), rosterStudentRef.delete().catch(() => {}), rosterRef.delete().catch(() => {}), rubricRef.delete().catch(() => {}), publishedClassRef.delete().catch(() => {}), publishedStudentRef.delete().catch(() => {})]);
     const assignments = await assignmentCollection.get();
     await Promise.all(assignments.docs.map(doc => doc.ref.delete()));
     const manifests = await db.collection(`workspaces/${uid}/gradingWorkManifests`).get();
