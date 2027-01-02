@@ -11,9 +11,9 @@ export default function StudentDetailPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [className, setClassName] = useState('');
-  const [studentNo, setStudentNo] = useState('1');
-  const [studentName, setStudentName] = useState('');
+  const [className, setClassName] = useState(() => new URLSearchParams(window.location.search).get('className') || '');
+  const [studentNo, setStudentNo] = useState(() => new URLSearchParams(window.location.search).get('no') || '1');
+  const [studentName, setStudentName] = useState(() => new URLSearchParams(window.location.search).get('name') || '');
   const [student, setStudent] = useState<StudentGradeRow | null>(null);
 
   React.useEffect(() => {
