@@ -45,6 +45,7 @@ interface ClassGradebookViewProps {
     studentName: string,
     submissionUpdates: ManualSubmissionTimestampPatch[],
     updatedAsasScore: number | null,
+    expectedVersion: number,
     verificationReason?: string
   ) => Promise<void>;
   onReplaceSingleSubmission: (
@@ -808,12 +809,14 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
       {liveSelectedStudent && (
         <StudentDetailDrawer
           className={current.className}
+          expectedVersion={Number(current.version) || 1}
           student={liveSelectedStudent}
           onClose={() => setSelectedStudent(null)}
           onSaveStudentUpdates={(
             studentName,
             submissionUpdates,
             updatedAsasScore,
+            expectedVersion,
             verificationReason
           ) =>
             onRecalculateStudent(
@@ -821,6 +824,7 @@ export const ClassGradebookView: React.FC<ClassGradebookViewProps> = ({
               studentName,
               submissionUpdates,
               updatedAsasScore,
+              expectedVersion,
               verificationReason
             )
           }
