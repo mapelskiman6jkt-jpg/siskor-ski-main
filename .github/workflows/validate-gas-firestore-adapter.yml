@@ -2,7 +2,7 @@ name: Validate GAS Firestore REST adapter
 
 on:
   push:
-    branches: ["work/school-links-tenant-scale"]
+    branches: ["work/school-links-tenant-scale", "work/stage4b-student-detail-access-hardening"]
     paths:
       - "gas/SISKOR_GAS_FirestoreRest.gs"
       - "gas/SISKOR_GAS_FirestoreTransactions.gs"
