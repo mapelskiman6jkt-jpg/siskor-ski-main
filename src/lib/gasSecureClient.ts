@@ -359,8 +359,8 @@ export function deleteGasRubric(rubricId: string, requestId: string) {
 }
 
 // ---------- DETAIL SISWA & REKAP ----------
-export function getGasStudentDetail(className: string, studentKey: string) {
-  return sendGasRequest<{ ok: boolean; data: { student: StudentGradeRow } }>(
+export function getGasStudentDetail(className: string, studentKey: string): Promise<{ ok: boolean; data: { student: StudentGradeRow }; error?: { code?: string; message?: string } }> {
+  return sendGasRequest(
     'student_detail_get',
     { className, studentKey }
   );
