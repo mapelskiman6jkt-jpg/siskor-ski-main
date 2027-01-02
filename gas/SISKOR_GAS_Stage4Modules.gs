@@ -518,21 +518,20 @@ function sksStudentDetailGet_(input) {
   var assignmentId = classId + '_' + principal.uid;
   if (principal.role === 'teacher') {
     var assignment = sksFirestoreGetDocument_(assignmentsPath + '/' + assignmentId);
-    if (assignment) {
-      var row = assignment.fields || {};
-      if (String(row.schoolId || '') !== principal.schoolId ||
-          String(row.classId || '') !== classId ||
-          String(row.teacherUid || '') !== principal.uid ||
-          String(row.role || '') !== 'teacher' ||
-          String(row.status || '').toLowerCase() !== 'active') {
-        throw new Error('FORBIDDEN: Penugasan guru tidak aktif atau tidak valid.');
-      }
+    var row = assignment ? (assignment.fields || {}) : {};
+    // Fail closed: legacy workspace ownership alone is not class authorization.
+    // A teacher must have an active, tenant-matching assignment for this class.
+    if (!assignment ||
+        String(row.schoolId || '') !== principal.schoolId ||
+        String(row.classId || '') !== classId ||
+        String(row.teacherUid || '') !== principal.uid ||
+        String(row.role || '') !== 'teacher' ||
+        String(row.status || '').toLowerCase() !== 'active') {
+      throw new Error('FORBIDDEN: Guru tidak memiliki penugasan aktif pada kelas ini.');
     }
-    // Transitional compatibility: if no assignment exists, only the teacher's
-    // own legacy workspace may be read, and only when its class assessment exists.
     var ownDetail = sksStage4LoadWorkspaceStudentDetail_(principal.uid, className, studentKey) ||
       sksStage4LoadWorkspaceStudentDetail_(principal.uid, classId, studentKey);
-    if (!ownDetail) throw new Error('NOT_FOUND: Rincian siswa tidak ditemukan pada workspace guru ini.');
+    if (!ownDetail) throw new Error('NOT_FOUND: Rincian siswa tidak ditemukan pada workspace guru yang ditugaskan.');
     return { ok: true, data: { student: ownDetail } };
   }
 
