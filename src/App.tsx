@@ -517,6 +517,13 @@ export default function App() {
             Pengumpulan ({submissions.length})
           </button>
           <a
+            href={`${import.meta.env.BASE_URL}secure-gradebook.html`}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 transition hover:bg-emerald-100"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Gradebook Aman
+          </a>
+          <a
             href={`${import.meta.env.BASE_URL}student-detail.html`}
             className="inline-flex items-center gap-2 rounded-xl bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 transition hover:bg-teal-100"
           >
