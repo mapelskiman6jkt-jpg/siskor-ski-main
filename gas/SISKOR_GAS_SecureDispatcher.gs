@@ -101,6 +101,7 @@ function sksHandleSecureAction_(action, input) {
 
     // --- Stage 4B: Student Detail (class access + actorUid ownership) ---
     if (action === 'student_detail_get') return sksStudentDetailGet_(input || {});
+    if (action === 'class_gradebook_get') return sksStudentClassGradebookGet_(input || {});
 
     throw new Error('ACTION_NOT_MIGRATED: Aksi belum tersedia pada dispatcher GAS aman.');
   } catch (err) {
