@@ -656,9 +656,47 @@ function sksStudentClassGradebookGet_(input) {
     });
   }
   if (!teacherUids.length) throw new Error('FORBIDDEN: Tidak ada penugasan guru aktif untuk kelas ini.');
+
+  // Aggregate every active teacher workspace for School Admin. A class may have
+  // multiple teachers with distinct student rows; returning the first workspace
+  // would silently hide the remaining students.
+  var merged = {};
+  var seen = {};
+  var foundWorkspace = false;
+  var sourceDocs = [];
+  var maxVersion = 1;
+  var latestUpdatedAt = '';
   for (var i = 0; i < teacherUids.length; i++) {
     var gradebook = sksStage4LoadWorkspaceClassGradebook_(teacherUids[i], className, classId);
-    if (gradebook) return { ok: true, data: gradebook };
+    if (!gradebook) continue;
+    foundWorkspace = true;
+    maxVersion = Math.max(maxVersion, Number(gradebook.version) || 1);
+    if (String(gradebook.updatedAtWIB || '') > latestUpdatedAt) latestUpdatedAt = String(gradebook.updatedAtWIB || '');
+    (gradebook.sourceDocs || []).forEach(function(source) {
+      var key = String((source && (source.id || source.name || source.url)) || JSON.stringify(source));
+      if (!seen['src:' + key]) { seen['src:' + key] = true; sourceDocs.push(source); }
+    });
+    (gradebook.students || []).forEach(function(student) {
+      var no = Number(student.no) || 0;
+      var name = String(student.name || '').trim();
+      if (!no || !name) return;
+      var key = String(no);
+      if (merged[key] && String(merged[key].name || '').trim().toLowerCase() !== name.toLowerCase()) {
+        throw new Error('CONFLICT: Nomor siswa yang sama memiliki nama berbeda pada workspace guru kelas ini.');
+      }
+      if (!merged[key]) merged[key] = student;
+    });
   }
-  throw new Error('NOT_FOUND: Data Gradebook kelas belum tersedia pada workspace guru yang ditugaskan.');
+  if (!foundWorkspace) throw new Error('NOT_FOUND: Data Gradebook kelas belum tersedia pada workspace guru yang ditugaskan.');
+  var mergedStudents = Object.keys(merged).map(function(key) { return merged[key]; });
+  if (mergedStudents.length > 500) throw new Error('PAYLOAD_TOO_LARGE: Kelas melebihi batas 500 siswa per permintaan.');
+  mergedStudents.sort(function(a, b) { return Number(a.no) - Number(b.no) || String(a.name).localeCompare(String(b.name)); });
+  return { ok: true, data: {
+    className: className,
+    homeroomTeacher: String((classDoc.fields || {}).homeroomTeacher || ''),
+    updatedAtWIB: latestUpdatedAt,
+    version: maxVersion,
+    sourceDocs: sourceDocs,
+    students: mergedStudents
+  } };
 }
