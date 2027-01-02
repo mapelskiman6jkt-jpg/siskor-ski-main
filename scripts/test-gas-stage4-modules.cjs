@@ -184,4 +184,37 @@ test('student_detail_get reads assigned teacher workspace hierarchy and rejects 
   assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-b', studentKey: '1_Siswa A' })), /NOT_FOUND|FORBIDDEN/);
 });
 
+
+test('class_gradebook_get returns only assigned class rows and rejects unassigned/cross-tenant access', () => {
+  docs.set('schools/school-a/classes/class-a', {
+    id: 'class-a', fields: { schoolId: 'school-a', classId: 'class-a', className: 'X-A', status: 'active' }
+  });
+  docs.set('schools/school-a/classAssignments/class-a_teacher-a', {
+    id: 'class-a_teacher-a', fields: { schoolId: 'school-a', classId: 'class-a', teacherUid: 'teacher-a', role: 'teacher', status: 'active' }
+  });
+  docs.set('workspaces/teacher-a/assessments/X-A', {
+    id: 'X-A', fields: { className: 'X-A', version: 4, updatedAtWIB: '2026-12-01T08:00:00+07:00' }
+  });
+  docs.set('workspaces/teacher-a/assessments/X-A/students/2_Siswa_B', {
+    id: '2_Siswa_B', fields: { no: 2, name: 'Siswa B', inf1Score: 92, asasScore: 88 }
+  });
+  docs.set('workspaces/teacher-a/assessments/X-A/students/1_Siswa_A', {
+    id: '1_Siswa_A', fields: { no: 1, name: 'Siswa A', inf1Score: 90, asasScore: 86 }
+  });
+  principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
+  const result = context.sksStudentClassGradebookGet_(input({ classId: 'class-a' }));
+  assert.equal(result.ok, true);
+  assert.equal(result.data.students.length, 2);
+  assert.equal(result.data.students[0].name, 'Siswa A');
+  assert.equal(result.data.students[0].inf1Score, 90);
+  assert.equal(result.data.students[0].submissions.length, 0);
+  principal = { uid: 'teacher-b', schoolId: 'school-a', role: 'teacher', studentId: '' };
+  assert.throws(() => context.sksStudentClassGradebookGet_(input({ classId: 'class-a' })), /FORBIDDEN/);
+  principal = { uid: 'admin-a', schoolId: 'school-a', role: 'school_admin', studentId: '' };
+  assert.equal(context.sksStudentClassGradebookGet_(input({ classId: 'class-a' })).data.students.length, 2);
+  principal = { uid: 'teacher-b', schoolId: 'school-b', role: 'teacher', studentId: '' };
+  assert.throws(() => context.sksStudentClassGradebookGet_(input({ classId: 'class-a' })), /NOT_FOUND|FORBIDDEN/);
+  principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
+});
+
 if (process.exitCode) process.exit(process.exitCode);
