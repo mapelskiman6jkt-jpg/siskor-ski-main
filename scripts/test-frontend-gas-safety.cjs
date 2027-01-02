@@ -23,5 +23,7 @@ assert.match(studentDetailPage, /studentNo/);
 assert.doesNotMatch(studentDetailPage, /localStorage|idToken\s*[:=]|role\s*:\s*['"]teacher['"]/);
 assert.match(viteConfig, /studentDetail:\s*path\.resolve\(__dirname, 'student-detail\.html'\)/);
 assert.match(studentDetailHtml, /src\/student-detail-main\.tsx/);
+assert.match(source, /student-detail\.html/);
+assert.match(source, /Detail Siswa Aman/);
 
 console.log('Frontend GAS staging safety contract tests passed');
