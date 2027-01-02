@@ -516,6 +516,13 @@ export default function App() {
             <Users className="h-4 w-4" />
             Pengumpulan ({submissions.length})
           </button>
+          <a
+            href={`${import.meta.env.BASE_URL}student-detail.html`}
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 transition hover:bg-teal-100"
+          >
+            <Users className="h-4 w-4" />
+            Detail Siswa Aman
+          </a>
           <button
             onClick={() => setActiveTab('settings')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
