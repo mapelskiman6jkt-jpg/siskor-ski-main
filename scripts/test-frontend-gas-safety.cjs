@@ -10,4 +10,18 @@ assert.doesNotMatch(source, /action:\s*'secure_v2',\s*operation\s*,/);
 assert.match(source, /secureAction:\s*'ping'/);
 assert.match(source, /method:\s*'POST'/);
 
+
+const studentDetailPage = fs.readFileSync('src/StudentDetailPage.tsx', 'utf8');
+const viteConfig = fs.readFileSync('vite.config.ts', 'utf8');
+const studentDetailHtml = fs.readFileSync('student-detail.html', 'utf8');
+
+assert.match(studentDetailPage, /linkCurrentWorkspaceToGoogle/);
+assert.match(studentDetailPage, /getGasSchoolMembershipSelf/);
+assert.match(studentDetailPage, /getGasStudentDetail/);
+assert.match(studentDetailPage, /result\.data\.role !== 'teacher'/);
+assert.match(studentDetailPage, /studentNo/);
+assert.doesNotMatch(studentDetailPage, /localStorage|idToken\s*[:=]|role\s*:\s*['"]teacher['"]/);
+assert.match(viteConfig, /studentDetail:\s*path\.resolve\(__dirname, 'student-detail\.html'\)/);
+assert.match(studentDetailHtml, /src\/student-detail-main\.tsx/);
+
 console.log('Frontend GAS staging safety contract tests passed');
