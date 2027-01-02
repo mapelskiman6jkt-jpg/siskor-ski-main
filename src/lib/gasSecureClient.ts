@@ -376,6 +376,9 @@ export function recalculateGasStudent(input: {
   verificationReason?: string;
   requestId: string;
 }) {
+  if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) {
+    throw new Error('Versi data kelas tidak valid. Muat ulang Gradebook sebelum menyimpan.');
+  }
   return sendGasRequest<{ ok: boolean; data: { student: StudentGradeRow; assessment: ClassAssessment } }>(
     'student_recalculate',
     { ...input, requestId: requireRequestId(input.requestId) }
