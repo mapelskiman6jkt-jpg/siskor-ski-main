@@ -372,6 +372,7 @@ export function recalculateGasStudent(input: {
   studentName: string;
   submissionUpdates: ManualSubmissionTimestampPatch[];
   updatedAsasScore: number | null;
+  expectedVersion: number;
   verificationReason?: string;
   requestId: string;
 }) {
