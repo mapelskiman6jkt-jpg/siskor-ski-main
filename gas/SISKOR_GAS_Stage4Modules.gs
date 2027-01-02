@@ -700,3 +700,141 @@ function sksStudentClassGradebookGet_(input) {
     students: mergedStudents
   } };
 }
+
+
+/**
+ * Shared secure mutation preflight for student/submission operations.
+ *
+ * The caller must either commit or roll back the returned transaction. All
+ * authorization inputs are resolved from the verified membership and active
+ * class assignment; workspaceUid is never accepted from the browser.
+ */
+function sksStage4BeginAuthorizedMutation_(input) {
+  var principal = requireVerifiedMember_(input, ['school_admin', 'teacher']);
+  var requestedClass = input && (input.classId || input.className);
+  var classId = sksStage4ResolveClassId_(principal, requestedClass);
+  var requestId = String(input && input.requestId || '').trim();
+  if (!/^[A-Za-z0-9_-]{8,120}$/.test(requestId)) {
+    throw new Error('BAD_REQUEST: requestId wajib berupa ID unik 8–120 karakter.');
+  }
+  var expectedVersion = Number(input && input.expectedVersion);
+  if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
+    throw new Error('BAD_REQUEST: expectedVersion wajib berupa bilangan bulat positif.');
+  }
+
+  var tenantClassPath = 'schools/' + principal.schoolId + '/classes/' + classId;
+  var tenantClass = sksFirestoreGetDocument_(tenantClassPath);
+  if (!tenantClass || String((tenantClass.fields || {}).status || '').toLowerCase() !== 'active') {
+    throw new Error('NOT_FOUND: Kelas aktif tidak ditemukan.');
+  }
+  var className = String((tenantClass.fields || {}).className || classId);
+  var assignmentsPath = 'schools/' + principal.schoolId + '/classAssignments';
+  var teacherUids = [];
+
+  if (principal.role === 'teacher') {
+    var ownPath = assignmentsPath + '/' + classId + '_' + principal.uid;
+    var ownDoc = sksFirestoreGetDocument_(ownPath);
+    var own = ownDoc ? (ownDoc.fields || {}) : {};
+    if (!ownDoc ||
+        String(own.schoolId || '') !== principal.schoolId ||
+        String(own.classId || '') !== classId ||
+        String(own.teacherUid || '') !== principal.uid ||
+        String(own.role || '') !== 'teacher' ||
+        String(own.status || '').toLowerCase() !== 'active') {
+      throw new Error('FORBIDDEN: Guru tidak memiliki penugasan aktif pada kelas ini.');
+    }
+    teacherUids.push(principal.uid);
+  } else {
+    var assignmentDocs = sksFirestoreQueryCollection_(assignmentsPath, [
+      { field: 'classId', op: 'EQUAL', value: classId },
+      { field: 'status', op: 'EQUAL', value: 'active' }
+    ], 500);
+    assignmentDocs.forEach(function(doc) {
+      var row = doc.fields || {};
+      var uid = String(row.teacherUid || '');
+      if (String(row.schoolId || '') === principal.schoolId &&
+          String(row.classId || '') === classId &&
+          String(row.role || '') === 'teacher' &&
+          String(row.status || '').toLowerCase() === 'active' &&
+          /^[A-Za-z0-9_-]{1,150}$/.test(uid) &&
+          teacherUids.indexOf(uid) < 0) teacherUids.push(uid);
+    });
+  }
+  if (!teacherUids.length) {
+    throw new Error('FORBIDDEN: Tidak ada penugasan guru aktif untuk kelas ini.');
+  }
+
+  var candidates = [];
+  teacherUids.forEach(function(uid) {
+    var base = 'workspaces/' + uid + '/assessments/';
+    var safeName = className.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+    var directPaths = [base + classId, base + safeName];
+    var found = null;
+    for (var i = 0; i < directPaths.length; i++) {
+      var direct = sksFirestoreGetDocument_(directPaths[i]);
+      if (direct) { found = { uid: uid, path: directPaths[i], doc: direct }; break; }
+    }
+    if (!found) {
+      var rows = sksFirestoreQueryCollection_('workspaces/' + uid + '/assessments', [], 500);
+      var matches = rows.filter(function(row) {
+        return String((row.fields || {}).className || '').toLowerCase() === className.toLowerCase();
+      });
+      if (matches.length > 1) throw new Error('CONFLICT: Data kelas pada workspace guru tidak unik.');
+      if (matches.length === 1) {
+        found = { uid: uid, path: base + matches[0].id, doc: matches[0] };
+      }
+    }
+    if (found) candidates.push(found);
+  });
+
+  if (candidates.length !== 1) {
+    if (candidates.length > 1) {
+      throw new Error('CONFLICT: Kelas memiliki lebih dari satu workspace guru aktif; mutasi ditolak demi mencegah perubahan data ganda.');
+    }
+    throw new Error('NOT_FOUND: Data kelas tidak ditemukan pada workspace guru yang ditugaskan.');
+  }
+
+  var selected = candidates[0];
+  var tx = sksFirestoreBeginTransaction_();
+  try {
+    var currentClass = sksFirestoreGetDocumentInTransaction_(tx, selected.path);
+    if (!currentClass) throw new Error('NOT_FOUND: Data kelas tidak ditemukan.');
+    var currentVersion = Number((currentClass.fields || {}).version) || 1;
+    if (currentVersion !== expectedVersion) {
+      throw new Error('VERSION_CONFLICT: Versi kelas saat ini v' + currentVersion + '; muat ulang sebelum mengubah data.');
+    }
+    var idempotencyPath = selected.path + '/idempotencyKeys/' + requestId;
+    var previousRequest = sksFirestoreGetDocumentInTransaction_(tx, idempotencyPath);
+    if (previousRequest) {
+      sksFirestoreRollbackTransaction_(tx);
+      return {
+        replayed: true,
+        principal: principal,
+        classId: classId,
+        className: className,
+        workspaceUid: selected.uid,
+        classPath: selected.path,
+        classDoc: currentClass,
+        currentVersion: currentVersion,
+        requestId: requestId,
+        transaction: null
+      };
+    }
+    return {
+      replayed: false,
+      principal: principal,
+      classId: classId,
+      className: className,
+      workspaceUid: selected.uid,
+      classPath: selected.path,
+      classDoc: currentClass,
+      currentVersion: currentVersion,
+      requestId: requestId,
+      idempotencyPath: idempotencyPath,
+      transaction: tx
+    };
+  } catch (err) {
+    sksFirestoreRollbackTransaction_(tx);
+    throw err;
+  }
+}
