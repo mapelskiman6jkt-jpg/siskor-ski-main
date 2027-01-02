@@ -255,6 +255,15 @@ test('shared mutation preflight enforces tenant assignment, optimistic version, 
   assert.throws(() => context.sksStage4BeginAuthorizedMutation_(input({
     classId: 'class-a', expectedVersion: 4, requestId: 'bad'
   })), /BAD_REQUEST/);
+  const originalTxGet = context.sksFirestoreGetDocumentInTransaction_;
+  context.sksFirestoreGetDocumentInTransaction_ = (tx, path) => {
+    if (path === 'schools/school-a/classAssignments/class-a_teacher-a') return null;
+    return originalTxGet(tx, path);
+  };
+  assert.throws(() => context.sksStage4BeginAuthorizedMutation_(input({
+    classId: 'class-a', expectedVersion: 4, requestId: 'mut-revoked-001'
+  })), /FORBIDDEN/);
+  context.sksFirestoreGetDocumentInTransaction_ = originalTxGet;
   principal = { uid: 'teacher-b', schoolId: 'school-b', role: 'teacher', studentId: '' };
   assert.throws(() => context.sksStage4BeginAuthorizedMutation_(input({
     classId: 'class-a', expectedVersion: 4, requestId: 'mut-cross-tenant-01'
