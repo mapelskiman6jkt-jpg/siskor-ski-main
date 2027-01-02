@@ -169,6 +169,16 @@ test('student_detail_get reads assigned teacher workspace hierarchy and rejects 
   assert.equal(detail.submissions.length, 1);
   assert.equal(detail.submissions[0].id, 'sub-1');
   assert.equal(detail.submissions[0].timestampCandidates[0].orderIndex, 0);
+  // A tenant teacher without an active assignment must not gain access merely
+  // because a matching class/student exists in that teacher's legacy workspace.
+  docs.set('workspaces/teacher-b/assessments/X-A', {
+    id: 'X-A', fields: { className: 'X-A', version: 1 }
+  });
+  docs.set('workspaces/teacher-b/assessments/X-A/students/1_Siswa_A', {
+    id: '1_Siswa_A', fields: { no: 1, name: 'Siswa A', score: 88 }
+  });
+  principal = { uid: 'teacher-b', schoolId: 'school-a', role: 'teacher', studentId: '' };
+  assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-a', studentKey: '1_Siswa A' })), /FORBIDDEN/);
   principal = { uid: 'admin-a', schoolId: 'school-a', role: 'school_admin', studentId: '' };
   assert.equal(context.sksStudentDetailGet_(input({ classId: 'class-a', studentKey: '1_Siswa A' })).data.student.name, 'Siswa A');
   assert.throws(() => context.sksStudentDetailGet_(input({ classId: 'class-b', studentKey: '1_Siswa A' })), /NOT_FOUND|FORBIDDEN/);
