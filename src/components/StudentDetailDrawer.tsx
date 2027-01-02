@@ -21,11 +21,13 @@ import { getGasStudentDetail } from '../lib/gasSecureClient.ts';
 interface StudentDetailDrawerProps {
   student: StudentGradeRow;
   className: string;
+  expectedVersion: number;
   onClose: () => void;
   onSaveStudentUpdates: (
     studentName: string,
     submissionUpdates: ManualSubmissionTimestampPatch[],
     updatedAsasScore: number | null,
+    expectedVersion: number,
     verificationReason?: string
   ) => Promise<void>;
   onReplaceSingleSubmission: (
@@ -50,6 +52,7 @@ function toDatetimeLocalInput(isoWib: string | null): string {
 export function StudentDetailDrawer({
   student,
   className,
+  expectedVersion,
   onClose,
   onSaveStudentUpdates,
   onReplaceSingleSubmission,
@@ -295,7 +298,8 @@ export function StudentDetailDrawer({
       await onSaveStudentUpdates(
         student.name,
         Object.values(touchedPatches),
-        parsedAsas !== null && Number.isFinite(parsedAsas) ? parsedAsas : null
+        parsedAsas !== null && Number.isFinite(parsedAsas) ? parsedAsas : null,
+        expectedVersion
       );
       onClose();
     } finally {
