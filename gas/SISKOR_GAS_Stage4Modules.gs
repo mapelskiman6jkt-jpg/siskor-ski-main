@@ -797,6 +797,27 @@ function sksStage4BeginAuthorizedMutation_(input) {
   var selected = candidates[0];
   var tx = sksFirestoreBeginTransaction_();
   try {
+    // Revalidate tenant class and every selected teacher assignment in the
+    // transaction snapshot so a concurrent revocation cannot authorize a write.
+    var tenantClassInTx = sksFirestoreGetDocumentInTransaction_(tx, tenantClassPath);
+    if (!tenantClassInTx || String((tenantClassInTx.fields || {}).status || '').toLowerCase() !== 'active') {
+      throw new Error('FORBIDDEN: Kelas tidak lagi aktif.');
+    }
+    var stillAssigned = false;
+    teacherUids.forEach(function(uid) {
+      var assignmentPath = assignmentsPath + '/' + classId + '_' + uid;
+      var assignmentInTx = sksFirestoreGetDocumentInTransaction_(tx, assignmentPath);
+      var assignmentFields = assignmentInTx ? (assignmentInTx.fields || {}) : {};
+      if (assignmentInTx &&
+          String(assignmentFields.schoolId || '') === principal.schoolId &&
+          String(assignmentFields.classId || '') === classId &&
+          String(assignmentFields.teacherUid || '') === uid &&
+          String(assignmentFields.role || '') === 'teacher' &&
+          String(assignmentFields.status || '').toLowerCase() === 'active') {
+        stillAssigned = true;
+      }
+    });
+    if (!stillAssigned) throw new Error('FORBIDDEN: Penugasan guru tidak lagi aktif.');
     var currentClass = sksFirestoreGetDocumentInTransaction_(tx, selected.path);
     if (!currentClass) throw new Error('NOT_FOUND: Data kelas tidak ditemukan.');
     var currentVersion = Number((currentClass.fields || {}).version) || 1;
