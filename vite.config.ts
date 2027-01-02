@@ -16,6 +16,7 @@ export default defineConfig(() => {
           legacy: path.resolve(__dirname, 'index.html'),
           workspace: path.resolve(__dirname, 'workspace.html'),
           studentDetail: path.resolve(__dirname, 'student-detail.html'),
+          secureGradebook: path.resolve(__dirname, 'secure-gradebook.html'),
           gasIdentityCheck: path.resolve(__dirname, 'gas-identity-check.html'),
           gasIsolationCheck: path.resolve(__dirname, 'gas-isolation-check.html'),
         },
