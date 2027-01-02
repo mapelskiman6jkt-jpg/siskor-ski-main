@@ -211,7 +211,18 @@ test('class_gradebook_get returns only assigned class rows and rejects unassigne
   principal = { uid: 'teacher-b', schoolId: 'school-a', role: 'teacher', studentId: '' };
   assert.throws(() => context.sksStudentClassGradebookGet_(input({ classId: 'class-a' })), /FORBIDDEN/);
   principal = { uid: 'admin-a', schoolId: 'school-a', role: 'school_admin', studentId: '' };
-  assert.equal(context.sksStudentClassGradebookGet_(input({ classId: 'class-a' })).data.students.length, 2);
+  docs.set('schools/school-a/classAssignments/class-a_teacher-b', {
+    id: 'class-a_teacher-b', fields: { schoolId: 'school-a', classId: 'class-a', teacherUid: 'teacher-b', role: 'teacher', status: 'active' }
+  });
+  docs.set('workspaces/teacher-b/assessments/X-A', {
+    id: 'X-A', fields: { className: 'X-A', version: 3 }
+  });
+  docs.set('workspaces/teacher-b/assessments/X-A/students/3_Siswa_C', {
+    id: '3_Siswa_C', fields: { no: 3, name: 'Siswa C', inf1Score: 85 }
+  });
+  const adminGradebook = context.sksStudentClassGradebookGet_(input({ classId: 'class-a' }));
+  assert.equal(adminGradebook.data.students.length, 3);
+  assert.equal(adminGradebook.data.students[2].name, 'Siswa C');
   principal = { uid: 'teacher-b', schoolId: 'school-b', role: 'teacher', studentId: '' };
   assert.throws(() => context.sksStudentClassGradebookGet_(input({ classId: 'class-a' })), /NOT_FOUND|FORBIDDEN/);
   principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
