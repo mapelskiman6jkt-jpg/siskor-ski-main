@@ -36,3 +36,13 @@ assert.match(fs.readFileSync('src/SecureGradebookPage.tsx', 'utf8'), /linkCurren
 assert.match(fs.readFileSync('src/SecureGradebookPage.tsx', 'utf8'), /student-detail\.html/);
 assert.match(fs.readFileSync('src/App.tsx', 'utf8'), /Gradebook Aman/);
 assert.match(fs.readFileSync('vite.config.ts', 'utf8'), /secure-gradebook\.html/);
+
+const studentDetailDrawer = fs.readFileSync('src/components/StudentDetailDrawer.tsx', 'utf8');
+const classGradebookView = fs.readFileSync('src/components/ClassGradebookView.tsx', 'utf8');
+const secureClient = fs.readFileSync('src/lib/gasSecureClient.ts', 'utf8');
+assert.match(studentDetailDrawer, /expectedVersion:\s*number/);
+assert.match(studentDetailDrawer, /expectedVersion\s*\n\s*\);/);
+assert.match(classGradebookView, /expectedVersion=\{Number\(current\.version\)\s*\|\|\s*1\}/);
+assert.match(classGradebookView, /updatedAsasScore,\s*expectedVersion,\s*verificationReason/);
+assert.match(secureClient, /expectedVersion:\s*number/);
+assert.match(secureClient, /Number\.isSafeInteger\(input\.expectedVersion\)/);
