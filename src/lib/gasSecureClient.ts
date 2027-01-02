@@ -29,6 +29,7 @@ export type GasSecureAction =
   | 'rubric_update'
   | 'rubric_delete'
   | 'student_detail_get'
+  | 'class_gradebook_get'
   | 'student_recalculate'
   | 'submission_replace'
   | 'submission_delete'
