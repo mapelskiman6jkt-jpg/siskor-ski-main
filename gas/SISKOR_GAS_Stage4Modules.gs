@@ -560,3 +560,105 @@ function sksStudentDetailGet_(input) {
   }
   throw new Error('NOT_FOUND: Rincian siswa tidak ditemukan pada workspace guru yang ditugaskan.');
 }
+
+
+/**
+ * 4. class_gradebook_get — read-only class gradebook.
+ * Returns only rows from a teacher workspace after tenant and active assignment checks.
+ * School Admin reads from active teacher assignments within their own school.
+ */
+function sksStage4LoadWorkspaceClassGradebook_(workspaceUid, className, classId) {
+  var safeUid = String(workspaceUid || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,150}$/.test(safeUid)) return null;
+  var base = 'workspaces/' + safeUid + '/assessments/';
+  var candidates = [];
+  var safeClassId = String(classId || '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  if (safeClassId) candidates.push(base + safeClassId);
+  var safeClassName = String(className || '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  if (safeClassName && candidates.indexOf(base + safeClassName) < 0) candidates.push(base + safeClassName);
+  var classDoc = null;
+  var classPath = '';
+  for (var i = 0; i < candidates.length; i++) {
+    classDoc = sksFirestoreGetDocument_(candidates[i]);
+    if (classDoc) { classPath = candidates[i]; break; }
+  }
+  if (!classDoc) {
+    var allClasses = sksFirestoreQueryCollection_(base.slice(0, -1), [], 500);
+    var matches = allClasses.filter(function(doc) {
+      var fields = doc.fields || {};
+      return String(doc.id || '') === classId ||
+        String(fields.className || '').toLowerCase() === String(className || '').toLowerCase();
+    });
+    if (matches.length > 1) throw new Error('CONFLICT: Data kelas pada workspace guru tidak unik.');
+    if (!matches.length) return null;
+    classDoc = matches[0];
+    classPath = base + classDoc.id;
+  }
+  var students = sksFirestoreQueryCollection_(classPath + '/students', [], 501);
+  if (students.length > 500) throw new Error('PAYLOAD_TOO_LARGE: Kelas melebihi batas 500 siswa per permintaan.');
+  var classFields = classDoc.fields || {};
+  var rows = students.map(function(studentDoc) {
+    var row = Object.assign({}, studentDoc.fields || {});
+    row.no = Number(row.no) || 0;
+    row.name = String(row.name || '');
+    row.submissions = [];
+    return row;
+  }).filter(function(row) { return row.no > 0 && row.name; });
+  rows.sort(function(a, b) { return a.no - b.no || a.name.localeCompare(b.name); });
+  return {
+    className: String(classFields.className || className || classId),
+    homeroomTeacher: String(classFields.homeroomTeacher || ''),
+    updatedAtWIB: String(classFields.updatedAtWIB || classFields.updatedAt || ''),
+    version: Number(classFields.version) || 1,
+    sourceDocs: Array.isArray(classFields.sourceDocs) ? classFields.sourceDocs : [],
+    students: rows
+  };
+}
+
+function sksStudentClassGradebookGet_(input) {
+  var principal = requireVerifiedMember_(input, ['school_admin', 'teacher']);
+  var requestedClass = input && (input.classId || input.className);
+  var classId = sksStage4ResolveClassId_(principal, requestedClass);
+  var classDoc = sksFirestoreGetDocument_('schools/' + principal.schoolId + '/classes/' + classId);
+  if (!classDoc || String((classDoc.fields || {}).status || '').toLowerCase() !== 'active') {
+    throw new Error('NOT_FOUND: Kelas aktif tidak ditemukan.');
+  }
+  var className = String((classDoc.fields || {}).className || classId);
+  var assignmentsPath = 'schools/' + principal.schoolId + '/classAssignments';
+  var teacherUids = [];
+  if (principal.role === 'teacher') {
+    var ownAssignment = sksFirestoreGetDocument_(assignmentsPath + '/' + classId + '_' + principal.uid);
+    var own = ownAssignment ? (ownAssignment.fields || {}) : {};
+    if (!ownAssignment ||
+        String(own.schoolId || '') !== principal.schoolId ||
+        String(own.classId || '') !== classId ||
+        String(own.teacherUid || '') !== principal.uid ||
+        String(own.role || '') !== 'teacher' ||
+        String(own.status || '').toLowerCase() !== 'active') {
+      throw new Error('FORBIDDEN: Guru tidak memiliki penugasan aktif pada kelas ini.');
+    }
+    teacherUids.push(principal.uid);
+  } else {
+    var assignments = sksFirestoreQueryCollection_(assignmentsPath, [
+      { field: 'classId', op: 'EQUAL', value: classId },
+      { field: 'status', op: 'EQUAL', value: 'active' }
+    ], 500);
+    assignments.forEach(function(doc) {
+      var row = doc.fields || {};
+      var uid = String(row.teacherUid || '');
+      if (String(row.schoolId || '') === principal.schoolId &&
+          String(row.classId || '') === classId &&
+          String(row.role || '') === 'teacher' &&
+          String(row.status || '').toLowerCase() === 'active' &&
+          /^[A-Za-z0-9_-]{1,150}$/.test(uid) && teacherUids.indexOf(uid) < 0) {
+        teacherUids.push(uid);
+      }
+    });
+  }
+  if (!teacherUids.length) throw new Error('FORBIDDEN: Tidak ada penugasan guru aktif untuk kelas ini.');
+  for (var i = 0; i < teacherUids.length; i++) {
+    var gradebook = sksStage4LoadWorkspaceClassGradebook_(teacherUids[i], className, classId);
+    if (gradebook) return { ok: true, data: gradebook };
+  }
+  throw new Error('NOT_FOUND: Data Gradebook kelas belum tersedia pada workspace guru yang ditugaskan.');
+}
