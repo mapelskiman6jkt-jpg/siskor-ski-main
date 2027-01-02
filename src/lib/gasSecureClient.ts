@@ -471,3 +471,24 @@ export function deleteGasClass(className: string, requestId: string) {
     requestId: requireRequestId(requestId),
   });
 }
+
+
+/** Read-only gradebook data; GAS verifies the caller's tenant and active class assignment. */
+export function getGasClassGradebook(classIdOrName: string): Promise<{
+  ok: boolean;
+  data: {
+    className: string;
+    homeroomTeacher: string;
+    updatedAtWIB: string;
+    version: number;
+    sourceDocs: unknown[];
+    students: StudentGradeRow[];
+  };
+  error?: { code?: string; message?: string };
+}> {
+  const requested = String(classIdOrName || '').trim();
+  if (!requested || requested.length > 180 || requested.includes('/')) {
+    throw new GasSecureError('CLASS_REQUIRED', 'ID atau nama kelas tidak valid.');
+  }
+  return sendGasRequest('class_gradebook_get', { classId: requested });
+}
