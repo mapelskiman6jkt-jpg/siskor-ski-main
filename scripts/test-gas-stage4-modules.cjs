@@ -228,4 +228,25 @@ test('class_gradebook_get returns only assigned class rows and rejects unassigne
   principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
 });
 
+
+test('unmigrated grade/submission mutations remain closed in secure dispatcher', () => {
+  const dispatcherSource = fs.readFileSync('gas/SISKOR_GAS_SecureDispatcher.gs', 'utf8');
+  vm.runInNewContext(dispatcherSource, context, { filename: 'SISKOR_GAS_SecureDispatcher.gs' });
+  const blockedActions = [
+    'student_recalculate',
+    'submission_replace',
+    'submission_delete',
+    'submission_assign_unmatched'
+  ];
+  for (const action of blockedActions) {
+    const response = context.sksHandleSecureAction_(action, input({
+      classId: 'class-a',
+      studentKey: '1_Siswa_A',
+      requestId: 'blocked-' + action
+    }));
+    assert.equal(response.ok, false, action + ' must remain closed until migrated');
+    assert.equal(response.error.code, 'ACTION_NOT_MIGRATED', action + ' must not bypass secure dispatcher');
+  }
+});
+
 if (process.exitCode) process.exit(process.exitCode);
