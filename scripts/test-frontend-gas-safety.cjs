@@ -27,3 +27,12 @@ assert.match(source, /student-detail\.html/);
 assert.match(source, /Detail Siswa Aman/);
 
 console.log('Frontend GAS staging safety contract tests passed');
+
+
+assert.match(fs.readFileSync('src/lib/gasSecureClient.ts', 'utf8'), /'class_gradebook_get'/);
+assert.match(fs.readFileSync('src/lib/gasSecureClient.ts', 'utf8'), /getGasClassGradebook/);
+assert.match(fs.readFileSync('src/SecureGradebookPage.tsx', 'utf8'), /getGasClassGradebook/);
+assert.match(fs.readFileSync('src/SecureGradebookPage.tsx', 'utf8'), /linkCurrentWorkspaceToGoogle/);
+assert.match(fs.readFileSync('src/SecureGradebookPage.tsx', 'utf8'), /student-detail\.html/);
+assert.match(fs.readFileSync('src/App.tsx', 'utf8'), /Gradebook Aman/);
+assert.match(fs.readFileSync('vite.config.ts', 'utf8'), /secure-gradebook\.html/);
