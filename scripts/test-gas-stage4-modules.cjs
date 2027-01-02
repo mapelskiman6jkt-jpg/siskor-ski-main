@@ -229,6 +229,40 @@ test('class_gradebook_get returns only assigned class rows and rejects unassigne
 });
 
 
+
+test('shared mutation preflight enforces tenant assignment, optimistic version, and idempotent replay', () => {
+  principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
+  const prepared = context.sksStage4BeginAuthorizedMutation_(input({
+    classId: 'class-a', expectedVersion: 4, requestId: 'mut-preflight-001'
+  }));
+  assert.equal(prepared.replayed, false);
+  assert.equal(prepared.workspaceUid, 'teacher-a');
+  assert.equal(prepared.classPath, 'workspaces/teacher-a/assessments/X-A');
+  assert.equal(prepared.currentVersion, 4);
+  context.sksFirestoreCommitTransaction_(prepared.transaction, [{
+    type: 'create',
+    path: prepared.idempotencyPath,
+    data: { requestId: prepared.requestId, createdAt: '2027-01-02T00:00:00Z' }
+  }]);
+  const replay = context.sksStage4BeginAuthorizedMutation_(input({
+    classId: 'class-a', expectedVersion: 4, requestId: 'mut-preflight-001'
+  }));
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.transaction, null);
+  assert.throws(() => context.sksStage4BeginAuthorizedMutation_(input({
+    classId: 'class-a', expectedVersion: 3, requestId: 'mut-preflight-002'
+  })), /VERSION_CONFLICT/);
+  assert.throws(() => context.sksStage4BeginAuthorizedMutation_(input({
+    classId: 'class-a', expectedVersion: 4, requestId: 'bad'
+  })), /BAD_REQUEST/);
+  principal = { uid: 'teacher-b', schoolId: 'school-b', role: 'teacher', studentId: '' };
+  assert.throws(() => context.sksStage4BeginAuthorizedMutation_(input({
+    classId: 'class-a', expectedVersion: 4, requestId: 'mut-cross-tenant-01'
+  })), /NOT_FOUND|FORBIDDEN/);
+  principal = { uid: 'teacher-a', schoolId: 'school-a', role: 'teacher', studentId: '' };
+});
+
+
 test('unmigrated grade/submission mutations remain closed in secure dispatcher', () => {
   const dispatcherSource = fs.readFileSync('gas/SISKOR_GAS_SecureDispatcher.gs', 'utf8');
   vm.runInNewContext(dispatcherSource, context, { filename: 'SISKOR_GAS_SecureDispatcher.gs' });
